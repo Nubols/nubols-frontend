@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { reconcileChatHistory, type ChatMessage } from '../src/hooks/useChat'
+import { chatMessagesFromHistory, reconcileChatHistory, type ChatMessage } from '../src/hooks/useChat'
 import type { Message } from '../src/lib/api'
 
 test('completion preserves the live reply identity while attaching durable fork metadata', () => {
@@ -49,4 +49,15 @@ test('persisted tool grouping does not replace live card blocks and retains the 
   expect(result[1].forkContent).toBe('Answer')
   expect(result[1].forkCreatedAtMs).toBe(4)
   expect(result[1].historyEndIndex).toBe(4)
+})
+
+test('reloading an unchanged chat (app resume) keeps every row identity', () => {
+  const saved: Message[] = [
+    { role: 'user', content: 'Hello', request_id: 'r1', history_start_index: 0, created_at_ms: 1 },
+    { role: 'assistant', content: 'Answer', history_start_index: 1, history_end_index: 1, created_at_ms: 2 },
+    { role: 'user', content: 'Again' , request_id: 'r2', history_start_index: 2, created_at_ms: 3 },
+    { role: 'assistant', content: 'Second', history_start_index: 3, history_end_index: 3, created_at_ms: 4 },
+  ]
+  const shown = chatMessagesFromHistory(saved)
+  expect(reconcileChatHistory(shown, saved).map(message => message.id)).toEqual(shown.map(message => message.id))
 })

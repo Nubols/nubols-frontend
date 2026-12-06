@@ -542,15 +542,15 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
     </a>
   ),
   table: ({ children }) => (
-    <div className="my-3 w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-white/[0.08] bg-white/[0.015]">
+    <div className="my-3 w-full min-w-0 max-w-full overflow-x-auto overscroll-x-none rounded-xl border border-white/[0.08] bg-white/[0.015]">
       <table className="w-max min-w-full border-separate border-spacing-0 text-[13px] [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
     </div>
   ),
   th: ({ children }) => (
-    <th className="max-w-[min(70vw,32rem)] border-b border-r border-white/[0.08] bg-white/[0.05] px-3 py-2 text-left font-semibold text-white/85 break-words [overflow-wrap:anywhere] last:border-r-0">{children}</th>
+    <th className="max-w-[min(60vw,32rem)] first:max-w-[min(38vw,16rem)] border-b border-r border-white/[0.08] bg-white/[0.05] px-3 py-2 text-left font-semibold text-white/85 break-words [overflow-wrap:anywhere] last:border-r-0">{children}</th>
   ),
   td: ({ children }) => (
-    <td className="max-w-[min(70vw,32rem)] border-b border-r border-white/[0.08] px-3 py-2 text-white/70 break-words [overflow-wrap:anywhere] last:border-r-0">{children}</td>
+    <td className="max-w-[min(60vw,32rem)] first:max-w-[min(38vw,16rem)] border-b border-r border-white/[0.08] px-3 py-2 text-white/70 break-words [overflow-wrap:anywhere] last:border-r-0">{children}</td>
   ),
 }
 
