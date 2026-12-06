@@ -7,33 +7,47 @@ import { editImageTokens, imageSpans } from '#nubols/lib/imageInput'
 import { getRuntimeHostServices } from '#nubols/runtime/hostServices'
 import { ImagePreview } from './ImagePreview'
 
-function useMessageImages(chat: string | undefined, content: string) {
-  const [loaded, setLoaded] = useState<{ chat: string; content: string; images: { label: string; url: string }[] } | null>(null)
+function useMessageImageState(chat: string | undefined, content: string) {
+  const [loaded, setLoaded] = useState<{ chat: string; content: string; images: { label: string; url: string }[]; failed?: boolean } | null>(null)
   useEffect(() => {
     if (!chat || !messageAttachments(content).entries.length) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     const load = (attempt: number) => {
       void messageImages(chat, content, controller.signal).then(images => { if (!controller.signal.aborted) setLoaded({ chat, content, images }) }).catch(() => {
-        if (!controller.signal.aborted && attempt < 3) timer = setTimeout(() => load(attempt + 1), 250 * (attempt + 1))
+        if (controller.signal.aborted) return
+        if (attempt < 3) timer = setTimeout(() => load(attempt + 1), 250 * (attempt + 1))
+        else setLoaded({ chat, content, images: [], failed: true })
       })
     }
     load(0)
     return () => { controller.abort(); if (timer) clearTimeout(timer) }
   }, [chat, content])
-  return loaded?.chat === chat && loaded?.content === content ? loaded.images : []
+  const current = loaded?.chat === chat && loaded?.content === content ? loaded : null
+  // Until the runtime answers, a message with image attachments keeps their
+  // places at the top instead of flashing file names at the bottom.
+  const imageCount = messageAttachments(content).entries.filter(entry => entry.label || IMAGE_NAME.test(entry.name)).length
+  return { images: current?.images ?? [], pendingImages: chat && !current ? imageCount : 0 }
+}
+const IMAGE_NAME = /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i
+
+function useMessageImages(chat: string | undefined, content: string) {
+  return useMessageImageState(chat, content).images
 }
 
 export function UserMessageContent({ chat, content }: { chat?: string; content: string }) {
-  const images = useMessageImages(chat, content)
+  const { images, pendingImages } = useMessageImageState(chat, content)
   const parsed = messageAttachments(content)
   return <>
+    {pendingImages > 0 && <div className="flex max-w-full flex-wrap justify-end gap-2" aria-busy="true">
+      {Array.from({ length: pendingImages }, (_, index) => <div key={index} className="size-20 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-recessed)]" />)}
+    </div>}
     {images.length > 0 && <div className="flex max-w-full flex-wrap justify-end gap-2">
       {images.map((image, index) => <ImagePreview key={index} src={image.url} label={image.label} className="size-20 rounded-xl border border-[var(--color-border-default)]" />)}
     </div>}
     <div className="min-w-0 max-w-full rounded-xl bg-white/[0.08] px-3 py-1 text-sm leading-7 text-white/90">
       <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{parsed.text}</span>
-      {!images.length && parsed.names.length > 0 && <div className="flex flex-wrap gap-1.5 pb-2 pt-2">{parsed.names.map((name, index) => <span key={index} className="max-w-56 truncate rounded bg-[var(--color-surface-recessed)] px-2 py-1 text-xs text-[var(--color-text-muted)]">{name}</span>)}</div>}
+      {!images.length && !pendingImages && parsed.names.length > 0 && <div className="flex flex-wrap gap-1.5 pb-2 pt-2">{parsed.names.map((name, index) => <span key={index} className="max-w-56 truncate rounded bg-[var(--color-surface-recessed)] px-2 py-1 text-xs text-[var(--color-text-muted)]">{name}</span>)}</div>}
     </div>
   </>
 }

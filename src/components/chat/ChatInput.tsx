@@ -1,6 +1,6 @@
-import { useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
+import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Activity, ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle } from 'lucide-react'
+import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { cn } from '#nubols/lib/utils'
@@ -12,6 +12,7 @@ import { HoverMenu } from '#nubols/components/ui/hover-menu'
 import { AgentDetailPanel } from './AgentDetailPanel'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { AttachmentPreview } from './AttachmentPreview'
+import { hookIcon } from '../../lib/hookPresentation'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
 import { projectDirectoryLabel as projectLabel } from '../../lib/workspacePath'
 import { FormMessage } from '#nubols/components/ui/form'
@@ -65,7 +66,7 @@ function QueueList({ items, onSteer, onTakeBack }: {
       <p className="px-4 pb-1 text-[11px] text-[var(--color-text-muted)]">Queued · runs after the current reply</p>
       {items.map(item => item.kind === 'hook' ? (
         <div key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[12px] text-[var(--color-text-muted)]">
-          <Activity size={12} className="shrink-0" aria-hidden="true" />
+          <QueuedHookIcon source={item.source} hook={item.label} />
           <span className="min-w-0 truncate">{item.label}</span>
         </div>
       ) : (
@@ -89,6 +90,15 @@ function QueueList({ items, onSteer, onTakeBack }: {
       ))}
     </div>
   )
+}
+
+/** The same icon the chat shows for this hook once it runs. */
+function QueuedHookIcon({ source, hook }: { source?: string; hook: string }) {
+  return createElement(hookIcon({ source, hook }), { size: 12, className: 'shrink-0', 'aria-hidden': true })
+}
+
+function isImageFile(file: File) {
+  return file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i.test(file.name)
 }
 
 function formatAgentName(agentName: string): string {
@@ -300,7 +310,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
       setFiles(current => current.filter(entry => entry !== file))
       const path = uploadedPaths.current.get(file)
       uploadedPaths.current.delete(file)
-      if (path) { clipboardFiles.current.delete(file); void deleteAttachment(path).catch(() => {}) }
+      if (path && !localFiles.current.delete(file)) { clipboardFiles.current.delete(file); void deleteAttachment(path).catch(() => {}) }
     }
     setValue(next); setCursor(position)
     requestAnimationFrame(() => textareaRef.current?.setSelectionRange(position, position))
@@ -356,27 +366,41 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
     })
     return true
   }
-  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    addFiles(Array.from(e.target.files ?? [])); e.target.value = ''
-  }
-  const pasteImages = (images: File[], textarea: HTMLTextAreaElement) => {
-    // Each paste owns a separate reference, even if the clipboard reuses a File.
-    images = images.map(file => new File([file], file.name, { type: file.type, lastModified: file.lastModified }))
-    if (attachmentOperation.current) { setAttachmentError('Wait for the current attachment update before pasting another image.'); return }
+  /** Give images their [Image N] label and insert the labels at the cursor, so the prompt can refer to them. */
+  const labelImages = (images: File[], owned: boolean) => {
     const labels = images.map((file, index) => {
       const label = `[Image ${nextImage.current + index}]`
-      pastedImages.current.set(file, label); clipboardFiles.current.add(file)
+      pastedImages.current.set(file, label); if (owned) clipboardFiles.current.add(file)
       return label
     })
-    if (!addFiles(images)) {
-      for (const file of images) { pastedImages.current.delete(file); clipboardFiles.current.delete(file) }
-      return
+    return {
+      undo: () => { for (const file of images) { pastedImages.current.delete(file); clipboardFiles.current.delete(file) } },
+      insert: () => {
+        if (!labels.length) return
+        nextImage.current += labels.length
+        const textarea = textareaRef.current
+        const current = textarea?.value ?? value
+        const start = textarea?.selectionStart ?? current.length, end = textarea?.selectionEnd ?? start
+        const inserted = labels.join(' ')
+        updateDraft(current.slice(0, start) + inserted + current.slice(end), start + inserted.length)
+      },
     }
-    nextImage.current += images.length
-    const start = textarea.selectionStart, end = textarea.selectionEnd
-    const inserted = labels.join(' ')
-    const text = textarea.value.slice(0, start) + inserted + textarea.value.slice(end)
-    updateDraft(text, start + inserted.length)
+  }
+  /** Pasted or picked files: images get labels in the text, other files are attached as they are. */
+  const attachWithLabels = (picked: File[]) => {
+    if (attachmentOperation.current) { setAttachmentError('Wait for the current attachment update before adding another file.'); return }
+    // Each image owns a separate reference, even if the clipboard or picker reuses a File.
+    const images = picked.filter(isImageFile).map(file => new File([file], file.name, { type: file.type, lastModified: file.lastModified }))
+    const labelled = labelImages(images, true)
+    if (!addFiles([...picked.filter(file => !isImageFile(file)), ...images])) { labelled.undo(); return }
+    labelled.insert()
+  }
+  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    attachWithLabels(Array.from(e.target.files ?? [])); e.target.value = ''
+  }
+  const pasteImages = (images: File[], textarea: HTMLTextAreaElement) => {
+    if (textareaRef.current !== textarea) return
+    attachWithLabels(images)
   }
   const onPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const images = Array.from(event.clipboardData.items).filter(item => item.type.startsWith('image/')).map(item => item.getAsFile()).filter((file): file is File => Boolean(file))
@@ -408,6 +432,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
         uploadedPaths.current.set(file, path)
       }
       setFiles(current => [...current, ...picked.map(entry => entry.file)])
+      labelImages(picked.map(entry => entry.file).filter(isImageFile), false).insert()
     } catch (error) {
       if (attachmentOperation.current === operation) setAttachmentError(error instanceof Error ? error.message : String(error))
     } finally {
