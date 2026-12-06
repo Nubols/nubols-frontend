@@ -459,7 +459,10 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         if (cancelled) return
         setMessages(prev => {
           if (prev.some(m => m.streaming)) return prev
-          return chatMessagesFromHistory(msgs)
+          // On app resume the rows already on screen keep their ids: rebuilding
+          // them would remount every row (text flashing, the changes summary
+          // showing before its text) and read as a new message, jumping to the end.
+          return prev.length ? reconcileChatHistory(prev, msgs) : chatMessagesFromHistory(msgs)
         })
 
         // send() already owns the stream for this chat (new-chat creation calls
