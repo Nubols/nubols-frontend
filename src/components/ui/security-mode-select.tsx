@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 import { SecurityModeIcon } from './runtime-metadata'
 import type { SecurityMode } from '#nubols/lib/api'
 import { cn } from '#nubols/lib/utils'
+import { chooseOption } from './selection'
 
 const modes: Array<{ mode: SecurityMode; title: string; description: string }> = [
   { mode: 'default', title: 'Default', description: 'Agent permissions apply; approved tools may write anywhere.' },
@@ -66,11 +67,13 @@ export function SecurityModeSelect({
       </Tooltip>
 
       <PopoverContent side={side} align="start" className="w-72 max-w-[calc(100vw-1rem)]" onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}>
-        {modes.map(option => (
+        <div role="listbox" aria-label="Security mode">{modes.map(option => (
           <button
             key={option.mode}
             type="button"
-            onClick={() => { onChange(option.mode); setOpen(false) }}
+            role="option"
+            aria-selected={selectedMode === option.mode}
+            onClick={() => chooseOption({ selected: selectedMode === option.mode, select: () => onChange(option.mode), close: () => setOpen(false) })}
             className={cn(
               'flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-100',
               selectedMode === option.mode ? 'bg-white/[0.08]' : 'hover:bg-[var(--color-surface-menu-hover)]',
@@ -82,7 +85,7 @@ export function SecurityModeSelect({
               <span className="mt-0.5 block text-[11px] leading-4 text-white/35">{option.description}</span>
             </span>
           </button>
-        ))}
+        ))}</div>
       </PopoverContent>
     </Popover>
   )

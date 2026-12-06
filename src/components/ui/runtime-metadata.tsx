@@ -44,6 +44,8 @@ export function ModelOption({ active, model, provider, title, onClick }: {
   return (
     <button
       type="button"
+      role="option"
+      aria-selected={active}
       onClick={onClick}
       className={cn(
         'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-100',

@@ -185,6 +185,7 @@ export function RuntimeModelSelector({
               defaultModel={defaultModel}
               value={usingDefaultModel ? null : modelOverride}
               onChange={onSwitchModel}
+              onClose={() => setRuntimeOpen(false)}
             />
           </div>
 

@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { Bot, Check, ChevronDown, ChevronsUpDown, Plus, Save, Wrench, X } from 'lucide-react'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
+import { chooseOption } from '../ui/selection'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
@@ -601,7 +602,7 @@ function PolicySelect({ value, onChange }: { value: '' | 'allow' | 'ask'; onChan
               type="button"
               role="option"
               aria-selected={option.value === value}
-              onClick={() => { onChange(option.value); setOpen(false) }}
+              onClick={() => chooseOption({ selected: option.value === value, select: () => onChange(option.value), close: () => setOpen(false) })}
               className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[11px] text-white/65 hover:bg-white/[0.08] hover:text-white/90 transition-colors"
             >
               {option.label}
@@ -661,14 +662,14 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
               }}
             />
           ) : null}
-          <div className="model-selector-scrollbar -mx-1.5 mt-1.5 max-h-52 overflow-y-auto">
+          <div role="listbox" aria-label="Models" className="model-selector-scrollbar -mx-1.5 mt-1.5 max-h-52 overflow-y-auto">
             {showDefault ? (
               <ModelOption
                 active={!model}
                 model={defaultModel}
                 provider={modelForSlug(models, defaultModel)?.provider}
                 title={`Default · ${modelDisplayName(models, defaultModel)}`}
-                onClick={() => onModelChange('')}
+                onClick={() => chooseOption({ selected: !model, select: () => onModelChange(''), close: () => setOpen(false), keepOpen: true })}
               />
             ) : null}
             {!showDefault && otherModels.length === 0 ? <ModelSearchEmpty /> : null}
@@ -679,7 +680,7 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
                 model={option.slug}
                 provider={option.provider}
                 title={shortModelName(option.display_name || option.slug)}
-                onClick={() => onModelChange(option.slug)}
+                onClick={() => chooseOption({ selected: model === option.slug, select: () => onModelChange(option.slug), close: () => setOpen(false), keepOpen: true })}
               />
             ))}
           </div>

@@ -3,6 +3,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { cn } from '#nubols/lib/utils'
 import { menuItemVariants } from './floating-variants'
+import { chooseOption } from './selection'
 
 export interface ContextSelectOption<T extends string> {
   value: T
@@ -36,7 +37,7 @@ export function ContextSelect<T extends string>({
     </PopoverTrigger>
     <PopoverContent side={side} align="end" className={cn(contentWidth, 'p-1')}>
       <div role="listbox" aria-label={ariaLabel}>
-        {options.map(option => <button key={option.value} type="button" role="option" aria-selected={option.value === value} onClick={() => { onChange(option.value); setOpen(false) }} className={cn(menuItemVariants({ selected: option.value === value }), 'justify-between')}>
+        {options.map(option => <button key={option.value} type="button" role="option" aria-selected={option.value === value} onClick={() => chooseOption({ selected: option.value === value, select: () => onChange(option.value), close: () => setOpen(false) })} className={cn(menuItemVariants({ selected: option.value === value }), 'justify-between')}>
           <span className="flex min-w-0 items-center gap-2">
             {option.icon && <span aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]">{option.icon}</span>}
             <span className="truncate">{option.label}</span>

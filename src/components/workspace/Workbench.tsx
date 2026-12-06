@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubol
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { cn } from '#nubols/lib/utils'
 import { menuItemVariants } from '../ui/floating-variants'
+import { chooseOption } from '../ui/selection'
 import { DEFAULT_WORKSPACE_ROOT, initialWorkspaceDirectory, resolveWorkspaceDirectory, type ResolvedWorkspaceDirectory } from '#nubols/lib/workspacePath'
 import { useThemePreference } from '#nubols/theme/theme'
 import {
@@ -431,7 +432,7 @@ function ReviewTurnSelector({
               type="button"
               role="option"
               aria-selected={option.value === value}
-              onClick={() => { onChange(option.value); setOpen(false) }}
+              onClick={() => chooseOption({ selected: option.value === value, select: () => onChange(option.value), close: () => setOpen(false) })}
               className={cn(menuItemVariants({ selected: option.value === value }), 'justify-between gap-3')}
             >
               <span className="flex min-w-0 flex-col">

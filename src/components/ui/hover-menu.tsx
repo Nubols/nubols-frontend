@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { floatingSurfaceVariants } from './floating-variants'
+import { chooseOption } from './selection'
 
 export interface HoverMenuItem {
   label: string
@@ -99,6 +100,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
                 role="menuitem"
                 aria-haspopup={flyout ? 'menu' : undefined}
                 aria-expanded={flyout ? expanded : undefined}
+                aria-current={item.active || undefined}
                 disabled={item.disabled}
                 onClick={() => {
                   if (flyout && !item.onSelect) {
@@ -106,8 +108,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
                     else show(expanded ? null : index)
                     return
                   }
-                  item.onSelect?.()
-                  onDone()
+                  chooseOption({ selected: Boolean(item.active), select: () => item.onSelect?.(), close: onDone })
                 }}
                 onKeyDown={event => {
                   if (flyout && event.key === 'ArrowRight') { event.preventDefault(); show(index) }
