@@ -1,6 +1,6 @@
-import { useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
+import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Activity, ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle } from 'lucide-react'
+import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { cn } from '#nubols/lib/utils'
@@ -12,6 +12,7 @@ import { HoverMenu } from '#nubols/components/ui/hover-menu'
 import { AgentDetailPanel } from './AgentDetailPanel'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { AttachmentPreview } from './AttachmentPreview'
+import { hookIcon } from '../../lib/hookPresentation'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
 import { projectDirectoryLabel as projectLabel } from '../../lib/workspacePath'
 import { FormMessage } from '#nubols/components/ui/form'
@@ -65,7 +66,7 @@ function QueueList({ items, onSteer, onTakeBack }: {
       <p className="px-4 pb-1 text-[11px] text-[var(--color-text-muted)]">Queued · runs after the current reply</p>
       {items.map(item => item.kind === 'hook' ? (
         <div key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[12px] text-[var(--color-text-muted)]">
-          <Activity size={12} className="shrink-0" aria-hidden="true" />
+          <QueuedHookIcon source={item.source} hook={item.label} />
           <span className="min-w-0 truncate">{item.label}</span>
         </div>
       ) : (
@@ -89,6 +90,11 @@ function QueueList({ items, onSteer, onTakeBack }: {
       ))}
     </div>
   )
+}
+
+/** The same icon the chat shows for this hook once it runs. */
+function QueuedHookIcon({ source, hook }: { source?: string; hook: string }) {
+  return createElement(hookIcon({ source, hook }), { size: 12, className: 'shrink-0', 'aria-hidden': true })
 }
 
 function formatAgentName(agentName: string): string {

@@ -183,6 +183,8 @@ export interface QueueItem {
   content: string
   /** A message the user chose to steer with: the running turn takes it next. */
   steer: boolean
+  /** What started a hook ("cron", "terminal:bash-1", …); older runtimes omit it. */
+  source?: string
 }
 
 export type HookSSEEvent =

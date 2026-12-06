@@ -2,6 +2,12 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 
+/** The visible area: with a phone keyboard open the layout viewport is larger than what shows. */
+function currentViewport() {
+  const visual = window.visualViewport
+  return { width: visual?.width ?? window.innerWidth, height: visual?.height ?? window.innerHeight, pixelRatio: window.devicePixelRatio || 1 }
+}
+
 /** Shared image viewer for sent messages, the composer and the inline editor. */
 export function ImagePreview({ src, label, className, onError }: {
   src: string; label: string; className: string; onError?: () => void
@@ -12,12 +18,22 @@ export function ImagePreview({ src, label, className, onError }: {
   const thumbnail = useRef<HTMLButtonElement>(null)
   const [origin, setOrigin] = useState({ x: 0, y: 0, width: 1, height: 1, borderRadius: 0 })
   const reducedMotion = useReducedMotion()
+  const measureOrigin = () => {
+    const element = thumbnail.current
+    if (!element) return
+    const rect = element.getBoundingClientRect()
+    setOrigin({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width, height: rect.height, borderRadius: Number.parseFloat(getComputedStyle(element).borderRadius) || 0 })
+  }
   useEffect(() => {
     if (!open) return
-    const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio || 1 })
+    // Opening from the composer closes the phone keyboard: the viewport grows
+    // and the thumbnail moves after the click. Follow both, so the image fills
+    // the final screen and closes back into the thumbnail where it now is.
+    const resize = () => { setViewport(currentViewport()); measureOrigin() }
     resize()
     window.addEventListener('resize', resize)
-    return () => window.removeEventListener('resize', resize)
+    window.visualViewport?.addEventListener('resize', resize)
+    return () => { window.removeEventListener('resize', resize); window.visualViewport?.removeEventListener('resize', resize) }
   }, [open])
   const scale = Math.min(1, Math.max(1, viewport.width - 48) / size.width, Math.max(1, viewport.height - 48) / size.height)
   const transition = { duration: reducedMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] as const }
@@ -29,11 +45,8 @@ export function ImagePreview({ src, label, className, onError }: {
   // actual edges instead and settle on physical pixels, including at HiDPI.
   const expanded = { left: snap((viewport.width - width) / 2), top: snap((viewport.height - height) / 2), width, height, borderRadius: 0 }
   return <Dialog.Root open={open} onOpenChange={value => {
-    if (value) {
-      setViewport({ width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio || 1 })
-      const rect = thumbnail.current!.getBoundingClientRect()
-      setOrigin({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width, height: rect.height, borderRadius: Number.parseFloat(getComputedStyle(thumbnail.current!).borderRadius) || 0 })
-    }
+    if (value) setViewport(currentViewport())
+    measureOrigin()
     setOpen(value)
   }}>
     <Dialog.Trigger asChild>
