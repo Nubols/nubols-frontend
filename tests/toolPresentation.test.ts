@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { fallbackToolDisplay, isRulesDeferral, legacyEditDiff, parseUnifiedDiff, toolActivityDescription } from '../src/lib/toolPresentation'
+import { commandDescription, commandText, fallbackToolDisplay, isRulesDeferral, legacyEditDiff, parseUnifiedDiff, toolActivityDescription } from '../src/lib/toolPresentation'
 
 test('tool display matches terminal naming and primary argument rules', () => {
   expect(fallbackToolDisplay('load_mcp', { name: 'github' })).toEqual({
@@ -97,3 +97,15 @@ test('a command or terminal still running after it returns is not called finishe
   expect(toolActivityDescription('bash', { cmd: 'bun test' }, 'complete', { running: true, terminal: 'bash-1', output: '' }))
     .toBe('Running in background: bun test')
 })
+
+test('a described command shows its description; the command stays available for the opened card', () => {
+  const args = { cmd: 'cd ~/app && bun test --bail', description: 'Run the unit tests' }
+  expect(toolActivityDescription('bash', args, 'running')).toBe('Run the unit tests')
+  expect(toolActivityDescription('bash', args, 'complete', { running: true, terminal: 'bash-2', output: '' }))
+    .toBe('Running in background: Run the unit tests')
+  expect(commandDescription('bash', args)).toBe('Run the unit tests')
+  expect(commandDescription('read_file', { description: 'x' })).toBe('')
+  expect(commandText({ cmd: 'make \\\n  test' })).toBe('make \\\n  test')
+  expect(toolActivityDescription('bash', { cmd: 'git status', description: '  ' }, 'complete')).toBe('git status')
+})
+

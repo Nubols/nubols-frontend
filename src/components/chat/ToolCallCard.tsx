@@ -14,6 +14,8 @@ import {
   legacyEditDiff,
   parseUnifiedDiff,
   toolActivityDescription,
+  commandDescription,
+  commandText,
   type DiffLine,
 } from '#nubols/lib/toolPresentation'
 
@@ -49,6 +51,9 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
   const failed = !deferred && toolResultFailed(toolCall.result)
   const activityState = pending ? 'running' : failed ? 'failed' : 'complete'
   const activity = deferred ? 'Project rules updated · tool deferred' : toolActivityDescription(toolCall.name, toolCall.args, activityState, toolCall.result)
+  // A described command reads as prose; a bare command keeps the monospace look.
+  const described = Boolean(commandDescription(toolCall.name, toolCall.args))
+  const command = display.kind === 'command' ? commandText(toolCall.args) : ''
   const editDiffLines = useMemo(() => display.kind === 'edit'
     ? effectiveChange?.patch ? parseUnifiedDiff(effectiveChange.patch) : legacyEditDiff(toolCall.args)
     : [], [display.kind, effectiveChange, toolCall.args])
@@ -152,6 +157,11 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
 
   const toolView = (
     <div className="min-w-0 font-mono text-[11px] leading-5">
+      {command && (
+        <div className="whitespace-pre-wrap break-all px-3 pb-2 text-[var(--color-text-primary)]">
+          <span className="select-none text-[var(--color-text-subtle)]">$ </span>{command}
+        </div>
+      )}
       {pending
         ? <div className="px-3 pb-3 font-mono text-[var(--color-text-disabled)]">
             {permissionTool === toolCall
@@ -208,7 +218,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
             : 'text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]',
         )}>
           <ActivityText text={activity} swapKey={toolCall.id ?? toolCall.name}
-            className={cn(pending && 'tool-activity-running', toolGroupKind(toolCall.name) === 'command' && 'font-mono text-[12.5px]')} />
+            className={cn(pending && 'tool-activity-running', toolGroupKind(toolCall.name) === 'command' && !described && 'font-mono text-[12.5px]')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -462,7 +472,7 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, 
       >
         {createElement(Icon, { size: 13, 'aria-hidden': true, className: 'shrink-0 text-[var(--color-text-subtle)]' })}
         <span className="min-w-0 text-sm text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
-          <ActivityText text={label} className={cn(single && kind === 'command' && 'font-mono text-[12.5px]')} />
+          <ActivityText text={label} className={cn(single && kind === 'command' && !commandDescription(last.name, last.args) && 'font-mono text-[12.5px]')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
