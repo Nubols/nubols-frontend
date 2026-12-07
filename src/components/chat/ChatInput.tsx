@@ -56,14 +56,26 @@ interface Props {
 }
 
 /** The chat's queue above the composer, like the TUI's: your messages and hooks, in run order. */
-function QueueList({ items, onSteer, onTakeBack }: {
+function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
   items: QueueItem[]
   onSteer?: (id: string) => void
   onTakeBack?: (id: string) => void
+  /** A slash command typed during a reply; the composer sends it when the reply ends. */
+  heldCommand?: string | null
+  onCancelHeld?: () => void
 }) {
   return (
     <div className="flex flex-col" aria-label="Queued">
       <p className="px-4 pb-1 text-[11px] text-[var(--color-text-muted)]">Queued · runs after the current reply</p>
+      {heldCommand && (
+        <div className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
+          <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-[var(--color-text-secondary)]">{heldCommand}</span>
+          <button type="button" onClick={onCancelHeld} title="Take it back to edit"
+            className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]">
+            Edit
+          </button>
+        </div>
+      )}
       {items.map(item => item.kind === 'hook' ? (
         <div key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[12px] text-[var(--color-text-muted)]">
           <QueuedHookIcon source={item.source} hook={item.label} />
@@ -208,10 +220,19 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
     if (agentOpen) requestAnimationFrame(() => activeAgentRef.current?.focus())
   }, [agentOpen])
 
+  const [heldCommand, setHeldCommand] = useState<string | null>(null)
   const submit = useCallback(() => {
     const text = value.trim()
-    // While a turn runs, text queues; attachments wait for an idle chat.
-    if (!text || uploading || files.some(file => !uploadedPaths.current.has(file)) || (busy && files.length)) return
+    // While a turn runs, the message queues; attachment paths travel in its text.
+    if (!text || uploading || files.some(file => !uploadedPaths.current.has(file))) return
+    // The runtime runs slash commands only as a direct send, not from its queue:
+    // hold a command typed during a reply and send it when the reply ends.
+    if (busy && text.startsWith('/') && !files.length) {
+      setHeldCommand(text)
+      setValue('')
+      if (textareaRef.current) textareaRef.current.style.height = 'auto'
+      return
+    }
     setSendError('')
     setValue('')
     if (textareaRef.current) textareaRef.current.style.height = 'auto'
@@ -233,10 +254,30 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
     })
   }, [value, busy, uploading, files, onSend])
 
+  useEffect(() => {
+    if (busy || !heldCommand) return
+    const command = heldCommand
+    let cancelled = false
+    // Sent from a microtask so a re-run effect (Strict Mode) cancels the first.
+    void Promise.resolve().then(() => {
+      if (cancelled) return
+      setHeldCommand(null)
+      return onSend(command)
+    }).catch(error => {
+      setValue(current => current || command)
+      setSendError(error instanceof Error ? error.message : String(error))
+    })
+    return () => { cancelled = true }
+  }, [busy, heldCommand, onSend])
+  const cancelHeld = () => {
+    if (heldCommand) setValue(current => current || heldCommand)
+    setHeldCommand(null)
+  }
+
   const commandToken = slashCommandToken(value, cursor)
   const commandMatches = commandToken ? matchingCommands(commands, commandToken.query) : []
   const commandKey = commandToken ? `${commandToken.start}:${commandToken.query}` : null
-  const commandOpen = Boolean(!priorityPanel && commandToken && commandMatches.length && dismissedCommand !== commandKey && !streaming && !disabled)
+  const commandOpen = Boolean(!priorityPanel && commandToken && commandMatches.length && dismissedCommand !== commandKey && !disabled)
 
   const [previousCommandKey, setPreviousCommandKey] = useState(commandKey)
   if (previousCommandKey !== commandKey) {
@@ -473,10 +514,10 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
 
   // Attachment operations hold uploading until every retained file has a path.
   // The submit handler also verifies the paths before sending.
-  const canSend = value.trim().length > 0 && !disabled && !uploading && !(busy && files.length)
+  const canSend = value.trim().length > 0 && !disabled && !uploading
   // While a reply streams the button stops it; once there is text, it queues.
   const stopping = streaming && !canSend
-  const panel = priorityPanel ? 'priority' : commandOpen ? 'commands' : queue.length ? 'queue' : null
+  const panel = priorityPanel ? 'priority' : commandOpen ? 'commands' : queue.length || heldCommand ? 'queue' : null
   const takeBack = (id: string) => {
     void onTakeBackQueued?.(id).then(text => {
       if (!text) return
@@ -507,7 +548,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               )}
             >
               {priorityPanel ?? (panel === 'queue'
-                ? <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} />
+                ? <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />
                 : commandMatches.map((command, index) => (
                 <button
                   key={command.name}

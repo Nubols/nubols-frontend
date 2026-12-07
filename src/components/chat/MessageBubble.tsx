@@ -48,7 +48,11 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
   const isUser = message.role === 'user'
   // A text block that has not received any text yet takes no row (and no gap).
   const renderItems = isUser ? [] : groupToolBlocks(message.blocks, isLatestAssistant || Boolean(message.streaming))
-    .filter(item => item.type === 'group' || item.block.type !== 'text' || item.block.content.trim())
+    .filter(item => item.type === 'group' || (item.block.type !== 'text' && item.block.type !== 'thinking') ||
+      item.block.content.trim() ||
+      // A thinking block without text (models that think silently) is only a
+      // live "Thinking" indicator: shown while it is the reply's last block.
+      (item.block.type === 'thinking' && message.streaming && item.index === message.blocks.length - 1))
   const copyContent = message.blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
     .map(block => block.content)
@@ -75,9 +79,17 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
                 const tool = item.type === 'group' || item.block.type === 'tool_call'
                 const previous = items[i - 1]
                 const afterTool = previous && (previous.type === 'group' || previous.block.type === 'tool_call')
+                // A silent "Thinking" line that a call replaces keeps its row:
+                // the call takes the thinking line's key and crossfades in place.
+                const before = message.blocks[item.index - 1]
+                const replacesThinking = tool && before?.type === 'thinking' && !before.content.trim()
+                const content = item.type === 'group'
+                  ? <LiveToolGroup kind={item.kind} blocks={item.blocks} entries={item.entries} live={item.live} renderNote={renderGroupNote} />
+                  : <Block block={item.block} streaming={message.streaming && item.index === message.blocks.length - 1} replayUntil={message.replayUntilMs} />
+                const silentThinking = item.type === 'block' && item.block.type === 'thinking' && !item.block.content.trim()
                 return (
                   <motion.div
-                    key={item.index}
+                    key={replacesThinking ? item.index - 1 : item.index}
                     data-tool-entry={tool ? '' : undefined}
                     // Streamed text fades in word by word; its container does not fade as well.
                     initial={reduceMotion || !tool ? false : { opacity: 0, filter: `blur(${TOOL_ENTRANCE.blur}px)` }}
@@ -88,9 +100,18 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
                     // is at least a row tall, so replacing that row never shifts the chat.
                     className={cn('min-w-0 max-w-full', afterTool && (tool ? '-mt-2' : '-mt-1 min-h-[34px]'))}
                   >
-                    {item.type === 'group'
-                      ? <LiveToolGroup kind={item.kind} blocks={item.blocks} entries={item.entries} live={item.live} renderNote={renderGroupNote} />
-                      : <Block block={item.block} streaming={message.streaming && item.index === message.blocks.length - 1} replayUntil={message.replayUntilMs} />}
+                    {silentThinking || replacesThinking
+                      ? <div className="grid min-w-0 max-w-full">
+                          <AnimatePresence initial={false} mode="wait">
+                            <motion.div key={item.index} className="min-w-0 max-w-full [grid-area:1/1]"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1, transition: { duration: 0.18, ease: 'easeOut' } }}
+                              exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeIn' } }}>
+                              {content}
+                            </motion.div>
+                          </AnimatePresence>
+                        </div>
+                      : content}
                   </motion.div>
                 )
               })}
