@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useCallback, useRef, useEffect } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
 import { REPLAY_WINDOW_MS } from '#nubols/lib/streamReveal'
-import { fetchChat, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, fetchQueue, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type QueueItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
+import { fetchChat, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
 
 // ── Content block types ───────────────────────────────────────────────────────
 
@@ -168,6 +168,7 @@ export function reconcileChatHistory(previous: ChatMessage[], history: import('#
 }
 
 const NO_QUEUE: QueueItem[] = []
+const NO_TERMINALS: TerminalItem[] = []
 
 function uid() { return Math.random().toString(36).slice(2) }
 
@@ -335,6 +336,9 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const [queueState, setQueueState] = useState<{ chat: string | null; items: QueueItem[] }>({ chat: null, items: [] })
   const [busyChat, setBusyChat] = useState<string | null>(null)
   const queue = queueState.chat === chatName ? queueState.items : NO_QUEUE
+  // The chat's terminals that still run (background commands, REPLs).
+  const [terminalState, setTerminalState] = useState<{ chat: string | null; items: TerminalItem[] }>({ chat: null, items: [] })
+  const terminals = terminalState.chat === chatName ? terminalState.items : NO_TERMINALS
   const backgroundBusy = busyChat !== null && busyChat === chatName
   const abortRef        = useRef<(() => void) | null>(null)
   const chatNameRef     = useRef<string | null>(chatName)
@@ -565,12 +569,19 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     void fetchQueue(chatName).then(items => {
       if (chatNameRef.current === chatName) setQueueState({ chat: chatName, items })
     }).catch(() => {})
+    void fetchTerminals(chatName).then(items => {
+      if (chatNameRef.current === chatName) setTerminalState({ chat: chatName, items: items.filter(item => item.running) })
+    }).catch(() => {})
     hookMsgRef.current = null
     hookEventRef.current = null
     const abort = streamHookEvents(chatName, (event) => {
       if (chatNameRef.current !== chatName) return
       if (event.type === 'queue') {
         setQueueState({ chat: chatName, items: event.items })
+        return
+      }
+      if (event.type === 'terminals') {
+        setTerminalState({ chat: chatName, items: event.items.filter(item => item.running) })
         return
       }
       if (event.type === 'queued_turn_start') {
@@ -835,6 +846,12 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     return item.content
   }, [queue])
 
+  // Stops a running terminal; the runtime's terminals event then drops it.
+  const stopChatTerminal = useCallback(async (terminal: string) => {
+    const name = chatNameRef.current
+    if (name) await stopTerminal(name, terminal)
+  }, [])
+
   const abort = useCallback(() => {
     const name = chatNameRef.current
     if (!name || !streamingForRef.current) return
@@ -873,5 +890,5 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     await respondInput(name, pending.id, choice)
   }, [pendingInput])
 
-  return { messages, loading, streaming, busy: streaming || backgroundBusy, queue, pendingInput, send, abort, respond, steerQueued, takeBackQueued }
+  return { messages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
 }

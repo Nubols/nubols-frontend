@@ -5,7 +5,7 @@ import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
 import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
-import { type AgentInfo, type ModelInfo, type QueueItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
+import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import { ShieldAlert, Check, X, ShieldCheck } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 
@@ -27,6 +27,9 @@ interface Props {
   queue?: QueueItem[]
   onSteerQueued?: (id: string) => Promise<void>
   onTakeBackQueued?: (id: string) => Promise<string>
+  /** The chat's running terminals, shown above the composer. */
+  terminals?: TerminalItem[]
+  onStopTerminal?: (name: string) => Promise<void>
   onRespond: (choice: number) => void
   onSwitchAgent: (name: string | null) => void
   lockedAgent?: string
@@ -52,7 +55,7 @@ interface Props {
   onOpenReviewChange?: (changeId: string) => void
 }
 
-export function ChatPanel({ chatName, messages, loading, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
+export function ChatPanel({ chatName, messages, loading, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
   // chat synchronously so it cannot flash inside the empty-session layout.
   const visibleMessages = chatName ? messages : []
@@ -212,6 +215,8 @@ export function ChatPanel({ chatName, messages, loading, streaming, busy = strea
             queue={queue}
             onSteerQueued={onSteerQueued}
             onTakeBackQueued={onTakeBackQueued}
+            terminals={terminals}
+            onStopTerminal={onStopTerminal}
             placeholder={inputPlaceholder ?? (showEmptyState ? 'Start a new session...' : 'Send a message…')}
             session={session}
             agents={agents}
