@@ -1,11 +1,11 @@
-import { createElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createElement, memo, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bot, ChevronDown, ChevronRight, FileDiff, FilePenLine, FileSearch, FileText, Globe2, List, Loader2, Redo2, Search, Terminal, Undo2, Wrench, type LucideIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { cn } from '#nubols/lib/utils'
 import { DiffCodeContent } from '../ui/DiffCodeContent'
 import { Switch } from '#nubols/components/ui/switch'
 import { capabilityMetadata } from '../ui/capability-metadata'
-import { type ToolCallBlock as ToolCallBlockType } from '#nubols/hooks/useChat'
+import { type ContentBlock, type ToolCallBlock as ToolCallBlockType } from '#nubols/hooks/useChat'
 import { fetchCombinedChangePatch, fetchWorkspaceChange, mutateWorkspaceChange, type WorkspaceChange } from '#nubols/lib/api'
 import {
   changeFromResult,
@@ -21,7 +21,10 @@ const toolResultFailed = toolCallFailed
 
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
-import { editsByFile, singleTarget, splitLiveGroup, toolCallFailed, toolGroupSummary, type ToolGroupKind } from '#nubols/lib/toolGroups'
+import { editsByFile, singleTarget, splitLiveGroup, toolCallFailed, toolGroupKind, toolGroupSummary, type ToolGroupKind } from '#nubols/lib/toolGroups'
+
+/** Renders a non-tool block kept inside a group (a thinking summary between calls). */
+export type GroupNoteRenderer = (block: ContentBlock) => ReactNode
 
 export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall: ToolCallBlockType }) {
   const permissionTool = useContext(ToolPermissionContext)
@@ -204,7 +207,8 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
             ? 'text-[var(--color-status-danger)] transition-colors group-hover/tool:text-[var(--color-status-danger-strong)]'
             : 'text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]',
         )}>
-          <ActivityText text={activity} swapKey={toolCall.id ?? toolCall.name} className={pending ? 'tool-activity-running' : undefined} />
+          <ActivityText text={activity} swapKey={toolCall.id ?? toolCall.name}
+            className={cn(pending && 'tool-activity-running', toolGroupKind(toolCall.name) === 'command' && 'font-mono text-[12.5px]')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -435,7 +439,9 @@ function ActivityText({ text, swapKey, className }: { text: string; swapKey?: st
   )
 }
 
-export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks }: { kind: ToolGroupKind; blocks: ToolCallBlockType[] }) {
+export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, renderNote }: {
+  kind: ToolGroupKind; blocks: ToolCallBlockType[]; entries?: ContentBlock[]; renderNote?: GroupNoteRenderer
+}) {
   const [open, setOpen] = useState(false)
   const files = useMemo(() => kind === 'edit' ? editsByFile(blocks) : [], [kind, blocks])
   const lines = useEditedFileLines(files)
@@ -443,7 +449,9 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks }: { kind:
   const last = blocks[blocks.length - 1]
   const single = singleTarget(blocks)
   const label = single ? toolActivityDescription(last.name, last.args, 'complete', last.result) : toolGroupSummary(kind, blocks)
-  const Icon = single ? toolIconFor(last.name) : kind === 'edit' ? FilePenLine : FileSearch
+  const Icon = single ? toolIconFor(last.name) : kind === 'edit' ? FilePenLine : kind === 'command' ? Terminal : FileSearch
+  // Opened, a group shows its calls and the thinking between them, in order.
+  const shown = entries ?? blocks
   return (
     <div data-tool-group={kind} className="my-1 w-full min-w-0 max-w-full text-sm leading-7">
       <button
@@ -454,7 +462,7 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks }: { kind:
       >
         {createElement(Icon, { size: 13, 'aria-hidden': true, className: 'shrink-0 text-[var(--color-text-subtle)]' })}
         <span className="min-w-0 text-sm text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
-          <ActivityText text={label} />
+          <ActivityText text={label} className={cn(single && kind === 'command' && 'font-mono text-[12.5px]')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -473,9 +481,9 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks }: { kind:
             {kind === 'edit'
               ? <EditGroupContent files={files} lines={lines} />
               : <div className="ml-[6px] flex min-w-0 max-w-full flex-col border-l border-[var(--color-border-subtle)] pl-4">
-                  {blocks.map((block, index) => (
-                    <div key={block.id ?? index} className="min-w-0 max-w-full">
-                      <ToolCallCard toolCall={block} />
+                  {shown.map((block, index) => (
+                    <div key={(block.type === 'tool_call' && block.id) || index} className="min-w-0 max-w-full">
+                      {block.type === 'tool_call' ? <ToolCallCard toolCall={block} /> : renderNote?.(block)}
                     </div>
                   ))}
                 </div>}
@@ -600,13 +608,18 @@ function EditGroupContent({ files, lines }: { files: EditedFile[]; lines: Map<st
  * and under it one row for the current call. Rows keep their places as calls
  * arrive and only their labels change; the current row fades in and out.
  */
-export const LiveToolGroup = memo(function LiveToolGroup({ kind, blocks, live = true }: { kind: ToolGroupKind; blocks: ToolCallBlockType[]; live?: boolean }) {
+export const LiveToolGroup = memo(function LiveToolGroup({ kind, blocks, entries, renderNote, live = true }: {
+  kind: ToolGroupKind; blocks: ToolCallBlockType[]; entries?: ContentBlock[]; renderNote?: GroupNoteRenderer; live?: boolean
+}) {
   const { earlier, current } = splitLiveGroup(blocks)
   // A settled run (the agent wrote text after it) is one summary row. The
   // group stays mounted when it settles, so the current row can fade out
   // without leaving its space: the text that follows takes that line.
   const call = !live ? null : earlier.length === 0 ? current : singleTarget(earlier) ? earlier[earlier.length - 1] : null
-  const first = call ? <ToolCallCard toolCall={call} /> : <ToolGroupRow kind={kind} blocks={live ? earlier : blocks} />
+  // A settled group opens to every call and the thinking between them; a live
+  // summary covers only the earlier calls.
+  const first = call ? <ToolCallCard toolCall={call} />
+    : <ToolGroupRow kind={kind} blocks={live ? earlier : blocks} entries={live ? undefined : entries} renderNote={renderNote} />
   // When the first row turns into the run's summary ("Read file A" into
   // "Read 2 files"), one fades out and the other in on the same line.
   const firstKey = call ? `call:${call.id ?? call.name}` : 'summary'
