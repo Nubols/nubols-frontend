@@ -1,7 +1,7 @@
 import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle } from 'lucide-react'
-import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand } from '#nubols/lib/api'
+import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, SquareTerminal } from 'lucide-react'
+import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { cn } from '#nubols/lib/utils'
 import { composerEnterSubmits, touchComposerInput } from '#nubols/lib/composerKeyboard'
@@ -13,6 +13,7 @@ import { AgentDetailPanel } from './AgentDetailPanel'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { AttachmentPreview } from './AttachmentPreview'
 import { hookIcon } from '../../lib/hookPresentation'
+import { runningTerminalsSummary, runningTime, terminalLabel } from '../../lib/runningTerminals'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
 import { projectDirectoryLabel as projectLabel } from '../../lib/workspacePath'
 import { FormMessage } from '#nubols/components/ui/form'
@@ -53,6 +54,46 @@ interface Props {
   queue?: QueueItem[]
   onSteerQueued?: (id: string) => Promise<void>
   onTakeBackQueued?: (id: string) => Promise<string>
+  /** The chat's running terminals (background commands, REPLs). */
+  terminals?: TerminalItem[]
+  onStopTerminal?: (name: string) => Promise<void>
+}
+
+/** The chat's running terminals: one line that opens to each with its running time and Stop. */
+function RunningTerminals({ items, onStop }: { items: TerminalItem[]; onStop?: (name: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [stopping, setStopping] = useState<string | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [open])
+  const stop = (name: string) => {
+    setStopping(name)
+    void onStop?.(name).catch(() => {}).finally(() => setStopping(current => current === name ? null : current))
+  }
+  return (
+    <div className="flex flex-col" aria-label="Running terminals">
+      <button type="button" onClick={() => { setNow(Date.now()); setOpen(value => !value) }} aria-expanded={open}
+        className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-left text-[12px] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]">
+        <SquareTerminal size={12} className="shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{runningTerminalsSummary(items)}</span>
+        <ChevronDown size={12} className={cn('shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && items.map(item => (
+        <div key={item.name} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
+          <span className="max-w-[35%] shrink-0 truncate font-mono text-[12px] text-[var(--color-text-muted)]">{item.name}</span>
+          <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]" title={item.command}>{terminalLabel(item)}</span>
+          <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-muted)]">{runningTime(item.started_at_ms, now)}</span>
+          <button type="button" onClick={() => stop(item.name)} disabled={stopping === item.name} title="Stop this terminal"
+            className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)] disabled:opacity-50">
+            {stopping === item.name ? 'Stopping…' : 'Stop'}
+          </button>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 /** The chat's queue above the composer, like the TUI's: your messages and hooks, in run order. */
@@ -124,12 +165,12 @@ async function pickProjectDirectory(): Promise<string | null> {
   return getRuntimeHostServices().chooseDirectory?.() ?? null
 }
 
-export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued }: Props) {
+export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const priorityPanelRef = useRef<HTMLDivElement>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
   // room under the last message; the slash-command list is a passing popup.
-  const reservedPanel = priorityPanel ? 'priority' : queue.length ? 'queue' : null
+  const reservedPanel = priorityPanel ? 'priority' : queue.length || terminals.length ? 'queue' : null
   useEffect(() => {
     const panel = priorityPanelRef.current
     if (!reservedPanel || !panel) {
@@ -518,7 +559,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
   const canSend = value.trim().length > 0 && !disabled && !uploading
   // While a reply streams the button stops it; once there is text, it queues.
   const stopping = streaming && !canSend
-  const panel = priorityPanel ? 'priority' : commandOpen ? 'commands' : queue.length || heldCommand ? 'queue' : null
+  const panel = priorityPanel ? 'priority' : commandOpen ? 'commands' : queue.length || heldCommand || terminals.length ? 'queue' : null
   const takeBack = (id: string) => {
     void onTakeBackQueued?.(id).then(text => {
       if (!text) return
@@ -549,7 +590,12 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               )}
             >
               {priorityPanel ?? (panel === 'queue'
-                ? <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />
+                ? (
+                  <>
+                    {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
+                    {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
+                  </>
+                )
                 : commandMatches.map((command, index) => (
                 <button
                   key={command.name}

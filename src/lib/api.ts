@@ -187,9 +187,21 @@ export interface QueueItem {
   source?: string
 }
 
+/** One of the chat's terminals: a REPL or shell, or a bash command moved to the background. */
+export interface TerminalItem {
+  name: string
+  command: string
+  /** The bash call's plain-words description, when it had one. */
+  description?: string
+  started_at_ms: number
+  running: boolean
+  exit_code?: number
+}
+
 export type HookSSEEvent =
   | SSEEvent
   | { type: 'queue'; items: QueueItem[] }
+  | { type: 'terminals'; items: TerminalItem[] }
   /** A queued message of the user's starts its turn. */
   | { type: 'queued_turn_start'; message: Message }
   | { type: 'hook_start'; hook: string; trigger: string; content?: string; phase?: 'queued' }
@@ -656,6 +668,17 @@ export async function respondInput(chatName: string, id: string, choice: number)
 export async function fetchQueue(chatName: string): Promise<QueueItem[]> {
   const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/queue`))
   return Array.isArray(data.items) ? data.items as QueueItem[] : []
+}
+
+/** The chat's terminals; empty from runtimes that do not list them. */
+export async function fetchTerminals(chatName: string): Promise<TerminalItem[]> {
+  const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals`))
+  return Array.isArray(data.items) ? data.items as TerminalItem[] : []
+}
+
+/** Stops one of the chat's terminals; the agent is not sent a notice for it. */
+export async function stopTerminal(chatName: string, name: string): Promise<void> {
+  await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(name)}/stop`, { method: 'POST' }))
 }
 
 /** Sends a message while the chat is busy: it waits in the chat's queue. */

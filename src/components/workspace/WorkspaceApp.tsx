@@ -227,7 +227,7 @@ export default function WorkspaceApp({
 
   const activeRun = chats.find(chat => chat.name === activeChat)?.run ?? null
   const activeChatSession = chats.find(chat => chat.name === activeChat) ?? null
-  const { messages, loading, streaming, busy, queue, pendingInput, send, abort, respond, steerQueued, takeBackQueued } = useChat(activeChat, activeRun, handleCommandResult)
+  const { messages, loading, streaming, busy, queue, terminals, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult)
   const reviewRevision = workspaceRefreshRevision(messages)
 
   const refreshAgents = useCallback(async () => {
@@ -783,6 +783,8 @@ export default function WorkspaceApp({
               queue={queue}
               onSteerQueued={steerQueued}
               onTakeBackQueued={takeBackQueued}
+              terminals={terminals}
+              onStopTerminal={stopTerminal}
               pendingInput={pendingInput}
               session={sessionInfo}
               agents={agents}
