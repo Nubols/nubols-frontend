@@ -175,8 +175,11 @@ export function WorkbenchMenu({
         variant="ghost"
         onClick={() => onOpenChange(!open)}
         className={cn(
-          mobile ? mobileSidebarToggleButtonClassName : desktopSidebarExpandButtonClassName,
-          'absolute right-2 top-[calc(var(--desktop-titlebar-height,0px)+0.5rem)] z-[70] border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
+          'absolute right-2 top-[calc(var(--desktop-titlebar-height,0px)+0.5rem)] z-[70]',
+          // On phones it matches the left sidebar button; on desktop it sits
+          // beside the window controls and takes their muted look.
+          mobile ? mobileSidebarToggleButtonClassName
+            : [desktopSidebarExpandButtonClassName, 'border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]'],
         )}
       >
         <PanelLeft size={mobile ? 18 : 14} className="rotate-180" />
