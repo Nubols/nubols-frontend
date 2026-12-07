@@ -291,7 +291,10 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
             !previous.blocks.some(block => block.type === 'text')
           // Hooks in a row stack like tool rows instead of message gaps.
           const hookRow = (message?: ChatMessage) => message?.role === 'event' && message.event !== 'compaction'
-          const followsHook = hookRow(msg) && hookRow(previous)
+          // A reply that resumes with a tool row right after a hook row keeps
+          // the tool rows' spacing too.
+          const firstBlock = msg.blocks.find(block => block.type !== 'thinking' || block.content.trim())
+          const followsHook = hookRow(previous) && (hookRow(msg) || (msg.role === 'assistant' && firstBlock?.type === 'tool_call'))
           const visibleOrder = revealOrder?.[msg.id]
           const revealReady = revealOrder !== null
 

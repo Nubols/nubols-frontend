@@ -76,9 +76,10 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
           <div className="relative flex w-full min-w-0 max-w-full flex-col gap-2 text-sm leading-7 text-white/80">
             <AnimatePresence initial={!reduceMotion} mode="popLayout">
               {renderItems.map((item, i, items) => {
-                const tool = item.type === 'group' || item.block.type === 'tool_call'
+                // A notice (a terminal or subagent finished) is a row like a tool call.
+                const tool = item.type === 'group' || item.block.type === 'tool_call' || item.block.type === 'notice'
                 const previous = items[i - 1]
-                const afterTool = previous && (previous.type === 'group' || previous.block.type === 'tool_call')
+                const afterTool = previous && (previous.type === 'group' || previous.block.type === 'tool_call' || previous.block.type === 'notice')
                 // A silent "Thinking" line that a call replaces keeps its row:
                 // the call takes the thinking line's key and crossfades in place.
                 const before = message.blocks[item.index - 1]
