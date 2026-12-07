@@ -35,6 +35,18 @@ function commandArg(args: Record<string, unknown>): string {
     .trim()
 }
 
+/**
+ * The part of a command worth reading in one line: leading setup (`cd dir &&`,
+ * `source env &&`, `export A=b;`) is dropped. The full command shows when
+ * the row is opened.
+ */
+export function commandSummary(command: string): string {
+  const setup = /^(?:cd|source|\.|export|unset|set)\s+[^;&|]*?\s*(?:&&|;)\s*/
+  let rest = command.trim()
+  for (let previous = ''; previous !== rest && setup.test(rest);) { previous = rest; rest = rest.replace(setup, '') }
+  return rest || command.trim()
+}
+
 function listTarget(args: Record<string, unknown>): string {
   const path = stringArg(args, 'path') || '.'
   const glob = stringArg(args, 'glob')
@@ -91,8 +103,10 @@ export function toolActivityDescription(
   const withTarget = (verb: string, target: string) => target ? `${verb}: ${target}` : verb
 
   if (normalized === 'bash' || normalized === 'shell') {
-    if (stillRunning) return withTarget('Running in background', commandArg(args))
-    return withTarget(prefix('Running command', 'Ran command', 'Command failed'), commandArg(args))
+    // The terminal icon already says it is a command; the row is the command.
+    const command = commandSummary(commandArg(args))
+    if (stillRunning) return withTarget('Running in background', command)
+    return command || prefix('Running command', 'Ran command', 'Command failed')
   }
   if (normalized === 'terminal') {
     const terminal = stringArg(args, 'name') || (typeof result?.terminal === 'string' ? result.terminal : '')

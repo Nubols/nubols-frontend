@@ -15,6 +15,20 @@ test('consecutive reads and searches fold together; edits fold separately', () =
   expect(shape(blocks)).toEqual(['explore×3', 'edit×2', 'bash', 'text'])
 })
 
+test('commands fold into one group; thinking between them and failures stay inside', () => {
+  const thinking = (content: string): ContentBlock => ({ type: 'thinking', content })
+  const blocks = [tool('bash', 'a'), thinking('Checking the build'), tool('bash', 'b', { exit_code: 1 }),
+    text('  '), tool('terminal', 't'), text('Done.')]
+  const items = groupToolBlocks(blocks)
+  expect(shape(blocks)).toEqual(['command×3', 'text'])
+  const group = items[0]
+  if (group.type !== 'group') throw new Error('expected a group')
+  expect(group.entries.map(block => block.type)).toEqual(['tool_call', 'thinking', 'tool_call', 'text', 'tool_call'])
+  expect(toolGroupSummary('command', group.blocks)).toBe('Ran 2 commands, used a terminal 1 time · 1 failed')
+  // Thinking after the last call is not swallowed.
+  expect(shape([tool('bash', 'a'), tool('bash', 'b'), thinking('Next'), text('Done.')])).toEqual(['command×2', 'thinking', 'text'])
+})
+
 test('a live run is a summary of the earlier calls and one row for the current call', () => {
   const reads = [tool('read_file', 'a'), tool('read_file', 'b'), tool('read_file', 'c')]
   expect(shape(reads)).toEqual(['explore×3 live'])
@@ -39,7 +53,7 @@ test('failed calls, and running calls that are not the current action, keep thei
   expect(shape([tool('read_file', 'a'), tool('read_file', 'b', { error: 'missing' }), tool('read_file', 'c'), text('x')]))
     .toEqual(['read_file', 'read_file', 'read_file', 'text'])
   expect(shape([tool('read_file', 'a'), tool('read_file', 'b', null), tool('bash', 'make')]))
-    .toEqual(['read_file', 'read_file', 'bash'])
+    .toEqual(['read_file', 'read_file', 'command×1 live'])
 })
 
 test('summaries count files, searches and edits', () => {

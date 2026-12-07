@@ -89,7 +89,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
                     className={cn('min-w-0 max-w-full', afterTool && (tool ? '-mt-2' : '-mt-1 min-h-[34px]'))}
                   >
                     {item.type === 'group'
-                      ? <LiveToolGroup kind={item.kind} blocks={item.blocks} live={item.live} />
+                      ? <LiveToolGroup kind={item.kind} blocks={item.blocks} entries={item.entries} live={item.live} renderNote={renderGroupNote} />
                       : <Block block={item.block} streaming={message.streaming && item.index === message.blocks.length - 1} replayUntil={message.replayUntilMs} />}
                   </motion.div>
                 )
@@ -604,6 +604,10 @@ const MarkdownContent = memo(function MarkdownContent({ content, timeline, epoch
 })
 
 // ── Thinking block ────────────────────────────────────────────────────────────
+
+/** Thinking kept inside a tool group, shown when the group is opened. */
+const renderGroupNote = (block: ContentBlock) =>
+  block.type === 'thinking' && block.content.trim() ? <ThinkingBlock content={block.content.trim()} streaming={false} /> : null
 
 function ThinkingBlock({ content, streaming }: { content: string; streaming: boolean }) {
   const [open, setOpen] = useState(false)

@@ -1,12 +1,15 @@
 import type { ContentBlock, ToolCallBlock } from '#nubols/hooks/useChat'
 
-/** Tool calls that read the workspace or the web, or edit files, fold into one row. */
-export type ToolGroupKind = 'explore' | 'edit'
+/** Tool calls that read the workspace or the web, edit files, or run commands fold into one row. */
+export type ToolGroupKind = 'explore' | 'edit' | 'command'
 
 export type ToolRenderItem =
   | { type: 'block'; block: ContentBlock; index: number }
-  /** `live`: the run ends with the agent's current action, which the row shows. */
-  | { type: 'group'; kind: ToolGroupKind; blocks: ToolCallBlock[]; index: number; live: boolean }
+  /**
+   * `live`: the run ends with the agent's current action, which the row shows.
+   * `entries`: the calls plus the thinking between them, in order, for the expanded group.
+   */
+  | { type: 'group'; kind: ToolGroupKind; blocks: ToolCallBlock[]; entries: ContentBlock[]; index: number; live: boolean }
 
 function normalizedName(name: string): string {
   return name.trim().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[-\s]+/g, '_').toLowerCase()
@@ -16,6 +19,7 @@ export function toolGroupKind(name: string): ToolGroupKind | null {
   const tool = normalizedName(name)
   if (['read_file', 'search_files', 'list_files', 'web_search', 'web_fetch'].includes(tool)) return 'explore'
   if (tool === 'edit_file' || tool === 'write_file') return 'edit'
+  if (['bash', 'shell', 'terminal'].includes(tool)) return 'command'
   return null
 }
 
@@ -29,8 +33,11 @@ export function toolCallFailed(result: unknown): boolean {
 }
 
 /**
- * Folds consecutive explore or edit calls into groups; failed calls keep
- * their own rows. A finished run of two or more calls is one summary row.
+ * Folds consecutive explore, edit or command calls into groups. Thinking
+ * between two calls of a run stays inside it. Failed reads and edits keep
+ * their own rows; failed commands stay in their group (a non-zero exit is
+ * routine) and the summary counts them. A finished run of two or more calls
+ * is one summary row.
  *
  * In the chat's latest reply (`latest`), until the agent writes text after
  * its last tool call, that call is its current action and its run is `live`
@@ -44,19 +51,30 @@ export function groupToolBlocks(blocks: ContentBlock[], latest = true): ToolRend
   const textAfterLastTool = !latest || (lastTool >= 0 && blocks.slice(lastTool + 1).some(block => block.type === 'text' && block.content.trim()))
   const current = textAfterLastTool ? -1 : lastTool
   const groupable = (block: ContentBlock, index: number): ToolGroupKind | null => {
-    if (block.type !== 'tool_call' || toolCallFailed(block.result)) return null
+    if (block.type !== 'tool_call') return null
+    const kind = toolGroupKind(block.name)
+    if (kind !== 'command' && toolCallFailed(block.result)) return null
     if (block.result === undefined && index !== current) return null
-    return toolGroupKind(block.name)
+    return kind
   }
+  // Thinking summaries (and empty text) between calls don't end a run.
+  const between = (block: ContentBlock) => block.type === 'thinking' || (block.type === 'text' && !block.content.trim())
 
   const items: ToolRenderItem[] = []
   for (let index = 0; index < blocks.length;) {
     const kind = groupable(blocks[index], index)
     let end = index + 1
-    while (kind && end < blocks.length && groupable(blocks[end], end) === kind) end++
+    while (kind) {
+      let next = end
+      while (next < blocks.length && between(blocks[next])) next++
+      if (next >= blocks.length || groupable(blocks[next], next) !== kind) break
+      end = next + 1
+    }
     const live = end - 1 === current
-    if (kind && (end - index >= 2 || live)) {
-      items.push({ type: 'group', kind, blocks: blocks.slice(index, end) as ToolCallBlock[], index, live })
+    const entries = blocks.slice(index, end)
+    const calls = entries.filter((block): block is ToolCallBlock => block.type === 'tool_call')
+    if (kind && (calls.length >= 2 || live)) {
+      items.push({ type: 'group', kind, blocks: calls, entries, index, live })
     } else {
       for (let single = index; single < end; single++) items.push({ type: 'block', block: blocks[single], index: single })
     }
@@ -110,6 +128,14 @@ export function editsByFile(blocks: ToolCallBlock[]): { path: string; blocks: To
 
 /** "Read 3 files, searched 1 pattern" or "Edited selector.cc, commands.cc". */
 export function toolGroupSummary(kind: ToolGroupKind, blocks: ToolCallBlock[]): string {
+  if (kind === 'command') {
+    const commands = blocks.filter(block => normalizedName(block.name) !== 'terminal').length
+    const terminal = blocks.length - commands
+    const failed = blocks.filter(block => toolCallFailed(block.result)).length
+    const parts = [commands && `ran ${plural(commands, 'command')}`, terminal && `used a terminal ${plural(terminal, 'time')}`]
+      .filter(Boolean).join(', ')
+    return parts.charAt(0).toUpperCase() + parts.slice(1) + (failed ? ` · ${failed} failed` : '')
+  }
   if (kind === 'edit') {
     const files = [...new Set(blocks.map(pathOf).filter(Boolean).map(baseName))]
     const shown = files.slice(0, 2).join(', ')

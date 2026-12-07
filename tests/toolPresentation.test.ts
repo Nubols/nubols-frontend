@@ -30,14 +30,18 @@ test('unified Git patches become numbered semantic lines', () => {
 
 test('tool activity uses concise natural-language descriptions', () => {
   expect(toolActivityDescription('bash', { cmd: 'git status' }, 'running'))
-    .toBe('Running command: git status')
+    .toBe('git status')
   expect(toolActivityDescription('shell', { command: 'bun test' }, 'complete'))
-    .toBe('Ran command: bun test')
+    .toBe('bun test')
   expect(toolActivityDescription('bash', {
     cmd: 'echo "hello world" > test.txt && cat test.txt\necho "--- file created ---"\nrm -v test.txt',
   }, 'complete')).toBe(
-    'Ran command: echo "hello world" > test.txt && cat test.txt; echo "--- file created ---"; rm -v test.txt',
+    'echo "hello world" > test.txt && cat test.txt; echo "--- file created ---"; rm -v test.txt',
   )
+  expect(toolActivityDescription('bash', { cmd: 'cd ~/workspace/app && source ~/env.sh && make test' }, 'complete'))
+    .toBe('make test')
+  expect(toolActivityDescription('bash', { cmd: 'export PATH=/x:$PATH; gh pr list' }, 'failed')).toBe('gh pr list')
+  expect(toolActivityDescription('bash', { cmd: 'cd /tmp' }, 'complete')).toBe('cd /tmp')
   expect(toolActivityDescription('edit_file', { path: 'src/App.tsx' }, 'complete'))
     .toBe('Edited file: src/App.tsx')
   expect(toolActivityDescription('list_subagents', {}, 'failed'))
