@@ -35,6 +35,20 @@ function commandArg(args: Record<string, unknown>): string {
     .trim()
 }
 
+/** The full command of a bash call, as written (line breaks kept). */
+export function commandText(args: Record<string, unknown>): string {
+  const value = args.cmd ?? args.command
+  if (value === undefined || value === null) return ''
+  return (typeof value === 'string' ? value : JSON.stringify(value)).trim()
+}
+
+/** The agent's plain-words label for a command ("Run the unit tests"), if it gave one. */
+export function commandDescription(name: string, args: Record<string, unknown>): string {
+  const normalized = normalizedToolName(name)
+  if (normalized !== 'bash' && normalized !== 'shell') return ''
+  return typeof args.description === 'string' ? args.description.replace(/\s+/g, ' ').trim() : ''
+}
+
 /**
  * The part of a command worth reading in one line: leading setup (`cd dir &&`,
  * `source env &&`, `export A=b;`) is dropped. The full command shows when
@@ -103,8 +117,9 @@ export function toolActivityDescription(
   const withTarget = (verb: string, target: string) => target ? `${verb}: ${target}` : verb
 
   if (normalized === 'bash' || normalized === 'shell') {
-    // The terminal icon already says it is a command; the row is the command.
-    const command = commandSummary(commandArg(args))
+    // The terminal icon already says it is a command; the row is the agent's
+    // description of it, or else the command itself. Opening the row shows the command.
+    const command = commandDescription(name, args) || commandSummary(commandArg(args))
     if (stillRunning) return withTarget('Running in background', command)
     return command || prefix('Running command', 'Ran command', 'Command failed')
   }
