@@ -66,7 +66,8 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
 }) {
   return (
     <div className="flex flex-col" aria-label="Queued">
-      <p className="px-4 pb-1 text-[11px] text-[var(--color-text-muted)]">Queued · runs after the current reply</p>
+      {/* The panel has pt-2; pt-2 more puts the heading as far from the top as the rows are from the sides (16px). */}
+      <p className="px-4 pb-1 pt-2 text-[11px] text-[var(--color-text-muted)]">Queued · runs after the current reply</p>
       {heldCommand && (
         <div className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
           <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-[var(--color-text-secondary)]">{heldCommand}</span>
