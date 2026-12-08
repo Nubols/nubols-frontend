@@ -18,10 +18,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/t
 
 /**
  * The panel's type: set once on the panel; everything inside scales from it.
- * --pad 0.75 makes --py 0.75em, so the space around icons and text is
+ * --pad 1 makes --py 1em, so the space around icons and text is
  * roomier than a control's (0.5em); all of it grows from that one number.
  */
-export const panelType = 'type-scope text-[13px] [--pad:0.75]'
+export const panelType = 'type-scope text-[13px] [--pad:1]'
 
 /** The panel's maximum height before it scrolls: about eight rows. */
 export const panelMaxHeight = 'max-h-[min(21em,40vh)]'
@@ -29,8 +29,9 @@ export const panelMaxHeight = 'max-h-[min(21em,40vh)]'
 /** Small figures beside the text (times, option numbers), centred on the capitals. */
 export const panelSmallText = 'inline-small text-[0.85em] tabular-nums'
 
+/** A group's heading, starting where the rows' icons start (the icon column). */
 export function PanelHeading({ children }: { children: ReactNode }) {
-  return <p className="px-[var(--px)] pb-[0.2em] pt-[0.35em] text-[0.85em] font-medium text-[var(--color-text-muted)]">{children}</p>
+  return <p className="pb-[0.2em] pl-[calc(var(--px)+(var(--cap)-var(--icon))/2)] pr-[var(--px)] pt-[0.35em] text-[0.85em] font-medium text-[var(--color-text-muted)]">{children}</p>
 }
 
 /**
