@@ -25,7 +25,7 @@ export interface HoverMenuItem {
   separated?: boolean
 }
 
-/** A cursor that rests this long inside the safe polygon gives up on the flyout. */
+/** A cursor that rests this long on another item inside the safe polygon switches to it. */
 const REST_MS = 50
 /** Flyouts keep this far from the window edges. */
 const VIEWPORT_MARGIN = 8
@@ -71,8 +71,9 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
   // Safe polygon (safe-polygon.ts): while a flyout is open, every pointer
   // move redraws the polygon from the cursor to the flyout's four corners.
   // A move that stays inside it keeps the flyout open, even across other
-  // items. Leaving it, or resting in it for REST_MS, drops the polygon and
-  // hands over to whatever is under the cursor: its flyout opens, or none.
+  // items or empty space. Leaving it, or resting on another item for
+  // REST_MS, drops the polygon and hands over to what is under the cursor:
+  // its flyout opens, or none.
   useEffect(() => {
     if (drillIn || open === null) return
     let apex: Point | null = null
@@ -114,7 +115,11 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
         apex = point
         draw(point)
         clearTimeout(rest)
-        rest = setTimeout(() => settle(point), REST_MS)
+        // Inside the polygon the flyout stays open. Only resting on another
+        // item of this menu hands over to it; resting on empty space does not.
+        rest = setTimeout(() => {
+          if (rowOf(document.elementFromPoint(point.x, point.y)) !== null) settle(point)
+        }, REST_MS)
         return
       }
       settle(point)
