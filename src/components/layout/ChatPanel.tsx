@@ -6,7 +6,7 @@ import { ChatInput } from '#nubols/components/chat/ChatInput'
 import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
-import { ShieldAlert, Check, X, ShieldCheck } from 'lucide-react'
+import { ShieldAlert, Check, X, ShieldCheck, CircleHelp } from 'lucide-react'
 import { PanelButton, PanelRow, panelIconSize } from '#nubols/components/chat/ComposerPanel'
 import { cn } from '#nubols/lib/utils'
 
@@ -347,7 +347,7 @@ function ApprovalTitle({ prompt }: { prompt: string }) {
   const { heading, body } = splitPrompt(prompt)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <PanelRow icon={<ShieldAlert size={panelIconSize} />}>
+      <PanelRow icon={heading ? <ShieldAlert size={panelIconSize} /> : <CircleHelp size={panelIconSize} />}>
         <span className="min-w-0 flex-1 font-medium text-[var(--color-text-primary)]">{heading ?? 'Needs your answer'}</span>
       </PanelRow>
       {body && (
