@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { Shield, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 import { capabilityMetadata, type CapabilityKind } from './capability-metadata'
@@ -23,13 +24,44 @@ export function ModelIdentity({
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
       <ModelCompanyIcon model={model} provider={provider} />
-      <span className="min-w-0 truncate">{name?.trim() || shortModelName(model)}</span>
+      <ModelName name={name?.trim() || shortModelName(model)} />
       {effort && (
         <>
           <span className="shrink-0 text-[var(--color-text-faint)]">·</span>
           <span className="shrink-0">{effortLabel(effort)}</span>
         </>
       )}
+    </span>
+  )
+}
+
+/** A model name whose trailing version ("Claude Haiku 4.5") drops whole when
+    the name does not fit, instead of the name ending in an ellipsis. */
+function ModelName({ name }: { name: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const base = /^(.*\S)\s+v?\d[\w.-]*$/.exec(name)?.[1]
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || !base) return
+    const [full, short] = element.children as unknown as [HTMLElement, HTMLElement]
+    const fit = () => {
+      full.hidden = false
+      short.hidden = true
+      const overflows = full.scrollWidth > full.clientWidth
+      full.hidden = overflows
+      short.hidden = !overflows
+    }
+    fit()
+    // The short name never grows back by itself: watch the row it sits in.
+    const observer = new ResizeObserver(fit)
+    observer.observe(element.closest('button')?.parentElement ?? element)
+    return () => observer.disconnect()
+  }, [base, name])
+  if (!base) return <span className="min-w-0 truncate">{name}</span>
+  return (
+    <span ref={ref} className="flex min-w-0">
+      <span className="min-w-0 truncate">{name}</span>
+      <span hidden className="min-w-0 truncate">{base}</span>
     </span>
   )
 }
