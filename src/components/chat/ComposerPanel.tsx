@@ -6,20 +6,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/t
 /*
  * The panel above the composer (running terminals, the queue, an approval)
  * shares one set of styles so its parts read as one surface. Every size is
- * relative to the panel's type (`panelType`, 13px), so the panel keeps its
- * proportions if that one size changes:
+ * relative to the panel's type (`panelType`, 13px) through the rules in
+ * index.css, so the panel keeps its proportions if that one size changes:
  *   heading  0.85em, muted, medium
- *   row      one line plus `--py` above and below (32px at 13px); the icon
- *            first, centred on the capitals (`inline-icon`)
+ *   row      one line plus --py above and below (32px at 13px), --px from
+ *            the sides; a `lead-icon` first
  *   meta     0.85em muted figures (times, "Next"), centred on the capitals
- *   actions  icon buttons with a tooltip, the icon plus `--py` around it
- * Rows start `--inset` (1.25em) from the left. Actions end `--py` short of
- * the same inset on the right, so their glyphs sit `--inset` from that side.
- * See the font-relative sizing rules in index.css.
+ *   actions  icon buttons with a tooltip; the last glyph mirrors the icon
+ *   callout  an icon beside a title and body (an approval)
  */
 
 /** The panel's type: set once on the panel; everything inside scales from it. */
-export const panelType = 'type-scope text-[13px] [--inset:1.25em]'
+export const panelType = 'type-scope text-[13px]'
 
 /** The panel's maximum height before it scrolls: about eight rows. */
 export const panelMaxHeight = 'max-h-[min(21em,40vh)]'
@@ -28,12 +26,16 @@ export const panelMaxHeight = 'max-h-[min(21em,40vh)]'
 export const panelSmallText = 'inline-small text-[0.85em] tabular-nums'
 
 export function PanelHeading({ children }: { children: ReactNode }) {
-  return <p className="px-[var(--inset)] pb-[0.2em] pt-[0.35em] text-[0.85em] font-medium text-[var(--color-text-muted)]">{children}</p>
+  return <p className="px-[var(--px)] pb-[0.2em] pt-[0.35em] text-[0.85em] font-medium text-[var(--color-text-muted)]">{children}</p>
 }
 
-/** One line of the panel. With `onClick` the whole row is a button (a choice). */
-export function PanelRow({ icon, children, meta, actions, className, onClick }: {
+/**
+ * One line of the panel. `icon` goes in the icon column; `marker` puts text
+ * there instead (an option's number). With `onClick` the row is a button.
+ */
+export function PanelRow({ icon, marker, children, meta, actions, className, onClick }: {
   icon?: ReactNode
+  marker?: ReactNode
   children: ReactNode
   meta?: ReactNode
   actions?: ReactNode
@@ -42,15 +44,15 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
 }) {
   // Everything shares the text's baseline: the icon and the actions box sit
   // on it and drop to the capitals' centre (index.css), and the meta lifts to it.
-  // The row is one line plus `--py` above and below as a minimum height, not
+  // The row is one line plus --py above and below as a minimum height, not
   // as padding: mixed fonts on one baseline (mono name, small time) make the
   // content a little taller than 1lh, which padding would add on top.
   // Rounded down to whole pixels (32px at 13px): at a fractional height every
   // other row sits on a half pixel, where text snaps and icons don't.
-  // A wrapping title still grows the row.
   const content = (
-    <span className="flex min-w-0 flex-1 items-baseline gap-[0.75em]">
-      {icon && <span className="inline-icon text-[var(--color-text-muted)]" aria-hidden>{icon}</span>}
+    <span className="flex min-w-0 flex-1 items-baseline gap-[var(--px)]">
+      {icon && <span className="lead-icon text-[var(--color-text-muted)]" aria-hidden>{icon}</span>}
+      {marker !== undefined && <span className={cn('lead-marker text-[var(--color-text-muted)]', panelSmallText)} aria-hidden>{marker}</span>}
       <span className="flex min-w-0 flex-1 items-baseline gap-[0.6em]">{children}</span>
       {meta && <span className={cn('shrink-0 text-[var(--color-text-muted)]', panelSmallText)}>{meta}</span>}
       {actions && (
@@ -61,10 +63,33 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
       )}
     </span>
   )
-  const classes = cn('flex min-h-[round(down,calc(1lh+2*var(--py)),1px)] min-w-0 items-center py-[calc(var(--py)/4)] pl-[var(--inset)] pr-[calc(var(--inset)-var(--py))] text-[var(--color-text-secondary)]', className)
+  const classes = cn('flex min-h-[round(down,calc(1lh+2*var(--py)),1px)] min-w-0 items-center px-[var(--px)] py-[calc(var(--py)/4)] text-[var(--color-text-secondary)]', className)
   return onClick
     ? <button type="button" onClick={onClick} className={cn(classes, 'w-full text-left transition-colors hover:bg-white/[0.05] hover:text-[var(--color-text-primary)]')}>{content}</button>
     : <div className={classes}>{content}</div>
+}
+
+/**
+ * An icon beside a title and its body (an approval, a notice). The icon stays
+ * on the title's first line, and the body wraps in the title's column.
+ * Padding is the caller's: --py above and --px beside put the title's
+ * capitals as far from the top as from the side.
+ */
+export function PanelCallout({ icon, title, children, className }: {
+  icon: ReactNode
+  title: ReactNode
+  children?: ReactNode
+  className?: string
+}) {
+  return (
+    <div className={cn('callout', className)}>
+      <span className="lead-icon text-[var(--color-text-muted)]" aria-hidden>{icon}</span>
+      <div className="min-w-0 flex-1">
+        <p className="break-words font-semibold text-[var(--color-text-primary)]">{title}</p>
+        {children && <div className="mt-[calc(var(--py)/2)] whitespace-pre-wrap break-words leading-relaxed text-[var(--color-text-secondary)]">{children}</div>}
+      </div>
+    </div>
+  )
 }
 
 /**

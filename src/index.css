@@ -1498,79 +1498,94 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
  * Font-relative sizing: text with icons and padding that keep their
  * proportions at any font size.
  *
- * `type-scope` goes on the element that sets the type. There `--cap` (the
- * cap height) and `--py` (half an em, the vertical padding) resolve to
- * lengths; registered, they inherit as lengths, so a smaller child (a time,
- * an option number) still knows its parent's capitals. The initial values
- * are those of 13px text, for engines without the `cap` unit.
+ * `type-scope` goes on the element that sets the type (a panel, a card).
+ * There these resolve to lengths; registered, they inherit as lengths, so a
+ * smaller child (a time, an option number) still knows its parent's capitals:
+ *   --cap   the cap height (1cap)
+ *   --py    vertical padding, half an em
+ *   --px    horizontal padding, --py + (1lh - 1cap) / 2
+ * With --py above and below a line and --px beside it, the capitals are as
+ * far from every edge. The initial values are those of 13px text, for engines
+ * without the `cap` unit.
  *
- * Control padding follows the same rule everywhere:
- *   vertical    --py
- *   horizontal  --py + (1lh - 1cap) / 2
- * so the space from the capitals to the edge is equal on all four sides.
+ * An icon beside text (`lead-icon`, 1.5 cap heights) gets negative inline
+ * margins of (1cap - icon) / 2. With a --px gap, the space before, after,
+ * above and below it then all come to --py + (1lh - icon) / 2. A block of
+ * an icon and text (`callout`) needs no indents: the text column starts
+ * where the spacing puts it, and lines that wrap stay in it.
  */
 @property --cap { syntax: '<length>'; inherits: true; initial-value: 9px; }
 @property --py { syntax: '<length>'; inherits: true; initial-value: 6.5px; }
-/* A surface's content inset (set in em where the surface sets its type). */
-@property --inset { syntax: '<length>'; inherits: true; initial-value: 16px; }
+@property --px { syntax: '<length>'; inherits: true; initial-value: 11.7px; }
 
 @utility type-scope {
   --cap: 1cap;
   --py: 0.5em;
+  --px: calc(var(--py) + (1lh - var(--cap)) / 2);
+  --icon: calc(var(--cap) * 1.5);
 }
 
 /*
- * A control (a button with a label): its own type scope, padded by the rule
- * above, with two optical corrections:
- *  - The rounded ends take space from the label. `--edge` is the curve's
- *    average depth over the height, r(1 - π/4) · r / (h/2), added to the
- *    inline padding so the label looks as far from the end as from the top.
- *    The radius is `--round` × half the height (1 = pill, the default), so
- *    the formula needs no length ÷ length and the radius scales with the type.
- *  - A leading `control-icon` gets equal space above, below and before it,
- *    so it is concentric with a pill's end.
+ * An icon followed by text: icon, then a column of text (title, body), with
+ * the icon on the first line however many lines follow. Padding is the
+ * caller's (--py above, --px beside).
+ */
+@utility callout {
+  display: flex;
+  align-items: baseline;
+  gap: var(--px);
+}
+
+/*
+ * The icon before text, in a flex row aligned on the baseline (`callout`, a
+ * panel row, a control). The box sits on the first line's baseline, which for
+ * a box without text is its bottom edge, and drops by half the difference to
+ * the cap height, so its centre meets the capitals' centre. Centring it on
+ * the line box instead, margin-block (1lh - icon) / 2, lands up to 1-2px off
+ * in some fonts, because a line box isn't symmetric about the capitals.
+ * Inline it gets the margins above; inside a `control`, the start margin also
+ * takes back the rounded end's correction (--edge), so the icon is concentric
+ * with a pill's end.
+ */
+@utility lead-icon {
+  --icon: calc(var(--cap) * 1.5);
+  display: block;
+  flex-shrink: 0;
+  width: var(--icon);
+  height: var(--icon);
+  translate: 0 calc((var(--icon) - var(--cap)) / 2);
+  margin-inline: calc((var(--cap) - var(--icon)) / 2);
+  margin-inline-start: calc((var(--cap) - var(--icon)) / 2 - var(--edge, 0px));
+  & > svg { display: block; width: 100%; height: 100%; }
+}
+
+/* Text in the icon's column instead of an icon (an option's number). */
+@utility lead-marker {
+  flex-shrink: 0;
+  width: var(--icon);
+  margin-inline: calc((var(--cap) - var(--icon)) / 2);
+  text-align: center;
+}
+
+/*
+ * A control (a button with a label): its own type scope, padded --py by --px,
+ * with the gap after a `lead-icon` at --px, and one optical correction: the
+ * rounded ends take space from the label. --edge is the curve's average depth
+ * over the height, r(1 - π/4) · r / (h/2), added to the inline padding so the
+ * label looks as far from the end as from the top. The radius is --round ×
+ * half the height (1 = pill, the default), so the formula needs no
+ * length ÷ length and the radius scales with the type.
  */
 @utility control {
   --cap: 1cap;
   --py: 0.5em;
+  --px: calc(var(--py) + (1lh - var(--cap)) / 2);
   --half: calc(0.5lh + var(--py));
   --edge: calc(var(--round, 1) * var(--round, 1) * var(--half) * (1 - pi / 4));
   border-radius: calc(var(--round, 1) * var(--half));
   padding-block: var(--py);
-  padding-inline: calc(var(--py) + (1lh - var(--cap)) / 2 + var(--edge));
-}
-
-/* The leading icon of a `control` (inside a flex row aligned on the baseline):
-   the `inline-icon` box, with the space around it equal on three sides. */
-@utility control-icon {
-  --icon: calc(var(--cap) * 1.5);
-  display: block;
-  flex-shrink: 0;
-  width: var(--icon);
-  height: var(--icon);
-  translate: 0 calc((var(--icon) - var(--cap)) / 2);
-  margin-inline-start: calc((var(--cap) - var(--icon)) / 2 - var(--edge));
-  margin-inline-end: calc(var(--py) + (1lh - var(--icon)) / 2);
-  & > svg { display: block; width: 100%; height: 100%; }
-}
-
-/*
- * An icon in a line of text, inside a flex row aligned on the baseline. The
- * box is 1.5 cap heights (a 24-grid glyph then draws a little taller than the
- * capitals). It sits on the baseline, which for a box without text is its
- * bottom edge, and drops by half the difference to the cap height, so its
- * centre meets the capitals' centre whatever the font's line metrics. A
- * box centred on the line instead (`items-center`, `1lh`) lands up to 1–2px
- * off, because a line box isn't symmetric about the capitals.
- */
-@utility inline-icon {
-  --icon: calc(var(--cap) * 1.5);
-  display: block;
-  flex-shrink: 0;
-  width: var(--icon);
-  height: var(--icon);
-  translate: 0 calc((var(--icon) - var(--cap)) / 2);
-  & > svg { display: block; width: 100%; height: 100%; }
+  padding-inline: calc(var(--px) + var(--edge));
+  gap: var(--px);
 }
 
 /* Smaller text on its parent's baseline (times, counters), lifted so its
@@ -1579,11 +1594,10 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
   translate: 0 calc((1cap - var(--cap)) / 2);
 }
 
-/* Icon buttons at the end of a line of text: the same centring as
-   `inline-icon`. Each button is the icon plus `--py` on every side
-   (`--control`) and overflows this box evenly. Its first child, an empty svg
-   as tall as the box, gives the box its baseline: a replaced element's
-   baseline is its bottom edge. */
+/* Icon buttons at the end of a line of text: placed like `lead-icon`. Each
+   button is the icon plus --py on every side (--control) and overflows this
+   box evenly. Its first child, an empty svg as tall as the box, gives the box
+   its baseline: a replaced element's baseline is its bottom edge. */
 @utility inline-actions {
   --icon: calc(var(--cap) * 1.5);
   --control: calc(var(--icon) + 2 * var(--py));
@@ -1592,4 +1606,7 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
   align-items: center;
   height: var(--icon);
   translate: 0 calc((var(--icon) - var(--cap)) / 2);
+  /* Each glyph is --py inside its button; these margins put the glyphs where
+     a `lead-icon` would be, so the last one mirrors the first icon. */
+  margin-inline: calc((var(--cap) - var(--icon)) / 2 - var(--py));
 }
