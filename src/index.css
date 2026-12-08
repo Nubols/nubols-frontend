@@ -1209,7 +1209,7 @@ html[data-theme='light'] .nubols-static-image {
    layout, so it never makes the row taller. */
 @utility icon-row {
   --cap: 1cap;
-  --icon: calc(var(--cap) * 1.3);
+  --icon: calc(var(--cap) * 1.6);
   align-items: baseline;
   & > svg {
     width: var(--icon);
