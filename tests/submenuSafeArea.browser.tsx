@@ -53,8 +53,15 @@ async function run() {
   await glide(automation, templates)
   assert(openFlyout()?.includes('Automation'), 'flyout survives a diagonal move across other items')
 
-  // Back on the trigger, then straight down: leaves the polygon, closes at once.
+  // Resting on empty space inside the polygon keeps the flyout open.
+  const gap = { x: row('Automation').closest('[role="menu"]')!.getBoundingClientRect().right + 3, y: center(row('Security')).y }
   await glide(templates, automation)
+  await glide(automation, gap, 6)
+  await wait(120)
+  assert(openFlyout()?.includes('Automation'), 'resting on empty space inside the polygon keeps the flyout open')
+
+  // Back on the trigger, then straight down: leaves the polygon, closes at once.
+  await glide(gap, automation)
   moveTo(automation.x - 60, center(row('Integrations')).y); await wait(16)
   assert(openFlyout() === null, 'leaving the polygon closes the flyout')
 
@@ -67,6 +74,6 @@ async function run() {
   await wait(80)
   assert(openFlyout()?.includes('Security'), 'resting 50ms switches to the hovered submenu')
 
-  document.getElementById('results')!.textContent = 'PASS: five-point polygon keeps diagonal moves; leaving closes; 50ms rest switches'
+  document.getElementById('results')!.textContent = 'PASS: five-point polygon keeps diagonal moves and rests in gaps; leaving closes; 50ms rest on an item switches'
 }
 void run().catch(error => { document.getElementById('results')!.textContent = `FAIL: ${error.stack}` })

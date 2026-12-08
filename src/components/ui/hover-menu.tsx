@@ -3,7 +3,7 @@ import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { floatingSurfaceVariants } from './floating-variants'
 import { chooseOption } from './selection'
-import { insideConvex, safePolygon, type Point } from './safe-polygon'
+import { debugSafePolygon, insideConvex, safePolygon, safePolygonView, type Point } from './safe-polygon'
 
 export interface HoverMenuItem {
   label: string
@@ -25,8 +25,10 @@ export interface HoverMenuItem {
   separated?: boolean
 }
 
-/** A cursor that rests this long inside the safe polygon gives up on the flyout. */
+/** A cursor that rests this long on another item inside the safe polygon switches to it. */
 const REST_MS = 50
+/** Flyouts keep this far from the window edges. */
+const VIEWPORT_MARGIN = 8
 const DRILL_IN_QUERY = '(max-width: 639px), (hover: none)'
 
 /** Phones and touch screens have no room or hover for side flyouts. */
@@ -69,12 +71,20 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
   // Safe polygon (safe-polygon.ts): while a flyout is open, every pointer
   // move redraws the polygon from the cursor to the flyout's four corners.
   // A move that stays inside it keeps the flyout open, even across other
-  // items. Leaving it, or resting in it for REST_MS, drops the polygon and
-  // hands over to whatever is under the cursor: its flyout opens, or none.
+  // items or empty space. Leaving it, or resting on another item for
+  // REST_MS, drops the polygon and hands over to what is under the cursor:
+  // its flyout opens, or none.
   useEffect(() => {
     if (drillIn || open === null) return
     let apex: Point | null = null
     let rest: ReturnType<typeof setTimeout> | undefined
+    // The open flyout and any flyouts open inside it.
+    const boxes = () => {
+      const flyout = flyoutRef.current
+      return flyout ? [flyout, ...flyout.querySelectorAll('[data-flyout]')].map(el => el.getBoundingClientRect()) : []
+    }
+    const view = debugSafePolygon() ? safePolygonView() : null
+    const draw = (point: Point | null) => view?.draw(point && flyoutRef.current ? safePolygon(point, boxes()) : null)
     const rowOf = (target: EventTarget | null): number | null => {
       const row = target instanceof Element ? target.closest<HTMLElement>('[data-menu-row]') : null
       if (!row || row.closest('[role="menu"]') !== rootRef.current) return null
@@ -86,6 +96,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
     }
     const settle = (point: Point) => {
       clearTimeout(rest)
+      draw(null)
       const index = rowOf(document.elementFromPoint(point.x, point.y))
       setOpen(hasFlyout(index) ? index : null)
     }
@@ -97,12 +108,18 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
       if ((flyout && target && flyout.contains(target)) || rowOf(target) === open) {
         clearTimeout(rest)
         apex = point
+        draw(flyout && target && flyout.contains(target) ? null : point)
         return
       }
-      if (apex && flyout && insideConvex(point, safePolygon(apex, flyout.getBoundingClientRect()))) {
+      if (apex && flyout && insideConvex(point, safePolygon(apex, boxes()))) {
         apex = point
+        draw(point)
         clearTimeout(rest)
-        rest = setTimeout(() => settle(point), REST_MS)
+        // Inside the polygon the flyout stays open. Only resting on another
+        // item of this menu hands over to it; resting on empty space does not.
+        rest = setTimeout(() => {
+          if (rowOf(document.elementFromPoint(point.x, point.y)) !== null) settle(point)
+        }, REST_MS)
         return
       }
       settle(point)
@@ -111,6 +128,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
     return () => {
       document.removeEventListener('pointermove', move)
       clearTimeout(rest)
+      view?.remove()
     }
   }, [open, drillIn])
 
@@ -201,7 +219,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
               )}
             </div>
             {flyout && expanded && !drillIn && (
-              <Flyout ref={flyoutRef} align={flyoutAlign}>
+              <Flyout ref={flyoutRef} align={flyoutAlign} scroll={Boolean(item.panel)}>
                 {item.panel ?? <HoverMenu items={item.submenu ?? []} onDone={onDone} flyoutAlign={flyoutAlign} />}
               </Flyout>
             )}
@@ -213,17 +231,42 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
 }
 
 /** Opens to the right of its item, or to the left when the window has no room. */
-function Flyout({ ref, align, children }: { ref: RefObject<HTMLDivElement | null>; align: 'top' | 'bottom'; children: ReactNode }) {
+function Flyout({ ref, align, scroll, children }: { ref: RefObject<HTMLDivElement | null>; align: 'top' | 'bottom'; scroll: boolean; children: ReactNode }) {
   const [side, setSide] = useState<'right' | 'left'>('right')
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect()
-    if (box && box.right > window.innerWidth - 8) setSide('left')
+    if (box && box.right > window.innerWidth - VIEWPORT_MARGIN) setSide('left')
+  }, [ref])
+  // Shift up (or down) so the whole flyout stays on screen, also when its
+  // content grows after opening, such as usage that loads late.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const fit = () => {
+      el.style.translate = ''
+      const box = el.getBoundingClientRect()
+      let shift = Math.min(0, window.innerHeight - VIEWPORT_MARGIN - box.bottom)
+      if (box.top + shift < VIEWPORT_MARGIN) shift = VIEWPORT_MARGIN - box.top
+      el.style.translate = shift ? `0 ${shift}px` : ''
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    window.addEventListener('resize', fit)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', fit)
+    }
   }, [ref])
   return (
     <div
       ref={ref}
+      data-flyout=""
       className={cn(
         floatingSurfaceVariants({ kind: 'popover' }), 'absolute w-max min-w-48 max-w-80',
+        // Panels taller than the window scroll. Submenus do not: scrolling
+        // would clip their own flyouts.
+        scroll && 'max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain',
         side === 'right' ? 'left-full ml-2' : 'right-full mr-2',
         align === 'bottom' ? 'bottom-0' : 'top-0',
       )}
