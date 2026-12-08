@@ -16,6 +16,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/t
 
 export const panelIconSize = 14
 
+/**
+ * 11px figures beside the 13px text (times, option numbers). On the shared
+ * baseline their centre is 0.35 × 2px lower than the capitals'; this lifts it.
+ */
+export const panelSmallText = 'text-[11px] tabular-nums -translate-y-[0.7px]'
+
 export function PanelHeading({ children }: { children: ReactNode }) {
   return <p className="px-4 pb-0.5 pt-1 text-[11px] font-medium text-[var(--color-text-muted)]">{children}</p>
 }
@@ -29,20 +35,28 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
   className?: string
   onClick?: () => void
 }) {
-  // The icon and texts share a baseline; the icon then rises by half the gap
-  // between its 14px and the text's cap height (about 0.7em in UI fonts), so
-  // its centre meets the capitals' centre whatever the font's line metrics.
+  // Everything shares the text's baseline. The icon, and the action buttons'
+  // glyphs, sit in a 14px box whose bottom is on the baseline, raised by half
+  // the gap between 14px and the text's cap height (about 0.7em in UI fonts),
+  // so their centres meet the capitals' centre whatever the font's metrics.
+  // The actions box gets its baseline from an empty 14px svg (a replaced
+  // element's baseline is its bottom edge), and the 28px buttons overflow it
+  // evenly above and below.
+  const raised = 'h-[14px] shrink-0 translate-y-[calc(7px-0.35em)]'
   const content = (
-    <>
-      <span className="flex min-w-0 flex-1 items-baseline gap-2.5">
-        {icon && <span className="block size-[14px] shrink-0 translate-y-[calc(7px-0.35em)] text-[var(--color-text-muted)] [&>svg]:block" aria-hidden>{icon}</span>}
-        <span className="flex min-w-0 flex-1 items-baseline gap-2">{children}</span>
-      </span>
-      {meta && <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-muted)]">{meta}</span>}
-      {actions && <span className="flex shrink-0 items-center">{actions}</span>}
-    </>
+    <span className="flex min-w-0 flex-1 items-baseline gap-2.5">
+      {icon && <span className={cn('block w-[14px] text-[var(--color-text-muted)] [&>svg]:block', raised)} aria-hidden>{icon}</span>}
+      <span className="flex min-w-0 flex-1 items-baseline gap-2">{children}</span>
+      {meta && <span className={cn('shrink-0 text-[var(--color-text-muted)]', panelSmallText)}>{meta}</span>}
+      {actions && (
+        <span className={cn('flex items-center', raised)}>
+          <svg width="0" height="14" aria-hidden className="block shrink-0" />
+          {actions}
+        </span>
+      )}
+    </span>
   )
-  const classes = cn('flex min-h-8 min-w-0 items-center gap-2.5 pl-4 pr-2 text-[13px] text-[var(--color-text-secondary)]', className)
+  const classes = cn('flex min-h-8 min-w-0 items-center pl-4 pr-2 text-[13px] text-[var(--color-text-secondary)]', className)
   return onClick
     ? <button type="button" onClick={onClick} className={cn(classes, 'w-full text-left transition-colors hover:bg-white/[0.05] hover:text-[var(--color-text-primary)]')}>{content}</button>
     : <div className={classes}>{content}</div>

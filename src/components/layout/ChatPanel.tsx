@@ -7,7 +7,7 @@ import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButt
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import { ShieldAlert, Check, X, ShieldCheck, CircleHelp } from 'lucide-react'
-import { PanelRow, PanelScroll, panelIconSize } from '#nubols/components/chat/ComposerPanel'
+import { PanelRow, PanelScroll, panelIconSize, panelSmallText } from '#nubols/components/chat/ComposerPanel'
 import { cn } from '#nubols/lib/utils'
 
 interface Props {
@@ -347,7 +347,9 @@ function ApprovalTitle({ prompt }: { prompt: string }) {
   const { heading, body } = splitPrompt(prompt)
   return (
     <>
-      <PanelRow icon={heading ? <ShieldAlert size={panelIconSize} /> : <CircleHelp size={panelIconSize} />} className="pr-0">
+      {/* The shield tapers to a point, so centred it reads high; 1px down lines
+          its top up with the capitals'. */}
+      <PanelRow icon={heading ? <ShieldAlert size={panelIconSize} className="translate-y-px" /> : <CircleHelp size={panelIconSize} />} className="pr-0">
         <span className="min-w-0 flex-1 font-semibold text-[var(--color-text-primary)]">{heading ?? 'Needs your answer'}</span>
       </PanelRow>
       {body && (
@@ -413,7 +415,7 @@ function OptionPicker({
             <PanelRow key={i} onClick={() => onRespond(i)}>
               {/* A digit sits on the text's baseline, unlike an icon, so it
                   takes the icon's 14px column as text instead of the icon slot. */}
-              <span aria-hidden className="mr-0.5 w-[14px] shrink-0 text-center text-[11px] tabular-nums text-[var(--color-text-muted)]">{i + 1}</span>
+              <span aria-hidden className={cn('mr-0.5 w-[14px] shrink-0 text-center text-[var(--color-text-muted)]', panelSmallText)}>{i + 1}</span>
               <span className="min-w-0 flex-1 truncate">{label}</span>
             </PanelRow>
           ))}
