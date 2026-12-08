@@ -73,9 +73,9 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
           type="button"
           role="menuitem"
           onClick={() => setDrilled(null)}
-          className="flex h-8 w-full items-center gap-2 rounded-[var(--radius-control)] px-2 text-left text-[12px] text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-surface-menu-hover)] focus-visible:bg-[var(--color-surface-menu-hover)]"
+          className="control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-menu-hover)] focus-visible:bg-[var(--color-surface-menu-hover)]"
         >
-          <ChevronLeft size={14} className="shrink-0 text-[var(--color-text-muted)]" />
+          <ChevronLeft className="text-[var(--color-text-muted)]" />
           <span className="min-w-0 flex-1 truncate font-medium">{drilledItem.label}</span>
         </button>
         <div role="separator" className="mx-1 my-1 h-px bg-[var(--color-border-subtle)]" />
@@ -115,7 +115,9 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
                   if (event.key === 'ArrowLeft' || event.key === 'Escape') { if (expanded) { event.stopPropagation(); show(null) } }
                 }}
                 className={cn(
-                  'flex h-8 w-full items-center gap-2 rounded-[var(--radius-control)] px-2 text-left text-[12px] outline-none transition-colors disabled:pointer-events-none disabled:text-[var(--color-text-disabled)]',
+                  // A `control` row (index.css): 32px at 12px text, padding and icon
+                  // spacing from the type.
+                  'control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] disabled:pointer-events-none disabled:text-[var(--color-text-disabled)]',
                   item.tone === 'danger'
                     ? 'text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-surface-muted)] hover:text-[var(--color-status-danger-strong)]'
                     : cn(
@@ -124,11 +126,11 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
                     ),
                 )}
               >
-                {item.icon && <span className={cn('flex size-5 shrink-0 items-center justify-center', item.tone === 'danger' ? 'text-current' : 'text-[var(--color-text-muted)]')}>{item.icon}</span>}
+                {item.icon && <span className={cn('lead-icon', item.tone === 'danger' ? 'text-current' : 'text-[var(--color-text-muted)]')}>{item.icon}</span>}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {item.detail && <span className="shrink-0 text-[11px] text-[var(--color-text-disabled)]">{item.detail}</span>}
-                {item.active && <Check size={13} aria-label="Current" className="shrink-0 text-[var(--color-text-secondary)]" />}
-                {flyout && !(drillIn && item.onSelect) && <ChevronRight size={13} className="shrink-0 text-[var(--color-text-disabled)]" />}
+                {item.detail && <span className="inline-small shrink-0 text-[0.92em] text-[var(--color-text-disabled)]">{item.detail}</span>}
+                {item.active && <Check aria-label="Current" className="text-[var(--color-text-secondary)]" />}
+                {flyout && !(drillIn && item.onSelect) && <ChevronRight className="text-[var(--color-text-disabled)]" />}
               </button>
               {/* Selectable items with details: the row selects, the chevron opens the details. */}
               {flyout && drillIn && item.onSelect && (
@@ -136,9 +138,9 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
                   type="button"
                   aria-label={`Details for ${item.label}`}
                   onClick={() => setDrilled(index)}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-[var(--color-text-disabled)] outline-none hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-surface-menu-hover)]"
+                  className="control control-square shrink-0 text-[12px] leading-[1.5] text-[var(--color-text-disabled)] outline-none [--pad:calc(7/12)] [--round:0.5] hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-surface-menu-hover)]"
                 >
-                  <ChevronRight size={13} />
+                  <ChevronRight />
                 </button>
               )}
             </div>

@@ -14,7 +14,8 @@ export const MetadataChip = forwardRef<HTMLSpanElement, MetadataChipProps>(funct
     <span
       ref={ref}
       className={cn(
-        'inline-flex min-h-5 items-center gap-1 rounded-[var(--radius-control)] bg-[var(--legacy-white-06)] px-1.5 py-1 text-[10px] leading-none text-[var(--color-text-muted)]',
+        // A `control` (index.css): 20px at 10px text; 8px corners at that size.
+        'control inline-flex bg-[var(--legacy-white-06)] text-[10px] leading-none text-[var(--color-text-muted)] [--round:0.8]',
         className,
       )}
       {...props}
@@ -37,7 +38,7 @@ export const CapabilityCountChip = forwardRef<HTMLSpanElement, CapabilityCountCh
   const metadata = capabilityMetadata[kind]
   const Icon = metadata.icon
   return (
-    <MetadataChip ref={ref} icon={<Icon aria-hidden="true" size={10} />} {...props}>
+    <MetadataChip ref={ref} icon={<Icon aria-hidden="true" />} {...props}>
       {formatMetadataCount(count, metadata.singular, metadata.plural)}
     </MetadataChip>
   )

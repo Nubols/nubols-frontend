@@ -377,11 +377,12 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
             <IconButton
               label="Collapse sidebar"
               variant="ghost"
+              size="small"
               onClick={() => {
                 setShowExpandHint(true)
                 setSidebarCollapsed(true)
               }}
-              className="h-8 w-8 text-[var(--color-text-subtle)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+              className="text-[var(--color-text-subtle)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
             >
               <PanelLeft size={14} />
             </IconButton>
@@ -502,7 +503,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                                   variant="ghost"
                                   size="compact"
                                   onClick={event => { event.stopPropagation(); setConfirmProject(null) }}
-                                  className="h-7 flex-1 pt-0.5 text-[11px]"
+                                  className="flex-1 text-[11px]"
                                 >
                                   Cancel
                                 </Button>
@@ -582,7 +583,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
               <TooltipTrigger asChild>
                 <PopoverTrigger asChild>
                   <Button variant="ghost" className={cn(
-                    'min-w-0 gap-2.5 border-0 text-left',
+                    'min-w-0 items-center gap-2.5 border-0 text-left',
                     rail
                       ? 'ml-0.5 h-9 w-9 p-0'
                       : 'h-9 w-full justify-start px-2 py-0',
@@ -1002,7 +1003,7 @@ function SessionItem({
                       variant="ghost"
                       size="compact"
                       onClick={e => { e.stopPropagation(); setConfirmOpen(false) }}
-                      className="h-7 flex-1 pt-0.5 text-[11px]"
+                      className="flex-1 text-[11px]"
                     >
                       Cancel
                     </Button>

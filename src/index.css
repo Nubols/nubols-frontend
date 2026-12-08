@@ -1569,24 +1569,54 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
 }
 
 /*
- * A control (a button with a label): its own type scope, padded --py by --px,
- * with the gap after a `lead-icon` at --px, and one optical correction: the
- * rounded ends take space from the label. --edge is the curve's average depth
- * over the height, r(1 - π/4) · r / (h/2), added to the inline padding so the
- * label looks as far from the end as from the top. The radius is --round ×
- * half the height (1 = pill, the default), so the formula needs no
+ * A control (a button, a badge, a menu row): its own type scope, padded --py
+ * by --px with a --px gap, its items on the text's baseline. Sizes set
+ * --pad (vertical padding in em of the control's own text), so the height
+ * is 1lh + 2 × pad em and grows with the type. One optical correction: the
+ * rounded ends take space from the label. --edge is the curve's average
+ * depth over the height, r(1 - π/4) · r / (h/2), added to the inline padding
+ * so the label looks as far from the end as from the top. The radius is
+ * --round × half the height (1 = pill, the default), so the formula needs no
  * length ÷ length and the radius scales with the type.
+ *
+ * In the components layer, so a one-off utility on a control (a height, a
+ * radius, p-0) still wins.
  */
-@utility control {
-  --cap: 1cap;
-  --py: 0.5em;
-  --px: calc(var(--py) + (1lh - var(--cap)) / 2);
-  --half: calc(0.5lh + var(--py));
-  --edge: calc(var(--round, 1) * var(--round, 1) * var(--half) * (1 - pi / 4));
-  border-radius: calc(var(--round, 1) * var(--half));
-  padding-block: var(--py);
-  padding-inline: calc(var(--px) + var(--edge));
-  gap: var(--px);
+@layer components {
+  .control {
+    --cap: 1cap;
+    --py: calc(var(--pad, 0.5) * 1em);
+    --px: calc(var(--py) + (1lh - var(--cap)) / 2);
+    --icon: calc(var(--cap) * 1.5);
+    --half: calc(0.5lh + var(--py));
+    --edge: calc(var(--round, 1) * var(--round, 1) * var(--half) * (1 - pi / 4));
+    align-items: baseline;
+    gap: var(--px);
+    border-radius: calc(var(--round, 1) * var(--half));
+    padding-block: var(--py);
+    padding-inline: calc(var(--px) + var(--edge));
+  }
+
+  /* An svg straight inside a control: the `lead-icon` box and centring, so
+     call sites can keep `<Icon /> Label`. For the concentric start of a pill,
+     wrap a leading icon in `lead-icon`, which also takes back --edge. */
+  .control > svg {
+    flex-shrink: 0;
+    width: var(--icon);
+    height: var(--icon);
+    translate: 0 calc((var(--icon) - var(--cap)) / 2);
+    margin-inline: calc((var(--cap) - var(--icon)) / 2);
+  }
+
+  /* An icon-only control: a square as tall as the control, icon centred. */
+  .control.control-square {
+    width: calc(1lh + 2 * var(--py));
+    height: calc(1lh + 2 * var(--py));
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+  }
+  .control.control-square > svg { translate: none; margin: 0; }
 }
 
 /* Smaller text on its parent's baseline (times, counters), lifted so its
