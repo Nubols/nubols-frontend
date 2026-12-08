@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { ChatMessage } from '../src/hooks/useChat'
-import { startsHookTurn } from '../src/lib/turns'
+import { startsHookTurn, turnReplies } from '../src/lib/turns'
 
 const user = (id: string): ChatMessage => ({ id, role: 'user', blocks: [{ type: 'text', content: 'test' }] })
 const answer = (id: string): ChatMessage => ({ id, role: 'assistant', blocks: [{ type: 'text', content: 'Test received' }] })
@@ -24,5 +24,29 @@ describe('turn boundaries', () => {
   test('hooks in a row: only the first starts the turn', () => {
     expect(startsHookTurn([answer('a'), notice('n1'), notice('n2')], 1)).toBe(true)
     expect(startsHookTurn([answer('a'), notice('n1'), notice('n2')], 2)).toBe(false)
+  })
+})
+
+describe('turn replies', () => {
+  const reply = (id: string, content: string): ChatMessage => ({ id, role: 'assistant', blocks: [{ type: 'text', content }] })
+
+  test('the last reply copies every reply in the turn, notice replies included', () => {
+    const turns = turnReplies([user('u'), reply('a', 'Test received'), notice('n'), toolStep('t'), reply('r', 'Done')])
+    expect(turns.lastReply.get('u')).toBe('r')
+    expect(turns.copyText.get('r')).toBe('Test received\n\nDone')
+    expect(turns.keyOf.get('a')).toBe('u')
+    expect(turns.keyOf.get('n')).toBe('u')
+  })
+
+  test('a user message closes the turn; a steered one does not', () => {
+    const turns = turnReplies([
+      user('u1'), reply('a', 'One'),
+      { ...user('s'), steered: true }, reply('b', 'Two'),
+      user('u2'), reply('c', 'Three'),
+    ])
+    expect(turns.lastReply.get('u1')).toBe('b')
+    expect(turns.copyText.get('b')).toBe('One\n\nTwo')
+    expect(turns.copyText.get('c')).toBe('Three')
+    expect(turns.copyText.has('a')).toBe(false)
   })
 })

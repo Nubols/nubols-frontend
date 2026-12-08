@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { type ChatMessage } from '#nubols/hooks/useChat'
-import { hookRow, startsHookTurn } from '#nubols/lib/turns'
+import { hookRow, startsHookTurn, turnReplies } from '#nubols/lib/turns'
 import { MessageBubble } from './MessageBubble'
 import { cn } from '#nubols/lib/utils'
 import { completedTurnWorkspaceChanges } from '#nubols/lib/turnWorkspaceChanges'
@@ -44,21 +44,10 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
   const messageIds = messages.map(message => message.id).join('\u0000')
   const turnChangesByMessageId = useMemo(() => completedTurnWorkspaceChanges(messages), [messages])
   // Only a turn's last reply has the actions and the time: a turn runs until
-  // the user's next message, notice replies included.
-  const turnLastReplyIds = useMemo(() => {
-    const ids = new Set<string>()
-    let last: string | undefined
-    for (const message of messages) {
-      if (message.role === 'user' && !message.steered) {
-        if (last) ids.add(last)
-        last = undefined
-      } else if (message.role === 'assistant' && message.blocks.some(block => block.type === 'text' && block.content.trim())) {
-        last = message.id
-      }
-    }
-    if (last) ids.add(last)
-    return ids
-  }, [messages])
+  // the user's next message, notice replies included. Its copy takes every
+  // reply's text, and hovering any reply in the turn shows them.
+  const turns = useMemo(() => turnReplies(messages), [messages])
+  const [hoveredTurn, setHoveredTurn] = useState<string | null>(null)
 
   const viewport = useCallback(() =>
     bottomRef.current?.closest<HTMLElement>('[data-scroll-viewport]') ?? null,
@@ -278,7 +267,7 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
   }, [])
 
   return (
-    <div ref={listRef} className="mx-auto flex w-full min-w-0 max-w-[var(--content-width-reading)] flex-col gap-8 overflow-x-hidden overflow-y-hidden px-4 py-8 sm:px-6">
+    <div ref={listRef} onMouseLeave={() => setHoveredTurn(null)} className="mx-auto flex w-full min-w-0 max-w-[var(--content-width-reading)] flex-col gap-8 overflow-x-hidden overflow-y-hidden px-4 py-8 sm:px-6">
       <AnimatePresence>
         {messages.map((msg, index) => {
           const previous = messages[index - 1]
@@ -321,6 +310,7 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
           // A notice after a reply in the same turn sits like a tool row after
           // text in one reply.
           const hookInTurn = hookRow(msg) && previous?.role === 'assistant' && !followsToolOnlyAssistant
+          const turnLastReply = msg.role === 'assistant' && turns.lastReply.get(turns.keyOf.get(msg.id) ?? '') === msg.id
           const visibleOrder = revealOrder?.[msg.id]
           const revealReady = revealOrder !== null
 
@@ -329,6 +319,7 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
             <motion.div
               key={msg.id}
               data-message-id={msg.id}
+              onMouseEnter={() => setHoveredTurn(msg.role === 'user' ? null : turns.keyOf.get(msg.id) ?? null)}
               // A turn rejoined after a reload was already on screen: no entrance.
               initial={reduceMotion || msg.replayUntilMs ? false : { opacity: 0, y: 3, filter: 'blur(2px)' }}
               animate={revealReady
@@ -348,7 +339,9 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
                 chatName={chatName} cwd={cwd} onFork={onFork} onEdit={onEdit} canEdit={msg.id === editableUserId}
                 message={msg}
                 isLatestAssistant={msg.id === latestAssistantId}
-                showActions={msg.role !== 'assistant' || turnLastReplyIds.has(msg.id)}
+                showActions={msg.role !== 'assistant' || turnLastReply}
+                revealActions={turnLastReply && hoveredTurn === turns.keyOf.get(msg.id)}
+                copyText={turnLastReply ? turns.copyText.get(msg.id) : undefined}
                 turnChanges={turnChangesByMessageId.get(msg.id)}
                 onOpenReviewChange={onOpenReviewChange}
               />

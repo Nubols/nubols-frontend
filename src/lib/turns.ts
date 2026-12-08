@@ -21,3 +21,43 @@ export function startsHookTurn(messages: ChatMessage[], index: number): boolean 
   const last = [...previous.blocks].reverse().find(block => block.type !== 'thinking')
   return Boolean(previous.stopped) || last?.type !== 'tool_call'
 }
+
+export interface TurnReplies {
+  /** Each message's turn: the id of the user message that opened it. */
+  keyOf: Map<string, string>
+  /** Each turn's last reply with text, which carries the turn's actions. */
+  lastReply: Map<string, string>
+  /** What that last reply's copy action takes: every reply's text in the turn. */
+  copyText: Map<string, string>
+}
+
+/** A turn runs until the user's next (not steered) message, notice replies included. */
+export function turnReplies(messages: ChatMessage[]): TurnReplies {
+  const keyOf = new Map<string, string>()
+  const lastReply = new Map<string, string>()
+  const copyText = new Map<string, string>()
+  let key = ''
+  let texts: string[] = []
+  let last: string | undefined
+  const close = () => {
+    if (!last) return
+    lastReply.set(key, last)
+    copyText.set(last, texts.join('\n\n'))
+  }
+  for (const message of messages) {
+    if (message.role === 'user' && !message.steered) {
+      close()
+      key = message.id
+      texts = []
+      last = undefined
+    }
+    keyOf.set(message.id, key)
+    if (message.role !== 'assistant') continue
+    const text = message.blocks
+      .flatMap(block => block.type === 'text' && block.content.trim() ? [block.content] : [])
+      .join('\n\n')
+    if (text) { texts.push(text); last = message.id }
+  }
+  close()
+  return { keyOf, lastReply, copyText }
+}
