@@ -45,6 +45,8 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
   // The row is one line plus `--py` above and below as a minimum height, not
   // as padding: mixed fonts on one baseline (mono name, small time) make the
   // content a little taller than 1lh, which padding would add on top.
+  // Rounded down to whole pixels (32px at 13px): at a fractional height every
+  // other row sits on a half pixel, where text snaps and icons don't.
   // A wrapping title still grows the row.
   const content = (
     <span className="flex min-w-0 flex-1 items-baseline gap-[0.75em]">
@@ -59,7 +61,7 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
       )}
     </span>
   )
-  const classes = cn('flex min-h-[calc(1lh+2*var(--py))] min-w-0 items-center py-[calc(var(--py)/4)] pl-[var(--inset)] pr-[calc(var(--inset)-var(--py))] text-[var(--color-text-secondary)]', className)
+  const classes = cn('flex min-h-[round(down,calc(1lh+2*var(--py)),1px)] min-w-0 items-center py-[calc(var(--py)/4)] pl-[var(--inset)] pr-[calc(var(--inset)-var(--py))] text-[var(--color-text-secondary)]', className)
   return onClick
     ? <button type="button" onClick={onClick} className={cn(classes, 'w-full text-left transition-colors hover:bg-white/[0.05] hover:text-[var(--color-text-primary)]')}>{content}</button>
     : <div className={classes}>{content}</div>
