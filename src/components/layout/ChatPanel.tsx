@@ -6,7 +6,8 @@ import { ChatInput } from '#nubols/components/chat/ChatInput'
 import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
-import { ShieldAlert, Check, X, ShieldCheck } from 'lucide-react'
+import { ShieldAlert, Check, X, ShieldCheck, CircleHelp } from 'lucide-react'
+import { PanelCallout, PanelRow, PanelScroll, panelMaxHeight } from '#nubols/components/chat/ComposerPanel'
 import { cn } from '#nubols/lib/utils'
 
 interface Props {
@@ -339,20 +340,26 @@ function splitPrompt(prompt: string): { heading: string | null; body: string } {
     : { heading: null, body: prompt }
 }
 
-function PromptText({ prompt }: { prompt: string }) {
-  const { heading, body } = splitPrompt(prompt)
-  if (!heading) return <>{body}</>
+// ── Runtime confirmation (Approve / This turn / Reject) ──────────────────────
+// The panel's parts (ComposerPanel): a callout for the question, rows for the
+// options, `control` buttons, all sized from the panel's type.
 
+function ApprovalCallout({ prompt, className }: { prompt: string; className?: string }) {
+  const { heading, body } = splitPrompt(prompt)
   return (
-    <>
-      <span className="font-semibold text-white/90">{heading}</span>
-      <br />
-      <span>{body}</span>
-    </>
+    <PanelCallout className={className} title={heading ?? 'Needs your answer'}
+      // The shield tapers to a point, so centred it reads high; 0.08em (1px
+      // at 13px) down lines its top up with the capitals'.
+      icon={heading ? <ShieldAlert className="translate-y-[0.08em]" /> : <CircleHelp />}>
+      {body}
+    </PanelCallout>
   )
 }
 
-// ── Runtime confirmation banner (Approve / This turn / Reject) ──────────────────────
+// `control` (index.css): padding from the type, the rounded ends' optical
+// correction, and a concentric leading icon. --round 0.55 keeps the earlier
+// 8px corners on the 28px button; 1 would make it a pill.
+const approvalButton = 'control flex items-baseline whitespace-nowrap text-[0.92em] transition-colors [--round:0.55]'
 
 export function ConfirmBanner({
   pending,
@@ -362,47 +369,33 @@ export function ConfirmBanner({
   onRespond: (choice: number) => void
 }) {
   const { prompt, options } = pending
-  const { heading, body } = splitPrompt(prompt)
-
+  // The answers sit beside the question, at the bottom right, so a short
+  // prompt doesn't leave a row of empty space; narrow screens stack them.
+  // --py above and --px elsewhere: the title's capitals, the icon and the
+  // buttons are all --px from the panel's edges.
   return (
-    <div className="flex max-h-56 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 pt-3.5">
-        <div className="flex items-start gap-2.5">
-          <ShieldAlert size={14} className="mt-0.5 text-white/40 flex-shrink-0" />
-          <div className="min-w-0 flex-1">
-            {heading && (
-              <p className="text-[12px] leading-relaxed font-semibold text-white/90">
-                {heading}
-              </p>
-            )}
-            <div className={cn(heading && 'mt-0.5')}>
-              <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-white/70 whitespace-pre-wrap break-words">
-                {body}
-              </p>
-            </div>
-          </div>
-        </div>
+    // The left padding is inside the scroll area: the icon's negative margin
+    // would otherwise reach past its edge and be clipped.
+    <div className={cn('flex flex-col gap-x-[var(--px)] gap-y-[var(--py)] pb-[var(--px)] pr-[var(--px)] pt-[var(--py)] sm:flex-row sm:items-end', panelMaxHeight)}>
+      <PanelScroll className="min-h-0 min-w-0 flex-1">
+        <ApprovalCallout prompt={prompt} className="pl-[var(--px)]" />
+      </PanelScroll>
+      <div className="flex shrink-0 items-center justify-end gap-[0.25em] max-sm:pl-[var(--px)]">
+        <button type="button" onClick={() => onRespond(0)}
+          className={cn(approvalButton, 'bg-[var(--color-status-success-surface-emphasis)] text-[var(--color-status-success-strong)] hover:bg-[var(--color-status-success-surface-strong)]')}>
+          <span className="lead-icon" aria-hidden><Check /></span>Approve
+        </button>
+        {options[1] === 'Yes, and auto-accept for this turn' && (
+          <button type="button" onClick={() => onRespond(1)}
+            className={cn(approvalButton, 'bg-[var(--color-status-info-surface)] text-[var(--color-status-info)] hover:bg-[var(--color-status-info-surface-strong)] hover:text-[var(--color-status-info-strong)]')}>
+            <span className="lead-icon" aria-hidden><ShieldCheck /></span>This turn
+          </button>
+        )}
+        <button type="button" onClick={() => onRespond(options.length - 1)}
+          className={cn(approvalButton, 'bg-[var(--color-status-danger-surface)] text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-surface-strong)] hover:text-[var(--color-status-danger-strong)]')}>
+          <span className="lead-icon" aria-hidden><X /></span>Reject
+        </button>
       </div>
-              <div className="flex shrink-0 items-center justify-end gap-1 px-3.5 pb-4 pt-2">
-                <button
-                  onClick={() => onRespond(0)}
-                  className="flex h-7 items-center gap-1 rounded-lg bg-[var(--color-status-success-surface-emphasis)] pl-2 pr-2.5 text-[12px] text-[var(--color-status-success-strong)] whitespace-nowrap transition-colors hover:bg-[var(--color-status-success-surface-strong)]"
-                >
-                  <Check size={11} /> Approve
-                </button>
-                {options[1] === 'Yes, and auto-accept for this turn' && <button
-                  onClick={() => onRespond(1)}
-                  className="flex h-7 items-center gap-1 rounded-lg bg-[var(--color-status-info-surface)] pl-2 pr-2.5 text-[12px] text-[var(--color-status-info)] whitespace-nowrap transition-colors hover:bg-[var(--color-status-info-surface-strong)] hover:text-[var(--color-status-info-strong)]"
-                >
-                  <ShieldCheck size={11} /> This turn
-                </button>}
-                <button
-                  onClick={() => onRespond(options.length - 1)}
-                  className="flex h-7 items-center gap-1 rounded-lg bg-[var(--color-status-danger-surface)] pl-2 pr-2.5 text-[12px] text-[var(--color-status-danger)] whitespace-nowrap transition-colors hover:bg-[var(--color-status-danger-surface-strong)] hover:text-[var(--color-status-danger-strong)]"
-                >
-                  <X size={11} /> Reject
-                </button>
-              </div>
     </div>
   )
 }
@@ -417,29 +410,17 @@ function OptionPicker({
   onRespond: (choice: number) => void
 }) {
   const { prompt, options } = pending
-
   return (
-    <div className="flex max-h-56 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 pt-3.5">
-        <div className="flex items-center gap-2 mb-2.5">
-          <ShieldAlert size={13} className="text-white/40 flex-shrink-0" />
-          <p className="min-w-0 text-[12px] leading-relaxed text-white/70 whitespace-pre-wrap break-words">
-            <PromptText prompt={prompt} />
-          </p>
-        </div>
+    <PanelScroll className={panelMaxHeight}>
+      <div className="pb-[calc(var(--py)/2)] pt-[var(--py)]">
+        <ApprovalCallout prompt={prompt} className="px-[var(--px)] pb-[calc(var(--py)/2)]" />
+        {options.map((label, i) => (
+          <PanelRow key={i} marker={i + 1} onClick={() => onRespond(i)}>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+          </PanelRow>
+        ))}
       </div>
-        <div className="flex shrink-0 flex-wrap gap-1.5 px-3.5 pb-4 pt-2">
-          {options.map((label, i) => (
-            <button
-              key={i}
-              onClick={() => onRespond(i)}
-              className="rounded-lg bg-white/[0.06] px-3 py-1 text-[12px] text-white/70 transition-colors hover:bg-white/[0.12] hover:text-white/90"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-    </div>
+    </PanelScroll>
   )
 }
 

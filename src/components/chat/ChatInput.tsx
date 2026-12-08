@@ -1,6 +1,6 @@
 import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, SquareTerminal } from 'lucide-react'
+import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { cn } from '#nubols/lib/utils'
@@ -12,6 +12,7 @@ import { HoverMenu } from '#nubols/components/ui/hover-menu'
 import { AgentDetailPanel } from './AgentDetailPanel'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { AttachmentPreview } from './AttachmentPreview'
+import { PanelHeading, PanelIconButton, PanelRow, PanelScroll, PanelSwap, PanelText, panelMaxHeight, panelType } from './ComposerPanel'
 import { hookIcon } from '../../lib/hookPresentation'
 import { runningTerminalsSummary, runningTime, terminalLabel } from '../../lib/runningTerminals'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
@@ -59,38 +60,32 @@ interface Props {
   onStopTerminal?: (name: string) => Promise<void>
 }
 
-/** The chat's running terminals: one line that opens to each with its running time and Stop. */
+/** The chat's running terminals, one row each: name, what it does, running time and Stop. */
 function RunningTerminals({ items, onStop }: { items: TerminalItem[]; onStop?: (name: string) => Promise<void> }) {
-  const [open, setOpen] = useState(false)
   const [stopping, setStopping] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!open) return
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
-  }, [open])
+  }, [])
   const stop = (name: string) => {
     setStopping(name)
     void onStop?.(name).catch(() => {}).finally(() => setStopping(current => current === name ? null : current))
   }
   return (
-    <div className="flex flex-col" aria-label="Running terminals">
-      <button type="button" onClick={() => { setNow(Date.now()); setOpen(value => !value) }} aria-expanded={open}
-        className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-left text-[12px] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]">
-        <SquareTerminal size={12} className="shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{runningTerminalsSummary(items)}</span>
-        <ChevronDown size={12} className={cn('shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
-      </button>
-      {open && items.map(item => (
-        <div key={item.name} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
-          <span className="max-w-[35%] shrink-0 truncate font-mono text-[12px] text-[var(--color-text-muted)]">{item.name}</span>
-          <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]" title={item.command}>{terminalLabel(item)}</span>
-          <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-muted)]">{runningTime(item.started_at_ms, now)}</span>
-          <button type="button" onClick={() => stop(item.name)} disabled={stopping === item.name} title="Stop this terminal"
-            className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)] disabled:opacity-50">
-            {stopping === item.name ? 'Stopping…' : 'Stop'}
-          </button>
-        </div>
+    <div className="flex flex-col" role="group" aria-label={runningTerminalsSummary(items)}>
+      <PanelHeading>Running</PanelHeading>
+      {items.map(item => (
+        <PanelRow key={item.name} icon={<SquareTerminal />}
+          meta={runningTime(item.started_at_ms, now)}
+          actions={(
+            <PanelIconButton label="Stop" onClick={() => stop(item.name)} disabled={stopping === item.name}>
+              {stopping === item.name ? <LoaderCircle className="animate-spin" /> : <Pause fill="currentColor" strokeWidth={0} />}
+            </PanelIconButton>
+          )}>
+          <PanelText mono muted>{item.name}</PanelText>
+          <PanelText title={item.command}>{terminalLabel(item)}</PanelText>
+        </PanelRow>
       ))}
     </div>
   )
@@ -107,40 +102,28 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
 }) {
   return (
     <div className="flex flex-col" aria-label="Queued">
-      {/* The panel has pt-2; pt-2 more puts the heading as far from the top as the rows are from the sides (16px). */}
-      <p className="px-4 pb-1 pt-2 text-[11px] text-[var(--color-text-muted)]">Queued · runs after the current reply</p>
+      <PanelHeading>Queued · runs after the current reply</PanelHeading>
       {heldCommand && (
-        <div className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
-          <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-[var(--color-text-secondary)]">{heldCommand}</span>
-          <button type="button" onClick={onCancelHeld} title="Take it back to edit"
-            className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]">
-            Edit
-          </button>
-        </div>
+        <PanelRow icon={<SquareSlash />}
+          actions={<PanelIconButton label="Edit" onClick={() => onCancelHeld?.()}><Pencil /></PanelIconButton>}>
+          <PanelText mono>{heldCommand}</PanelText>
+        </PanelRow>
       )}
       {items.map(item => item.kind === 'hook' ? (
-        <div key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[12px] text-[var(--color-text-muted)]">
-          <QueuedHookIcon source={item.source} hook={item.label} />
-          <span className="min-w-0 truncate">{item.label}</span>
-        </div>
+        <PanelRow key={item.id} icon={<QueuedHookIcon source={item.source} hook={item.label} />}>
+          <PanelText>{item.label}</PanelText>
+        </PanelRow>
       ) : (
-        <div key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
-          <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]">{item.label}</span>
-          {item.steer
-            ? <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">Next</span>
-            : (
-              <>
-                <button type="button" onClick={() => onSteer?.(item.id)} title="Send this into the current reply now, without stopping it"
-                  className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]">
-                  Steer
-                </button>
-                <button type="button" onClick={() => onTakeBack?.(item.id)} title="Take it back to edit"
-                  className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]">
-                  Edit
-                </button>
-              </>
-            )}
-        </div>
+        <PanelRow key={item.id} icon={<MessageSquare />}
+          meta={item.steer ? 'Next' : undefined}
+          actions={item.steer ? undefined : (
+            <>
+              <PanelIconButton label="Steer: send it into the current reply now" onClick={() => onSteer?.(item.id)}><Send /></PanelIconButton>
+              <PanelIconButton label="Edit" onClick={() => onTakeBack?.(item.id)}><Pencil /></PanelIconButton>
+            </>
+          )}>
+          <PanelText>{item.label}</PanelText>
+        </PanelRow>
       ))}
     </div>
   )
@@ -148,7 +131,7 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
 
 /** The same icon the chat shows for this hook once it runs. */
 function QueuedHookIcon({ source, hook }: { source?: string; hook: string }) {
-  return createElement(hookIcon({ source, hook }), { size: 12, className: 'shrink-0', 'aria-hidden': true })
+  return createElement(hookIcon({ source, hook }))
 }
 
 function isImageFile(file: File) {
@@ -575,7 +558,10 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           {panel && (
             <motion.div
               ref={panel === reservedPanel ? priorityPanelRef : undefined}
-              key={panel}
+              // Terminals/queue and an approval share one surface: swapping
+              // between them resizes it in place (PanelSwap) instead of
+              // sliding one panel out over the other.
+              key={panel === 'commands' ? 'commands' : 'surface'}
               initial={reduceMotion ? false : { opacity: 0, y: 22 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
@@ -584,17 +570,28 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               aria-label={panel === 'commands' ? 'Available commands' : undefined}
               onMouseLeave={panel === 'commands' ? () => setCommandIndex(-1) : undefined}
               className={cn(
-                'ui-border-chat-input absolute inset-x-2 bottom-[calc(100%-0.5rem)] z-0 max-h-56 rounded-t-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface)] sm:inset-x-3 [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]',
-                priorityPanel ? 'overflow-hidden' : 'overflow-y-auto',
-                !priorityPanel && 'pb-3 pt-2',
+                'ui-border-chat-input absolute inset-x-2 bottom-[calc(100%-0.5rem)] z-0 rounded-t-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface)] sm:inset-x-3',
+                panel === 'commands'
+                  ? 'max-h-56 overflow-y-auto pb-3 pt-2 [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]'
+                  // pb-2 (not em): the panel's last 8px sit behind the
+                  // composer, a fixed overlap set by bottom-[calc(100%-0.5rem)].
+                  : cn('overflow-hidden pb-2', panelType),
               )}
             >
-              {priorityPanel ?? (panel === 'queue'
+              {panel !== 'commands'
                 ? (
-                  <>
-                    {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
-                    {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
-                  </>
+                  <PanelSwap contentKey={priorityPanel ? 'priority' : 'queue'} reduceMotion={Boolean(reduceMotion)}>
+                    {priorityPanel ?? (
+                      <TooltipProvider delayDuration={250}>
+                        <PanelScroll className={panelMaxHeight}>
+                          <div className="flex flex-col gap-[0.6em] pb-[0.45em] pt-[0.6em]">
+                            {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
+                            {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
+                          </div>
+                        </PanelScroll>
+                      </TooltipProvider>
+                    )}
+                  </PanelSwap>
                 )
                 : commandMatches.map((command, index) => (
                 <button
@@ -613,7 +610,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                   <span className="shrink-0 font-mono text-[13px] font-medium text-white/85">/{command.name}</span>
                   <span className="min-w-0 truncate text-[12px] text-white/40">{command.description}</span>
                 </button>
-              )))}
+              ))}
             </motion.div>
           )}
         </AnimatePresence>
