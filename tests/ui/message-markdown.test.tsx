@@ -123,7 +123,7 @@ describe('assistant Markdown', () => {
 
     expect(thinking).toContain('tool-activity-running')
     expect(tool).toContain('tool-activity-running')
-    expect(tool).toContain('group/tool inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1')
+    expect(tool).toContain('group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1')
     expect(tool).not.toContain('rounded-lg px-1.5 py-1')
 
     const answered = renderToStaticMarkup(<MessageBubble message={{
