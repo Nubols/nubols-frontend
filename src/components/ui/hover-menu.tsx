@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { floatingSurfaceVariants } from './floating-variants'
 import { chooseOption } from './selection'
+import { insideConvex, safePolygon, type Point } from './safe-polygon'
 
 export interface HoverMenuItem {
   label: string
@@ -24,7 +25,8 @@ export interface HoverMenuItem {
   separated?: boolean
 }
 
-const CLOSE_DELAY_MS = 180
+/** A cursor that rests this long inside the safe polygon gives up on the flyout. */
+const REST_MS = 50
 const DRILL_IN_QUERY = '(max-width: 639px), (hover: none)'
 
 /** Phones and touch screens have no room or hover for side flyouts. */
@@ -57,13 +59,60 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
   const [open, setOpen] = useState<number | null>(null)
   const [drilled, setDrilled] = useState<number | null>(null)
   const drillIn = useDrillIn()
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(closeTimer.current), [])
-  const show = (index: number | null) => { clearTimeout(closeTimer.current); setOpen(index) }
-  const hideSoon = () => {
-    clearTimeout(closeTimer.current)
-    closeTimer.current = setTimeout(() => setOpen(null), CLOSE_DELAY_MS)
-  }
+  const show = (index: number | null) => setOpen(index)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const flyoutRef = useRef<HTMLDivElement>(null)
+  const itemsRef = useRef(items)
+  // A ref, so parent re-renders do not reset the polygon mid-move.
+  useLayoutEffect(() => { itemsRef.current = items })
+
+  // Safe polygon (safe-polygon.ts): while a flyout is open, every pointer
+  // move redraws the polygon from the cursor to the flyout's four corners.
+  // A move that stays inside it keeps the flyout open, even across other
+  // items. Leaving it, or resting in it for REST_MS, drops the polygon and
+  // hands over to whatever is under the cursor: its flyout opens, or none.
+  useEffect(() => {
+    if (drillIn || open === null) return
+    let apex: Point | null = null
+    let rest: ReturnType<typeof setTimeout> | undefined
+    const rowOf = (target: EventTarget | null): number | null => {
+      const row = target instanceof Element ? target.closest<HTMLElement>('[data-menu-row]') : null
+      if (!row || row.closest('[role="menu"]') !== rootRef.current) return null
+      return Number(row.dataset.menuRow)
+    }
+    const hasFlyout = (index: number | null) => {
+      const item = index === null ? undefined : itemsRef.current[index]
+      return Boolean(item && !item.disabled && (item.submenu?.length || item.panel))
+    }
+    const settle = (point: Point) => {
+      clearTimeout(rest)
+      const index = rowOf(document.elementFromPoint(point.x, point.y))
+      setOpen(hasFlyout(index) ? index : null)
+    }
+    const move = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return
+      const point = { x: event.clientX, y: event.clientY }
+      const flyout = flyoutRef.current
+      const target = event.target instanceof Node ? event.target : null
+      if ((flyout && target && flyout.contains(target)) || rowOf(target) === open) {
+        clearTimeout(rest)
+        apex = point
+        return
+      }
+      if (apex && flyout && insideConvex(point, safePolygon(apex, flyout.getBoundingClientRect()))) {
+        apex = point
+        clearTimeout(rest)
+        rest = setTimeout(() => settle(point), REST_MS)
+        return
+      }
+      settle(point)
+    }
+    document.addEventListener('pointermove', move)
+    return () => {
+      document.removeEventListener('pointermove', move)
+      clearTimeout(rest)
+    }
+  }, [open, drillIn])
 
   const drilledItem = drillIn && drilled !== null ? items[drilled] : undefined
   if (drilledItem) {
@@ -87,14 +136,21 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
   }
 
   return (
-    <div role="menu" className={cn('flex flex-col', className)} onPointerLeave={drillIn ? undefined : hideSoon}>
+    <div ref={rootRef} role="menu" className={cn('flex flex-col', className)}>
       {items.map((item, index) => {
         const flyout = Boolean(item.submenu?.length || item.panel)
         const expanded = open === index
         return (
-          <div key={item.label} className="relative" onPointerEnter={drillIn ? undefined : () => (flyout ? show(index) : show(null))}>
+          <div key={item.label} className="relative">
             {item.separated && <div role="separator" className="mx-1 my-1 h-px bg-[var(--color-border-subtle)]" />}
-            <div className="flex items-center">
+            {/* With no flyout open, hovering opens one; once open, the safe polygon decides. */}
+            <div
+              data-menu-row={index}
+              className="flex items-center"
+              onPointerEnter={drillIn || open !== null ? undefined : event => {
+                if (event.pointerType !== 'touch' && flyout && !item.disabled) show(index)
+              }}
+            >
               <button
                 type="button"
                 role="menuitem"
@@ -145,7 +201,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
               )}
             </div>
             {flyout && expanded && !drillIn && (
-              <Flyout align={flyoutAlign} onPointerEnter={() => show(index)}>
+              <Flyout ref={flyoutRef} align={flyoutAlign}>
                 {item.panel ?? <HoverMenu items={item.submenu ?? []} onDone={onDone} flyoutAlign={flyoutAlign} />}
               </Flyout>
             )}
@@ -157,13 +213,12 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
 }
 
 /** Opens to the right of its item, or to the left when the window has no room. */
-function Flyout({ align, onPointerEnter, children }: { align: 'top' | 'bottom'; onPointerEnter: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
+function Flyout({ ref, align, children }: { ref: RefObject<HTMLDivElement | null>; align: 'top' | 'bottom'; children: ReactNode }) {
   const [side, setSide] = useState<'right' | 'left'>('right')
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect()
     if (box && box.right > window.innerWidth - 8) setSide('left')
-  }, [])
+  }, [ref])
   return (
     <div
       ref={ref}
@@ -172,7 +227,6 @@ function Flyout({ align, onPointerEnter, children }: { align: 'top' | 'bottom'; 
         side === 'right' ? 'left-full ml-2' : 'right-full mr-2',
         align === 'bottom' ? 'bottom-0' : 'top-0',
       )}
-      onPointerEnter={onPointerEnter}
     >
       {children}
     </div>
