@@ -380,7 +380,7 @@ export function ConfirmBanner({
       <PanelScroll className="min-h-0 min-w-0 flex-1">
         <ApprovalCallout prompt={prompt} className="pl-[var(--px)]" />
       </PanelScroll>
-      <div className="flex shrink-0 items-center justify-end gap-[calc(var(--py)/2)] max-sm:pl-[var(--px)]">
+      <div className="flex shrink-0 items-center justify-end gap-[0.25em] max-sm:pl-[var(--px)]">
         <button type="button" onClick={() => onRespond(0)}
           className={cn(approvalButton, 'bg-[var(--color-status-success-surface-emphasis)] text-[var(--color-status-success-strong)] hover:bg-[var(--color-status-success-surface-strong)]')}>
           <span className="lead-icon" aria-hidden><Check /></span>Approve

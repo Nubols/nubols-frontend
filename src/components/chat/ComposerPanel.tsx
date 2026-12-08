@@ -9,15 +9,19 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/t
  * relative to the panel's type (`panelType`, 13px) through the rules in
  * index.css, so the panel keeps its proportions if that one size changes:
  *   heading  0.85em, muted, medium
- *   row      one line plus --py above and below (32px at 13px), --px from
+ *   row      one line plus 0.5em above and below (32px at 13px), --px from
  *            the sides; a `lead-icon` first
  *   meta     0.85em muted figures (times, "Next"), centred on the capitals
  *   actions  icon buttons with a tooltip; the last glyph mirrors the icon
  *   callout  an icon beside a title and body (an approval)
  */
 
-/** The panel's type: set once on the panel; everything inside scales from it. */
-export const panelType = 'type-scope text-[13px]'
+/**
+ * The panel's type: set once on the panel; everything inside scales from it.
+ * --pad 0.75 makes --py 0.75em, so the space around icons and text is
+ * roomier than a control's (0.5em); all of it grows from that one number.
+ */
+export const panelType = 'type-scope text-[13px] [--pad:0.75]'
 
 /** The panel's maximum height before it scrolls: about eight rows. */
 export const panelMaxHeight = 'max-h-[min(21em,40vh)]'
@@ -44,7 +48,8 @@ export function PanelRow({ icon, marker, children, meta, actions, className, onC
 }) {
   // Everything shares the text's baseline: the icon and the actions box sit
   // on it and drop to the capitals' centre (index.css), and the meta lifts to it.
-  // The row is one line plus --py above and below as a minimum height, not
+  // The row is one line plus 0.5em above and below as a minimum height (its
+  // own rhythm, not the panel's roomier --py), not
   // as padding: mixed fonts on one baseline (mono name, small time) make the
   // content a little taller than 1lh, which padding would add on top.
   // Rounded down to whole pixels (32px at 13px): at a fractional height every
@@ -63,7 +68,7 @@ export function PanelRow({ icon, marker, children, meta, actions, className, onC
       )}
     </span>
   )
-  const classes = cn('flex min-h-[round(down,calc(1lh+2*var(--py)),1px)] min-w-0 items-center px-[var(--px)] py-[calc(var(--py)/4)] text-[var(--color-text-secondary)]', className)
+  const classes = cn('flex min-h-[round(down,calc(1lh+1em),1px)] min-w-0 items-center px-[var(--px)] py-[calc(var(--py)/4)] text-[var(--color-text-secondary)]', className)
   return onClick
     ? <button type="button" onClick={onClick} className={cn(classes, 'w-full text-left transition-colors hover:bg-white/[0.05] hover:text-[var(--color-text-primary)]')}>{content}</button>
     : <div className={classes}>{content}</div>
@@ -153,7 +158,7 @@ export function PanelIconButton({ label, onClick, disabled, children }: {
     <Tooltip>
       <TooltipTrigger asChild>
         <button type="button" onClick={onClick} disabled={disabled} aria-label={label}
-          className="grid size-[var(--control)] min-h-6 min-w-6 shrink-0 place-items-center rounded-[var(--py)] text-[var(--color-text-muted)] transition-colors hover:bg-white/[0.07] hover:text-[var(--color-text-primary)] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-[var(--icon)]">
+          className="grid size-[var(--control)] min-h-6 min-w-6 shrink-0 place-items-center rounded-[0.5em] text-[var(--color-text-muted)] transition-colors hover:bg-white/[0.07] hover:text-[var(--color-text-primary)] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-[var(--icon)]">
           {children}
         </button>
       </TooltipTrigger>

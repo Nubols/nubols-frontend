@@ -1502,7 +1502,8 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
  * There these resolve to lengths; registered, they inherit as lengths, so a
  * smaller child (a time, an option number) still knows its parent's capitals:
  *   --cap   the cap height (1cap)
- *   --py    vertical padding, half an em
+ *   --py    vertical padding: --pad em (0.5 unless the scope sets --pad;
+ *           a roomier surface sets more and every gap grows in proportion)
  *   --px    horizontal padding, --py + (1lh - 1cap) / 2
  * With --py above and below a line and --px beside it, the capitals are as
  * far from every edge. The initial values are those of 13px text, for engines
@@ -1520,7 +1521,7 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
 
 @utility type-scope {
   --cap: 1cap;
-  --py: 0.5em;
+  --py: calc(var(--pad, 0.5) * 1em);
   --px: calc(var(--py) + (1lh - var(--cap)) / 2);
   --icon: calc(var(--cap) * 1.5);
 }
@@ -1595,18 +1596,19 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
 }
 
 /* Icon buttons at the end of a line of text: placed like `lead-icon`. Each
-   button is the icon plus --py on every side (--control) and overflows this
+   button is the icon plus 0.5em on every side (--control; buttons keep their
+   size when a surface sets a roomier --pad) and overflows this
    box evenly. Its first child, an empty svg as tall as the box, gives the box
    its baseline: a replaced element's baseline is its bottom edge. */
 @utility inline-actions {
   --icon: calc(var(--cap) * 1.5);
-  --control: calc(var(--icon) + 2 * var(--py));
+  --control: calc(var(--icon) + 1em);
   display: flex;
   flex-shrink: 0;
   align-items: center;
   height: var(--icon);
   translate: 0 calc((var(--icon) - var(--cap)) / 2);
-  /* Each glyph is --py inside its button; these margins put the glyphs where
+  /* Each glyph is 0.5em inside its button; these margins put the glyphs where
      a `lead-icon` would be, so the last one mirrors the first icon. */
-  margin-inline: calc((var(--cap) - var(--icon)) / 2 - var(--py));
+  margin-inline: calc((var(--cap) - var(--icon)) / 2 - 0.5em);
 }
