@@ -424,7 +424,8 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                     animate={{ opacity: 1, y: 0 }}
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.22, delay: groupIndex * 0.025 }}
                   >
-                    <div className="group/project mb-0.5 flex h-9 w-full items-center rounded-xl transition-colors hover:bg-white/[0.04]">
+                    <div // The gap below and the section gap above (space-y-1) both hover this header.
+                    className="group/project hit-gap mb-0.5 flex h-9 w-full items-center rounded-xl transition-colors hover:bg-white/[0.04] [--gap-above:0.25rem] [--gap:0.125rem]">
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
@@ -544,7 +545,8 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                               animate={{ opacity: 1, y: 0 }}
                               transition={reduceMotion ? { duration: 0 } : { duration: 0.2, delay: index * 0.02 }}
                               // Subagent connectors reach into the gap so their lines stay continuous.
-                              style={{ overflow: (chat.depth ?? 0) > 0 ? 'visible' : 'hidden', marginBottom: 2 }}
+                              // Padding, not margin, so the row's gap hit area stays inside the clip.
+                              style={{ overflow: (chat.depth ?? 0) > 0 ? 'visible' : 'hidden', paddingBottom: 2 }}
                             >
                               <SessionItem
                                 chat={chat}
@@ -651,7 +653,7 @@ function NavBtn({
       variant="ghost"
       onClick={onClick}
       className={cn(
-        'ml-0.5 h-9 justify-start gap-0 border-0 px-0',
+        'hit-gap ml-0.5 h-9 justify-start gap-0 border-0 px-0 [--gap:0.125rem]',
         collapsed ? 'w-9' : 'w-[calc(100%-0.125rem)]',
         active
           ? 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]'
@@ -908,7 +910,7 @@ function SessionItem({
     <div
       onClick={renaming ? undefined : onSelect}
       className={cn(
-        'session-row group flex items-center w-full h-9 rounded-xl transition-colors duration-150',
+        'session-row hit-gap group flex items-center w-full h-9 rounded-xl transition-colors duration-150 [--gap:2px]',
         renaming ? 'cursor-text' : 'cursor-pointer',
         grouped ? 'pl-2.5 pr-2' : 'px-3',
         active || open || renaming
