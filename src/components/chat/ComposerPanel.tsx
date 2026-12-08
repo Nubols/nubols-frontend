@@ -42,6 +42,10 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
 }) {
   // Everything shares the text's baseline: the icon and the actions box sit
   // on it and drop to the capitals' centre (index.css), and the meta lifts to it.
+  // The row is one line plus `--py` above and below as a minimum height, not
+  // as padding: mixed fonts on one baseline (mono name, small time) make the
+  // content a little taller than 1lh, which padding would add on top.
+  // A wrapping title still grows the row.
   const content = (
     <span className="flex min-w-0 flex-1 items-baseline gap-[0.75em]">
       {icon && <span className="inline-icon text-[var(--color-text-muted)]" aria-hidden>{icon}</span>}
@@ -55,7 +59,7 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
       )}
     </span>
   )
-  const classes = cn('flex min-w-0 items-center py-[var(--py)] pl-[var(--inset)] pr-[calc(var(--inset)-var(--py))] text-[var(--color-text-secondary)]', className)
+  const classes = cn('flex min-h-[calc(1lh+2*var(--py))] min-w-0 items-center py-[calc(var(--py)/4)] pl-[var(--inset)] pr-[calc(var(--inset)-var(--py))] text-[var(--color-text-secondary)]', className)
   return onClick
     ? <button type="button" onClick={onClick} className={cn(classes, 'w-full text-left transition-colors hover:bg-white/[0.05] hover:text-[var(--color-text-primary)]')}>{content}</button>
     : <div className={classes}>{content}</div>
