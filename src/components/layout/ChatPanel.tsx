@@ -7,6 +7,7 @@ import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButt
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import { ShieldAlert, Check, X, ShieldCheck } from 'lucide-react'
+import { PanelButton, PanelRow, panelIconSize } from '#nubols/components/chat/ComposerPanel'
 import { cn } from '#nubols/lib/utils'
 
 interface Props {
@@ -339,20 +340,22 @@ function splitPrompt(prompt: string): { heading: string | null; body: string } {
     : { heading: null, body: prompt }
 }
 
-function PromptText({ prompt }: { prompt: string }) {
-  const { heading, body } = splitPrompt(prompt)
-  if (!heading) return <>{body}</>
+// ── Runtime confirmation (Approve / This turn / Reject) ──────────────────────
+// Same rows, sizes and insets as the queue and terminals panel (ComposerPanel).
 
+function ApprovalTitle({ prompt }: { prompt: string }) {
+  const { heading, body } = splitPrompt(prompt)
   return (
-    <>
-      <span className="font-semibold text-white/90">{heading}</span>
-      <br />
-      <span>{body}</span>
-    </>
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <PanelRow icon={<ShieldAlert size={panelIconSize} />}>
+        <span className="min-w-0 flex-1 font-medium text-[var(--color-text-primary)]">{heading ?? 'Needs your answer'}</span>
+      </PanelRow>
+      {body && (
+        <p className="whitespace-pre-wrap break-words pb-1 pl-10 pr-4 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">{body}</p>
+      )}
+    </div>
   )
 }
-
-// ── Runtime confirmation banner (Approve / This turn / Reject) ──────────────────────
 
 export function ConfirmBanner({
   pending,
@@ -362,47 +365,16 @@ export function ConfirmBanner({
   onRespond: (choice: number) => void
 }) {
   const { prompt, options } = pending
-  const { heading, body } = splitPrompt(prompt)
-
   return (
-    <div className="flex max-h-56 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 pt-3.5">
-        <div className="flex items-start gap-2.5">
-          <ShieldAlert size={14} className="mt-0.5 text-white/40 flex-shrink-0" />
-          <div className="min-w-0 flex-1">
-            {heading && (
-              <p className="text-[12px] leading-relaxed font-semibold text-white/90">
-                {heading}
-              </p>
-            )}
-            <div className={cn(heading && 'mt-0.5')}>
-              <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-white/70 whitespace-pre-wrap break-words">
-                {body}
-              </p>
-            </div>
-          </div>
-        </div>
+    <div className="flex max-h-56 flex-col overflow-hidden pb-3 pt-2">
+      <ApprovalTitle prompt={prompt} />
+      <div className="flex shrink-0 items-center justify-end gap-1 px-2 pt-2">
+        <PanelButton tone="danger" onClick={() => onRespond(options.length - 1)}><X size={12} /> Reject</PanelButton>
+        {options[1] === 'Yes, and auto-accept for this turn' && (
+          <PanelButton onClick={() => onRespond(1)}><ShieldCheck size={12} /> This turn</PanelButton>
+        )}
+        <PanelButton tone="primary" onClick={() => onRespond(0)}><Check size={12} /> Approve</PanelButton>
       </div>
-              <div className="flex shrink-0 items-center justify-end gap-1 px-3.5 pb-4 pt-2">
-                <button
-                  onClick={() => onRespond(0)}
-                  className="flex h-7 items-center gap-1 rounded-lg bg-[var(--color-status-success-surface-emphasis)] pl-2 pr-2.5 text-[12px] text-[var(--color-status-success-strong)] whitespace-nowrap transition-colors hover:bg-[var(--color-status-success-surface-strong)]"
-                >
-                  <Check size={11} /> Approve
-                </button>
-                {options[1] === 'Yes, and auto-accept for this turn' && <button
-                  onClick={() => onRespond(1)}
-                  className="flex h-7 items-center gap-1 rounded-lg bg-[var(--color-status-info-surface)] pl-2 pr-2.5 text-[12px] text-[var(--color-status-info)] whitespace-nowrap transition-colors hover:bg-[var(--color-status-info-surface-strong)] hover:text-[var(--color-status-info-strong)]"
-                >
-                  <ShieldCheck size={11} /> This turn
-                </button>}
-                <button
-                  onClick={() => onRespond(options.length - 1)}
-                  className="flex h-7 items-center gap-1 rounded-lg bg-[var(--color-status-danger-surface)] pl-2 pr-2.5 text-[12px] text-[var(--color-status-danger)] whitespace-nowrap transition-colors hover:bg-[var(--color-status-danger-surface-strong)] hover:text-[var(--color-status-danger-strong)]"
-                >
-                  <X size={11} /> Reject
-                </button>
-              </div>
     </div>
   )
 }
@@ -417,28 +389,17 @@ function OptionPicker({
   onRespond: (choice: number) => void
 }) {
   const { prompt, options } = pending
-
   return (
-    <div className="flex max-h-56 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 pt-3.5">
-        <div className="flex items-center gap-2 mb-2.5">
-          <ShieldAlert size={13} className="text-white/40 flex-shrink-0" />
-          <p className="min-w-0 text-[12px] leading-relaxed text-white/70 whitespace-pre-wrap break-words">
-            <PromptText prompt={prompt} />
-          </p>
-        </div>
+    <div className="flex max-h-56 flex-col overflow-hidden pb-3 pt-2">
+      <ApprovalTitle prompt={prompt} />
+      <div className="shrink-0 overflow-y-auto pt-1">
+        {options.map((label, i) => (
+          <PanelRow key={i} onClick={() => onRespond(i)}
+            icon={<span className="text-[11px] tabular-nums">{i + 1}</span>}>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+          </PanelRow>
+        ))}
       </div>
-        <div className="flex shrink-0 flex-wrap gap-1.5 px-3.5 pb-4 pt-2">
-          {options.map((label, i) => (
-            <button
-              key={i}
-              onClick={() => onRespond(i)}
-              className="rounded-lg bg-white/[0.06] px-3 py-1 text-[12px] text-white/70 transition-colors hover:bg-white/[0.12] hover:text-white/90"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Pause } from 'lucide-react'
+import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { cn } from '#nubols/lib/utils'
@@ -12,6 +12,7 @@ import { HoverMenu } from '#nubols/components/ui/hover-menu'
 import { AgentDetailPanel } from './AgentDetailPanel'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { AttachmentPreview } from './AttachmentPreview'
+import { PanelHeading, PanelIconButton, PanelRow, PanelText, panelIconSize } from './ComposerPanel'
 import { hookIcon } from '../../lib/hookPresentation'
 import { runningTerminalsSummary, runningTime, terminalLabel } from '../../lib/runningTerminals'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
@@ -59,7 +60,7 @@ interface Props {
   onStopTerminal?: (name: string) => Promise<void>
 }
 
-/** The chat's running terminals, one row each: running time, name, what it does, and Stop. */
+/** The chat's running terminals, one row each: name, what it does, running time and Stop. */
 function RunningTerminals({ items, onStop }: { items: TerminalItem[]; onStop?: (name: string) => Promise<void> }) {
   const [stopping, setStopping] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -72,26 +73,21 @@ function RunningTerminals({ items, onStop }: { items: TerminalItem[]; onStop?: (
     void onStop?.(name).catch(() => {}).finally(() => setStopping(current => current === name ? null : current))
   }
   return (
-    <TooltipProvider delayDuration={250}>
-      <div className="flex flex-col py-1" role="group" aria-label={runningTerminalsSummary(items)}>
-        {items.map(item => (
-          <div key={item.name} className="flex min-w-0 items-center gap-2 py-1 pl-4 pr-2 text-[13px]">
-            <span className="w-12 shrink-0 text-[11px] tabular-nums text-[var(--color-text-muted)]">{runningTime(item.started_at_ms, now)}</span>
-            <span className="max-w-[35%] shrink-0 truncate font-mono text-[12px] text-[var(--color-text-muted)]">{item.name}</span>
-            <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]" title={item.command}>{terminalLabel(item)}</span>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" onClick={() => stop(item.name)} disabled={stopping === item.name} aria-label={`Stop ${item.name}`}
-                  className="grid size-6 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)] disabled:opacity-50">
-                  {stopping === item.name ? <LoaderCircle size={12} className="animate-spin" aria-hidden /> : <Pause size={12} fill="currentColor" aria-hidden />}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Stop</TooltipContent>
-            </Tooltip>
-          </div>
-        ))}
-      </div>
-    </TooltipProvider>
+    <div className="flex flex-col" role="group" aria-label={runningTerminalsSummary(items)}>
+      <PanelHeading>Running</PanelHeading>
+      {items.map(item => (
+        <PanelRow key={item.name} icon={<SquareTerminal size={panelIconSize} />}
+          meta={runningTime(item.started_at_ms, now)}
+          actions={(
+            <PanelIconButton label="Stop" onClick={() => stop(item.name)} disabled={stopping === item.name}>
+              {stopping === item.name ? <LoaderCircle size={panelIconSize} className="animate-spin" /> : <Pause size={panelIconSize} fill="currentColor" strokeWidth={0} />}
+            </PanelIconButton>
+          )}>
+          <PanelText mono muted>{item.name}</PanelText>
+          <PanelText title={item.command}>{terminalLabel(item)}</PanelText>
+        </PanelRow>
+      ))}
+    </div>
   )
 }
 
@@ -106,40 +102,28 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
 }) {
   return (
     <div className="flex flex-col" aria-label="Queued">
-      {/* The panel has pt-2; pt-2 more puts the heading as far from the top as the rows are from the sides (16px). */}
-      <p className="px-4 pb-1 pt-2 text-[11px] text-[var(--color-text-muted)]">Queued · runs after the current reply</p>
+      <PanelHeading>Queued · runs after the current reply</PanelHeading>
       {heldCommand && (
-        <div className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
-          <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-[var(--color-text-secondary)]">{heldCommand}</span>
-          <button type="button" onClick={onCancelHeld} title="Take it back to edit"
-            className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]">
-            Edit
-          </button>
-        </div>
+        <PanelRow icon={<SquareSlash size={panelIconSize} />}
+          actions={<PanelIconButton label="Edit" onClick={() => onCancelHeld?.()}><Pencil size={panelIconSize} /></PanelIconButton>}>
+          <PanelText mono>{heldCommand}</PanelText>
+        </PanelRow>
       )}
       {items.map(item => item.kind === 'hook' ? (
-        <div key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[12px] text-[var(--color-text-muted)]">
-          <QueuedHookIcon source={item.source} hook={item.label} />
-          <span className="min-w-0 truncate">{item.label}</span>
-        </div>
+        <PanelRow key={item.id} icon={<QueuedHookIcon source={item.source} hook={item.label} />}>
+          <PanelText>{item.label}</PanelText>
+        </PanelRow>
       ) : (
-        <div key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
-          <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]">{item.label}</span>
-          {item.steer
-            ? <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">Next</span>
-            : (
-              <>
-                <button type="button" onClick={() => onSteer?.(item.id)} title="Send this into the current reply now, without stopping it"
-                  className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]">
-                  Steer
-                </button>
-                <button type="button" onClick={() => onTakeBack?.(item.id)} title="Take it back to edit"
-                  className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]">
-                  Edit
-                </button>
-              </>
-            )}
-        </div>
+        <PanelRow key={item.id} icon={<MessageSquare size={panelIconSize} />}
+          meta={item.steer ? 'Next' : undefined}
+          actions={item.steer ? undefined : (
+            <>
+              <PanelIconButton label="Steer: send it into the current reply now" onClick={() => onSteer?.(item.id)}><Send size={panelIconSize} /></PanelIconButton>
+              <PanelIconButton label="Edit" onClick={() => onTakeBack?.(item.id)}><Pencil size={panelIconSize} /></PanelIconButton>
+            </>
+          )}>
+          <PanelText>{item.label}</PanelText>
+        </PanelRow>
       ))}
     </div>
   )
@@ -147,7 +131,7 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
 
 /** The same icon the chat shows for this hook once it runs. */
 function QueuedHookIcon({ source, hook }: { source?: string; hook: string }) {
-  return createElement(hookIcon({ source, hook }), { size: 12, className: 'shrink-0', 'aria-hidden': true })
+  return createElement(hookIcon({ source, hook }), { size: panelIconSize })
 }
 
 function isImageFile(file: File) {
@@ -590,10 +574,12 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
             >
               {priorityPanel ?? (panel === 'queue'
                 ? (
-                  <>
-                    {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
-                    {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
-                  </>
+                  <TooltipProvider delayDuration={250}>
+                    <div className="flex flex-col gap-2">
+                      {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
+                      {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
+                    </div>
+                  </TooltipProvider>
                 )
                 : commandMatches.map((command, index) => (
                 <button
