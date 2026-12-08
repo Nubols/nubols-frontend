@@ -1203,6 +1203,16 @@ html[data-theme='light'] .nubols-static-image {
   white-space: nowrap;
 }
 
+/* Gap hit areas. A list keeps its visual gap between rows, but a pseudo-element
+   on each row covers that gap, so a cursor moving down the list never rests on
+   dead space: it always hovers (and clicks) the row next to it. --gap fills
+   below the row, --gap-above above it. */
+@utility hit-gap {
+  position: relative;
+  &::after { content: ''; position: absolute; inset-inline: 0; top: 100%; height: var(--gap, 0px); }
+  &::before { content: ''; position: absolute; inset-inline: 0; bottom: 100%; height: var(--gap-above, 0px); }
+}
+
 .session-row:hover .session-name-viewport[data-overflow='true'] {
   animation: session-name-left-fade 1ms step-end 240ms both;
 }

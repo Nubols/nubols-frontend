@@ -274,7 +274,7 @@ export function WorkbenchMenu({
                         type="button"
                         aria-current={tabs.includes(id) ? 'page' : undefined}
                         onClick={() => onSelect(id)}
-                        className="flex h-10 w-full items-center gap-2.5 rounded-lg bg-[var(--color-surface-panel)] px-3 text-left text-[12px] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+                        className="hit-gap flex h-10 w-full items-center gap-2.5 rounded-lg bg-[var(--color-surface-panel)] [--gap:0.25rem] px-3 text-left text-[12px] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
                       >
                         <Icon size={14} className="shrink-0 text-[var(--color-text-muted)]" />
                         <span>{label}</span>

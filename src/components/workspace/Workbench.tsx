@@ -368,7 +368,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
                       type="button"
                       onClick={() => openChange(change.id)}
                       className={cn(
-                        'flex h-full w-full items-center gap-1.5 rounded-xl px-2 text-left text-xs transition-colors',
+                        'hit-gap flex h-full w-full items-center gap-1.5 rounded-xl px-2 text-left text-xs transition-colors [--gap:0.125rem]',
                         selectedId === change.id
                           ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
                           : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
@@ -490,7 +490,7 @@ function FileTreeRow({
       className="h-full w-full pb-0.5"
     >
       <div className={cn(
-        'flex h-full min-w-0 items-center gap-1.5 rounded-xl px-2 text-xs text-[var(--color-text-secondary)] transition-colors',
+        'hit-gap flex h-full min-w-0 items-center gap-1.5 rounded-xl px-2 text-xs text-[var(--color-text-secondary)] transition-colors [--gap:0.125rem]',
         node.isSelected
           ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
           : 'hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
