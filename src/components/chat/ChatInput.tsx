@@ -1,6 +1,6 @@
 import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, SquareTerminal } from 'lucide-react'
+import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Pause } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { cn } from '#nubols/lib/utils'
@@ -59,40 +59,39 @@ interface Props {
   onStopTerminal?: (name: string) => Promise<void>
 }
 
-/** The chat's running terminals: one line that opens to each with its running time and Stop. */
+/** The chat's running terminals, one row each: running time, name, what it does, and Stop. */
 function RunningTerminals({ items, onStop }: { items: TerminalItem[]; onStop?: (name: string) => Promise<void> }) {
-  const [open, setOpen] = useState(false)
   const [stopping, setStopping] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!open) return
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
-  }, [open])
+  }, [])
   const stop = (name: string) => {
     setStopping(name)
     void onStop?.(name).catch(() => {}).finally(() => setStopping(current => current === name ? null : current))
   }
   return (
-    <div className="flex flex-col" aria-label="Running terminals">
-      <button type="button" onClick={() => { setNow(Date.now()); setOpen(value => !value) }} aria-expanded={open}
-        className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-left text-[12px] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]">
-        <SquareTerminal size={12} className="shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{runningTerminalsSummary(items)}</span>
-        <ChevronDown size={12} className={cn('shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
-      </button>
-      {open && items.map(item => (
-        <div key={item.name} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
-          <span className="max-w-[35%] shrink-0 truncate font-mono text-[12px] text-[var(--color-text-muted)]">{item.name}</span>
-          <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]" title={item.command}>{terminalLabel(item)}</span>
-          <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-muted)]">{runningTime(item.started_at_ms, now)}</span>
-          <button type="button" onClick={() => stop(item.name)} disabled={stopping === item.name} title="Stop this terminal"
-            className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)] disabled:opacity-50">
-            {stopping === item.name ? 'Stopping…' : 'Stop'}
-          </button>
-        </div>
-      ))}
-    </div>
+    <TooltipProvider delayDuration={250}>
+      <div className="flex flex-col py-1" role="group" aria-label={runningTerminalsSummary(items)}>
+        {items.map(item => (
+          <div key={item.name} className="flex min-w-0 items-center gap-2 py-1 pl-4 pr-2 text-[13px]">
+            <span className="w-12 shrink-0 text-[11px] tabular-nums text-[var(--color-text-muted)]">{runningTime(item.started_at_ms, now)}</span>
+            <span className="max-w-[35%] shrink-0 truncate font-mono text-[12px] text-[var(--color-text-muted)]">{item.name}</span>
+            <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]" title={item.command}>{terminalLabel(item)}</span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" onClick={() => stop(item.name)} disabled={stopping === item.name} aria-label={`Stop ${item.name}`}
+                  className="grid size-6 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)] disabled:opacity-50">
+                  {stopping === item.name ? <LoaderCircle size={12} className="animate-spin" aria-hidden /> : <Pause size={12} fill="currentColor" aria-hidden />}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Stop</TooltipContent>
+            </Tooltip>
+          </div>
+        ))}
+      </div>
+    </TooltipProvider>
   )
 }
 

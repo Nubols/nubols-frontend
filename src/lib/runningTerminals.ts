@@ -8,7 +8,7 @@ export function terminalLabel(terminal: Pick<TerminalItem, 'command' | 'descript
   return command || 'shell'
 }
 
-/** The chip above the composer: "1 terminal running · Run the unit tests", "2 terminals running". */
+/** The running-terminals group's accessible name: "1 terminal running · Run the unit tests", "2 terminals running". */
 export function runningTerminalsSummary(terminals: TerminalItem[]): string {
   if (terminals.length === 0) return ''
   if (terminals.length === 1) return `1 terminal running · ${terminalLabel(terminals[0])}`
