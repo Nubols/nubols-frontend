@@ -34,13 +34,52 @@ export function insideConvex(point: Point, polygon: Point[]): boolean {
   return true
 }
 
-/** The five-point safe polygon: the cursor plus the flyout's corners. */
-export function safePolygon(apex: Point, flyout: Box): Point[] {
-  return convexHull([
-    apex,
-    { x: flyout.left, y: flyout.top },
-    { x: flyout.right, y: flyout.top },
-    { x: flyout.right, y: flyout.bottom },
-    { x: flyout.left, y: flyout.bottom },
-  ])
+/**
+ * The safe polygon: the cursor plus the flyout's four corners (five points).
+ * With nested flyouts open, their corners join in, so the path toward a
+ * flyout's own flyout is safe too.
+ */
+export function safePolygon(apex: Point, flyouts: Box | Box[]): Point[] {
+  const boxes = Array.isArray(flyouts) ? flyouts : [flyouts]
+  return convexHull([apex, ...boxes.flatMap(box => [
+    { x: box.left, y: box.top },
+    { x: box.right, y: box.top },
+    { x: box.right, y: box.bottom },
+    { x: box.left, y: box.bottom },
+  ])])
+}
+
+/**
+ * Live view of the safe polygon, for tuning menus. Turn it on with
+ * `localStorage.setItem('nubols:debug-submenu', '1')` (or open the app with
+ * `?debug-submenu`) and reload; remove the key to turn it off. While the
+ * polygon shows, the flyout stays open.
+ */
+export function debugSafePolygon(): boolean {
+  try {
+    if (new URLSearchParams(window.location.search).has('debug-submenu')) return true
+    return window.localStorage.getItem('nubols:debug-submenu') === '1'
+  } catch {
+    return false
+  }
+}
+
+let layer: SVGSVGElement | null = null
+/** One live polygon per open flyout (nested menus each get their own). */
+export function safePolygonView(): { draw: (points: Point[] | null) => void; remove: () => void } {
+  if (!layer?.isConnected) {
+    layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    layer.setAttribute('aria-hidden', 'true')
+    layer.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647'
+    document.body.appendChild(layer)
+  }
+  const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon')
+  polygon.setAttribute('fill', 'rgb(139 92 246 / 0.18)')
+  polygon.setAttribute('stroke', 'rgb(139 92 246)')
+  polygon.setAttribute('stroke-width', '1.5')
+  layer.appendChild(polygon)
+  return {
+    draw: points => polygon.setAttribute('points', points ? points.map(p => `${p.x},${p.y}`).join(' ') : ''),
+    remove: () => polygon.remove(),
+  }
 }

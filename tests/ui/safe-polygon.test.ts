@@ -28,6 +28,15 @@ describe('safe polygon', () => {
     expect(insideConvex({ x: 510, y: 160 }, polygon)).toBe(false)
   })
 
+  test('covers the path to a nested flyout below the first one', () => {
+    const submenu = { left: 233, top: 128, right: 425, bottom: 203 }
+    const panel = { left: 428, top: 8, right: 694, bottom: 288 }
+    const apex = { x: 330, y: 150 }
+    // Below the submenu, on the way to the panel's lower half.
+    expect(insideConvex({ x: 400, y: 230 }, safePolygon(apex, submenu))).toBe(false)
+    expect(insideConvex({ x: 400, y: 230 }, safePolygon(apex, [submenu, panel]))).toBe(true)
+  })
+
   test('drops interior points from the hull', () => {
     expect(convexHull([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }, { x: 0, y: 4 }, { x: 2, y: 2 }])).toHaveLength(4)
   })
