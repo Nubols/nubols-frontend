@@ -12,7 +12,7 @@ import { HoverMenu } from '#nubols/components/ui/hover-menu'
 import { AgentDetailPanel } from './AgentDetailPanel'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { AttachmentPreview } from './AttachmentPreview'
-import { PanelHeading, PanelIconButton, PanelRow, PanelText, panelIconSize } from './ComposerPanel'
+import { PanelHeading, PanelIconButton, PanelRow, PanelScroll, PanelSwap, PanelText, panelIconSize } from './ComposerPanel'
 import { hookIcon } from '../../lib/hookPresentation'
 import { runningTerminalsSummary, runningTime, terminalLabel } from '../../lib/runningTerminals'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
@@ -558,7 +558,10 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           {panel && (
             <motion.div
               ref={panel === reservedPanel ? priorityPanelRef : undefined}
-              key={panel}
+              // Terminals/queue and an approval share one surface: swapping
+              // between them resizes it in place (PanelSwap) instead of
+              // sliding one panel out over the other.
+              key={panel === 'commands' ? 'commands' : 'surface'}
               initial={reduceMotion ? false : { opacity: 0, y: 22 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
@@ -567,19 +570,27 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               aria-label={panel === 'commands' ? 'Available commands' : undefined}
               onMouseLeave={panel === 'commands' ? () => setCommandIndex(-1) : undefined}
               className={cn(
-                'ui-border-chat-input absolute inset-x-2 bottom-[calc(100%-0.5rem)] z-0 max-h-56 rounded-t-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface)] sm:inset-x-3 [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]',
-                priorityPanel ? 'overflow-hidden' : 'overflow-y-auto',
-                !priorityPanel && 'pb-3 pt-2',
+                'ui-border-chat-input absolute inset-x-2 bottom-[calc(100%-0.5rem)] z-0 rounded-t-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface)] sm:inset-x-3',
+                panel === 'commands'
+                  ? 'max-h-56 overflow-y-auto pb-3 pt-2 [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]'
+                  // pb-2: the panel's last 8px sit behind the composer.
+                  : 'overflow-hidden pb-2',
               )}
             >
-              {priorityPanel ?? (panel === 'queue'
+              {panel !== 'commands'
                 ? (
-                  <TooltipProvider delayDuration={250}>
-                    <div className="flex flex-col gap-2">
-                      {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
-                      {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
-                    </div>
-                  </TooltipProvider>
+                  <PanelSwap contentKey={priorityPanel ? 'priority' : 'queue'} reduceMotion={Boolean(reduceMotion)}>
+                    {priorityPanel ?? (
+                      <TooltipProvider delayDuration={250}>
+                        <PanelScroll className="max-h-[min(18rem,40vh)]">
+                          <div className="flex flex-col gap-2 pb-1.5 pt-2">
+                            {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
+                            {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
+                          </div>
+                        </PanelScroll>
+                      </TooltipProvider>
+                    )}
+                  </PanelSwap>
                 )
                 : commandMatches.map((command, index) => (
                 <button
@@ -598,7 +609,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                   <span className="shrink-0 font-mono text-[13px] font-medium text-white/85">/{command.name}</span>
                   <span className="min-w-0 truncate text-[12px] text-white/40">{command.description}</span>
                 </button>
-              )))}
+              ))}
             </motion.div>
           )}
         </AnimatePresence>

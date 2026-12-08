@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { cn } from '#nubols/lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/tooltip'
 
@@ -28,10 +29,15 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
   className?: string
   onClick?: () => void
 }) {
+  // The icon and texts share a baseline; the icon then rises by half the gap
+  // between its 14px and the text's cap height (about 0.7em in UI fonts), so
+  // its centre meets the capitals' centre whatever the font's line metrics.
   const content = (
     <>
-      {icon && <span className="grid size-[14px] shrink-0 place-items-center text-[var(--color-text-muted)]" aria-hidden>{icon}</span>}
-      <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+      <span className="flex min-w-0 flex-1 items-baseline gap-2.5">
+        {icon && <span className="block size-[14px] shrink-0 translate-y-[calc(7px-0.35em)] text-[var(--color-text-muted)] [&>svg]:block" aria-hidden>{icon}</span>}
+        <span className="flex min-w-0 flex-1 items-baseline gap-2">{children}</span>
+      </span>
       {meta && <span className="shrink-0 text-[11px] tabular-nums text-[var(--color-text-muted)]">{meta}</span>}
       {actions && <span className="flex shrink-0 items-center">{actions}</span>}
     </>
@@ -40,6 +46,37 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
   return onClick
     ? <button type="button" onClick={onClick} className={cn(classes, 'w-full text-left transition-colors hover:bg-white/[0.05] hover:text-[var(--color-text-primary)]')}>{content}</button>
     : <div className={classes}>{content}</div>
+}
+
+/**
+ * The panel's scrolling body. Past its maximum height it scrolls, and an edge
+ * fades where more rows are hidden, so a cut-off row reads as "scroll for more".
+ */
+export function PanelScroll({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ top: false, bottom: false })
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const update = () => setEdges({
+      top: element.scrollTop > 1,
+      bottom: element.scrollTop + element.clientHeight < element.scrollHeight - 1,
+    })
+    update()
+    element.addEventListener('scroll', update, { passive: true })
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    observer?.observe(element)
+    if (element.firstElementChild) observer?.observe(element.firstElementChild)
+    return () => { element.removeEventListener('scroll', update); observer?.disconnect() }
+  }, [])
+  const fade = '1.25rem'
+  const mask = `linear-gradient(to bottom, ${edges.top ? 'transparent' : '#000'}, #000 ${fade}, #000 calc(100% - ${fade}), ${edges.bottom ? 'transparent' : '#000'})`
+  return (
+    <div ref={ref} style={{ maskImage: mask, WebkitMaskImage: mask }}
+      className={cn('overflow-y-auto overscroll-contain [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]', className)}>
+      <div>{children}</div>
+    </div>
+  )
 }
 
 /** Text that truncates inside a row. */
@@ -77,20 +114,40 @@ export function PanelIconButton({ label, onClick, disabled, children }: {
   )
 }
 
-/** A labelled panel button: `primary` is the expected answer, the rest are quiet. */
-export function PanelButton({ tone = 'quiet', onClick, children }: {
-  tone?: 'primary' | 'quiet' | 'danger'
-  onClick: () => void
+/**
+ * The panel's content when it changes kind (terminals and queue ⇄ an
+ * approval): the height eases to the new content's while the old content
+ * fades out over it, so the panel resizes in place instead of jumping.
+ */
+export function PanelSwap({ contentKey, reduceMotion, children }: {
+  contentKey: string
+  reduceMotion: boolean
   children: ReactNode
 }) {
+  const inner = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState<number | 'auto'>('auto')
+  useLayoutEffect(() => {
+    const element = inner.current
+    if (!element) return
+    const measure = () => setHeight(element.offsetHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const ease = [0.22, 1, 0.36, 1] as const
   return (
-    <button type="button" onClick={onClick}
-      className={cn('flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[12px] font-medium transition-colors',
-        tone === 'primary'
-          ? 'bg-[var(--color-text-primary)] text-[var(--color-surface-page)] hover:opacity-90'
-          : 'text-[var(--color-text-secondary)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]',
-        tone === 'danger' && 'hover:bg-[var(--color-status-danger-surface)] hover:text-[var(--color-status-danger)]')}>
-      {children}
-    </button>
+    <motion.div initial={false} animate={{ height }} className="overflow-hidden"
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.26, ease }}>
+      <div ref={inner} className="relative">
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.div key={contentKey} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease }}>
+            {children}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </motion.div>
   )
 }
