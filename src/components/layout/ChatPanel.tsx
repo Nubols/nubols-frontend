@@ -7,7 +7,7 @@ import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButt
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import { ShieldAlert, Check, X, ShieldCheck, CircleHelp } from 'lucide-react'
-import { PanelRow, PanelScroll, panelIconSize, panelSmallText } from '#nubols/components/chat/ComposerPanel'
+import { PanelRow, PanelScroll, panelMaxHeight, panelSmallText } from '#nubols/components/chat/ComposerPanel'
 import { cn } from '#nubols/lib/utils'
 
 interface Props {
@@ -347,19 +347,23 @@ function ApprovalTitle({ prompt }: { prompt: string }) {
   const { heading, body } = splitPrompt(prompt)
   return (
     <>
-      {/* The shield tapers to a point, so centred it reads high; 1px down lines
-          its top up with the capitals'. */}
-      <PanelRow icon={heading ? <ShieldAlert size={panelIconSize} className="translate-y-px" /> : <CircleHelp size={panelIconSize} />} className="pr-0">
+      {/* The shield tapers to a point, so centred it reads high; 0.08em
+          (1px at 13px) down lines its top up with the capitals'. */}
+      <PanelRow icon={heading ? <ShieldAlert className="translate-y-[0.08em]" /> : <CircleHelp />} className="pr-0">
         <span className="min-w-0 flex-1 font-semibold text-[var(--color-text-primary)]">{heading ?? 'Needs your answer'}</span>
       </PanelRow>
       {body && (
-        <p className="whitespace-pre-wrap break-words pl-10 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">{body}</p>
+        // Indented to the title's text: inset, icon, gap.
+        <p className="whitespace-pre-wrap break-words pl-[calc(var(--inset)+var(--cap)*1.5+0.75em)] leading-relaxed text-[var(--color-text-secondary)]">{body}</p>
       )}
     </>
   )
 }
 
-const approvalButton = 'flex h-7 items-center gap-1 whitespace-nowrap rounded-lg pl-2 pr-2.5 text-[12px] transition-colors'
+// `control` (index.css): padding from the type, the rounded ends' optical
+// correction, and a concentric leading icon. --round 0.55 keeps the earlier
+// 8px corners on the 28px button; 1 would make it a pill.
+const approvalButton = 'control flex items-baseline whitespace-nowrap text-[0.92em] transition-colors [--round:0.55]'
 
 export function ConfirmBanner({
   pending,
@@ -372,24 +376,24 @@ export function ConfirmBanner({
   // The answers sit beside the question, at the bottom right, so a short
   // prompt doesn't leave a row of empty space; narrow screens stack them.
   return (
-    <div className="flex max-h-[min(17rem,40vh)] flex-col gap-x-4 gap-y-2 pb-3 pr-3 pt-2 sm:flex-row sm:items-end">
+    <div className={cn('flex flex-col gap-x-[var(--inset)] gap-y-[0.6em] pb-[0.9em] pr-[0.9em] pt-[0.6em] sm:flex-row sm:items-end', panelMaxHeight)}>
       <PanelScroll className="min-h-0 min-w-0 flex-1">
         <ApprovalTitle prompt={prompt} />
       </PanelScroll>
-      <div className="flex shrink-0 items-center justify-end gap-1">
+      <div className="flex shrink-0 items-center justify-end gap-[0.3em]">
         <button type="button" onClick={() => onRespond(0)}
           className={cn(approvalButton, 'bg-[var(--color-status-success-surface-emphasis)] text-[var(--color-status-success-strong)] hover:bg-[var(--color-status-success-surface-strong)]')}>
-          <Check size={11} /> Approve
+          <span className="control-icon" aria-hidden><Check /></span>Approve
         </button>
         {options[1] === 'Yes, and auto-accept for this turn' && (
           <button type="button" onClick={() => onRespond(1)}
             className={cn(approvalButton, 'bg-[var(--color-status-info-surface)] text-[var(--color-status-info)] hover:bg-[var(--color-status-info-surface-strong)] hover:text-[var(--color-status-info-strong)]')}>
-            <ShieldCheck size={11} /> This turn
+            <span className="control-icon" aria-hidden><ShieldCheck /></span>This turn
           </button>
         )}
         <button type="button" onClick={() => onRespond(options.length - 1)}
           className={cn(approvalButton, 'bg-[var(--color-status-danger-surface)] text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-surface-strong)] hover:text-[var(--color-status-danger-strong)]')}>
-          <X size={11} /> Reject
+          <span className="control-icon" aria-hidden><X /></span>Reject
         </button>
       </div>
     </div>
@@ -407,15 +411,15 @@ function OptionPicker({
 }) {
   const { prompt, options } = pending
   return (
-    <PanelScroll className="max-h-[min(17rem,40vh)]">
-      <div className="pb-1.5 pt-2">
-        <div className="pr-3"><ApprovalTitle prompt={prompt} /></div>
-        <div className="pt-1">
+    <PanelScroll className={panelMaxHeight}>
+      <div className="pb-[0.45em] pt-[0.6em]">
+        <div className="pr-[0.9em]"><ApprovalTitle prompt={prompt} /></div>
+        <div className="pt-[0.3em]">
           {options.map((label, i) => (
             <PanelRow key={i} onClick={() => onRespond(i)}>
               {/* A digit sits on the text's baseline, unlike an icon, so it
-                  takes the icon's 14px column as text instead of the icon slot. */}
-              <span aria-hidden className={cn('mr-0.5 w-[14px] shrink-0 text-center text-[var(--color-text-muted)]', panelSmallText)}>{i + 1}</span>
+                  takes the icon's column as text instead of the icon slot. */}
+              <span aria-hidden className={cn('mr-[calc(var(--py)*0.3)] w-[calc(var(--cap)*1.5)] shrink-0 text-center text-[var(--color-text-muted)]', panelSmallText)}>{i + 1}</span>
               <span className="min-w-0 flex-1 truncate">{label}</span>
             </PanelRow>
           ))}

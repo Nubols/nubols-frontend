@@ -5,25 +5,30 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/t
 
 /*
  * The panel above the composer (running terminals, the queue, an approval)
- * shares one set of styles so its parts read as one surface:
- *   heading  11px, muted, medium
- *   row      32px tall, text 13px secondary; a 14px muted icon first
- *   meta     11px muted, tabular (times, "Next")
- *   actions  28px icon buttons with a tooltip
- * Rows sit 16px from the left edge; actions end 8px from the right, so an
- * action's glyph is as far from the side as the first row's is from the top.
+ * shares one set of styles so its parts read as one surface. Every size is
+ * relative to the panel's type (`panelType`, 13px), so the panel keeps its
+ * proportions if that one size changes:
+ *   heading  0.85em, muted, medium
+ *   row      one line plus `--py` above and below (32px at 13px); the icon
+ *            first, centred on the capitals (`inline-icon`)
+ *   meta     0.85em muted figures (times, "Next"), centred on the capitals
+ *   actions  icon buttons with a tooltip, the icon plus `--py` around it
+ * Rows start `--inset` (1.25em) from the left. Actions end `--py` short of
+ * the same inset on the right, so their glyphs sit `--inset` from that side.
+ * See the font-relative sizing rules in index.css.
  */
 
-export const panelIconSize = 14
+/** The panel's type: set once on the panel; everything inside scales from it. */
+export const panelType = 'type-scope text-[13px] [--inset:1.25em]'
 
-/**
- * 11px figures beside the 13px text (times, option numbers). On the shared
- * baseline their centre is 0.35 × 2px lower than the capitals'; this lifts it.
- */
-export const panelSmallText = 'text-[11px] tabular-nums -translate-y-[0.7px]'
+/** The panel's maximum height before it scrolls: about eight rows. */
+export const panelMaxHeight = 'max-h-[min(21em,40vh)]'
+
+/** Small figures beside the text (times, option numbers), centred on the capitals. */
+export const panelSmallText = 'inline-small text-[0.85em] tabular-nums'
 
 export function PanelHeading({ children }: { children: ReactNode }) {
-  return <p className="px-4 pb-0.5 pt-1 text-[11px] font-medium text-[var(--color-text-muted)]">{children}</p>
+  return <p className="px-[var(--inset)] pb-[0.2em] pt-[0.35em] text-[0.85em] font-medium text-[var(--color-text-muted)]">{children}</p>
 }
 
 /** One line of the panel. With `onClick` the whole row is a button (a choice). */
@@ -35,28 +40,22 @@ export function PanelRow({ icon, children, meta, actions, className, onClick }: 
   className?: string
   onClick?: () => void
 }) {
-  // Everything shares the text's baseline. The icon, and the action buttons'
-  // glyphs, sit in a 14px box whose bottom is on the baseline, raised by half
-  // the gap between 14px and the text's cap height (about 0.7em in UI fonts),
-  // so their centres meet the capitals' centre whatever the font's metrics.
-  // The actions box gets its baseline from an empty 14px svg (a replaced
-  // element's baseline is its bottom edge), and the 28px buttons overflow it
-  // evenly above and below.
-  const raised = 'h-[14px] shrink-0 translate-y-[calc(7px-0.35em)]'
+  // Everything shares the text's baseline: the icon and the actions box sit
+  // on it and drop to the capitals' centre (index.css), and the meta lifts to it.
   const content = (
-    <span className="flex min-w-0 flex-1 items-baseline gap-2.5">
-      {icon && <span className={cn('block w-[14px] text-[var(--color-text-muted)] [&>svg]:block', raised)} aria-hidden>{icon}</span>}
-      <span className="flex min-w-0 flex-1 items-baseline gap-2">{children}</span>
+    <span className="flex min-w-0 flex-1 items-baseline gap-[0.75em]">
+      {icon && <span className="inline-icon text-[var(--color-text-muted)]" aria-hidden>{icon}</span>}
+      <span className="flex min-w-0 flex-1 items-baseline gap-[0.6em]">{children}</span>
       {meta && <span className={cn('shrink-0 text-[var(--color-text-muted)]', panelSmallText)}>{meta}</span>}
       {actions && (
-        <span className={cn('flex items-center', raised)}>
-          <svg width="0" height="14" aria-hidden className="block shrink-0" />
+        <span className="inline-actions">
+          <svg aria-hidden className="block h-full w-0 shrink-0" />
           {actions}
         </span>
       )}
     </span>
   )
-  const classes = cn('flex min-h-8 min-w-0 items-center pl-4 pr-2 text-[13px] text-[var(--color-text-secondary)]', className)
+  const classes = cn('flex min-w-0 items-center py-[var(--py)] pl-[var(--inset)] pr-[calc(var(--inset)-var(--py))] text-[var(--color-text-secondary)]', className)
   return onClick
     ? <button type="button" onClick={onClick} className={cn(classes, 'w-full text-left transition-colors hover:bg-white/[0.05] hover:text-[var(--color-text-primary)]')}>{content}</button>
     : <div className={classes}>{content}</div>
@@ -108,7 +107,11 @@ export function PanelText({ children, title, mono = false, muted = false }: {
   )
 }
 
-/** A row action: an icon with its name in a tooltip. Needs a TooltipProvider above it. */
+/**
+ * A row action: an icon with its name in a tooltip. Needs a TooltipProvider
+ * above it. The 24px floor is WCAG 2.2's minimum target; it only applies
+ * below 12px text, where the button would otherwise get smaller.
+ */
 export function PanelIconButton({ label, onClick, disabled, children }: {
   label: string
   onClick: () => void
@@ -119,7 +122,7 @@ export function PanelIconButton({ label, onClick, disabled, children }: {
     <Tooltip>
       <TooltipTrigger asChild>
         <button type="button" onClick={onClick} disabled={disabled} aria-label={label}
-          className="grid size-7 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-white/[0.07] hover:text-[var(--color-text-primary)] disabled:pointer-events-none disabled:opacity-50">
+          className="grid size-[var(--control)] min-h-6 min-w-6 shrink-0 place-items-center rounded-[var(--py)] text-[var(--color-text-muted)] transition-colors hover:bg-white/[0.07] hover:text-[var(--color-text-primary)] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-[var(--icon)]">
           {children}
         </button>
       </TooltipTrigger>

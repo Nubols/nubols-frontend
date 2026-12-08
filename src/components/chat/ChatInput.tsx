@@ -12,7 +12,7 @@ import { HoverMenu } from '#nubols/components/ui/hover-menu'
 import { AgentDetailPanel } from './AgentDetailPanel'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { AttachmentPreview } from './AttachmentPreview'
-import { PanelHeading, PanelIconButton, PanelRow, PanelScroll, PanelSwap, PanelText, panelIconSize } from './ComposerPanel'
+import { PanelHeading, PanelIconButton, PanelRow, PanelScroll, PanelSwap, PanelText, panelMaxHeight, panelType } from './ComposerPanel'
 import { hookIcon } from '../../lib/hookPresentation'
 import { runningTerminalsSummary, runningTime, terminalLabel } from '../../lib/runningTerminals'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
@@ -76,11 +76,11 @@ function RunningTerminals({ items, onStop }: { items: TerminalItem[]; onStop?: (
     <div className="flex flex-col" role="group" aria-label={runningTerminalsSummary(items)}>
       <PanelHeading>Running</PanelHeading>
       {items.map(item => (
-        <PanelRow key={item.name} icon={<SquareTerminal size={panelIconSize} />}
+        <PanelRow key={item.name} icon={<SquareTerminal />}
           meta={runningTime(item.started_at_ms, now)}
           actions={(
             <PanelIconButton label="Stop" onClick={() => stop(item.name)} disabled={stopping === item.name}>
-              {stopping === item.name ? <LoaderCircle size={panelIconSize} className="animate-spin" /> : <Pause size={panelIconSize} fill="currentColor" strokeWidth={0} />}
+              {stopping === item.name ? <LoaderCircle className="animate-spin" /> : <Pause fill="currentColor" strokeWidth={0} />}
             </PanelIconButton>
           )}>
           <PanelText mono muted>{item.name}</PanelText>
@@ -104,8 +104,8 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
     <div className="flex flex-col" aria-label="Queued">
       <PanelHeading>Queued · runs after the current reply</PanelHeading>
       {heldCommand && (
-        <PanelRow icon={<SquareSlash size={panelIconSize} />}
-          actions={<PanelIconButton label="Edit" onClick={() => onCancelHeld?.()}><Pencil size={panelIconSize} /></PanelIconButton>}>
+        <PanelRow icon={<SquareSlash />}
+          actions={<PanelIconButton label="Edit" onClick={() => onCancelHeld?.()}><Pencil /></PanelIconButton>}>
           <PanelText mono>{heldCommand}</PanelText>
         </PanelRow>
       )}
@@ -114,12 +114,12 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
           <PanelText>{item.label}</PanelText>
         </PanelRow>
       ) : (
-        <PanelRow key={item.id} icon={<MessageSquare size={panelIconSize} />}
+        <PanelRow key={item.id} icon={<MessageSquare />}
           meta={item.steer ? 'Next' : undefined}
           actions={item.steer ? undefined : (
             <>
-              <PanelIconButton label="Steer: send it into the current reply now" onClick={() => onSteer?.(item.id)}><Send size={panelIconSize} /></PanelIconButton>
-              <PanelIconButton label="Edit" onClick={() => onTakeBack?.(item.id)}><Pencil size={panelIconSize} /></PanelIconButton>
+              <PanelIconButton label="Steer: send it into the current reply now" onClick={() => onSteer?.(item.id)}><Send /></PanelIconButton>
+              <PanelIconButton label="Edit" onClick={() => onTakeBack?.(item.id)}><Pencil /></PanelIconButton>
             </>
           )}>
           <PanelText>{item.label}</PanelText>
@@ -131,7 +131,7 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
 
 /** The same icon the chat shows for this hook once it runs. */
 function QueuedHookIcon({ source, hook }: { source?: string; hook: string }) {
-  return createElement(hookIcon({ source, hook }), { size: panelIconSize })
+  return createElement(hookIcon({ source, hook }))
 }
 
 function isImageFile(file: File) {
@@ -573,8 +573,9 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                 'ui-border-chat-input absolute inset-x-2 bottom-[calc(100%-0.5rem)] z-0 rounded-t-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface)] sm:inset-x-3',
                 panel === 'commands'
                   ? 'max-h-56 overflow-y-auto pb-3 pt-2 [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]'
-                  // pb-2: the panel's last 8px sit behind the composer.
-                  : 'overflow-hidden pb-2',
+                  // pb-2 (not em): the panel's last 8px sit behind the
+                  // composer, a fixed overlap set by bottom-[calc(100%-0.5rem)].
+                  : cn('overflow-hidden pb-2', panelType),
               )}
             >
               {panel !== 'commands'
@@ -582,8 +583,8 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                   <PanelSwap contentKey={priorityPanel ? 'priority' : 'queue'} reduceMotion={Boolean(reduceMotion)}>
                     {priorityPanel ?? (
                       <TooltipProvider delayDuration={250}>
-                        <PanelScroll className="max-h-[min(17rem,40vh)]">
-                          <div className="flex flex-col gap-2 pb-1.5 pt-2">
+                        <PanelScroll className={panelMaxHeight}>
+                          <div className="flex flex-col gap-[0.6em] pb-[0.45em] pt-[0.6em]">
                             {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
                             {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
                           </div>
