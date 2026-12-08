@@ -367,7 +367,7 @@ function HookRow({ icon, title, failed = false, status, children }: {
         onClick={() => expandable && setOpen(current => !current)}
         aria-expanded={expandable ? open : undefined}
         className={cn(
-          'group/hook inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1',
+          'group/hook icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1',
           !expandable && 'cursor-default',
         )}
       >

@@ -208,7 +208,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
         type="button"
         onClick={() => setOpen(current => !current)}
         aria-expanded={open}
-        className="group/tool inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
+        className="group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
       >
         <ToolActivityIcon name={toolCall.name} failed={failed} />
         <span className={cn(
@@ -468,7 +468,7 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, 
         type="button"
         onClick={() => setOpen(current => !current)}
         aria-expanded={open}
-        className="group/tool inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
+        className="group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
       >
         {createElement(Icon, { size: 13, 'aria-hidden': true, className: 'shrink-0 text-[var(--color-text-subtle)]' })}
         <span className="min-w-0 text-sm text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
@@ -570,7 +570,7 @@ function EditedFileRow({ path, lines }: { path: string; lines: DiffLine[] }) {
         type="button"
         onClick={() => setOpen(current => !current)}
         aria-expanded={open}
-        className="group/tool inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
+        className="group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
       >
         <FilePenLine size={13} aria-hidden="true" className="shrink-0 text-[var(--color-text-subtle)]" />
         <span className="min-w-0 truncate text-sm text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">

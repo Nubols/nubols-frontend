@@ -1203,6 +1203,22 @@ html[data-theme='light'] .nubols-static-image {
   white-space: nowrap;
 }
 
+/* A row of text with small icons (tool, hook and notice rows). Each icon sits
+   on the text's baseline, centred on its capitals rather than on the line box,
+   and is sized from the text. The negative top margin keeps it one cap tall in
+   layout, so it never makes the row taller. */
+@utility icon-row {
+  --cap: 1cap;
+  --icon: calc(var(--cap) * 1.6);
+  align-items: baseline;
+  & > svg {
+    width: var(--icon);
+    height: var(--icon);
+    translate: 0 calc((var(--icon) - var(--cap)) / 2);
+    margin-block-start: calc(var(--cap) - var(--icon));
+  }
+}
+
 /* Gap hit areas. A list keeps its visual gap between rows, but a pseudo-element
    on each row covers that gap, so a cursor moving down the list never rests on
    dead space: it always hovers (and clicks) the row next to it. --gap fills
