@@ -248,7 +248,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
         withBackdrop={!creating}
         responsive={creating ? false : undefined}
         action={creating
-          ? <div className="flex items-center gap-2"><Button variant="primary" disabled={saving || !hasChanges} onClick={submit} className="gap-1.5"><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button><IconButton label="Close capability editor" variant="primary" onClick={closeEditor}><X size={15} /></IconButton></div>
+          ? <div className="flex items-center gap-2"><Button variant="primary" disabled={saving || !hasChanges} onClick={submit}><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button><IconButton label="Close capability editor" variant="primary" onClick={closeEditor}><X size={15} /></IconButton></div>
           : <Button variant="primary" onClick={beginNew} className="gap-1.5 pl-2"><Plus size={14} />{`New ${tabs.find(value => value.id === tab)?.label.slice(0, -1)}`}</Button>}
       />
 
@@ -315,7 +315,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
               className={cn(tab === 'commands' && 'font-mono')}
             />
           </DocumentSection>}
-          {(editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving} onClick={removeCurrent} className="gap-1.5"><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-[12px] text-[var(--color-status-danger)]">{feedback}</p></div>}
+          {(editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-[12px] text-[var(--color-status-danger)]">{feedback}</p></div>}
         </DocumentLayout>
       </DocumentEditor>}
 

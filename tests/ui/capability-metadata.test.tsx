@@ -25,7 +25,8 @@ describe('capability metadata', () => {
     const singular = renderToStaticMarkup(<CapabilityCountChip kind="mcps" count={1} />)
     const plural = renderToStaticMarkup(<CapabilityCountChip kind="mcps" count={2} />)
 
-    expect(label).toContain('rounded-[var(--radius-control)]')
+    expect(label).toContain('control')
+    expect(label).toContain('[--round:0.8]')
     expect(singular).toContain('1 MCP')
     expect(plural).toContain('2 MCPs')
     expect(singular).toContain('lucide-at-sign')

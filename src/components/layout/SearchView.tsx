@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import { Search, Folder, MessageSquare, ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
-import { Button } from '#nubols/components/ui/button'
+import { Button, IconButton } from '#nubols/components/ui/button'
 import { searchChats, type ChatSearchPage } from '#nubols/lib/api'
 import { displayChatTitle } from '#nubols/lib/chatTitle'
 
@@ -78,7 +78,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
               className="h-full min-w-0 flex-1 bg-transparent pl-11 pr-3 text-base outline-none placeholder:text-[var(--color-text-disabled)] sm:text-sm"
             />
             {busy && <LoaderCircle aria-hidden="true" size={15} className="mr-2 shrink-0 animate-spin motion-reduce:animate-none text-[var(--color-text-muted)]" />}
-            {query && <Button variant="ghost" size="compact" className="mr-2 h-8 w-8 shrink-0 rounded-md p-0" aria-label="Clear search" onClick={() => { setQuery(''); setPage(1) }}><X size={14} /></Button>}
+            {query && <IconButton variant="ghost" size="small" className="mr-2 shrink-0 rounded-md" label="Clear search" onClick={() => { setQuery(''); setPage(1) }}><X /></IconButton>}
         </div>
         <div className="flex shrink-0 items-center justify-between gap-2 py-4 text-xs text-[var(--color-text-muted)]">
           <span role="status">{busy ? 'Searching…' : query.trim() ? 'Matching conversations' : 'Recent conversations'}</span>
@@ -103,7 +103,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
         </div>
         {(data?.total ?? 0) > 0 && <LayoutGroup id="search-pagination">
         <nav aria-label="Search result pages" className="flex h-12 shrink-0 items-center justify-center gap-1 pt-2 sm:gap-2">
-          <div className="size-8">{currentPage > 1 && <Button variant="ghost" size="compact" className="h-8 w-8 rounded-md p-0" aria-label="Previous page" onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16} /></Button>}</div>
+          <div className="size-8">{currentPage > 1 && <IconButton variant="ghost" size="small" className="rounded-md" label="Previous page" onClick={() => setPage(currentPage - 1)}><ChevronLeft /></IconButton>}</div>
           {pageNumbers.map(number => <button key={number} type="button" aria-label={`Page ${number}`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => setPage(number)} className={`relative grid size-8 cursor-pointer place-items-center text-xs tabular-nums outline-none transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--color-border-focus)] ${number === currentPage ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'}`}>
             {number}
             {number === currentPage && <motion.span
@@ -113,7 +113,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
               transition={{ duration: reducedMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
             />}
           </button>)}
-          <div className="size-8">{currentPage < pages && <Button variant="ghost" size="compact" className="h-8 w-8 rounded-md p-0" aria-label="Next page" onClick={() => setPage(currentPage + 1)}><ChevronRight size={16} /></Button>}</div>
+          <div className="size-8">{currentPage < pages && <IconButton variant="ghost" size="small" className="rounded-md" label="Next page" onClick={() => setPage(currentPage + 1)}><ChevronRight /></IconButton>}</div>
         </nav>
         </LayoutGroup>}
       </ContentContainer>

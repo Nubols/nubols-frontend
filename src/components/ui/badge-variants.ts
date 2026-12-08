@@ -1,7 +1,9 @@
 import { cva } from 'class-variance-authority'
 
 export const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[var(--radius-pill)] font-medium leading-none',
+  // A pill `control` (index.css): height, padding and the rounded ends'
+  // correction from the type. 20px and 24px at the default text.
+  'control inline-flex w-fit shrink-0 justify-center whitespace-nowrap font-medium [--round:1]',
   {
     variants: {
       tone: {
@@ -12,8 +14,9 @@ export const badgeVariants = cva(
         danger: 'bg-[var(--color-status-danger-surface-muted)] text-[var(--color-status-danger)]',
       },
       size: {
-        compact: 'min-h-5 px-1.5 text-[10px]',
-        default: 'min-h-6 px-2 text-[11px]',
+        // leading-none after the size: tailwind-merge drops an earlier one.
+        compact: 'text-[10px] leading-none [--pad:0.5]',
+        default: 'text-[11px] leading-none [--pad:calc(6.5/11)]',
       },
     },
     defaultVariants: { tone: 'neutral', size: 'compact' },

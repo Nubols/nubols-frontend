@@ -104,10 +104,10 @@ function ReauthConfirm({ message, confirmLabel, onKeep, onConfirm }: {
     >
       <p className="text-[11px] leading-5 text-[var(--color-text-muted)]">{message}</p>
       <div className="flex items-center gap-2">
-        <Button variant="secondary" className="h-8" autoFocus onClick={onKeep}>
+        <Button size="small" variant="secondary" autoFocus onClick={onKeep}>
           Keep current
         </Button>
-        <Button variant="secondary" className="h-8" onClick={onConfirm}>
+        <Button size="small" variant="secondary" onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </div>
@@ -266,19 +266,19 @@ function ApiKeyProviderCard({
             {/* A saved key is changed by disconnecting and connecting again; a key
                 from the environment cannot be removed here, only overridden. */}
             {!stored && !editing && !confirming && (
-              <Button variant="secondary" className="h-8 shrink-0" onClick={() => setConfirming(true)}>
+              <Button size="small" variant="secondary" className="shrink-0" onClick={() => setConfirming(true)}>
                 Add key
               </Button>
             )}
             {stored && (
-              <Button variant="secondary" onClick={() => { void disconnect() }} className="h-8 shrink-0">
+              <Button size="small" variant="secondary" onClick={() => { void disconnect() }} className="shrink-0">
                 <LogOut size={13} />
                 Disconnect
               </Button>
             )}
           </div>
         ) : (
-          <Button variant="secondary" className="h-8 shrink-0" onClick={() => (editing ? closeForm() : setEditing(true))}>
+          <Button size="small" variant="secondary" className="shrink-0" onClick={() => (editing ? closeForm() : setEditing(true))}>
             {editing ? 'Cancel' : 'Connect'}
           </Button>
         )}
@@ -321,15 +321,16 @@ function ApiKeyProviderCard({
             {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
           </button>
           {connected && (
-            <Button type="button" variant="secondary" className="h-8 shrink-0" onClick={closeForm}>
+            <Button size="small" type="button" variant="secondary" className="shrink-0" onClick={closeForm}>
               Cancel
             </Button>
           )}
           <Button
             type="submit"
             variant="secondary"
+            size="small"
             disabled={saving || !key.trim()}
-            className="h-8 shrink-0"
+            className="shrink-0"
           >
             {saving ? 'Connecting…' : connected ? 'Save key' : 'Connect'}
           </Button>
@@ -413,7 +414,7 @@ function OllamaCard({ transport, appearance, onAvailableChange, onChanged }: {
         {status === 'checking' ? <ProviderActionSkeleton /> : (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {available && <ConnectedBadge />}
-            <Button variant="secondary" className="h-8" onClick={() => { void recheck() }}>
+            <Button size="small" variant="secondary" onClick={() => { void recheck() }}>
               {available ? 'Check connection' : 'Verify connection'}
             </Button>
           </div>
@@ -669,7 +670,7 @@ export function ProviderSettings({
           {chatGptState === 'checking' ? <ProviderActionSkeleton /> : chatGptState === 'connected' ? (
             <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
               <ConnectedBadge />
-              <Button variant="secondary" className="h-8" onClick={() => { void disconnectChatGpt() }}>
+              <Button size="small" variant="secondary" onClick={() => { void disconnectChatGpt() }}>
                 <LogOut size={13} />
                 Disconnect
               </Button>
@@ -693,7 +694,7 @@ export function ProviderSettings({
                 : 'Finish signing in in a browser on the same machine as Nubols.'}
             </p>
             <div className="flex items-center gap-2">
-              <Button variant="secondary" className="h-8" onClick={() => { void cancelChatGptLogin() }}>
+              <Button size="small" variant="secondary" onClick={() => { void cancelChatGptLogin() }}>
                 Cancel
               </Button>
               <a
@@ -717,7 +718,7 @@ export function ProviderSettings({
                 maxLength={8192} value={callbackUrl} onChange={event => setCallbackUrl(event.target.value)}
                 placeholder="http://127.0.0.1:…/auth/callback?…" className={cn(settingsFieldClassName, 'mt-1 w-full')} />
             </label>
-            <Button type="submit" variant="secondary" className="h-8" disabled={submittingCallback || !callbackUrl.trim()}>
+            <Button size="small" type="submit" variant="secondary" disabled={submittingCallback || !callbackUrl.trim()}>
               {submittingCallback ? 'Verifying…' : 'Complete sign-in'}
             </Button>
           </form>
@@ -751,7 +752,7 @@ export function ProviderSettings({
             {claudeState === 'checking' && !claudeAction ? <ProviderActionSkeleton /> : (
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {claudeState === 'connected' && <ConnectedBadge />}
-                {!claudeAction && <Button type="button" variant="secondary" className="h-8" onClick={() => {
+                {!claudeAction && <Button size="small" type="button" variant="secondary" onClick={() => {
                   setClaudeError('')
                   setClaudeSetupState('running')
                   if (ClaudeSetup && claudeState === 'missing') setClaudeAction('install')
@@ -773,8 +774,8 @@ export function ProviderSettings({
                   : claudeAction === 'install' ? 'Installing Claude Code' : 'Sign in to Claude'}
               </p>
               <div className="flex items-center gap-2">
-                {claudeError && <Button type="button" variant="secondary" className="h-8" onClick={() => { setClaudeError(''); setClaudeSetupState('running'); setClaudeAttempt(value => value + 1) }}>Retry</Button>}
-                <Button type="button" variant="secondary" className="h-8" disabled={claudeSetupState === 'checking'} onClick={() => { setClaudeAction(null); if (claudeSetupState !== 'done') void checkClaude() }}>{claudeSetupState === 'done' ? 'Done' : claudeSetupState === 'checking' ? 'Checking…' : claudeError ? 'Close' : 'Cancel'}</Button>
+                {claudeError && <Button size="small" type="button" variant="secondary" onClick={() => { setClaudeError(''); setClaudeSetupState('running'); setClaudeAttempt(value => value + 1) }}>Retry</Button>}
+                <Button size="small" type="button" variant="secondary" disabled={claudeSetupState === 'checking'} onClick={() => { setClaudeAction(null); if (claudeSetupState !== 'done') void checkClaude() }}>{claudeSetupState === 'done' ? 'Done' : claudeSetupState === 'checking' ? 'Checking…' : claudeError ? 'Close' : 'Cancel'}</Button>
               </div>
             </div>
             <ClaudeSetup key={`${claudeAction}-${claudeAttempt}`} action={claudeAction} onExit={finishClaudeSetup} />

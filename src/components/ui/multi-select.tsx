@@ -44,7 +44,8 @@ export function MultiSelect({ options, value, onChange, placeholder = 'Select op
           disabled={disabled}
           aria-haspopup="listbox"
           className={cn(
-            'ui-border-control h-[var(--control-height-field)] min-w-0 justify-between rounded-[var(--radius-control)] px-3 text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
+            // Styled as a field (the inputs' 34px height), not a `control` button.
+            'ui-border-control h-[var(--control-height-field)] min-w-0 items-center justify-between rounded-[var(--radius-control)] px-3 py-0 text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
             appearance === 'field'
               ? 'w-full bg-[var(--color-surface-field)] hover:bg-[var(--color-surface-field-focus)]'
               : 'w-full bg-[var(--color-surface-field)] sm:w-52 hover:bg-[var(--color-surface-field-focus)]',
