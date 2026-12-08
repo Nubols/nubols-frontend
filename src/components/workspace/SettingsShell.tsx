@@ -102,7 +102,8 @@ export function SettingsShell({
                       aria-current={activeSection === section.id ? 'page' : undefined}
                       onClick={() => onSectionChange(section.id)}
                       className={cn(
-                        'ml-0.5 h-9 w-[calc(100%-0.125rem)] justify-start gap-0 px-0 text-left text-[12px]',
+                        // Its own icon column and label: no `control` padding or baseline.
+                        'ml-0.5 h-9 w-[calc(100%-0.125rem)] items-center justify-start gap-0 p-0 text-left text-[12px]',
                         activeSection === section.id
                           ? 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]'
                           : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',

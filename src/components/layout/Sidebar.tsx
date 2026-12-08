@@ -366,7 +366,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
               variant="ghost"
               onClick={onBrandSelect ? () => selectFromSidebar(onBrandSelect) : undefined}
               disabled={!onBrandSelect}
-              className="h-auto min-w-0 justify-start gap-2 overflow-hidden border-0 p-0 text-left hover:!bg-transparent disabled:pointer-events-none disabled:opacity-100"
+              className="h-auto min-w-0 items-center justify-start gap-2 overflow-hidden border-0 p-0 text-left hover:!bg-transparent disabled:pointer-events-none disabled:opacity-100"
               aria-label={`${brandLabel} workspace`}
             >
               <NebulaMark />
@@ -437,7 +437,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                               return next
                             })}
                             aria-expanded={!closed}
-                            className="h-full min-w-0 flex-1 justify-start gap-2 rounded-xl px-2.5 text-left text-[12px] text-white/70 hover:bg-transparent hover:text-white/90"
+                            className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl px-2.5 py-0 text-left text-[12px] text-white/70 hover:bg-transparent hover:text-white/90"
                           >
                             {closed
                               ? <Folder size={13} className="shrink-0 text-white/45" />
@@ -517,7 +517,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                                     void onDeleteProject(group.chats.map(chat => chat.name))
                                       .catch(() => setConfirmProject(group.key))
                                   }}
-                                  className="h-7 flex-1 bg-[var(--color-status-danger-surface)] pt-0.5 text-[11px]"
+                                  className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px]"
                                 >
                                   Delete
                                 </Button>
@@ -653,7 +653,8 @@ function NavBtn({
       variant="ghost"
       onClick={onClick}
       className={cn(
-        'hit-gap ml-0.5 h-9 justify-start gap-0 border-0 px-0 [--gap:0.125rem]',
+        // Its own icon column and label: no `control` padding or baseline.
+        'hit-gap ml-0.5 h-9 items-center justify-start gap-0 border-0 p-0 [--gap:0.125rem]',
         collapsed ? 'w-9' : 'w-[calc(100%-0.125rem)]',
         active
           ? 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]'
@@ -1017,7 +1018,7 @@ function SessionItem({
                         setConfirmOpen(false)
                         void onDelete().catch(() => setConfirmOpen(true))
                       }}
-                      className="h-7 flex-1 bg-[var(--color-status-danger-surface)] pt-0.5 text-[11px]"
+                      className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px]"
                     >
                       Delete
                     </Button>
