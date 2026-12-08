@@ -26,7 +26,9 @@ const editorTheme = EditorView.theme({
   '.cm-scroller': { overflow: 'auto', fontFamily: codeTypography.fontFamily, lineHeight: codeTypography.lineHeight },
   '.cm-content': { minHeight: '100%', padding: '1rem 0' },
   '.cm-line': { padding: '0 1rem 0 .25rem' },
-  '.cm-gutters': { backgroundColor: 'transparent', border: 'none', color: 'var(--color-text-disabled)' },
+  // The gutter stays put while long lines scroll sideways under it, so it
+  // needs the surface's colour (the workbench panel's), not transparent.
+  '.cm-gutters': { backgroundColor: 'var(--color-surface-sidebar)', border: 'none', color: 'var(--color-text-disabled)' },
   '.cm-lineNumbers .cm-gutterElement': { padding: '0 .75rem' },
   '.cm-cursor, .cm-dropCursor': { borderLeft: '1.5px solid var(--color-text-primary)' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'transparent' },
