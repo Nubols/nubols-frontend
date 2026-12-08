@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { type ChatMessage } from '#nubols/hooks/useChat'
+import { hookRow, startsHookTurn } from '#nubols/lib/turns'
 import { MessageBubble } from './MessageBubble'
 import { cn } from '#nubols/lib/utils'
 import { completedTurnWorkspaceChanges } from '#nubols/lib/turnWorkspaceChanges'
@@ -42,6 +43,22 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
     ? messages[lastUserIndex].id : undefined
   const messageIds = messages.map(message => message.id).join('\u0000')
   const turnChangesByMessageId = useMemo(() => completedTurnWorkspaceChanges(messages), [messages])
+  // Only a turn's last reply has the actions and the time: a turn runs until
+  // the user's next message, notice replies included.
+  const turnLastReplyIds = useMemo(() => {
+    const ids = new Set<string>()
+    let last: string | undefined
+    for (const message of messages) {
+      if (message.role === 'user' && !message.steered) {
+        if (last) ids.add(last)
+        last = undefined
+      } else if (message.role === 'assistant' && message.blocks.some(block => block.type === 'text' && block.content.trim())) {
+        last = message.id
+      }
+    }
+    if (last) ids.add(last)
+    return ids
+  }, [messages])
 
   const viewport = useCallback(() =>
     bottomRef.current?.closest<HTMLElement>('[data-scroll-viewport]') ?? null,
@@ -269,19 +286,27 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
           // A steered message joins the running turn: it never starts one.
           const startsTurn = msg.role === 'assistant' && previous?.role === 'user' && !previous.steered &&
             (!previous.commandInput || msg.blocks.length > 0)
-          let turnCompletedAtMs: number | undefined
+          // Everything until the user's next message is one turn under one
+          // "Worked for", including replies to notices that arrived after the
+          // agent had answered. Its time is the agent's active stretches
+          // added up, not the idle wait between them.
+          const turnStartedAtMs = previous?.createdAtMs ?? msg.createdAtMs
+          const turnSpans: { startedAtMs: number; endedAtMs?: number }[] = []
           let turnWorking = false
-          if (startsTurn) {
-            const candidates: number[] = []
+          if (startsTurn && turnStartedAtMs) {
+            let span = { startedAtMs: turnStartedAtMs, endedAtMs: undefined as number | undefined }
+            turnSpans.push(span)
             for (let cursor = index; cursor < messages.length; cursor++) {
               const candidate = messages[cursor]
               if (cursor > index && candidate.role === 'user' && !candidate.steered) break
+              if (cursor > index && startsHookTurn(messages, cursor) && candidate.createdAtMs) {
+                span = { startedAtMs: candidate.createdAtMs, endedAtMs: undefined }
+                turnSpans.push(span)
+              }
               if (candidate.streaming) turnWorking = true
-              if (candidate.completedAtMs) candidates.push(candidate.completedAtMs)
-              else if (candidate.createdAtMs) candidates.push(candidate.createdAtMs)
+              const at = candidate.completedAtMs ?? candidate.createdAtMs
+              if (at) span.endedAtMs = Math.max(span.endedAtMs ?? at, at)
             }
-            if (candidates.length > 0)
-              turnCompletedAtMs = Math.max(...candidates)
           }
           const followsToolOnlyAssistant =
             msg.role === 'assistant' &&
@@ -289,14 +314,16 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
             previous?.role === 'assistant' &&
             previous.blocks.some(block => block.type === 'tool_call') &&
             !previous.blocks.some(block => block.type === 'text')
-          // Hooks in a row stack like tool rows instead of message gaps.
-          const hookRow = (message?: ChatMessage) => message?.role === 'event' && message.event !== 'compaction'
-          // A reply that resumes with a tool row right after a hook row keeps
-          // the tool rows' spacing too.
-          const firstBlock = msg.blocks.find(block => block.type !== 'thinking' || block.content.trim())
-          const followsHook = hookRow(previous) && (hookRow(msg) || (msg.role === 'assistant' && firstBlock?.type === 'tool_call'))
+          // Hooks in a row stack like tool rows instead of message gaps, and
+          // the reply right after a hook row (text or a tool row) keeps the
+          // tool rows' spacing too.
+          const followsHook = hookRow(previous) && (hookRow(msg) || msg.role === 'assistant')
+          // A notice after a reply in the same turn sits like a tool row after
+          // text in one reply.
+          const hookInTurn = hookRow(msg) && previous?.role === 'assistant' && !followsToolOnlyAssistant
           const visibleOrder = revealOrder?.[msg.id]
           const revealReady = revealOrder !== null
+
 
           return (
             <motion.div
@@ -312,19 +339,16 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
                 delay: reduceMotion || visibleOrder === undefined ? 0 : Math.min(visibleOrder, 7) * 0.075,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className={cn('min-w-0 max-w-full', followsToolOnlyAssistant && '-mt-6', followsHook && '-mt-7')}
+              className={cn('min-w-0 max-w-full', followsToolOnlyAssistant && '-mt-6', followsHook && '-mt-7', hookInTurn && '-mt-6')}
             >
-              {startsTurn && (previous.createdAtMs ?? msg.createdAtMs) && (
-                <TurnDurationHeader
-                  startedAtMs={(previous.createdAtMs ?? msg.createdAtMs)!}
-                  completedAtMs={turnCompletedAtMs}
-                  working={turnWorking}
-                />
+              {startsTurn && turnSpans.length > 0 && (
+                <TurnDurationHeader spans={turnSpans} working={turnWorking} />
               )}
               <MessageBubble
                 chatName={chatName} cwd={cwd} onFork={onFork} onEdit={onEdit} canEdit={msg.id === editableUserId}
                 message={msg}
                 isLatestAssistant={msg.id === latestAssistantId}
+                showActions={msg.role !== 'assistant' || turnLastReplyIds.has(msg.id)}
                 turnChanges={turnChangesByMessageId.get(msg.id)}
                 onOpenReviewChange={onOpenReviewChange}
               />
@@ -338,12 +362,10 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
 }
 
 function TurnDurationHeader({
-  startedAtMs,
-  completedAtMs,
+  spans,
   working,
 }: {
-  startedAtMs: number
-  completedAtMs?: number
+  spans: { startedAtMs: number; endedAtMs?: number }[]
   working: boolean
 }) {
   const [now, setNow] = useState(() => Date.now())
@@ -354,8 +376,12 @@ function TurnDurationHeader({
     return () => window.clearInterval(timer)
   }, [working])
 
-  const end = working ? now : (completedAtMs ?? startedAtMs)
-  const totalSeconds = Math.max(0, Math.floor((end - startedAtMs) / 1000))
+  // The last stretch runs until now while the agent works.
+  const totalMs = spans.reduce((sum, span, i) => {
+    const end = working && i === spans.length - 1 ? now : (span.endedAtMs ?? span.startedAtMs)
+    return sum + Math.max(0, end - span.startedAtMs)
+  }, 0)
+  const totalSeconds = Math.floor(totalMs / 1000)
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
 

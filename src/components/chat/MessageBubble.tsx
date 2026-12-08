@@ -31,11 +31,13 @@ interface MessageBubbleProps {
   onEdit?: (message: ChatMessage, content: string) => Promise<void>
   message: ChatMessage
   isLatestAssistant?: boolean
+  /** The actions and time: only on the turn's last reply. */
+  showActions?: boolean
   turnChanges?: WorkspaceChange[]
   onOpenReviewChange?: (changeId: string) => void
 }
 
-export const MessageBubble = memo(function MessageBubble({ message, chatName, cwd = '.', canEdit = false, onFork, onEdit, isLatestAssistant = false, turnChanges, onOpenReviewChange }: MessageBubbleProps) {
+export const MessageBubble = memo(function MessageBubble({ message, chatName, cwd = '.', canEdit = false, onFork, onEdit, isLatestAssistant = false, showActions = true, turnChanges, onOpenReviewChange }: MessageBubbleProps) {
   const reduceMotion = useReducedMotion()
   const [editing, setEditing] = useState(false)
   if (message.event === 'compaction') return <CompactionDivider loading={message.streaming} />
@@ -53,6 +55,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
       // A thinking block without text (models that think silently) is only a
       // live "Thinking" indicator: shown while it is the reply's last block.
       (item.block.type === 'thinking' && message.streaming && item.index === message.blocks.length - 1))
+  const actions = showActions || isUser
   const copyContent = message.blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
     .map(block => block.content)
@@ -62,7 +65,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
     <div className={cn('flex w-full min-w-0 max-w-full gap-3', isUser ? 'justify-end' : 'justify-start')}>
       <div className={cn(
         'group/message relative flex flex-col gap-2',
-        copyContent && !message.streaming && 'pb-7 -mb-7',
+        actions && copyContent && !message.streaming && 'pb-7 -mb-7',
         isUser ? (editing ? 'items-end w-[min(42rem,82%)]' : 'items-end max-w-[82%]') : 'items-start flex-1 min-w-0',
       )}>
         {isUser ? (
@@ -134,7 +137,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
         {!isUser && turnChanges && (
           <TurnChangeSummary changes={turnChanges} onOpenChange={onOpenReviewChange} />
         )}
-        {!editing && copyContent && !message.streaming && (
+        {actions && !editing && copyContent && !message.streaming && (
           <MessageActions
             content={copyContent}
             isUser={isUser}
@@ -152,7 +155,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
 }, (previous, next) => previous.message === next.message
   && previous.chatName === next.chatName && previous.cwd === next.cwd && previous.canEdit === next.canEdit
   && previous.onFork === next.onFork && previous.onEdit === next.onEdit
-  && previous.isLatestAssistant === next.isLatestAssistant
+  && previous.isLatestAssistant === next.isLatestAssistant && previous.showActions === next.showActions
   && previous.onOpenReviewChange === next.onOpenReviewChange
   && sameTurnChanges(previous.turnChanges, next.turnChanges))
 
