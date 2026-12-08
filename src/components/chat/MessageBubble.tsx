@@ -31,11 +31,17 @@ interface MessageBubbleProps {
   onEdit?: (message: ChatMessage, content: string) => Promise<void>
   message: ChatMessage
   isLatestAssistant?: boolean
+  /** The actions and time: only on the turn's last reply. */
+  showActions?: boolean
+  /** Shows the actions and time while another reply in the turn is hovered. */
+  revealActions?: boolean
+  /** What the copy action takes: the whole turn's text on its last reply. */
+  copyText?: string
   turnChanges?: WorkspaceChange[]
   onOpenReviewChange?: (changeId: string) => void
 }
 
-export const MessageBubble = memo(function MessageBubble({ message, chatName, cwd = '.', canEdit = false, onFork, onEdit, isLatestAssistant = false, turnChanges, onOpenReviewChange }: MessageBubbleProps) {
+export const MessageBubble = memo(function MessageBubble({ message, chatName, cwd = '.', canEdit = false, onFork, onEdit, isLatestAssistant = false, showActions = true, revealActions = false, copyText, turnChanges, onOpenReviewChange }: MessageBubbleProps) {
   const reduceMotion = useReducedMotion()
   const [editing, setEditing] = useState(false)
   if (message.event === 'compaction') return <CompactionDivider loading={message.streaming} />
@@ -53,6 +59,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
       // A thinking block without text (models that think silently) is only a
       // live "Thinking" indicator: shown while it is the reply's last block.
       (item.block.type === 'thinking' && message.streaming && item.index === message.blocks.length - 1))
+  const actions = showActions || isUser
   const copyContent = message.blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
     .map(block => block.content)
@@ -62,7 +69,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
     <div className={cn('flex w-full min-w-0 max-w-full gap-3', isUser ? 'justify-end' : 'justify-start')}>
       <div className={cn(
         'group/message relative flex flex-col gap-2',
-        copyContent && !message.streaming && 'pb-7 -mb-7',
+        actions && copyContent && !message.streaming && 'pb-7 -mb-7',
         isUser ? (editing ? 'items-end w-[min(42rem,82%)]' : 'items-end max-w-[82%]') : 'items-start flex-1 min-w-0',
       )}>
         {isUser ? (
@@ -134,11 +141,12 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
         {!isUser && turnChanges && (
           <TurnChangeSummary changes={turnChanges} onOpenChange={onOpenReviewChange} />
         )}
-        {!editing && copyContent && !message.streaming && (
+        {actions && !editing && copyContent && !message.streaming && (
           <MessageActions
-            content={copyContent}
+            content={copyText || copyContent}
             isUser={isUser}
             alwaysVisible={!isUser && isLatestAssistant}
+            revealed={revealActions}
             createdAtMs={message.createdAtMs}
             onFork={!isUser && onFork && !message.streaming && message.historyEndIndex !== undefined ? () => onFork(message) : undefined}
             showFork={!isUser && !message.streaming}
@@ -152,7 +160,8 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
 }, (previous, next) => previous.message === next.message
   && previous.chatName === next.chatName && previous.cwd === next.cwd && previous.canEdit === next.canEdit
   && previous.onFork === next.onFork && previous.onEdit === next.onEdit
-  && previous.isLatestAssistant === next.isLatestAssistant
+  && previous.isLatestAssistant === next.isLatestAssistant && previous.showActions === next.showActions
+  && previous.revealActions === next.revealActions && previous.copyText === next.copyText
   && previous.onOpenReviewChange === next.onOpenReviewChange
   && sameTurnChanges(previous.turnChanges, next.turnChanges))
 
@@ -169,6 +178,7 @@ function MessageActions({
   content,
   isUser,
   alwaysVisible,
+  revealed,
   createdAtMs,
   onFork,
   showFork,
@@ -177,6 +187,7 @@ function MessageActions({
   content: string
   isUser: boolean
   alwaysVisible: boolean
+  revealed: boolean
   createdAtMs?: number
   onFork?: () => Promise<void>
   showFork: boolean
@@ -204,7 +215,7 @@ function MessageActions({
             'flex items-center gap-0.5 transition-opacity duration-150 ease-out',
             alwaysVisible
               ? 'message-actions-latest opacity-100'
-              : 'opacity-0 group-hover/message:opacity-100',
+              : revealed ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100',
           )}
         >
           {content && <MessageCopyButton content={content} />}
@@ -236,7 +247,7 @@ function MessageActions({
             void onFork().catch(reason => setError(reason instanceof Error ? reason.message : String(reason))).finally(() => setForking(false))
           }}>{forking ? <Loader2 size={13} className="animate-spin" /> : <Split size={13} className="rotate-90" />}</button></TooltipTrigger><TooltipContent>Fork chat from this message</TooltipContent></Tooltip>}
         </div>
-        {!isUser && <MessageTimestamp createdAtMs={createdAtMs} />}
+        {!isUser && <MessageTimestamp createdAtMs={createdAtMs} revealed={revealed} />}
         {error && <span role="alert" className="ml-2 text-xs text-[var(--color-status-danger)]">{error}</span>}
       </div>
     </TooltipProvider>
@@ -254,13 +265,13 @@ function formatMessageTime(createdAtMs: number): string {
     .replace(/\sPM$/, ' p.m.')
 }
 
-function MessageTimestamp({ createdAtMs }: { createdAtMs?: number }) {
+function MessageTimestamp({ createdAtMs, revealed = false }: { createdAtMs?: number; revealed?: boolean }) {
   if (!createdAtMs) return null
   const label = formatMessageTime(createdAtMs)
   return (
     <time
       dateTime={new Date(createdAtMs).toISOString()}
-      className="ml-1 mr-1 whitespace-nowrap text-[13px] leading-none text-white/30 opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100"
+      className={cn('ml-1 mr-1 whitespace-nowrap text-[13px] leading-none text-white/30 transition-opacity duration-150 ease-out', revealed ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100')}
     >
       {label}
     </time>
