@@ -370,7 +370,7 @@ export function ConfirmBanner({
   // The answers sit beside the question, at the bottom right, so a short
   // prompt doesn't leave a row of empty space; narrow screens stack them.
   return (
-    <div className="flex max-h-[min(18rem,40vh)] flex-col gap-x-4 gap-y-2 pb-3 pr-3 pt-2 sm:flex-row sm:items-end">
+    <div className="flex max-h-[min(17rem,40vh)] flex-col gap-x-4 gap-y-2 pb-3 pr-3 pt-2 sm:flex-row sm:items-end">
       <PanelScroll className="min-h-0 min-w-0 flex-1">
         <ApprovalTitle prompt={prompt} />
       </PanelScroll>
@@ -405,13 +405,15 @@ function OptionPicker({
 }) {
   const { prompt, options } = pending
   return (
-    <PanelScroll className="max-h-[min(18rem,40vh)]">
+    <PanelScroll className="max-h-[min(17rem,40vh)]">
       <div className="pb-1.5 pt-2">
         <div className="pr-3"><ApprovalTitle prompt={prompt} /></div>
         <div className="pt-1">
           {options.map((label, i) => (
-            <PanelRow key={i} onClick={() => onRespond(i)}
-              icon={<span className="block text-center text-[11px] leading-[14px] tabular-nums">{i + 1}</span>}>
+            <PanelRow key={i} onClick={() => onRespond(i)}>
+              {/* A digit sits on the text's baseline, unlike an icon, so it
+                  takes the icon's 14px column as text instead of the icon slot. */}
+              <span aria-hidden className="mr-0.5 w-[14px] shrink-0 text-center text-[11px] tabular-nums text-[var(--color-text-muted)]">{i + 1}</span>
               <span className="min-w-0 flex-1 truncate">{label}</span>
             </PanelRow>
           ))}

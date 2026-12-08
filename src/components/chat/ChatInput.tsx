@@ -582,7 +582,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                   <PanelSwap contentKey={priorityPanel ? 'priority' : 'queue'} reduceMotion={Boolean(reduceMotion)}>
                     {priorityPanel ?? (
                       <TooltipProvider delayDuration={250}>
-                        <PanelScroll className="max-h-[min(18rem,40vh)]">
+                        <PanelScroll className="max-h-[min(17rem,40vh)]">
                           <div className="flex flex-col gap-2 pb-1.5 pt-2">
                             {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
                             {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
