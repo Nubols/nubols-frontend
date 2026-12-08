@@ -1526,6 +1526,10 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
  * where the spacing puts it, and lines that wrap stay in it.
  */
 @property --cap { syntax: '<length>'; inherits: true; initial-value: 9px; }
+/* A control's own settings: not inherited, so a control inside a padded
+   panel (`[--pad:1]` on the panel) keeps its own size and corners. */
+@property --pad { syntax: '<number>'; inherits: false; initial-value: 0.5; }
+@property --round { syntax: '<number>'; inherits: false; initial-value: 1; }
 @property --py { syntax: '<length>'; inherits: true; initial-value: 6.5px; }
 @property --px { syntax: '<length>'; inherits: true; initial-value: 11.7px; }
 
@@ -1565,6 +1569,7 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
   width: var(--icon);
   height: var(--icon);
   translate: 0 calc((var(--icon) - var(--cap)) / 2);
+  margin-block-start: calc(var(--cap) - var(--icon));
   margin-inline: calc((var(--cap) - var(--icon)) / 2);
   margin-inline-start: calc((var(--cap) - var(--icon)) / 2 - var(--edge, 0px));
   & > svg { display: block; width: 100%; height: 100%; }
@@ -1614,19 +1619,39 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
     flex-shrink: 0;
     width: var(--icon);
     height: var(--icon);
+  }
+  /* On the baseline, centred on the capitals. The negative top margin keeps
+     the icon one cap tall in layout, so with tight line heights it does not
+     make the control taller. A control that centres its items itself
+     (`items-center`, such as field-like triggers) keeps its icons centred. */
+  .control:not(.items-center) > svg {
     translate: 0 calc((var(--icon) - var(--cap)) / 2);
+    margin-block-start: calc(var(--cap) - var(--icon));
     margin-inline: calc((var(--cap) - var(--icon)) / 2);
   }
 
   /* An icon-only control: a square as tall as the control, icon centred. */
   .control.control-square {
-    width: calc(1lh + 2 * var(--py));
-    height: calc(1lh + 2 * var(--py));
+    /* Squares count their border, as the other controls' padding does. */
+    width: calc(1lh + 2 * var(--py) + 2 * var(--control-border, 0px));
+    height: calc(1lh + 2 * var(--py) + 2 * var(--control-border, 0px));
     padding: 0;
     align-items: center;
     justify-content: center;
   }
-  .control.control-square > svg { translate: none; margin: 0; }
+  /* Alone in a square the icon is the label: it keeps the size its call
+     site gives it (the icon's own width and height). */
+  .control.control-square > svg {
+    width: revert-layer;
+    height: revert-layer;
+    translate: none;
+    margin: 0;
+  }
+}
+
+/* Hover lands at once and fades out on leave: a fade-in reads as lag. */
+@media (hover: hover) {
+  .transition-colors:hover { transition-duration: 0s; }
 }
 
 /* Smaller text on its parent's baseline (times, counters), lifted so its

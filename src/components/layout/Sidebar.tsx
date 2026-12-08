@@ -366,7 +366,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
               variant="ghost"
               onClick={onBrandSelect ? () => selectFromSidebar(onBrandSelect) : undefined}
               disabled={!onBrandSelect}
-              className="h-auto min-w-0 justify-start gap-2 overflow-hidden border-0 p-0 text-left hover:!bg-transparent disabled:pointer-events-none disabled:opacity-100"
+              className="h-auto min-w-0 items-center justify-start gap-2 overflow-hidden border-0 p-0 text-left hover:!bg-transparent disabled:pointer-events-none disabled:opacity-100"
               aria-label={`${brandLabel} workspace`}
             >
               <NebulaMark />
@@ -425,7 +425,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.22, delay: groupIndex * 0.025 }}
                   >
                     <div // The gap below and the section gap above (space-y-1) both hover this header.
-                    className="group/project hit-gap mb-0.5 flex h-9 w-full items-center rounded-xl transition-colors hover:bg-white/[0.04] [--gap-above:0.25rem] [--gap:0.125rem]">
+                    className="group/project hit-gap mb-0.5 flex h-9 w-full items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem]">
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
@@ -437,7 +437,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                               return next
                             })}
                             aria-expanded={!closed}
-                            className="h-full min-w-0 flex-1 justify-start gap-2 rounded-xl px-2.5 text-left text-[12px] text-white/70 hover:bg-transparent hover:text-white/90"
+                            className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl px-2.5 py-0 text-left text-[12px] text-white/70 hover:bg-transparent hover:text-white/90"
                           >
                             {closed
                               ? <Folder size={13} className="shrink-0 text-white/45" />
@@ -449,7 +449,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                       </Tooltip>
 
                       <div className={cn(
-                        'mr-2 flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100',
+                        'mr-2 flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100 group-hover/project:duration-0',
                         confirmProject === group.key && 'opacity-100',
                       )}>
                         <Tooltip>
@@ -517,7 +517,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                                     void onDeleteProject(group.chats.map(chat => chat.name))
                                       .catch(() => setConfirmProject(group.key))
                                   }}
-                                  className="h-7 flex-1 bg-[var(--color-status-danger-surface)] pt-0.5 text-[11px]"
+                                  className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px]"
                                 >
                                   Delete
                                 </Button>
@@ -653,7 +653,8 @@ function NavBtn({
       variant="ghost"
       onClick={onClick}
       className={cn(
-        'hit-gap ml-0.5 h-9 justify-start gap-0 border-0 px-0 [--gap:0.125rem]',
+        // Its own icon column and label: no `control` padding or baseline.
+        'hit-gap ml-0.5 h-9 items-center justify-start gap-0 border-0 p-0 [--gap:0.125rem]',
         collapsed ? 'w-9' : 'w-[calc(100%-0.125rem)]',
         active
           ? 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]'
@@ -910,7 +911,7 @@ function SessionItem({
     <div
       onClick={renaming ? undefined : onSelect}
       className={cn(
-        'session-row hit-gap group flex items-center w-full h-9 rounded-xl transition-colors duration-150 [--gap:2px]',
+        'session-row hit-gap group flex items-center w-full h-9 rounded-xl transition-colors duration-150 hover:duration-0 [--gap:2px]',
         renaming ? 'cursor-text' : 'cursor-pointer',
         grouped ? 'pl-2.5 pr-2' : 'px-3',
         active || open || renaming
@@ -958,7 +959,7 @@ function SessionItem({
       )}
       {!renaming && (
         <span className={cn(
-          'ml-0 flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-1.5 group-hover:w-5 group-hover:opacity-100',
+          'ml-0 flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-1.5 group-hover:w-5 group-hover:opacity-100 group-hover:duration-0',
           open && 'ml-1.5 w-5 opacity-100',
         )}>
           <Popover
@@ -1017,7 +1018,7 @@ function SessionItem({
                         setConfirmOpen(false)
                         void onDelete().catch(() => setConfirmOpen(true))
                       }}
-                      className="h-7 flex-1 bg-[var(--color-status-danger-surface)] pt-0.5 text-[11px]"
+                      className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px]"
                     >
                       Delete
                     </Button>
