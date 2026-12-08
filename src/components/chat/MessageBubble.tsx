@@ -551,7 +551,7 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
     <blockquote className="my-3 min-w-0 max-w-full border-l-2 border-white/20 pl-4 text-white/60 italic">{children}</blockquote>
   ),
   code: ({ children }) => (
-    <code className="max-w-full break-all rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[12px] text-white/85">
+    <code className="max-w-full break-all rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[12px] text-white/85 max-sm:text-[14px]">
       {children}
     </code>
   ),
@@ -628,7 +628,7 @@ const MarkdownContent = memo(function MarkdownContent({ content, timeline, epoch
     for (const word of containerRef.current.querySelectorAll<HTMLElement>('span.stream-word')) startWordFade(word)
   }, [timeline, content, epoch])
   return (
-    <div ref={containerRef} className="min-w-0 max-w-full overflow-x-hidden">
+    <div ref={containerRef} className="min-w-0 max-w-full overflow-x-hidden max-sm:text-[16px]">
       <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={mdComponents}>
         {normalizeMathDelimiters(content)}
       </ReactMarkdown>
