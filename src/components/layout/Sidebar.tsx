@@ -425,7 +425,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.22, delay: groupIndex * 0.025 }}
                   >
                     <div // The gap below and the section gap above (space-y-1) both hover this header.
-                    className="group/project hit-gap mb-0.5 flex h-9 w-full items-center rounded-xl transition-colors hover:bg-white/[0.04] [--gap-above:0.25rem] [--gap:0.125rem]">
+                    className="group/project hit-gap mb-0.5 flex h-9 w-full items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem]">
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
@@ -449,7 +449,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                       </Tooltip>
 
                       <div className={cn(
-                        'mr-2 flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100',
+                        'mr-2 flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100 group-hover/project:duration-0',
                         confirmProject === group.key && 'opacity-100',
                       )}>
                         <Tooltip>
@@ -911,7 +911,7 @@ function SessionItem({
     <div
       onClick={renaming ? undefined : onSelect}
       className={cn(
-        'session-row hit-gap group flex items-center w-full h-9 rounded-xl transition-colors duration-150 [--gap:2px]',
+        'session-row hit-gap group flex items-center w-full h-9 rounded-xl transition-colors duration-150 hover:duration-0 [--gap:2px]',
         renaming ? 'cursor-text' : 'cursor-pointer',
         grouped ? 'pl-2.5 pr-2' : 'px-3',
         active || open || renaming
@@ -959,7 +959,7 @@ function SessionItem({
       )}
       {!renaming && (
         <span className={cn(
-          'ml-0 flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-1.5 group-hover:w-5 group-hover:opacity-100',
+          'ml-0 flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-1.5 group-hover:w-5 group-hover:opacity-100 group-hover:duration-0',
           open && 'ml-1.5 w-5 opacity-100',
         )}>
           <Popover

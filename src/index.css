@@ -1649,13 +1649,13 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
   }
 }
 
-/* Smaller text on its parent's baseline (times, counters), lifted so its
-   centre meets the parent's capitals. */
 /* Hover lands at once and fades out on leave: a fade-in reads as lag. */
 @media (hover: hover) {
   .transition-colors:hover { transition-duration: 0s; }
 }
 
+/* Smaller text on its parent's baseline (times, counters), lifted so its
+   centre meets the parent's capitals. */
 @utility inline-small {
   translate: 0 calc((1cap - var(--cap)) / 2);
 }
