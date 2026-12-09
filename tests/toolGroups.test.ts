@@ -62,3 +62,23 @@ test('summaries count files, searches and edits', () => {
   const edits = ['src/a.cc', 'src/a.cc', 'src/b.cc', 'src/c.cc'].map(path => tool('edit_file', path))
   expect(toolGroupSummary('edit', edits as never)).toBe('Edited a.cc, b.cc · 1 more')
 })
+
+test('while the reply streams, thinking after the last finished call joins its run', () => {
+  const thinking = (content: string): ContentBlock => ({ type: 'thinking', content })
+  const live = (blocks: ContentBlock[]) => groupToolBlocks(blocks, true, true)
+  // Two commands, then thinking: one group whose current line is the thinking.
+  const items = live([tool('bash', 'a'), tool('bash', 'b'), thinking('')])
+  expect(items.length).toBe(1)
+  const group = items[0]
+  if (group.type !== 'group') throw new Error('expected a group')
+  expect(group.live && group.blocks.length === 2 && group.thinking?.type === 'thinking').toBe(true)
+  // The next call takes the thinking's place: the run's thinking now sits between calls.
+  const next = live([tool('bash', 'a'), tool('bash', 'b'), thinking(''), tool('bash', 'c', null)])
+  expect(next.length).toBe(1)
+  expect(next[0].type === 'group' && next[0].blocks.length === 3 && next[0].thinking === undefined).toBe(true)
+  // A running call keeps its line; thinking after it is left alone.
+  expect(live([tool('bash', 'a'), tool('bash', 'b', null), thinking('')]).map(item => item.type)).toEqual(['group', 'block'])
+  // Not streaming, or text after the thinking: the thinking keeps its own row.
+  expect(groupToolBlocks([tool('bash', 'a'), thinking('')], true, false).map(item => item.type)).toEqual(['group', 'block'])
+  expect(live([tool('bash', 'a'), thinking('Next'), text('Done.')]).map(item => item.type)).toEqual(['block', 'block', 'block'])
+})

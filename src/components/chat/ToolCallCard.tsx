@@ -615,50 +615,58 @@ function EditGroupContent({ files, lines }: { files: EditedFile[]; lines: Map<st
 
 /**
  * A run the agent is still working through: a summary of its earlier calls,
- * and under it one row for the current call. Rows keep their places as calls
- * arrive and only their labels change; the current row fades in and out.
+ * and under it one line for what the agent is doing now, its current call or
+ * the thinking after its last call (`activity`). The group keeps those two
+ * lines while it runs, and each change crossfades in place, so a new call or
+ * a pause to think never adds, removes or shifts a row.
  */
-export const LiveToolGroup = memo(function LiveToolGroup({ kind, blocks, entries, renderNote, live = true }: {
+export const LiveToolGroup = memo(function LiveToolGroup({ kind, blocks, entries, renderNote, live = true, activity }: {
   kind: ToolGroupKind; blocks: ToolCallBlockType[]; entries?: ContentBlock[]; renderNote?: GroupNoteRenderer; live?: boolean
+  activity?: ReactNode
 }) {
-  const { earlier, current } = splitLiveGroup(blocks)
+  const split = splitLiveGroup(blocks)
+  // While the agent thinks, every call is finished and the summary covers them all.
+  const thinking = live && activity !== undefined
+  const earlier = thinking ? blocks : split.earlier
+  const current = thinking ? null : split.current
   // A settled run (the agent wrote text after it) is one summary row. The
-  // group stays mounted when it settles, so the current row can fade out
+  // group stays mounted when it settles, so the current line can fade out
   // without leaving its space: the text that follows takes that line.
   const call = !live ? null : earlier.length === 0 ? current : singleTarget(earlier) ? earlier[earlier.length - 1] : null
   // A settled group opens to every call and the thinking between them; a live
   // summary covers only the earlier calls.
   const first = call ? <ToolCallCard toolCall={call} />
     : <ToolGroupRow kind={kind} blocks={live ? earlier : blocks} entries={live ? undefined : entries} renderNote={renderNote} />
-  // When the first row turns into the run's summary ("Read file A" into
-  // "Read 2 files"), one fades out and the other in on the same line.
   const firstKey = call ? `call:${call.id ?? call.name}` : 'summary'
+  const second = !live || earlier.length === 0 ? null
+    : thinking ? { key: 'thinking', node: activity }
+    : current ? { key: `call:${current.id ?? current.name}`, node: <ToolCallCard toolCall={current} /> } : null
+  // popLayout: the leaving line is lifted out of the flow at its place while
+  // the arriving one takes it, so the two overlap instead of blinking.
   return (
     <div data-live-tool-group={kind} className="relative flex w-full min-w-0 max-w-full flex-col">
-      <div className="grid min-w-0 max-w-full">
-        <AnimatePresence initial={false} mode="wait">
-          <motion.div
-            key={firstKey}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 0.18, ease: 'easeOut' } }}
-            exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeIn' } }}
-            className="min-w-0 max-w-full [grid-area:1/1]"
-          >
-            {first}
-          </motion.div>
-        </AnimatePresence>
-      </div>
       <AnimatePresence initial={false} mode="popLayout">
-        {live && earlier.length > 0 && (
+        <motion.div
+          key={firstKey}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.2, ease: 'easeOut' } }}
+          exit={{ opacity: 0, transition: { duration: 0.14, ease: 'easeIn' } }}
+          className="min-w-0 max-w-full"
+        >
+          {first}
+        </motion.div>
+      </AnimatePresence>
+      <AnimatePresence initial={false} mode="popLayout">
+        {second && (
           <motion.div
-            key="current"
+            key={second.key}
             initial={{ opacity: 0, filter: `blur(${TOOL_ENTRANCE.blur}px)` }}
             animate={{ opacity: 1, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeOut' } }}
+            exit={{ opacity: 0, transition: { duration: 0.12, ease: 'easeIn' } }}
             transition={{ duration: TOOL_ENTRANCE.duration, ease: 'easeOut' }}
             className="min-w-0 max-w-full"
           >
-            <ToolCallCard toolCall={current} />
+            {second.node}
           </motion.div>
         )}
       </AnimatePresence>
