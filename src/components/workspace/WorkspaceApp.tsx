@@ -870,7 +870,7 @@ export default function WorkspaceApp({
       <AnimatePresence>
         {settingsOpen && (
           <motion.div
-            className={`fixed inset-0 z-[80] flex items-center justify-center p-2 sm:p-5 ${MODAL_BACKDROP}`}
+            className={`fixed inset-0 z-[80] flex items-center justify-center p-0 sm:p-5 ${MODAL_BACKDROP}`}
             initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

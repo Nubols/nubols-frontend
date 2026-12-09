@@ -148,3 +148,29 @@ test('idle mock streams match the HTTP completion contract', async () => {
   })
   expect(error.message).toBe('HTTP 204')
 })
+
+
+test('mock image messages can be edited and retain attachments without affecting another preview', async () => {
+  const transport = createMockRuntimeTransport('session')
+  const path = `/chat/${mockRuntimePreviewChat}`
+  const original = await transport.request(path).then(response => response.json())
+  const user = original.messages[2]
+  expect(user.history_start_index).toBe(2)
+  const images = await transport.request(`${path}/images`, {
+    method: 'POST', body: JSON.stringify({ content: user.content }),
+  }).then(response => response.json())
+  expect(images.images[0].label).toBe('[Image 1]')
+  expect(images.images[0].url).toBeTruthy()
+
+  const content = user.content.replace('Which controls change, and how?', 'Review this image instead.')
+  const events: unknown[] = []
+  await new Promise<void>((resolve, reject) => transport.stream(path, {
+    init: { method: 'POST', body: JSON.stringify({ message: content, replace_last_user: user.content, replace_last_user_index: 2 }) },
+    onEvent: event => events.push(event), onDone: resolve, onError: reject,
+  }))
+  expect(events[0]).toMatchObject({ type: 'user_accepted', message_index: 2 })
+  const edited = await transport.request(path).then(response => response.json())
+  expect(edited.messages[2].content).toBe(content)
+  const other = await createMockRuntimeTransport('session').request(path).then(response => response.json())
+  expect(other.messages[2].content).toBe(user.content)
+})

@@ -1,5 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import { cn } from '#nubols/lib/utils'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
@@ -39,6 +40,20 @@ export function SettingsShell({
   children,
 }: SettingsShellProps) {
   const [query, setQuery] = useState('')
+  const reduceMotion = useReducedMotion()
+  const mobileNav = useRef<HTMLElement>(null)
+  const [overflow, setOverflow] = useState({ left: false, right: false })
+  useEffect(() => {
+    const nav = mobileNav.current
+    if (!nav) return
+    const update = () => setOverflow({ left: nav.scrollLeft > 1, right: nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1 })
+    const observer = new ResizeObserver(update)
+    observer.observe(nav)
+    for (const child of nav.children) observer.observe(child)
+    nav.addEventListener('scroll', update, { passive: true })
+    update()
+    return () => { observer.disconnect(); nav.removeEventListener('scroll', update) }
+  }, [sections])
   const normalizedQuery = query.trim().toLowerCase()
   const groups = useMemo(() => {
     const visible = normalizedQuery
@@ -56,18 +71,21 @@ export function SettingsShell({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="ui-border-surface relative flex h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-[var(--radius-large)] bg-[var(--color-surface-overlay)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)] sm:h-[min(720px,calc(100vh-2rem))] sm:flex-row"
+      className="settings-shell ui-border-surface relative flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[var(--radius-large)] bg-[var(--color-surface-overlay)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)] sm:h-[min(720px,calc(100vh-2rem))] sm:flex-row"
     >
-      <header className="flex h-12 shrink-0 items-center border-b border-[var(--color-border-subtle)] px-4 pr-12 sm:hidden">
+      <header className="flex h-12 shrink-0 items-center px-4 pr-12 sm:hidden">
         <h2 className="text-[14px] font-semibold text-[var(--color-text-primary)]">{title}</h2>
       </header>
 
-      <aside className="ui-border-sidebar flex w-full shrink-0 flex-col bg-[var(--color-surface-sidebar)] sm:w-56 sm:p-2">
+      <aside className="settings-sidebar ui-border-sidebar flex w-full shrink-0 flex-col bg-[var(--color-surface-sidebar)] sm:w-56 sm:p-2">
         <SearchField value={query} onChange={setQuery} label="Search settings" className="hidden sm:flex" />
 
+        <div className="relative border-b border-[var(--color-border-subtle)] sm:hidden">
+        <LayoutGroup>
         <nav
+          ref={mobileNav}
           aria-label="Settings sections"
-          className="flex min-w-0 overflow-x-auto border-b border-[var(--color-border-subtle)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:hidden"
+          className="flex min-w-0 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {sections.map(section => (
             <Button
@@ -76,16 +94,26 @@ export function SettingsShell({
               aria-current={activeSection === section.id ? 'page' : undefined}
               onClick={() => onSectionChange(section.id)}
               className={cn(
-                'relative h-10 shrink-0 rounded-none border-0 px-3 text-[12px]',
+                'relative h-11 shrink-0 rounded-none border-0 bg-transparent px-5 text-[14px] hover:bg-transparent',
                 activeSection === section.id
-                  ? 'text-[var(--color-text-primary)] after:absolute after:inset-x-3 after:bottom-0 after:h-px after:bg-[var(--color-text-primary)]'
+                  ? 'text-[var(--color-text-primary)]'
                   : 'text-[var(--color-text-muted)] hover:bg-transparent hover:text-[var(--color-text-primary)]',
               )}
             >
               {section.label}
+              {activeSection === section.id && <motion.span
+                layoutId="settings-mobile-tab-underline"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-[var(--color-text-primary)]"
+                transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+              />}
             </Button>
           ))}
         </nav>
+        </LayoutGroup>
+        <div aria-hidden="true" className={cn('pointer-events-none absolute bottom-0 left-0 top-0 w-10 bg-gradient-to-r from-[var(--color-surface-sidebar)] to-transparent transition-opacity duration-200 motion-reduce:transition-none', overflow.left ? 'opacity-100' : 'opacity-0')} />
+        <div aria-hidden="true" className={cn('pointer-events-none absolute bottom-0 right-0 top-0 w-10 bg-gradient-to-l from-[var(--color-surface-sidebar)] to-transparent transition-opacity duration-200 motion-reduce:transition-none', overflow.right ? 'opacity-100' : 'opacity-0')} />
+        </div>
 
         <ScrollArea className="mt-4 hidden min-h-0 flex-1 sm:block">
           <nav aria-label="Settings sections" className="pr-1">

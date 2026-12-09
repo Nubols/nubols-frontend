@@ -1,3 +1,5 @@
+import previewImage from '../assets/nubols-static-desktop-sm.webp'
+import { messageAttachments } from '../lib/messageAttachments'
 import type {
   AgentInfo,
   CapabilityCatalog,
@@ -233,7 +235,7 @@ const messages: Message[] = [
     created_at_ms: 1_770_000_002_000,
     completed_at_ms: 1_770_000_006_000,
   },
-  { role: 'user', content: 'Which controls change, and how?', created_at_ms: 1_770_000_010_000 },
+  { role: 'user', content: 'Which controls change, and how? [Image 1]\n\nAttached files:\n[Image 1]\t/workspace/attachments/design-preview.webp', created_at_ms: 1_770_000_010_000 },
   {
     role: 'assistant',
     content: [
@@ -512,6 +514,9 @@ function sessionFor(chat: string): SessionInfo {
  * It mounts the real RuntimeWorkspace; it is not a parallel demo application.
  */
 export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'workspace'): RuntimeTransport {
+  const history = structuredClone(mode === 'events' ? eventMessages : mode === 'activity' ? activityMessages : mode === 'streaming' ? streamingMessages : messages)
+  const attachments = new Map<string, string>([['/workspace/attachments/design-preview.webp', previewImage]])
+  let attachmentId = 0
   const request = async (path: string, init?: RequestInit): Promise<Response> => {
     const route = normalizedPath(path)
     const method = init?.method?.toUpperCase() ?? 'GET'
@@ -597,9 +602,30 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
     if (chatMatch && method === 'GET') {
       return json({
         messages: decodeURIComponent(chatMatch[1]) === previewChat
-          ? (mode === 'events' ? eventMessages : mode === 'activity' ? activityMessages : mode === 'streaming' ? streamingMessages : messages)
+          ? history.map((message, index) => ({ ...message, history_start_index: index, history_end_index: index }))
           : [],
       })
+    }
+
+    if (/^\/chat\/[^/]+\/images$/.test(route) && method === 'POST') {
+      const { content } = JSON.parse(String(init?.body ?? '{}'))
+      return json({ images: messageAttachments(String(content ?? '')).entries.flatMap(entry => {
+        const url = attachments.get(entry.path)
+        return url ? [{ label: entry.label ?? entry.name, url }] : []
+      }) })
+    }
+    if (route === '/files/upload' && method === 'POST' && init?.body instanceof Blob) {
+      const bytes = new Uint8Array(await init.body.arrayBuffer())
+      let binary = ''
+      for (const byte of bytes) binary += String.fromCharCode(byte)
+      const name = new URL(path, 'https://preview.nubols.local').searchParams.get('name') ?? 'image.png'
+      const file = `/workspace/attachments/${++attachmentId}-${name}`
+      attachments.set(file, `data:${init.body.type || 'application/octet-stream'};base64,${btoa(binary)}`)
+      return json({ path: file })
+    }
+    if (route === '/files/attachment' && method === 'DELETE') {
+      attachments.delete(new URL(path, 'https://preview.nubols.local').searchParams.get('path') ?? '')
+      return new Response(null, { status: 204 })
     }
 
     const titleMatch = route.match(/^\/chat\/([^/]+)\/title$/)
@@ -657,12 +683,29 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       return createSubscription(() => {})
     }
 
+    const input = JSON.parse(String(options.init?.body ?? '{}'))
+    if (typeof input.replace_last_user === 'string') {
+      return createSubscription(() => {
+        const index = input.replace_last_user_index
+        if (!Number.isInteger(index) || history[index]?.role !== 'user') {
+          options.onError(new Error('The preview message is no longer editable.'))
+          return
+        }
+        const user = { ...history[index], content: String(input.message), created_at_ms: Date.now() }
+        const answer = 'Updated the mock message. You can reopen its image, edit the text, or replace the attachment.'
+        history.splice(index, history.length - index, user, { role: 'assistant', content: answer })
+        options.onEvent({ type: 'user_accepted', message_index: index, created_at_ms: user.created_at_ms, request_id: `preview-edit-${Date.now()}` } as T)
+        options.onEvent({ type: 'text', content: answer } as T)
+        options.onDone?.()
+      })
+    }
+
     if (mode === 'activity' || mode === 'streaming') {
       const timers: ReturnType<typeof setTimeout>[] = []
       let at = 0
       for (const step of mode === 'streaming' ? streamingTurn() : replayTurn()) {
         if ('delay' in step) { at += step.delay; continue }
-        if ('save' in step) { timers.push(setTimeout(() => (mode === 'streaming' ? streamingMessages : activityMessages).push(...step.save), at)); continue }
+        if ('save' in step) { timers.push(setTimeout(() => history.push(...step.save), at)); continue }
         timers.push(setTimeout(() => options.onEvent(step as T), at))
       }
       timers.push(setTimeout(() => options.onDone?.(), at + 50))

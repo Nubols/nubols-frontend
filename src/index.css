@@ -1714,3 +1714,36 @@ html[data-software-renderer] .modal-backdrop {
   background-repeat: no-repeat;
   background-position: calc(var(--skeleton-shine, -100vw) - var(--bone-x, 0px)) 0;
 }
+
+
+@media (width < 640px) {
+  .settings-shell {
+    border: 0;
+    border-radius: 0;
+    background: var(--color-surface-sidebar);
+    box-shadow: none;
+  }
+  .settings-shell .settings-sidebar {
+    border: 0;
+    background: var(--color-surface-sidebar);
+  }
+}
+
+
+/* Match the visible text's inset on each edge. Keep line-height spacing
+   between wrapped lines; trim the outside to capitals and the font descent,
+   rather than the baseline, so descenders stay inside the balanced inset. */
+@layer components {
+  .text-surface {
+    padding-block: var(--py);
+    padding-inline: var(--px);
+  }
+  @supports (text-box: trim-both cap text) {
+    .text-surface {
+      padding-block: var(--px);
+    }
+    .text-surface-copy {
+      text-box: trim-both cap text;
+    }
+  }
+}

@@ -42,9 +42,10 @@ export function LocalSettings({
       setError('Could not save this preference on this device.')
     }
   }
-  const textField = (field: 'name' | 'workspace', props: { id: string; mono?: boolean; maxLength?: number; autoComplete?: string }) => (
+  const textField = (field: 'name' | 'workspace', props: { id: string; placeholder?: string; mono?: boolean; maxLength?: number; autoComplete?: string }) => (
     <input
       id={props.id}
+      placeholder={props.placeholder}
       value={draft[field]}
       maxLength={props.maxLength}
       autoComplete={props.autoComplete}
@@ -111,7 +112,7 @@ export function LocalSettings({
           />
         ) : (
           <SettingsRow label="Your name" htmlFor="settings-name" description="Shown in the app. Saved on this device and never sent to models.">
-            {textField('name', { id: 'settings-name', maxLength: 80, autoComplete: 'given-name' })}
+            {textField('name', { id: 'settings-name', placeholder: 'Enter your name', maxLength: 80, autoComplete: 'given-name' })}
           </SettingsRow>
         )}
         {onWelcome && (
