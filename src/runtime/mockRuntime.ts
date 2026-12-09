@@ -102,7 +102,17 @@ const chats: ChatSession[] = [
     cwd: '/workspace/nubols-agent',
     workspace_root: '/workspace',
   },
+  {
+    name: 'preview-release-notes',
+    display_name: 'Draft the release notes',
+    agent: 'Default',
+    cwd: '/workspace/nubols-agent',
+    workspace_root: '/workspace',
+    pinned_at_ms: 1,
+  },
 ]
+
+let sidebarOrder = { chats: [] as string[], projects: [] as string[] }
 
 const agents: AgentInfo[] = [
   {
@@ -215,6 +225,23 @@ const messages: Message[] = [
     ],
     created_at_ms: 1_770_000_002_000,
     completed_at_ms: 1_770_000_006_000,
+  },
+  { role: 'user', content: 'Which controls change, and how?', created_at_ms: 1_770_000_010_000 },
+  {
+    role: 'assistant',
+    content: [
+      'The same control needs a different treatment in each place:',
+      '',
+      '| Control | Sidebar | Composer | Settings |',
+      '| --- | --- | --- | --- |',
+      '| Model picker | Hidden | Compact menu with provider groups | Full list with defaults |',
+      '| Security mode | Hidden | Icon button | Segmented control with descriptions |',
+      '| Project folder | Session groups | Folder chip | Not shown |',
+      '',
+      'The first patch moves the model picker onto shared tokens.',
+    ].join('\n'),
+    created_at_ms: 1_770_000_011_000,
+    completed_at_ms: 1_770_000_013_000,
   },
 ]
 
@@ -575,6 +602,18 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       const chat = chats.find(item => item.name === decodeURIComponent(titleMatch[1]))
       if (chat) chat.display_name = title
       return json({ ok: true, display_name: title })
+    }
+    if (route === '/sidebar/order') {
+      if (method === 'PUT') sidebarOrder = JSON.parse(String(init?.body ?? '{}'))
+      return json(sidebarOrder)
+    }
+    const cwdMatch = route.match(/^\/chat\/([^/]+)\/cwd$/)
+    if (cwdMatch && method === 'PUT') {
+      const name = decodeURIComponent(cwdMatch[1])
+      const path = String(JSON.parse(String(init?.body ?? '{}')).path ?? '.')
+      const cwd = path === '.' ? '/workspace' : path.startsWith('/') ? path : `/workspace/${path}`
+      for (const chat of chats) if (chat.name === name || chat.parent_chat === name) chat.cwd = cwd
+      return json({ ...sessionFor(name), cwd })
     }
     const pinMatch = route.match(/^\/chat\/([^/]+)\/pin$/)
     if (pinMatch && method === 'PUT') {

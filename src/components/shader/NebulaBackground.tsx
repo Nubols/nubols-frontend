@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { IS_SOFTWARE_RENDERER } from '#nubols/lib/renderer'
 import staticNebulaMobile from '../../assets/nubols-static-mobile.webp'
 import staticNebulaMobileLight from '../../assets/nubols-static-mobile-light.webp'
 import staticNebulaDesktopSmall from '../../assets/nubols-static-desktop-sm.webp'
@@ -25,18 +26,7 @@ interface Props {
   scrollReactive?: boolean
 }
 
-function detectSoftwareRenderer(): boolean {
-  if (typeof document === 'undefined') return false
-  const probe = document.createElement('canvas')
-  const gl = probe.getContext('webgl2', { failIfMajorPerformanceCaveat: true })
-  if (!gl) return true
-  const ext = gl.getExtension('WEBGL_debug_renderer_info')
-  if (!ext) return false
-  const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) as string
-  return /swiftshader|software|llvmpipe|mesa offscreen|microsoft basic/i.test(renderer)
-}
-
-const IS_SOFTWARE = detectSoftwareRenderer()
+const IS_SOFTWARE = IS_SOFTWARE_RENDERER
 const IS_MOBILE = typeof window !== 'undefined'
   && window.matchMedia('(max-width: 767px)').matches
 const MOBILE_FRAME_INTERVAL = 1000 / 24
