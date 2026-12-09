@@ -1747,3 +1747,29 @@ html[data-software-renderer] .modal-backdrop {
     }
   }
 }
+
+
+/* Shared phone type and touch sizing; desktop keeps each component's scale.
+   Compact composer controls keep a smaller label while retaining a full target. */
+@media (width < 640px) {
+  :root {
+    --font-mobile-body: 1rem;
+    --font-mobile-secondary: 0.875rem;
+    --font-mobile-caption: 0.75rem;
+    --control-mobile-target: 2.75rem;
+  }
+  .mobile-control {
+    min-height: var(--control-mobile-target);
+    font-size: var(--font-mobile-body);
+    line-height: 1.5;
+  }
+  .mobile-icon-control {
+    min-width: var(--control-mobile-target);
+  }
+  .mobile-control.mobile-compact-control {
+    font-size: var(--font-mobile-secondary);
+  }
+  .mobile-body { font-size: var(--font-mobile-body); }
+  .mobile-secondary { font-size: var(--font-mobile-secondary); line-height: 1.5; }
+  .mobile-heading { font-size: 1.125rem; }
+}

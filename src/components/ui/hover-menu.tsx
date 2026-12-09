@@ -202,7 +202,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDri
                 className={cn(
                   // A `control` row (index.css): 32px at 12px text, padding and icon
                   // spacing from the type.
-                  'control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] disabled:pointer-events-none disabled:text-[var(--color-text-disabled)]',
+                  'control mobile-control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] disabled:pointer-events-none disabled:text-[var(--color-text-disabled)]',
                   item.tone === 'danger'
                     ? 'text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-surface-muted)] hover:text-[var(--color-status-danger-strong)]'
                     : cn(
@@ -223,7 +223,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDri
                   type="button"
                   aria-label={`Details for ${item.label}`}
                   onClick={() => setDrilled(index)}
-                  className="control control-square shrink-0 text-[12px] leading-[1.5] text-[var(--color-text-disabled)] outline-none [--pad:calc(7/12)] [--round:0.5] hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-surface-menu-hover)]"
+                  className="control mobile-control mobile-icon-control control-square shrink-0 text-[12px] leading-[1.5] text-[var(--color-text-disabled)] outline-none [--pad:calc(7/12)] [--round:0.5] hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-surface-menu-hover)]"
                 >
                   <ChevronRight />
                 </button>

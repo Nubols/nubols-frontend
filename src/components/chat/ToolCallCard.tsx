@@ -203,7 +203,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
   )
 
   return (
-    <div className="my-1 w-full min-w-0 max-w-full text-sm leading-7">
+    <div className="my-1 w-full min-w-0 max-w-full text-sm max-sm:text-base leading-7">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}
@@ -212,13 +212,13 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
       >
         <ToolActivityIcon name={toolCall.name} failed={failed} />
         <span className={cn(
-          'min-w-0 text-sm',
+          'min-w-0 text-sm max-sm:text-base',
           failed
             ? 'text-[var(--color-status-danger)] transition-colors group-hover/tool:text-[var(--color-status-danger-strong)]'
             : 'text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]',
         )}>
           <ActivityText text={activity} swapKey={toolCall.id ?? toolCall.name}
-            className={cn(pending && 'tool-activity-running', toolGroupKind(toolCall.name) === 'command' && !described && 'font-mono text-[12.5px]')} />
+            className={cn(pending && 'tool-activity-running', toolGroupKind(toolCall.name) === 'command' && !described && 'font-mono text-[12.5px] max-sm:text-base')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -463,7 +463,7 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, 
   // Opened, a group shows its calls and the thinking between them, in order.
   const shown = entries ?? blocks
   return (
-    <div data-tool-group={kind} className="my-1 w-full min-w-0 max-w-full text-sm leading-7">
+    <div data-tool-group={kind} className="my-1 w-full min-w-0 max-w-full text-sm max-sm:text-base leading-7">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}
@@ -471,8 +471,8 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, 
         className="group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
       >
         {createElement(Icon, { size: 13, 'aria-hidden': true, className: 'shrink-0 text-[var(--color-text-subtle)]' })}
-        <span className="min-w-0 text-sm text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
-          <ActivityText text={label} className={cn(single && kind === 'command' && !commandDescription(last.name, last.args) && 'font-mono text-[12.5px]')} />
+        <span className="min-w-0 text-sm max-sm:text-base text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
+          <ActivityText text={label} className={cn(single && kind === 'command' && !commandDescription(last.name, last.args) && 'font-mono text-[12.5px] max-sm:text-base')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -565,7 +565,7 @@ function EditedFileDiff({ path, lines }: { path: string; lines: DiffLine[] }) {
 function EditedFileRow({ path, lines }: { path: string; lines: DiffLine[] }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="my-1 w-full min-w-0 max-w-full text-sm leading-7">
+    <div className="my-1 w-full min-w-0 max-w-full text-sm max-sm:text-base leading-7">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}
@@ -573,7 +573,7 @@ function EditedFileRow({ path, lines }: { path: string; lines: DiffLine[] }) {
         className="group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
       >
         <FilePenLine size={13} aria-hidden="true" className="shrink-0 text-[var(--color-text-subtle)]" />
-        <span className="min-w-0 truncate text-sm text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
+        <span className="min-w-0 truncate text-sm max-sm:text-base text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
           Edited {path.split('/').filter(Boolean).pop() ?? path}
         </span>
         {open

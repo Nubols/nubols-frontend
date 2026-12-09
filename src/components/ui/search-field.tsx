@@ -16,7 +16,7 @@ export function SearchField({ value, onChange, onSubmit, placeholder = 'Search',
   className?: string
 }) {
   return (
-    <label className={cn('ui-border-control flex h-8 shrink-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-2.5 text-[var(--color-text-muted)] focus-within:bg-[var(--color-surface-overlay-field-focus)]', className)}>
+    <label className={cn('mobile-control ui-border-control flex h-8 shrink-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-2.5 text-[var(--color-text-muted)] focus-within:bg-[var(--color-surface-overlay-field-focus)]', className)}>
       <Search size={13} aria-hidden="true" className="shrink-0" />
       <input
         type="search"
@@ -34,7 +34,7 @@ export function SearchField({ value, onChange, onSubmit, placeholder = 'Search',
         }}
         placeholder={placeholder}
         aria-label={label ?? placeholder}
-        className="min-w-0 flex-1 bg-transparent text-[12px] text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-disabled)] [&::-webkit-search-cancel-button]:hidden"
+        className="mobile-body min-w-0 flex-1 bg-transparent text-[12px] text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-disabled)] [&::-webkit-search-cancel-button]:hidden"
       />
     </label>
   )

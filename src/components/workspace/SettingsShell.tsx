@@ -73,8 +73,8 @@ export function SettingsShell({
       aria-label={title}
       className="settings-shell ui-border-surface relative flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[var(--radius-large)] bg-[var(--color-surface-overlay)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)] sm:h-[min(720px,calc(100vh-2rem))] sm:flex-row"
     >
-      <header className="flex h-12 shrink-0 items-center px-4 pr-12 sm:hidden">
-        <h2 className="text-[14px] font-semibold text-[var(--color-text-primary)]">{title}</h2>
+      <header className="flex h-12 max-sm:h-14 shrink-0 items-center px-4 pr-12 sm:hidden">
+        <h2 className="mobile-body text-[14px] font-semibold text-[var(--color-text-primary)]">{title}</h2>
       </header>
 
       <aside className="settings-sidebar ui-border-sidebar flex w-full shrink-0 flex-col bg-[var(--color-surface-sidebar)] sm:w-56 sm:p-2">

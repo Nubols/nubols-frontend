@@ -46,9 +46,9 @@ export function SecurityModeSelect({
               disabled={disabled}
               aria-label={`Security mode: ${modeLabel(mode)}`}
               className={cn(
-                'flex items-center gap-1.5 text-[12px] font-medium text-white/60 outline-none transition-colors duration-150 hover:text-white/90 disabled:opacity-40',
+                'mobile-control flex items-center gap-1.5 text-[12px] font-medium text-white/60 outline-none transition-colors duration-150 hover:text-white/90 disabled:opacity-40',
                 appearance === 'composer'
-                  ? 'h-7 rounded-lg px-2 hover:bg-white/[0.06] sm:px-2.5'
+                  ? 'mobile-compact-control h-7 rounded-lg px-2 hover:bg-white/[0.06] sm:px-2.5'
                   : appearance === 'field'
                     ? 'ui-border-control h-[var(--control-height-field)] w-full justify-between rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-3 hover:bg-[var(--color-surface-field-focus)]'
                     : 'ui-border-control h-[var(--control-height-field)] w-full justify-between rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 sm:w-52 hover:bg-[var(--color-surface-field-focus)]',
@@ -81,8 +81,8 @@ export function SecurityModeSelect({
           >
             <span className="mt-0.5"><SecurityModeIcon mode={option.mode} /></span>
             <span className="min-w-0">
-              <span className={cn('block text-[12px] font-medium', selectedMode === option.mode ? 'text-white/90' : 'text-white/65')}>{option.title}</span>
-              <span className="mt-0.5 block text-[11px] leading-4 text-white/35">{option.description}</span>
+              <span className={cn('mobile-body block text-[12px] font-medium', selectedMode === option.mode ? 'text-white/90' : 'text-white/65')}>{option.title}</span>
+              <span className="mobile-secondary mt-0.5 block text-[11px] leading-4 text-white/35">{option.description}</span>
             </span>
           </button>
         ))}</div>

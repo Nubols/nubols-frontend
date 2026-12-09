@@ -1,7 +1,7 @@
 import { cva } from 'class-variance-authority'
 
 export const fieldControlVariants = cva(
-  'ui-border-control w-full rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-[12px] text-[var(--color-text-secondary)] outline-none transition-[background-color,box-shadow,opacity] duration-[var(--motion-duration-fast)] ease-[var(--motion-ease-standard)] placeholder:text-[var(--color-text-disabled)] focus:bg-[var(--color-surface-field-focus)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-45',
+  'mobile-control ui-border-control w-full rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-[12px] text-[var(--color-text-secondary)] outline-none transition-[background-color,box-shadow,opacity] duration-[var(--motion-duration-fast)] ease-[var(--motion-ease-standard)] placeholder:text-[var(--color-text-disabled)] focus:bg-[var(--color-surface-field-focus)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-45',
   {
     variants: {
       size: {

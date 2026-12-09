@@ -461,7 +461,7 @@ function CompactionDivider({ loading = false }: { loading?: boolean }) {
   return (
     <div className="flex w-full items-center gap-3 py-2" role="separator" aria-label={loading ? 'Compacting context' : 'Context compacted'}>
       <div className="h-px flex-1 bg-white/[0.07]" />
-      <div className="flex shrink-0 items-center gap-1.5 text-sm leading-7 text-white/45 max-sm:text-[16px]">
+      <div className="flex shrink-0 items-center gap-1.5 text-sm leading-7 max-sm:text-base text-white/45 max-sm:text-[16px]">
         <Minimize2 size={14} aria-hidden="true" />
         <span className={cn(loading && 'tool-activity-running')}>{loading ? 'Compacting context...' : 'Context compacted'}</span>
       </div>
@@ -656,7 +656,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
   const [open, setOpen] = useState(false)
   const { header, details } = splitThinkingContent(content)
   if (!details) {
-    return <div className={cn('py-0.5 text-sm leading-7 text-white/45', streaming && 'tool-activity-running')}>{header}</div>
+    return <div className={cn('py-0.5 text-sm leading-7 max-sm:text-base text-white/45', streaming && 'tool-activity-running')}>{header}</div>
   }
   return (
     <div>
@@ -664,7 +664,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        className="group/thinking inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-sm leading-7 text-white/45 transition-colors hover:text-white/65 select-none"
+        className="group/thinking inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-sm leading-7 max-sm:text-base max-sm:text-base text-white/45 transition-colors hover:text-white/65 select-none"
       >
         <span className={cn('min-w-0 truncate', streaming && 'tool-activity-running')}>{header}</span>
         {open
@@ -677,7 +677,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
       >
         <div className="overflow-hidden">
           <div className="model-selector-scrollbar max-h-[24rem] overflow-y-auto pr-2">
-            <p className="mt-2 text-sm text-white/40 whitespace-pre-wrap leading-7">
+            <p className="mt-2 text-sm max-sm:text-base text-white/40 whitespace-pre-wrap leading-7">
               {details}
             </p>
           </div>

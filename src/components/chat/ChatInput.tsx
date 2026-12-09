@@ -698,7 +698,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     onClick={() => void chooseFiles()}
                     disabled={uploading}
                     aria-label="Attach a file"
-                    className="flex items-center justify-center w-7 h-7 rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
+                    className="flex items-center justify-center w-7 h-7 max-sm:h-11 max-sm:w-11 rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
                   >
                     <Paperclip size={14} />
                   </button>
@@ -813,7 +813,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               {lockedAgent ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className="flex items-center gap-1.5 h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium text-white/70 bg-white/[0.04] select-none">
+                    <div className="flex items-center gap-1.5 mobile-control mobile-compact-control h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium text-white/70 bg-white/[0.04] select-none">
                       <Bot size={15} className="shrink-0 text-white/45" />
                       <span className="hidden sm:inline">{formatAgentName(lockedAgent)}</span>
                     </div>
@@ -830,7 +830,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           disabled={streaming}
                           aria-label={`Agent: ${selectedAgent ? formatAgentName(selectedAgent) : 'Default'}`}
                           className={cn(
-                            'flex items-center gap-1.5 h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium',
+                            'flex items-center gap-1.5 mobile-control mobile-compact-control h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium',
                             'text-white/60 hover:text-white/90 hover:bg-white/[0.06]',
                             'transition-colors duration-150 select-none disabled:pointer-events-none disabled:opacity-40',
                             agentOpen && 'bg-white/[0.06] text-white/90',
@@ -887,7 +887,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                 disabled={!stopping && !canSend}
                 aria-label={stopping ? 'Stop response' : busy ? 'Queue message' : 'Send message'}
                 className={cn(
-                  'flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 shrink-0',
+                  'flex items-center justify-center w-8 h-8 max-sm:h-11 max-sm:w-11 rounded-lg transition-all duration-150 shrink-0',
                   stopping
                     ? 'bg-white/88 text-black hover:bg-white/95 shadow-md'
                     : canSend

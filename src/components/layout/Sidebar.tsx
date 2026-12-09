@@ -307,7 +307,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
           // would squeeze its content while it closes. It hides only once
           // the slide has finished.
           paddingTop: 'var(--desktop-sidebar-top-inset, 0px)',
-          width: `min(${sidebarWidth}px, calc(100vw - 3rem))`,
+          width: `min(320px, calc(100vw - 3rem))`,
           transform: collapsed ? 'translateX(-100%)' : 'translateX(0)',
           visibility: collapsed ? 'hidden' : 'visible',
           transition: reduceMotion
@@ -458,12 +458,12 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
         {!rail ? (
           <ScrollArea className="flex-1 px-2 pb-2">
               <div className="sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none">
-              <p className="text-[10px] font-semibold text-white/35 uppercase tracking-widest">Sessions</p>
+              <p className="text-[10px] max-sm:text-xs font-semibold text-white/35 uppercase tracking-widest">Sessions</p>
               {reordering && (
                 <button
                   type="button"
                   onClick={() => setReordering(false)}
-                  className="-my-1 rounded-lg px-2 py-1 text-[12px] font-medium text-white/85 hover:bg-white/[0.06]"
+                  className="-my-1 rounded-lg px-2 py-1 text-[12px] max-sm:text-sm font-medium text-white/85 hover:bg-white/[0.06]"
                 >
                   Done
                 </button>
@@ -546,7 +546,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                   >
                     <div // The gap below and the section gap above (space-y-1) both hover this header.
                     className={cn(
-                      'group/project hit-gap mb-0.5 flex h-9 w-full select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem] [-webkit-touch-callout:none]',
+                      'group/project hit-gap mb-0.5 flex h-9 max-sm:min-h-11 w-full select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem] [-webkit-touch-callout:none]',
                       targetGroup === group.key && 'bg-white/[0.06]',
                     )}
                     ref={projectHandle && !reordering ? projectHandle.attach : undefined}
@@ -562,7 +562,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                               return next
                             })}
                             aria-expanded={!closed}
-                            className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl px-2.5 py-0 text-left text-[12px] text-white/70 hover:bg-transparent hover:text-white/90"
+                            className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl px-2.5 py-0 text-left text-[12px] max-sm:text-sm text-white/70 hover:bg-transparent hover:text-white/90"
                           >
                             {closed
                               ? <Folder size={13} className="shrink-0 text-white/45" />
@@ -619,8 +619,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           <PopoverContent side="right" align="center" sideOffset={8} className="w-44 min-w-0" onOpenAutoFocus={event => event.preventDefault()}>
                             <div className="space-y-3 px-1 py-0.5">
                               <div>
-                                <p className="text-[12px] font-semibold text-white/90">Delete project sessions?</p>
-                                <p className="mt-1 text-[11px] leading-relaxed text-white/45">
+                                <p className="text-[12px] max-sm:text-sm font-semibold text-white/90">Delete project sessions?</p>
+                                <p className="mt-1 text-[11px] max-sm:text-xs leading-relaxed text-white/45">
                                   Removes all {group.chats.length} chat {group.chats.length === 1 ? 'history' : 'histories'} in {group.label}.
                                   The folder and agent definitions are not affected.
                                 </p>
@@ -630,7 +630,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                                   variant="ghost"
                                   size="compact"
                                   onClick={event => { event.stopPropagation(); setConfirmProject(null) }}
-                                  className="flex-1 text-[11px]"
+                                  className="flex-1 text-[11px] max-sm:text-xs"
                                 >
                                   Cancel
                                 </Button>
@@ -643,7 +643,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                                     void onDeleteProject(group.chats.map(chat => chat.name))
                                       .catch(() => setConfirmProject(group.key))
                                   }}
-                                  className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px]"
+                                  className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px] max-sm:text-xs"
                                 >
                                   Delete
                                 </Button>
@@ -698,14 +698,14 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                   <Button variant="ghost" className={cn(
                     'min-w-0 items-center gap-2.5 border-0 text-left',
                     rail
-                      ? 'ml-0.5 h-9 w-9 p-0'
-                      : 'h-9 w-full justify-start px-2 py-0',
+                      ? 'ml-0.5 h-9 max-sm:min-h-11 w-9 p-0'
+                      : 'h-9 max-sm:min-h-11 w-full justify-start px-2 py-0',
                   )}>
                     <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
-                      <span className="text-[10px] font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
+                      <span className="text-[10px] max-sm:text-xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                     </div>
                     {!rail && (
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-white/65">{identityLabel}</span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] max-sm:text-base text-white/65">{identityLabel}</span>
                     )}
                   </Button>
                 </PopoverTrigger>
@@ -714,7 +714,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
             </Tooltip>
             <PopoverContent side={rail ? 'right' : 'top'} align="start" sideOffset={8} className="w-56 p-1.5">
               <div className="mb-1 border-b border-[var(--color-border-subtle)] px-2 py-2">
-                <p className="truncate text-[12px] font-medium text-white/80">{identityLabel}</p>
+                <p className="truncate text-[12px] max-sm:text-sm font-medium text-white/80">{identityLabel}</p>
               </div>
               <HoverMenu
                 items={footerIdentityMenuItems}
@@ -729,12 +729,12 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
               <TooltipTrigger asChild>
                 <div className={cn(
                   'flex min-w-0 items-center gap-2.5 rounded-xl transition-colors duration-150',
-                  rail ? 'ml-0.5 h-9 w-9 justify-center' : 'h-9 w-full px-2',
+                  rail ? 'ml-0.5 h-9 max-sm:min-h-11 w-9 justify-center' : 'h-9 max-sm:min-h-11 w-full px-2',
                 )}>
                   <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
-                    <span className="text-[10px] font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
+                    <span className="text-[10px] max-sm:text-xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                   </div>
-                  {!rail && <span className="min-w-0 flex-1 truncate text-[13px] text-white/65">{identityLabel}</span>}
+                  {!rail && <span className="min-w-0 flex-1 truncate text-[13px] max-sm:text-base text-white/65">{identityLabel}</span>}
                 </div>
               </TooltipTrigger>
               {rail && <TooltipContent side="right">{identityLabel}</TooltipContent>}
@@ -765,22 +765,22 @@ function NavBtn({
       onClick={onClick}
       className={cn(
         // Its own icon column and label: no `control` padding or baseline.
-        'hit-gap ml-0.5 h-9 items-center justify-start gap-0 border-0 p-0 [--gap:0.125rem]',
+        'hit-gap ml-0.5 h-9 max-sm:min-h-11 items-center justify-start gap-0 border-0 p-0 [--gap:0.125rem]',
         collapsed ? 'w-9' : 'w-[calc(100%-0.125rem)]',
         active
           ? 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]'
           : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
       )}
     >
-      <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center">{icon}</span>
+      <span className="flex h-9 max-sm:min-h-11 w-9 flex-shrink-0 items-center justify-center">{icon}</span>
       <span
-        className="flex h-9 items-center overflow-hidden whitespace-nowrap transition-all duration-[260ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
+        className="flex h-9 max-sm:min-h-11 items-center overflow-hidden whitespace-nowrap transition-all duration-[260ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
         style={{
           maxWidth: collapsed ? 0 : 160,
           opacity: collapsed ? 0 : 1,
         }}
       >
-        <span className="-translate-y-px text-[13px] font-medium leading-none">{label}</span>
+        <span className="-translate-y-px text-[13px] max-sm:text-base font-medium leading-none">{label}</span>
       </span>
     </Button>
   )
@@ -828,7 +828,7 @@ function treeGuides(chat: ChatSession, chats: ChatSession[]): boolean[] {
 /** Thin connectors from a subagent to its parent: one column per level. */
 function TreeConnector({ depth, last, guides }: { depth: number; last: boolean; guides: boolean[] }) {
   return (
-    <span aria-hidden="true" className="relative mr-1.5 flex h-9 shrink-0 self-stretch">
+    <span aria-hidden="true" className="relative mr-1.5 flex h-9 max-sm:min-h-11 shrink-0 self-stretch">
       {Array.from({ length: depth }, (_, level) => {
         const own = level === depth - 1
         return (
@@ -881,7 +881,7 @@ function SessionName({ name, isSubagent }: {
     <span
       ref={viewportRef}
       className={cn(
-        'session-name-viewport min-w-0 flex-1 overflow-hidden text-[13px] font-medium',
+        'mobile-body session-name-viewport min-w-0 flex-1 overflow-hidden text-[13px] max-sm:text-base font-medium',
         isSubagent && 'text-white/45',
       )}
       data-overflow={overflowing ? 'true' : 'false'}
@@ -923,7 +923,7 @@ function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => v
             variant="ghost"
             size="compact"
             className={cn(
-              'absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 p-0 text-[10px] leading-none hover:bg-amber-400/10 hover:text-amber-200',
+              'absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 p-0 text-[10px] max-sm:text-xs leading-none hover:bg-amber-400/10 hover:text-amber-200',
               waitingForInput ? 'text-amber-300/90' : 'text-sky-300/85',
             )}
             onClick={e => {
@@ -1011,7 +1011,7 @@ function DragPreview({ item, groups }: { item: DragItem; groups: ProjectGroup[] 
     ? group?.label
     : chat && displayChatTitle(isGeneratedChatName(chat.name) ? (chat.display_name ?? 'New chat') : (chat.display_name ?? chat.name))
   return (
-    <div className="flex h-9 cursor-grabbing items-center gap-2 rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] px-2.5 text-[13px] text-white/90 shadow-lg ring-1 ring-white/[0.08]">
+    <div className="flex h-9 max-sm:min-h-11 cursor-grabbing items-center gap-2 rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] px-2.5 text-[13px] max-sm:text-base text-white/90 shadow-lg ring-1 ring-white/[0.08]">
       {item.type === 'project' && <Folder size={13} className="shrink-0 text-white/45" />}
       <span className="truncate">{label}</span>
     </div>
@@ -1133,7 +1133,7 @@ function SessionItem({
       onPointerCancel={cancelPress}
       className={cn(
         // Titles aren't selectable text: selecting one by holding or dragging got in the way.
-        'session-row hit-gap group flex items-center w-full h-9 rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
+        'session-row hit-gap group flex items-center w-full h-9 max-sm:min-h-11 rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
         renaming ? 'cursor-text' : reordering ? 'cursor-default' : 'cursor-pointer',
         grouped ? 'pl-2.5 pr-2' : 'px-3',
         active || open || renaming
@@ -1158,7 +1158,7 @@ function SessionItem({
       </span>
       {label && !renaming && (
         <span className={cn(
-          'text-[11px] text-white/30 ml-2 flex-shrink-0 group-hover:hidden',
+          'text-[11px] max-sm:text-xs text-white/30 ml-2 flex-shrink-0 group-hover:hidden',
           open && 'hidden',
         )}>
           {formatChatName(label)}
@@ -1219,8 +1219,8 @@ function SessionItem({
               {confirmOpen ? (
                 <div className="space-y-3 px-1 py-0.5">
                   <div>
-                    <p className="text-[12px] font-semibold text-white/90">Delete session?</p>
-                    <p className="text-[11px] text-white/45 mt-1 leading-relaxed">
+                    <p className="text-[12px] max-sm:text-sm font-semibold text-white/90">Delete session?</p>
+                    <p className="text-[11px] max-sm:text-xs text-white/45 mt-1 leading-relaxed">
                       Removes the chat history and its agent config link.
                       The agent definition itself is not affected.
                     </p>
@@ -1230,7 +1230,7 @@ function SessionItem({
                       variant="ghost"
                       size="compact"
                       onClick={e => { e.stopPropagation(); setConfirmOpen(false) }}
-                      className="flex-1 text-[11px]"
+                      className="flex-1 text-[11px] max-sm:text-xs"
                     >
                       Cancel
                     </Button>
@@ -1242,7 +1242,7 @@ function SessionItem({
                         setConfirmOpen(false)
                         void onDelete().catch(() => setConfirmOpen(true))
                       }}
-                      className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px]"
+                      className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px] max-sm:text-xs"
                     >
                       Delete
                     </Button>
@@ -1298,7 +1298,7 @@ function RenameField({ initial, onDone, onCancel }: {
         if (event.key === 'Escape') { finished.current = true; onCancel() }
       }}
       onBlur={save}
-      className="h-6 min-w-0 flex-1 select-text rounded-md border border-white/15 bg-white/[0.04] px-1.5 text-[13px] text-white outline-none focus:border-white/30"
+      className="h-6 min-w-0 flex-1 select-text rounded-md border border-white/15 bg-white/[0.04] px-1.5 text-[13px] max-sm:text-base text-white outline-none focus:border-white/30"
     />
   )
 }
