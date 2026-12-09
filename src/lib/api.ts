@@ -1,3 +1,4 @@
+import type { SidebarOrder } from './projectGroups'
 import {
   createHttpRuntimeTransport,
   type RuntimeTransport,
@@ -748,6 +749,24 @@ export async function setChatTitle(chatName: string, title: string): Promise<str
 }
 
 /** Pins or unpins a chat; returns when it was pinned (0 when unpinned). */
+/** The saved sidebar order. Empty when none is saved or the runtime predates it. */
+export async function fetchSidebarOrder(): Promise<SidebarOrder> {
+  const res = await runtimeRequest('/sidebar/order')
+  if (res.status === 404) return { chats: [], projects: [] }
+  if (!res.ok) throw new Error(`Failed to load the sidebar order (${res.status})`)
+  const data = await res.json() as Partial<SidebarOrder>
+  return { chats: data.chats ?? [], projects: data.projects ?? [] }
+}
+
+export async function saveSidebarOrder(order: SidebarOrder): Promise<void> {
+  const res = await runtimeRequest('/sidebar/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(order),
+  })
+  if (!res.ok) throw new Error(`Failed to save the sidebar order (${res.status})`)
+}
+
 export async function setChatPinned(chatName: string, pinned: boolean): Promise<number> {
   const res = await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/pin`, {
     method: 'PUT',

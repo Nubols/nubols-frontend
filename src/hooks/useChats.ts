@@ -1,11 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
+import type { SidebarOrder } from '#nubols/lib/projectGroups'
 import {
   fetchChats,
   deleteChat,
   setChatHooksPaused,
   setChatPinned,
   setChatTitle,
+  setSessionCwd,
+  fetchSidebarOrder,
+  saveSidebarOrder,
   streamRunStatus,
   type ChatSession,
 } from '#nubols/lib/api'
@@ -13,6 +17,7 @@ import {
 export function useChats() {
   const [chats, setChats] = useState<ChatSession[]>([])
   const [loading, setLoading] = useState(true)
+  const [order, setOrder] = useState<SidebarOrder>({ chats: [], projects: [] })
   const deletedChats = useRef(new Set<string>())
 
   const refresh = useCallback(async () => {
@@ -42,7 +47,21 @@ export function useChats() {
     }
   }, [])
 
+  const refreshOrder = useCallback(async () => {
+    // Without a saved order the sidebar keeps its default order.
+    try {
+      const saved = await fetchSidebarOrder()
+      setOrder(saved)
+    } catch { /* keep the last one */ }
+  }, [])
+
   useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    let live = true
+    fetchSidebarOrder().then(saved => { if (live) setOrder(saved) }, () => {})
+    return () => { live = false }
+  }, [])
+  useEffect(() => onAppResume(() => { void refreshOrder() }), [refreshOrder])
   // Titles and chats may have changed while the app was suspended.
   useEffect(() => onAppResume(() => { void refresh() }), [refresh])
 
@@ -150,5 +169,22 @@ export function useChats() {
     setChats(prev => prev.map(chat => chat.name === name ? { ...chat, pinned_at_ms: at } : chat))
   }, [])
 
-  return { chats, loading, refresh, remove, removeMany, add, toggleHooks, rename, pin }
+  /** Shows the new order at once; a failed save puts the saved one back. */
+  const reorder = useCallback(async (next: SidebarOrder) => {
+    setOrder(next)
+    try {
+      await saveSidebarOrder(next)
+    } catch (error) {
+      await refreshOrder()
+      throw error
+    }
+  }, [refreshOrder])
+
+  /** Moves a session to another project folder: its working directory. */
+  const move = useCallback(async (name: string, path: string) => {
+    await setSessionCwd(name, path)
+    await refresh()
+  }, [refresh])
+
+  return { chats, loading, order, refresh, remove, removeMany, add, toggleHooks, rename, pin, reorder, move }
 }

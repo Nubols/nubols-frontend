@@ -19,6 +19,7 @@ test('mock runtime provides deterministic workspace catalogs', async () => {
       { name: 'sub-usage-view', parent_chat: mockRuntimePreviewChat, depth: 1, last_child: true },
       { name: 'sub-usage-review', parent_chat: 'sub-usage-view', depth: 2, last_child: true },
       { display_name: 'Document the Runtime API' },
+      { display_name: 'Draft the release notes', pinned_at_ms: 1 },
     ],
   })
   expect(await transport.request('/models').then(response => response.json())).toMatchObject({
@@ -39,6 +40,8 @@ test('mock runtime exposes a populated preview session', async () => {
     messages: [
       { role: 'user' },
       { role: 'assistant', tool_calls: [{ name: 'shell' }] },
+      { role: 'user' },
+      { role: 'assistant' },
     ],
   })
 })

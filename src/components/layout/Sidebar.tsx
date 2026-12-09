@@ -1,12 +1,14 @@
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
-import { projectGroups } from '#nubols/lib/projectGroups'
+import { chatFamilies, isPinned, moveChat, moveProject, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
+import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, type DropResult } from '#nubols/components/layout/sidebarDnd'
+import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   Blocks, Bot, Search, Settings, SquarePen,
-  Folder, FolderOpen, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2,
+  ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2,
 } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { displayChatTitle } from '#nubols/lib/chatTitle'
@@ -35,6 +37,12 @@ interface Props {
   onRename?: (name: string, title: string) => Promise<void>
   /** Pins or unpins a chat; the row menu shows Pin only when provided. */
   onPin?: (name: string, pinned: boolean) => Promise<void>
+  /** The saved order of sessions and projects. */
+  order?: SidebarOrder
+  /** Saves a new order; sessions and projects drag only when provided. */
+  onReorder?: (order: SidebarOrder) => Promise<void>
+  /** Moves a session to another project folder; the row menu shows Move to only when provided. */
+  onMove?: (name: string, path: string) => Promise<void>
   activeView: 'sessions' | 'agents' | 'connections' | 'search' | null
   onAgents: () => void
   onConnections: () => void
@@ -75,7 +83,7 @@ function clampSidebarWidth(width: number): number {
 }
 
 
-export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
+export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   const [mobile, setMobile] = useState(isMobileSidebar)
   const [collapsed, setCollapsed] = useState(isMobileSidebar)
   // The icon rail is a desktop layout; a phone drawer always shows its full content.
@@ -92,7 +100,42 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   const [confirmProject, setConfirmProject] = useState<string | null>(null)
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
   const reduceMotion              = useReducedMotion()
-  const groupedChats = useMemo(() => projectGroups(chatsLoading ? PLACEHOLDER_CHATS : chats), [chats, chatsLoading])
+  const groupedChats = useMemo(() => projectGroups(chatsLoading ? PLACEHOLDER_CHATS : chats, order), [chats, chatsLoading, order])
+  // Touch screens: holding a session opens its menu, and Reorder in that menu
+  // shows drag handles until Done.
+  const touch = useMediaQuery('(hover: none)')
+  const [reorderMode, setReordering] = useState(false)
+  // Reorder mode is a touch screen thing; a mouse drags directly.
+  const reordering = reorderMode && touch
+  const [targetGroup, setTargetGroup] = useState<string | null>(null)
+
+  const projectPath = (key: string) => {
+    const group = groupedChats.find(item => item.key === key)
+    return !group || group.key === '__workspace__' ? '.' : group.path
+  }
+  const handleDrop = ({ active, over, sameList }: DropResult) => {
+    if (!onReorder) return
+    let next: SidebarOrder
+    if (active.type === 'project') {
+      const keys = groupedChats.map(group => group.key)
+      const overKey = over.type === 'project' ? over.key : over.group
+      const moved = arrayMove(keys, keys.indexOf(active.key), keys.indexOf(overKey))
+      next = moveProject(groupedChats, active.key, moved[moved.indexOf(active.key) + 1] ?? null)
+    } else {
+      const toGroup = over.type === 'chat' ? over.group : over.key
+      const heads = chatFamilies(groupedChats.find(group => group.key === toGroup)?.chats ?? []).map(family => family[0])
+      let before: string | null
+      if (over.type === 'project') before = heads[0]?.name ?? null
+      else if (sameList) {
+        const zone = heads.filter(chat => isPinned(chat) === active.pinned).map(chat => chat.name)
+        const moved = arrayMove(zone, sameList.from, sameList.to)
+        before = moved[moved.indexOf(active.name) + 1] ?? null
+      } else before = over.name
+      next = moveChat(groupedChats, active.name, toGroup, before)
+      if (toGroup !== active.group && onMove) void onMove(active.name, projectPath(toGroup)).catch(() => {})
+    }
+    void onReorder(next).catch(() => {})
+  }
   const footerIdentityMenuItems = useMemo<RuntimeIdentityMenuItem[]>(() => {
     if (identityMenuItems.some(item => item.label.toLowerCase() === 'settings')) {
       return identityMenuItems
@@ -414,23 +457,100 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
         {/* ── Sessions list (expanded only) ── */}
         {!rail ? (
           <ScrollArea className="flex-1 px-2 pb-2">
-              <p className="sticky top-0 z-10 bg-[var(--color-surface-sidebar)] px-3 py-1.5 text-[10px] font-semibold text-white/35 uppercase tracking-widest select-none">
-              Sessions
-            </p>
+              <div className="sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none">
+              <p className="text-[10px] font-semibold text-white/35 uppercase tracking-widest">Sessions</p>
+              {reordering && (
+                <button
+                  type="button"
+                  onClick={() => setReordering(false)}
+                  className="-my-1 rounded-lg px-2 py-1 text-[12px] font-medium text-white/85 hover:bg-white/[0.06]"
+                >
+                  Done
+                </button>
+              )}
+            </div>
 
             <SkeletonWhen loading={chatsLoading} label="Loading sessions">
+            <SidebarDnd
+              enabled={!chatsLoading && Boolean(onReorder)}
+              reordering={reordering}
+              onDrop={handleDrop}
+              onTargetGroup={setTargetGroup}
+              renderOverlay={item => <DragPreview item={item} groups={groupedChats} />}
+            >
+            <SortableList id="projects" items={groupedChats.map(group => projectDragId(group.key))}>
             <div className="w-0 min-w-full space-y-1">
               {groupedChats.map((group, groupIndex) => {
                 const closed = closedProjects.has(group.key)
+                const families = chatFamilies(group.chats)
+                // Pinned sessions stay visible while their project is collapsed.
+                const pinnedFamilies = families.filter(family => isPinned(family[0]))
+                const otherFamilies = families.filter(family => !isPinned(family[0]))
+                const moveTargets = chatsLoading ? [] : groupedChats.filter(other => other.key !== group.key)
+                const renderFamilies = (list: ChatSession[][], zone: 'pinned' | 'other') => (
+                  <SortableList id={`${group.key}:${zone}`} items={list.map(family => family[0].name)}>
+                    {list.map((family, familyIndex) => (
+                      <Sortable
+                        key={family[0].name}
+                        id={family[0].name}
+                        item={{ type: 'chat', name: family[0].name, group: group.key, pinned: zone === 'pinned' }}
+                        disabled={!onReorder || chatsLoading}
+                      >
+                        {handle => family.map((chat, index) => (
+                          <motion.div
+                            key={chat.name}
+                            initial={reduceMotion ? false : { opacity: 0, y: -5 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={reduceMotion ? { duration: 0 } : { duration: 0.2, delay: familyIndex * 0.02 }}
+                            // Subagent connectors reach into the gap so their lines stay continuous.
+                            // Padding, not margin, so the row's gap hit area stays inside the clip.
+                            style={{ overflow: (chat.depth ?? 0) > 0 ? 'visible' : 'hidden', paddingBottom: 2 }}
+                          >
+                            <SessionItem
+                              chat={chat}
+                              treeGuides={treeGuides(chat, group.chats)}
+                              grouped
+                              initialConfirmOpen={chat.name === initialDeleteChat}
+                              active={chat.name === activeChat}
+                              reordering={reordering}
+                              handle={index === 0 ? handle : null}
+                              touch={touch}
+                              onSelect={() => selectFromSidebar(() => onSelect(chat.name))}
+                              onDelete={() => onDelete(chat.name)}
+                              onToggleHooks={() => onToggleHooks(chat.name, !chat.hooks_paused)}
+                              onRename={onRename && (title => onRename(chat.name, title))}
+                              onPin={onPin && (pinned => onPin(chat.name, pinned))}
+                              moveTargets={index === 0 && onMove ? moveTargets : []}
+                              onMove={onMove && (path => onMove(chat.name, path))}
+                              onReorderMode={touch && onReorder && !chatsLoading ? () => setReordering(true) : undefined}
+                            />
+                          </motion.div>
+                        ))}
+                      </Sortable>
+                    ))}
+                  </SortableList>
+                )
                 return (
-                  <motion.section
+                  <Sortable
                     key={group.key}
+                    id={projectDragId(group.key)}
+                    item={{ type: 'project', key: group.key }}
+                    disabled={!onReorder || chatsLoading}
+                    handleOnly
+                  >
+                    {projectHandle => (
+                  <motion.section
                     initial={reduceMotion ? false : { opacity: 0, y: -5 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.22, delay: groupIndex * 0.025 }}
                   >
                     <div // The gap below and the section gap above (space-y-1) both hover this header.
-                    className="group/project hit-gap mb-0.5 flex h-9 w-full items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem]">
+                    className={cn(
+                      'group/project hit-gap mb-0.5 flex h-9 w-full select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem] [-webkit-touch-callout:none]',
+                      targetGroup === group.key && 'bg-white/[0.06]',
+                    )}
+                    ref={projectHandle && !reordering ? projectHandle.attach : undefined}
+                    {...(projectHandle && !reordering ? projectHandle.listeners : {})}>
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
@@ -453,6 +573,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                         <TooltipContent side="top" align="start">{group.path}</TooltipContent>
                       </Tooltip>
 
+                      {reordering && projectHandle ? <DragGrip handle={projectHandle} label={`Move ${group.label}`} className="mr-2" /> : (
                       <div className={cn(
                         'mr-2 flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100 group-hover/project:duration-0',
                         confirmProject === group.key && 'opacity-100',
@@ -531,10 +652,13 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           </PopoverContent>
                         </Popover>
                       </div>
+                      )}
                     </div>
 
+
+                    {renderFamilies(pinnedFamilies, 'pinned')}
                     <AnimatePresence initial={false}>
-                      {!closed && (
+                      {!closed && otherFamilies.length > 0 && (
                         <motion.div
                           key="sessions"
                           initial={reduceMotion ? false : { height: 0, opacity: 0 }}
@@ -543,37 +667,18 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
                           className="overflow-hidden"
                         >
-                          {group.chats.map((chat, index) => (
-                            <motion.div
-                              key={chat.name}
-                              initial={reduceMotion ? false : { opacity: 0, y: -5 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              transition={reduceMotion ? { duration: 0 } : { duration: 0.2, delay: index * 0.02 }}
-                              // Subagent connectors reach into the gap so their lines stay continuous.
-                              // Padding, not margin, so the row's gap hit area stays inside the clip.
-                              style={{ overflow: (chat.depth ?? 0) > 0 ? 'visible' : 'hidden', paddingBottom: 2 }}
-                            >
-                              <SessionItem
-                                chat={chat}
-                                treeGuides={treeGuides(chat, group.chats)}
-                                grouped
-                                initialConfirmOpen={chat.name === initialDeleteChat}
-                                active={chat.name === activeChat}
-                                onSelect={() => selectFromSidebar(() => onSelect(chat.name))}
-                                onDelete={() => onDelete(chat.name)}
-                                onToggleHooks={() => onToggleHooks(chat.name, !chat.hooks_paused)}
-                                onRename={onRename && (title => onRename(chat.name, title))}
-                                onPin={onPin && (pinned => onPin(chat.name, pinned))}
-                              />
-                            </motion.div>
-                          ))}
+                          {renderFamilies(otherFamilies, 'other')}
                         </motion.div>
                       )}
                     </AnimatePresence>
                   </motion.section>
+                    )}
+                  </Sortable>
                 )
               })}
             </div>
+            </SortableList>
+            </SidebarDnd>
             </SkeletonWhen>
           </ScrollArea>
         ) : (
@@ -868,8 +973,57 @@ function HookIndicator({ chat, onToggleHooks }: {
   )
 }
 
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches === true)
+  useEffect(() => {
+    const media = window.matchMedia?.(query)
+    if (!media) return
+    const update = () => setMatches(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [query])
+  return matches
+}
+
+/** The touch reorder handle. */
+function DragGrip({ handle: { attach, attributes, listeners }, label, className }: { handle: DragHandle; label: string; className?: string }) {
+  return (
+    <button
+      type="button"
+      ref={attach}
+      aria-label={label}
+      {...attributes}
+      {...listeners}
+      onClick={event => event.stopPropagation()}
+      className={cn('flex h-7 w-7 shrink-0 touch-none items-center justify-center rounded-lg text-white/45', className)}
+    >
+      <GripVertical size={15} />
+    </button>
+  )
+}
+
+/** What follows the pointer while dragging. */
+function DragPreview({ item, groups }: { item: DragItem; groups: ProjectGroup[] }) {
+  const group = groups.find(entry => entry.key === (item.type === 'chat' ? item.group : item.key))
+  const chat = item.type === 'chat' ? group?.chats.find(entry => entry.name === item.name) : undefined
+  const label = item.type === 'project'
+    ? group?.label
+    : chat && displayChatTitle(isGeneratedChatName(chat.name) ? (chat.display_name ?? 'New chat') : (chat.display_name ?? chat.name))
+  return (
+    <div className="flex h-9 cursor-grabbing items-center gap-2 rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] px-2.5 text-[13px] text-white/90 shadow-lg ring-1 ring-white/[0.08]">
+      {item.type === 'project' && <Folder size={13} className="shrink-0 text-white/45" />}
+      <span className="truncate">{label}</span>
+    </div>
+  )
+}
+
+/** A touch held this long without moving opens the row's menu. */
+const LONG_PRESS_MS = 450
+
 function SessionItem({
   chat, treeGuides = [], active, grouped = false, initialConfirmOpen, onSelect, onDelete, onToggleHooks, onRename, onPin,
+  reordering = false, handle = null, touch = false, moveTargets = [], onMove, onReorderMode,
 }: {
   chat: ChatSession
   treeGuides?: boolean[]
@@ -881,8 +1035,22 @@ function SessionItem({
   onToggleHooks: () => Promise<void>
   onRename?: (title: string) => Promise<void>
   onPin?: (pinned: boolean) => Promise<void>
+  /** Touch reorder mode: the row shows its drag handle instead of its menu. */
+  reordering?: boolean
+  handle?: DragHandle | null
+  /** A touch screen: holding the row opens its menu. */
+  touch?: boolean
+  /** Projects this session can move to. */
+  moveTargets?: ProjectGroup[]
+  onMove?: (path: string) => Promise<void>
+  onReorderMode?: () => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const press = useRef<{ timer: number; x: number; y: number; opened: boolean } | null>(null)
+  const cancelPress = () => {
+    if (press.current) window.clearTimeout(press.current.timer)
+  }
+  useEffect(() => cancelPress, [])
   const [confirmOpen, setConfirmOpen] = useState(initialConfirmOpen)
   const [renaming, setRenaming] = useState(false)
   const label = chat.agent?.toLowerCase() === 'default' ? '' : (chat.agent ?? '')
@@ -904,6 +1072,20 @@ function SessionItem({
       icon: <Pencil size={14} />,
       onSelect: () => setRenaming(true),
     }] : []),
+    ...(onMove && moveTargets.length > 0 ? [{
+      label: 'Move to',
+      icon: <FolderInput size={14} />,
+      submenu: moveTargets.map(target => ({
+        label: target.label,
+        icon: <Folder size={14} />,
+        onSelect: () => { void onMove(target.key === '__workspace__' ? '.' : target.path).catch(() => {}) },
+      })),
+    }] : []),
+    ...(onReorderMode && (chat.depth ?? 0) === 0 ? [{
+      label: 'Reorder',
+      icon: <ArrowUpDown size={14} />,
+      onSelect: onReorderMode,
+    }] : []),
     {
       label: 'Delete',
       icon: <Trash2 size={14} />,
@@ -915,10 +1097,44 @@ function SessionItem({
 
   return (
     <div
-      onClick={renaming ? undefined : onSelect}
+      onClick={() => {
+        if (renaming || reordering) return
+        // The touch that opened the menu by holding doesn't also open the session.
+        if (press.current?.opened) { press.current = null; return }
+        onSelect()
+      }}
+      onContextMenu={event => {
+        if (renaming || reordering) return
+        event.preventDefault()
+        setConfirmOpen(false)
+        setMenuOpen(true)
+      }}
+      onPointerDown={event => {
+        if (!touch || renaming || reordering || event.pointerType === 'mouse') return
+        cancelPress()
+        press.current = {
+          x: event.clientX,
+          y: event.clientY,
+          opened: false,
+          timer: window.setTimeout(() => {
+            if (!press.current) return
+            press.current.opened = true
+            setConfirmOpen(false)
+            setMenuOpen(true)
+            navigator.vibrate?.(8)
+          }, LONG_PRESS_MS),
+        }
+      }}
+      onPointerMove={event => {
+        const start = press.current
+        if (start && !start.opened && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) cancelPress()
+      }}
+      onPointerUp={cancelPress}
+      onPointerCancel={cancelPress}
       className={cn(
-        'session-row hit-gap group flex items-center w-full h-9 rounded-xl transition-colors duration-150 hover:duration-0 [--gap:2px]',
-        renaming ? 'cursor-text' : 'cursor-pointer',
+        // Titles aren't selectable text: selecting one by holding or dragging got in the way.
+        'session-row hit-gap group flex items-center w-full h-9 rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
+        renaming ? 'cursor-text' : reordering ? 'cursor-default' : 'cursor-pointer',
         grouped ? 'pl-2.5 pr-2' : 'px-3',
         active || open || renaming
           ? 'bg-white/[0.06] text-white'
@@ -963,7 +1179,8 @@ function SessionItem({
           <TooltipContent>Pinned</TooltipContent>
         </Tooltip>
       )}
-      {!renaming && (
+      {reordering && handle && <DragGrip handle={handle} label={`Move ${displayChatTitle(displayName)}`} className="-mr-1 ml-1" />}
+      {!renaming && !reordering && (
         <span className={cn(
           'ml-0 flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-1.5 group-hover:w-5 group-hover:opacity-100 group-hover:duration-0',
           open && 'ml-1.5 w-5 opacity-100',
@@ -991,9 +1208,10 @@ function SessionItem({
               <TooltipContent>Chat options</TooltipContent>
             </Tooltip>
             <PopoverContent
-              side="right"
-              align="start"
-              sideOffset={8}
+              // Held on a touch screen, the menu opens below the row instead of over it.
+              side={touch ? 'bottom' : 'right'}
+              align={touch ? 'end' : 'start'}
+              sideOffset={touch ? 4 : 8}
               className={cn('min-w-0', confirmOpen ? 'w-44' : 'w-44 p-1.5')}
               onOpenAutoFocus={e => e.preventDefault()}
               onClick={e => e.stopPropagation()}
@@ -1080,7 +1298,7 @@ function RenameField({ initial, onDone, onCancel }: {
         if (event.key === 'Escape') { finished.current = true; onCancel() }
       }}
       onBlur={save}
-      className="h-6 min-w-0 flex-1 rounded-md border border-white/15 bg-white/[0.04] px-1.5 text-[13px] text-white outline-none focus:border-white/30"
+      className="h-6 min-w-0 flex-1 select-text rounded-md border border-white/15 bg-white/[0.04] px-1.5 text-[13px] text-white outline-none focus:border-white/30"
     />
   )
 }
