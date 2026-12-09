@@ -24,8 +24,8 @@ export const PLACEHOLDER_HISTORY: Message[] = [
 /** Sessions in two projects. */
 export const PLACEHOLDER_CHATS: ChatSession[] = [
   // Short enough not to truncate: a bar keeps the row's margin on both sides.
-  ['Refine loading states', 'app'], ['Fix sidebar on phones', 'app'], ['Review the release', 'app'],
-  ['Document the API', 'docs'], ['Summarize issues', 'docs'],
+  ['Refine loading states', 'web-application'], ['Fix sidebar on phones', 'web-application'], ['Review the release', 'web-application'],
+  ['Document the API', 'documentation'], ['Summarize issues', 'documentation'],
 ].map(([title, project], index) => ({ name: `placeholder-${index}`, display_name: title, cwd: `/workspace/${project}`, workspace_root: '/workspace' }))
 
 /** Agents with a description each. */
