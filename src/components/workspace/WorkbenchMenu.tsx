@@ -245,7 +245,7 @@ export function WorkbenchMenu({
                               aria-pressed={selected}
                               onClick={() => (selected ? onSelectTab(null) : onSelect(id))}
                               className={cn(
-                                'workbench-tab-focus grid size-8 shrink-0 place-items-center rounded-lg transition-colors',
+                                'workbench-tab-focus grid size-9 shrink-0 place-items-center rounded-lg transition-colors',
                                 selected
                                   ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)]'
                                   : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',

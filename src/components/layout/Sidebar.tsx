@@ -1,3 +1,4 @@
+import { OverflowText } from '../ui/overflow-text'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { chatFamilies, isPinned, moveChat, moveProject, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
 import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, type DropResult } from '#nubols/components/layout/sidebarDnd'
@@ -848,55 +849,10 @@ function SessionName({ name, isSubagent }: {
   name: string
   isSubagent: boolean
 }) {
-  const viewportRef = useRef<HTMLSpanElement>(null)
-  const contentRef = useRef<HTMLSpanElement>(null)
-  const [overflowing, setOverflowing] = useState(false)
-  const formattedName = displayChatTitle(name)
-
-  useEffect(() => {
-    const viewport = viewportRef.current
-    const content = contentRef.current
-    if (!viewport || !content) return
-
-    const updateOverflow = () => {
-      const nextOverflowing = content.scrollWidth > viewport.clientWidth + 1
-      const loopDistance = content.scrollWidth + 20
-      setOverflowing(nextOverflowing)
-      viewport.style.setProperty('--session-loop-offset', `${-loopDistance}px`)
-      viewport.style.setProperty(
-        '--session-scroll-duration',
-        `${Math.max(4.2, loopDistance / 28).toFixed(2)}s`,
-      )
-    }
-
-    updateOverflow()
-    const observer = new ResizeObserver(updateOverflow)
-    observer.observe(viewport)
-    observer.observe(content)
-    return () => observer.disconnect()
-  }, [name])
-
-  return (
-    <span
-      ref={viewportRef}
-      className={cn(
-        'mobile-body session-name-viewport min-w-0 flex-1 overflow-hidden text-[13px] max-sm:text-base font-medium',
-        isSubagent && 'text-white/45',
-      )}
-      data-overflow={overflowing ? 'true' : 'false'}
-    >
-      <span className="session-name-track">
-        <span ref={contentRef} className="session-name-copy">
-          {formattedName}
-        </span>
-        {overflowing && (
-          <span aria-hidden="true" className="session-name-copy">
-            {formattedName}
-          </span>
-        )}
-      </span>
-    </span>
-  )
+  return <OverflowText
+    text={displayChatTitle(name)}
+    className={cn('mobile-body text-[13px] max-sm:text-base font-medium', isSubagent && 'text-white/45')}
+  />
 }
 
 function needsInput(chat: ChatSession): boolean {

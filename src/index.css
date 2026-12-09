@@ -1196,19 +1196,19 @@ html[data-theme='light'] .nubols-static-image {
   animation: run-spinner 1300ms linear infinite;
 }
 
-.session-name-viewport[data-overflow='true'] {
+.overflow-text-viewport[data-overflow='true'] {
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
 }
 
-.session-name-track {
+.overflow-text-track {
   display: flex;
   width: max-content;
   gap: 20px;
   transform: translateX(0);
 }
 
-.session-name-copy {
+.overflow-text-copy {
   display: block;
   white-space: nowrap;
 }
@@ -1239,19 +1239,19 @@ html[data-theme='light'] .nubols-static-image {
   &::before { content: ''; position: absolute; inset-inline: 0; bottom: 100%; height: var(--gap-above, 0px); }
 }
 
-.session-row:hover .session-name-viewport[data-overflow='true'] {
-  animation: session-name-left-fade 1ms step-end 240ms both;
+:is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] {
+  animation: overflow-text-left-fade 1ms step-end 240ms both;
 }
 
-.session-row:hover .session-name-viewport[data-overflow='true'] .session-name-track {
-  animation: session-name-marquee var(--session-scroll-duration) linear 240ms infinite;
+:is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] .overflow-text-track {
+  animation: overflow-text-marquee var(--overflow-text-scroll-duration) linear 240ms infinite;
 }
 
-@keyframes session-name-marquee {
-  to { transform: translateX(var(--session-loop-offset)); }
+@keyframes overflow-text-marquee {
+  to { transform: translateX(var(--overflow-text-loop-offset)); }
 }
 
-@keyframes session-name-left-fade {
+@keyframes overflow-text-left-fade {
   from {
     -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
     mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
@@ -1263,11 +1263,11 @@ html[data-theme='light'] .nubols-static-image {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .session-row:hover .session-name-viewport[data-overflow='true'] {
+  :is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] {
     animation: none;
   }
 
-  .session-row:hover .session-name-viewport[data-overflow='true'] .session-name-track {
+  :is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] .overflow-text-track {
     animation: none;
   }
 }
