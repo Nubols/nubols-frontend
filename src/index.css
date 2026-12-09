@@ -1813,3 +1813,31 @@ html[data-software-renderer] .modal-backdrop {
     --text-xs: var(--font-mobile-caption);
   }
 }
+
+
+/* Compact contextual menus share a scale distinct from 16px form fields. */
+@media (width < 640px) {
+  :root {
+    --font-mobile-menu: 0.875rem;
+    --font-mobile-menu-description: 0.8125rem;
+    --control-mobile-menu: 2.25rem;
+  }
+  .mobile-menu-control {
+    --pad: 0.5;
+    min-height: var(--control-mobile-menu);
+    font-size: var(--font-mobile-menu);
+    line-height: 1.5;
+  }
+  .mobile-menu-control.control-square {
+    min-width: var(--control-mobile-menu);
+  }
+  .mobile-menu-type,
+  .mobile-menu-label {
+    font-size: var(--font-mobile-menu);
+    line-height: 1.5;
+  }
+  .mobile-menu-description {
+    font-size: var(--font-mobile-menu-description);
+    line-height: 1.5;
+  }
+}

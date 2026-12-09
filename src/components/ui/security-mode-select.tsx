@@ -75,14 +75,14 @@ export function SecurityModeSelect({
             aria-selected={selectedMode === option.mode}
             onClick={() => chooseOption({ selected: selectedMode === option.mode, select: () => onChange(option.mode), close: () => setOpen(false) })}
             className={cn(
-              'flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-100',
+              'type-scope callout mobile-menu-type w-full rounded-lg px-[var(--px)] py-[var(--py)] text-[12px] leading-[1.5] text-left transition-colors duration-100',
               selectedMode === option.mode ? 'bg-white/[0.08]' : 'hover:bg-[var(--color-surface-menu-hover)]',
             )}
           >
-            <span className="mt-0.5"><SecurityModeIcon mode={option.mode} /></span>
+            <span className="lead-icon"><SecurityModeIcon mode={option.mode} /></span>
             <span className="min-w-0">
-              <span className={cn('mobile-body block text-[12px] font-medium', selectedMode === option.mode ? 'text-white/90' : 'text-white/65')}>{option.title}</span>
-              <span className="mobile-secondary mt-0.5 block text-[11px] leading-4 text-white/35">{option.description}</span>
+              <span className={cn('mobile-menu-label block text-[12px] font-medium', selectedMode === option.mode ? 'text-white/90' : 'text-white/65')}>{option.title}</span>
+              <span className="mobile-menu-description mt-0.5 block text-[11px] leading-4 text-white/35">{option.description}</span>
             </span>
           </button>
         ))}</div>

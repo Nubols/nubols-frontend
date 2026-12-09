@@ -743,8 +743,8 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                       className="space-y-3 px-1 py-0.5"
                     >
                       <div>
-                        <p className="text-[12px] font-semibold text-white/90">Session workspace</p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
+                        <p className="mobile-menu-label text-[12px] font-semibold text-white/90">Session workspace</p>
+                        <p className="mobile-menu-description mt-1 text-[11px] leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
                       </div>
                       <div className="flex gap-1.5">
                         <input
@@ -771,7 +771,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                                 .finally(() => setProjectPicking(false))
                             }}
                             aria-label="Browse for project folder"
-                            className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80 disabled:opacity-40"
+                            className="mobile-menu-control flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80 disabled:opacity-40"
                           >
                             <Folder size={13} />
                             Browse
@@ -783,11 +783,11 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                         <button
                           type="button"
                           onClick={() => { setProjectPath(cwd); setProjectError(''); setProjectOpen(false) }}
-                          className="flex h-7 flex-1 items-center justify-center rounded-lg pt-0.5 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
+                          className="mobile-menu-control flex h-7 flex-1 items-center justify-center rounded-lg pt-0.5 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
                         >
                           Cancel
                         </button>
-                        <button type="submit" className="flex h-7 flex-1 items-center justify-center rounded-lg bg-white pt-0.5 text-[11px] font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
+                        <button type="submit" className="mobile-menu-control flex h-7 flex-1 items-center justify-center rounded-lg bg-white pt-0.5 text-[11px] font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
                       </div>
                     </form>
                   </PopoverContent>

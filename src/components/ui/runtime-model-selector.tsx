@@ -191,7 +191,7 @@ export function RuntimeModelSelector({
 
           <div className="px-3 pb-3 pt-3">
             <div className="flex items-center justify-between">
-              <div className="text-[12px] font-medium text-white/75">
+              <div className="mobile-menu-label text-[12px] font-medium text-white/75">
                 {reasoningEffortOverride === null
                   ? effortOptions.includes(inheritedReasoningEffort)
                     ? `Default · ${effortLabel(inheritedReasoningEffort)}`
@@ -203,7 +203,7 @@ export function RuntimeModelSelector({
                   <button
                     type="button"
                     onClick={() => onSwitchReasoningEffort('default')}
-                    className="rounded-md px-1.5 py-1 text-[11px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-white/70"
+                    className="mobile-menu-description rounded-md px-1.5 py-1 text-[11px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-white/70"
                   >
                     Use default
                   </button>
