@@ -509,7 +509,6 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                             <SessionItem
                               chat={chat}
                               treeGuides={treeGuides(chat, group.chats)}
-                              grouped
                               initialConfirmOpen={chat.name === initialDeleteChat}
                               active={chat.name === activeChat}
                               reordering={reordering}
@@ -546,7 +545,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                   >
                     <div // The gap below and the section gap above (space-y-1) both hover this header.
                     className={cn(
-                      'group/project hit-gap mb-0.5 flex h-9 max-sm:min-h-11 w-full select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem] [-webkit-touch-callout:none]',
+                      'sidebar-row group/project hit-gap mb-0.5 flex w-full select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem] [-webkit-touch-callout:none]',
                       targetGroup === group.key && 'bg-white/[0.06]',
                     )}
                     ref={projectHandle && !reordering ? projectHandle.attach : undefined}
@@ -562,7 +561,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                               return next
                             })}
                             aria-expanded={!closed}
-                            className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl px-2.5 py-0 text-left text-[12px] max-sm:text-sm text-white/70 hover:bg-transparent hover:text-white/90"
+                            className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl p-0 text-left text-[12px] max-sm:text-base text-white/70 hover:bg-transparent hover:text-white/90"
                           >
                             {closed
                               ? <Folder size={13} className="shrink-0 text-white/45" />
@@ -575,7 +574,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
 
                       {reordering && projectHandle ? <DragGrip handle={projectHandle} label={`Move ${group.label}`} className="mr-2" /> : (
                       <div className={cn(
-                        'mr-2 flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100 group-hover/project:duration-0',
+                        'flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100 group-hover/project:duration-0',
                         confirmProject === group.key && 'opacity-100',
                       )}>
                         <Tooltip>
@@ -1022,13 +1021,12 @@ function DragPreview({ item, groups }: { item: DragItem; groups: ProjectGroup[] 
 const LONG_PRESS_MS = 450
 
 function SessionItem({
-  chat, treeGuides = [], active, grouped = false, initialConfirmOpen, onSelect, onDelete, onToggleHooks, onRename, onPin,
+  chat, treeGuides = [], active, initialConfirmOpen, onSelect, onDelete, onToggleHooks, onRename, onPin,
   reordering = false, handle = null, touch = false, moveTargets = [], onMove, onReorderMode,
 }: {
   chat: ChatSession
   treeGuides?: boolean[]
   active: boolean
-  grouped?: boolean
   initialConfirmOpen: boolean
   onSelect: () => void
   onDelete: () => Promise<void>
@@ -1133,9 +1131,8 @@ function SessionItem({
       onPointerCancel={cancelPress}
       className={cn(
         // Titles aren't selectable text: selecting one by holding or dragging got in the way.
-        'session-row hit-gap group flex items-center w-full h-9 max-sm:min-h-11 rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
+        'sidebar-row session-row hit-gap group flex items-center w-full rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
         renaming ? 'cursor-text' : reordering ? 'cursor-default' : 'cursor-pointer',
-        grouped ? 'pl-2.5 pr-2' : 'px-3',
         active || open || renaming
           ? 'bg-white/[0.06] text-white'
           : 'text-white/55 hover:text-white/90 hover:bg-white/[0.06]',
