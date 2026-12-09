@@ -192,6 +192,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
   const clipboardFiles = useRef(new Set<File>())
   const nextImage = useRef(1)
   const [agentOpen, setAgentOpen] = useState(false)
+  const [agentDetailsOpen, setAgentDetailsOpen] = useState(false)
   const [projectOpen, setProjectOpen] = useState(false)
   const [projectPath, setProjectPath] = useState(cwd)
   const [projectError, setProjectError] = useState('')
@@ -731,7 +732,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     </TooltipTrigger>
                     <TooltipContent side="top">Session project directory</TooltipContent>
                   </Tooltip>
-                  <PopoverContent side="top" align="start" sideOffset={8} className="w-72 max-w-[calc(100vw-1rem)] min-w-0" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+                  <PopoverContent side="top" align="start" sideOffset={8} className="w-72 max-w-[calc(100vw-1rem)] min-w-0 p-2" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
                     <form
                       onSubmit={event => {
                         event.preventDefault()
@@ -740,7 +741,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           .then(() => setProjectOpen(false))
                           .catch(error => setProjectError(error instanceof Error ? error.message : String(error)))
                       }}
-                      className="space-y-3 px-1 py-0.5"
+                      className="space-y-3"
                     >
                       <div>
                         <p className="mobile-menu-label text-[12px] font-semibold text-white/90">Session workspace</p>
@@ -783,11 +784,11 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                         <button
                           type="button"
                           onClick={() => { setProjectPath(cwd); setProjectError(''); setProjectOpen(false) }}
-                          className="mobile-menu-control flex h-7 flex-1 items-center justify-center rounded-lg pt-0.5 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
+                          className="mobile-menu-label flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
                         >
                           Cancel
                         </button>
-                        <button type="submit" className="mobile-menu-control flex h-7 flex-1 items-center justify-center rounded-lg bg-white pt-0.5 text-[11px] font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
+                        <button type="submit" className="mobile-menu-label flex h-8 flex-1 items-center justify-center rounded-lg bg-white text-[11px] font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
                       </div>
                     </form>
                   </PopoverContent>
@@ -821,7 +822,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                   <TooltipContent side="top">Configurer is selected for agent creation</TooltipContent>
                 </Tooltip>
               ) : (
-                <Popover open={agentOpen} onOpenChange={setAgentOpen}>
+                <Popover open={agentOpen} onOpenChange={open => { setAgentOpen(open); setAgentDetailsOpen(false) }}>
                   <Tooltip open={agentOpen ? false : undefined}>
                     <TooltipTrigger asChild>
                       <PopoverTrigger asChild>
@@ -845,12 +846,13 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     <TooltipContent side="top">Agent selection</TooltipContent>
                   </Tooltip>
 
-                  <PopoverContent side="top" align="start" className="w-48 p-1.5" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+                  <PopoverContent side="top" align="start" className={cn('max-w-[calc(100vw-1rem)] p-1.5', agentDetailsOpen ? 'w-72' : 'w-48')} onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
                     {/* Hovering an agent shows what it runs with beside it, like
                         the account menu's usage; clicking selects it. */}
                     <HoverMenu
                       flyoutAlign="bottom"
-                      onDone={() => setAgentOpen(false)}
+                      onDrill={setAgentDetailsOpen}
+                      onDone={() => { setAgentOpen(false); setAgentDetailsOpen(false) }}
                       items={[
                         {
                           label: 'Default',
