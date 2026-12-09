@@ -2,6 +2,7 @@ import { settingsFieldClassName } from '../ui/settings-field'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { ExternalLink, Eye, EyeOff, LogOut } from 'lucide-react'
 import { Button } from '#nubols/components/ui/button'
+import { Skeleton } from '#nubols/components/ui/skeleton'
 import { Surface } from '#nubols/components/ui/surface'
 import { ModelSourceIcon } from '#nubols/components/ui/model-icon'
 import { fieldControlVariants } from '../ui/form-variants'
@@ -47,16 +48,12 @@ async function readClaudeState(transport: RuntimeTransport, signal?: AbortSignal
   return 'error'
 }
 
-function ProviderActionSkeleton({ wide = false }: { wide?: boolean }) {
+/** A provider's status still loading: its usual action (Connect) as a skeleton. */
+function ProviderActionSkeleton() {
   return (
-    <div
-      role="status"
-      aria-label="Loading provider status"
-      className="flex h-8 shrink-0 items-center gap-2"
-    >
-      <span className={cn('h-8 animate-pulse rounded-[var(--radius-control)] bg-[var(--color-surface-raised)]', wide ? 'w-44' : 'w-20')} />
-      {wide && <span className="h-8 w-8 animate-pulse rounded-[var(--radius-control)] bg-[var(--color-surface-raised)]" />}
-    </div>
+    <Skeleton label="Loading provider status">
+      <Button size="small" variant="secondary">Connect</Button>
+    </Skeleton>
   )
 }
 
@@ -260,7 +257,7 @@ function ApiKeyProviderCard({
             {fromEnvironment ? <> Using <code>{environmentVariable}</code> from the environment.</> : null}
           </p>
         </div>
-        {status === 'checking' ? <ProviderActionSkeleton wide /> : connected ? (
+        {status === 'checking' ? <ProviderActionSkeleton /> : connected ? (
           <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             <ConnectedBadge />
             {/* A saved key is changed by disconnecting and connecting again; a key

@@ -54,7 +54,7 @@ export {
   useBorderPreference,
 } from '#nubols/theme/theme'
 export type { BorderPreference, ResolvedTheme, ThemePreference } from '#nubols/theme/theme'
-export { createHttpRuntimeTransport, createLocalRuntimeTransport } from '#nubols/runtime/transport'
+export { createDeferredRuntimeTransport, createHttpRuntimeTransport, createLocalRuntimeTransport } from '#nubols/runtime/transport'
 export type {
   HttpRuntimeTransportOptions,
   LocalRuntimeTransportOptions,

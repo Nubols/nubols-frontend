@@ -1,4 +1,6 @@
 import { UsageMeter } from '#nubols/components/ui/usage-meter'
+import { Skeleton } from '../components/ui/skeleton'
+import { placeholderUsage } from '../lib/placeholders'
 import { usageSnapshotCache, usageSnapshotKey, type ReadyUsageState } from './usageSnapshots'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -162,7 +164,20 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
           )}
         />
 
-        {usage.status === 'loading' && <DashboardLoading />}
+        {usage.status === 'loading' && (
+          <Skeleton label="Loading usage">
+            <UsageOverview
+              personal={placeholderUsage(rangeDays)}
+              organization={null}
+              comparisonLabel={comparisonLabel}
+              comparisonDescription={comparisonDescription}
+              metric={metric}
+              onMetricChange={setMetric}
+              breakdownMode={breakdownMode}
+              onBreakdownModeChange={setBreakdownMode}
+            />
+          </Skeleton>
+        )}
         {usage.status === 'error' && (
           <DashboardError message={usage.message} onRetry={() => void loadUsage()} />
         )}
@@ -894,34 +909,6 @@ function EmptyRow({ label }: { label: string }) {
   return <div className="border-t border-[var(--color-border-subtle)] py-8 text-center text-xs text-[var(--color-text-subtle)]">{label}</div>
 }
 
-function DashboardLoading() {
-  return (
-    <div className="space-y-10 pt-5" aria-label="Loading usage">
-      <div className="grid gap-10 lg:grid-cols-[minmax(260px,0.72fr)_minmax(0,1.28fr)]">
-        <Surface bordered radius="surface" variant="recessed" className="h-[360px] animate-pulse" />
-        <Surface bordered radius="surface" variant="recessed" className="h-[360px] animate-pulse" />
-      </div>
-      <Surface
-        bordered
-        density="none"
-        radius="surface"
-        variant="panel"
-        className="grid overflow-hidden sm:grid-cols-2 lg:grid-cols-5"
-      >
-        {Array.from({ length: 5 }, (_, index) => (
-          <div
-            key={index}
-            className={`min-w-0 px-5 py-4 ${index > 0 ? 'border-t border-[var(--color-border-subtle)] sm:border-l lg:border-t-0' : ''}`}
-          >
-            <div className="h-3 w-20 animate-pulse rounded-full bg-[var(--color-surface-selected)]" />
-            <div className="mt-2.5 h-5 w-24 animate-pulse rounded-full bg-[var(--color-surface-hover)]" />
-            <div className="mt-2 h-3 w-28 max-w-full animate-pulse rounded-full bg-[var(--color-surface-selected)]" />
-          </div>
-        ))}
-      </Surface>
-    </div>
-  )
-}
 
 function DashboardError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (

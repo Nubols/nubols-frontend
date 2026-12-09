@@ -1,6 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { MessageList, type OlderMessages } from '#nubols/components/chat/MessageList'
+import { Skeleton } from '#nubols/components/ui/skeleton'
+import { PLACEHOLDER_HISTORY } from '#nubols/lib/placeholders'
+import { chatMessagesFromHistory } from '#nubols/hooks/useChat'
+
+const PLACEHOLDER_MESSAGES = chatMessagesFromHistory(PLACEHOLDER_HISTORY)
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
 import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
@@ -126,9 +131,9 @@ export function ChatPanel({ chatName, messages, older, loading, streaming, busy 
               style={{ minHeight: 'calc(100% - var(--caption-scroll-inset, 0px))', paddingBottom: overlapComposer ? composerHeight + approvalHeight : 0 }}
             >
               {visibleLoading && (
-                <div className="pointer-events-none absolute inset-x-0 top-0 z-0">
-                  <ChatHistorySkeleton reduceMotion={Boolean(reduceMotion)} />
-                </div>
+                <Skeleton label="Loading conversation" className="absolute inset-x-0 top-0 z-0">
+                  <MessageList messages={PLACEHOLDER_MESSAGES} />
+                </Skeleton>
               )}
               {!visibleLoading && (
                 <div className="relative z-10">
@@ -263,73 +268,6 @@ export function ChatPanel({ chatName, messages, older, loading, streaming, busy 
         }}
       />
     </div>
-  )
-}
-
-function ChatHistorySkeleton({ reduceMotion }: { reduceMotion: boolean }) {
-  return (
-    <div
-      role="status"
-      aria-label="Loading conversation"
-      className="mx-auto flex w-full max-w-[var(--content-width-reading)] flex-col gap-9 px-6 py-8"
-    >
-      <span className="sr-only">Loading conversation</span>
-
-      <SkeletonMessage side="right" delay={0} reduceMotion={reduceMotion}>
-        <SkeletonBar width="w-52" />
-        <SkeletonBar width="w-32" subtle />
-      </SkeletonMessage>
-
-      <SkeletonMessage side="left" delay={0.08} reduceMotion={reduceMotion}>
-        <SkeletonBar width="w-[72%]" />
-        <SkeletonBar width="w-[88%]" />
-        <SkeletonBar width="w-[58%]" subtle />
-      </SkeletonMessage>
-
-      <SkeletonMessage side="right" delay={0.16} reduceMotion={reduceMotion}>
-        <SkeletonBar width="w-40" />
-      </SkeletonMessage>
-
-      <SkeletonMessage side="left" delay={0.24} reduceMotion={reduceMotion}>
-        <SkeletonBar width="w-[84%]" />
-        <SkeletonBar width="w-[67%]" />
-        <div className="mt-2 h-16 w-[78%] rounded-xl bg-white/[0.018]" />
-      </SkeletonMessage>
-    </div>
-  )
-}
-
-function SkeletonMessage({ side, delay, reduceMotion, children }: {
-  side: 'left' | 'right'
-  delay: number
-  reduceMotion: boolean
-  children: ReactNode
-}) {
-  const isUser = side === 'right'
-  return (
-    <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.4, delay, ease: 'easeOut' }}
-      className={cn(
-        'chat-skeleton-sheen relative overflow-hidden',
-        isUser
-          ? 'ml-auto flex w-fit min-w-48 max-w-[68%] flex-col gap-2 rounded-xl bg-white/[0.055] px-4 py-3'
-          : 'flex w-full max-w-[92%] flex-col gap-2.5 py-1',
-      )}
-    >
-      {children}
-    </motion.div>
-  )
-}
-
-function SkeletonBar({ width, subtle = false }: { width: string; subtle?: boolean }) {
-  return (
-    <span className={cn(
-      'block h-2 rounded-full',
-      width,
-      subtle ? 'bg-white/[0.045]' : 'bg-white/[0.075]',
-    )} />
   )
 }
 

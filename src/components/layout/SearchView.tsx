@@ -1,3 +1,5 @@
+import { SkeletonWhen } from '#nubols/components/ui/skeleton'
+import { placeholderSearchResults } from '#nubols/lib/placeholders'
 import { useEffect, useRef, useState } from 'react'
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import { Search, Folder, MessageSquare, ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react'
@@ -63,7 +65,9 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
   const currentPage = Math.min(page, pages)
   const firstPage = Math.max(1, Math.min(currentPage - 2, pages - 4))
   const pageNumbers = Array.from({ length: Math.min(5, pages) }, (_, index) => firstPage + index)
-  const visible = results
+  // The first page, before any result arrived, shows as a skeleton.
+  const firstLoad = busy && !data && !lastError
+  const visible = firstLoad ? placeholderSearchResults(pageSize) : results
 
   return (
     <section data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
@@ -85,7 +89,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
           <span>{data ? `${data.total} ${query.trim() ? 'matching ' : ''}${data.total === 1 ? 'chat' : 'chats'}` : ''}</span>
         </div>
         <div ref={listRef} className="min-h-0 flex-1 overflow-hidden" aria-busy={busy}>
-          <motion.div className="flex h-full flex-col" key={`${query.trim()}-${currentPage}`} initial={reducedMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: busy ? 0.5 : 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
+          <SkeletonWhen loading={firstLoad} label="Loading conversations">
+          <motion.div className="flex h-full flex-col" key={`${query.trim()}-${currentPage}`} initial={reducedMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: busy && !firstLoad ? 0.5 : 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
             {visible.map(chat => <article key={chat.name} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name) } }} className="group relative flex h-[72px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-4 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
               <MessageSquare size={18} className="shrink-0 text-[var(--color-text-disabled)]" />
               <div className="min-w-0 flex-1">
@@ -100,6 +105,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
             {!busy && error && <div role="alert" className="py-10 text-center text-sm text-[var(--color-text-muted)]"><p>{error}</p><Button variant="ghost" className="mt-3" onClick={() => setRetry(current => current + 1)}>Retry</Button></div>}
             {!busy && !error && !results.length && <div className="grid flex-1 grid-rows-[2fr_auto_3fr] text-center text-sm text-[var(--color-text-muted)]"><div className="row-start-2 flex flex-col items-center"><Search size={24} className="mb-3" /><p>{query.trim() ? 'No conversations found.' : 'No chats yet.'}</p><p className="mt-2 text-xs">{query.trim() ? 'Try another title, project, or phrase.' : <><a href="#new-chat" onClick={event => { event.preventDefault(); onNewChat() }} className="underline underline-offset-2 hover:text-[var(--color-text-primary)]">Start a conversation</a> to see it here.</>}</p></div></div>}
           </motion.div>
+          </SkeletonWhen>
         </div>
         {(data?.total ?? 0) > 0 && <LayoutGroup id="search-pagination">
         <nav aria-label="Search result pages" className="flex h-12 shrink-0 items-center justify-center gap-1 pt-2 sm:gap-2">

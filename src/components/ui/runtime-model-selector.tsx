@@ -19,6 +19,8 @@ import { ModelIdentity } from './runtime-metadata'
 import { ModelSelectionList } from './model-select'
 import { effortLabel } from './runtime-metadata-utils'
 
+import { Skeleton } from '#nubols/components/ui/skeleton'
+import { PLACEHOLDER_MODEL } from '#nubols/lib/placeholders'
 import { ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
 
 export function RuntimeModelSelector({
@@ -99,16 +101,14 @@ export function RuntimeModelSelector({
     return () => window.clearTimeout(timer)
   }, [streaming])
   if (models.length === 0 && catalogPending) {
+    // The selector itself, with a model of a typical name, as a skeleton.
     return (
-      <span
-        role="status"
-        className={cn(
-          'inline-flex items-center text-[12px] text-[var(--color-text-subtle)]',
-          appearance === 'field' ? 'h-[var(--control-height-field)] px-3' : 'h-7 px-2',
-        )}
-      >
-        Loading models…
-      </span>
+      <Skeleton label="Loading models">
+        <ModelCatalogPendingContext.Provider value={false}>
+          <RuntimeModelSelector models={[PLACEHOLDER_MODEL]} model={PLACEHOLDER_MODEL.slug} reasoningEffort={reasoningEffort}
+            appearance={appearance} onSwitchModel={onSwitchModel} onSwitchReasoningEffort={onSwitchReasoningEffort} />
+        </ModelCatalogPendingContext.Provider>
+      </Skeleton>
     )
   }
   if (models.length === 0) {

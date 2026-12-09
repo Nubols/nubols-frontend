@@ -178,7 +178,7 @@ export function DocumentField({
     <div className={cn('py-2', className)}>
       <p className="text-[12px] font-medium text-[var(--color-text-primary)]">{title}</p>
       {description && <p className="mt-0.5 text-[11px] leading-4 text-[var(--color-text-subtle)]">{description}</p>}
-      <div className="mt-2 min-w-0 [&>*]:!w-full">{children}</div>
+      <div className="mt-2 min-w-0 [&>*]:!w-full [&>[data-skeleton]>*]:!w-full">{children}</div>
     </div>
   )
 }
