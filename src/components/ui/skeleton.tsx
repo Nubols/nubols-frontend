@@ -34,6 +34,7 @@ export function Skeleton({ children, label = 'Loading', className, style }: {
   const rootRef = useRef<HTMLDivElement>(null)
   const layerRef = useRef<HTMLSpanElement>(null)
   const [bones, setBones] = useState<Bone[]>([])
+  const [layerLeft, setLayerLeft] = useState(0)
 
   const measure = useCallback(() => {
     const root = rootRef.current
@@ -41,6 +42,7 @@ export function Skeleton({ children, label = 'Loading', className, style }: {
     if (!root || !layer) return
     const measured = next(root, layer)
     setBones(current => sameBones(current, measured) ? current : measured)
+    setLayerLeft(Math.round(layer.getBoundingClientRect().left))
   }, [])
 
   useLayoutEffect(() => {
@@ -57,6 +59,7 @@ export function Skeleton({ children, label = 'Loading', className, style }: {
     // between moves the content without it.
     window.addEventListener('scroll', schedule, { capture: true, passive: true })
     void document.fonts?.ready.then(schedule)
+    const leaveShine = layerRef.current ? joinShine(layerRef.current) : () => {}
     // Rows that fade in on mount are measured again once they are visible.
     const settles = [150, 400, 800].map(delay => window.setTimeout(schedule, delay))
     return () => {
@@ -64,6 +67,7 @@ export function Skeleton({ children, label = 'Loading', className, style }: {
       resize?.disconnect()
       window.removeEventListener('scroll', schedule, { capture: true })
       settles.forEach(window.clearTimeout)
+      leaveShine()
     }
   }, [measure, nested])
 
@@ -77,7 +81,7 @@ export function Skeleton({ children, label = 'Loading', className, style }: {
         </InsideSkeleton.Provider>
         <span ref={layerRef} aria-hidden="true" className="skeleton-bones pointer-events-none absolute left-0 top-0 z-[2] m-0 block h-0 w-0 overflow-visible p-0">
           {bones.map((bone, index) => (
-            <span key={index} className="skeleton-bone" style={{ left: bone.x, top: bone.y, width: bone.width, height: bone.height, borderRadius: bone.radius }} />
+            <span key={index} className="skeleton-bone" style={{ left: bone.x, top: bone.y, width: bone.width, height: bone.height, borderRadius: bone.radius, '--bone-x': `${bone.x + layerLeft}px` } as CSSProperties} />
           ))}
         </span>
       </div>
@@ -94,6 +98,34 @@ export function SkeletonWhen({ loading, children, ...props }: Parameters<typeof 
 const InsideSkeleton = createContext(false)
 
 interface Bone { x: number; y: number; width: number; height: number; radius: number }
+
+/**
+ * The shimmer's clock, shared by every skeleton: a highlight 40vw wide
+ * crosses the screen from left to right, then rests. Each frame sets its
+ * position on every skeleton's layer, so all of them stay in step however
+ * their containers move or transform. Off with reduced motion.
+ */
+const SHINE_SWEEP_MS = 1500
+const SHINE_REST_MS = 500
+const shineLayers = new Set<HTMLElement>()
+let shineFrame: number | null = null
+function shine() {
+  const width = window.innerWidth
+  const band = width * 0.4
+  const cycle = performance.now() % (SHINE_SWEEP_MS + SHINE_REST_MS)
+  const t = Math.min(1, cycle / SHINE_SWEEP_MS)
+  const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+  // The band's centre runs from just off the left edge to just off the right.
+  const centre = -band / 2 + eased * (width + band)
+  for (const layer of shineLayers) layer.style.setProperty('--skeleton-shine', `${centre - band / 2}px`)
+  shineFrame = shineLayers.size ? window.requestAnimationFrame(shine) : null
+}
+function joinShine(layer: HTMLElement) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return () => {}
+  shineLayers.add(layer)
+  shineFrame ??= window.requestAnimationFrame(shine)
+  return () => { shineLayers.delete(layer) }
+}
 
 const BLOCKS = 'svg, img, video, canvas, [role=meter], [role=progressbar], [data-skeleton-block]'
 
