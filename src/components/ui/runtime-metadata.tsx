@@ -27,8 +27,7 @@ export function ModelIdentity({
       <ModelName name={name?.trim() || shortModelName(model)} />
       {effort && (
         <>
-          <span className="shrink-0 text-[var(--color-text-faint)]">·</span>
-          <span className="shrink-0">{effortLabel(effort)}</span>
+          <span className="shrink-0 text-[var(--color-text-muted)]">{effortLabel(effort)}</span>
         </>
       )}
     </span>
@@ -80,12 +79,12 @@ export function ModelOption({ active, model, provider, title, onClick }: {
       aria-selected={active}
       onClick={onClick}
       className={cn(
-        'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-100',
+        'mobile-menu-control flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 max-sm:py-1.5 text-left transition-colors duration-100',
         active ? 'bg-white/[0.08]' : 'hover:bg-[var(--color-surface-menu-hover)]',
       )}
     >
       <ModelCompanyIcon model={model} provider={provider} />
-      <span className={cn('min-w-0 truncate text-[12px] font-medium', active ? 'text-white/90' : 'text-white/65')}>
+      <span className={cn('mobile-menu-label min-w-0 truncate text-[12px] font-medium', active ? 'text-white/90' : 'text-white/65')}>
         {title}
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1.5">

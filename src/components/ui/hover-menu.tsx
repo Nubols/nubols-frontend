@@ -51,15 +51,24 @@ function useDrillIn(): boolean {
  * owner can close the whole menu. On phones and touch screens a flyout opens
  * in place of the menu instead, with a row that goes back.
  */
-export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
+export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDrill }: {
   items: HoverMenuItem[]
   onDone: () => void
   className?: string
   /** 'bottom' lines a flyout's bottom up with its item, for menus that open upward. */
   flyoutAlign?: 'top' | 'bottom'
+  /** Tells a parent menu this one drilled in or back out, so only the innermost back row shows. */
+  onDrill?: (drilled: boolean) => void
 }) {
   const [open, setOpen] = useState<number | null>(null)
-  const [drilled, setDrilled] = useState<number | null>(null)
+  const [drilled, setDrilledIndex] = useState<number | null>(null)
+  // A drilled-in submenu shows its own back row in place of this one.
+  const [nestedDrilled, setNestedDrilled] = useState(false)
+  const setDrilled = (index: number | null) => {
+    setDrilledIndex(index)
+    setNestedDrilled(false)
+    onDrill?.(index !== null)
+  }
   const drillIn = useDrillIn()
   const show = (index: number | null) => setOpen(index)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -136,18 +145,20 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
   if (drilledItem) {
     return (
       <div role="menu" className={cn('flex min-w-0 flex-col', className)}>
+        {!nestedDrilled && <>
         <button
           type="button"
           role="menuitem"
           onClick={() => setDrilled(null)}
-          className="control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-menu-hover)] focus-visible:bg-[var(--color-surface-menu-hover)]"
+          className="control mobile-menu-control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-menu-hover)] focus-visible:bg-[var(--color-surface-menu-hover)]"
         >
           <ChevronLeft className="text-[var(--color-text-muted)]" />
           <span className="min-w-0 flex-1 truncate font-medium">{drilledItem.label}</span>
         </button>
         <div role="separator" className="mx-1 my-1 h-px bg-[var(--color-border-subtle)]" />
+        </>}
         <div className="min-w-0 max-w-full overflow-x-hidden">
-          {drilledItem.panel ?? <HoverMenu items={drilledItem.submenu ?? []} onDone={onDone} flyoutAlign={flyoutAlign} />}
+          {drilledItem.panel ?? <HoverMenu items={drilledItem.submenu ?? []} onDone={onDone} flyoutAlign={flyoutAlign} onDrill={setNestedDrilled} />}
         </div>
       </div>
     )
@@ -191,7 +202,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
                 className={cn(
                   // A `control` row (index.css): 32px at 12px text, padding and icon
                   // spacing from the type.
-                  'control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] disabled:pointer-events-none disabled:text-[var(--color-text-disabled)]',
+                  'control mobile-menu-control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] disabled:pointer-events-none disabled:text-[var(--color-text-disabled)]',
                   item.tone === 'danger'
                     ? 'text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-surface-muted)] hover:text-[var(--color-status-danger-strong)]'
                     : cn(
@@ -212,9 +223,10 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
                   type="button"
                   aria-label={`Details for ${item.label}`}
                   onClick={() => setDrilled(index)}
-                  className="control control-square shrink-0 text-[12px] leading-[1.5] text-[var(--color-text-disabled)] outline-none [--pad:calc(7/12)] [--round:0.5] hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-surface-menu-hover)]"
+                  className="control mobile-menu-control control-square shrink-0 text-[12px] leading-[1.5] text-[var(--color-text-disabled)] outline-none [--pad:calc(7/12)] [--round:0.5] hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-surface-menu-hover)]"
                 >
-                  <ChevronRight />
+                  {/* The rows' chevron size: a square keeps its icon's own size otherwise. */}
+                  <ChevronRight style={{ width: 'var(--icon)', height: 'var(--icon)' }} />
                 </button>
               )}
             </div>

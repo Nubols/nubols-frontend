@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ImagePlus, X } from 'lucide-react'
-import { Button } from '#nubols/components/ui/button'
+import { Button, IconButton } from '#nubols/components/ui/button'
 import { messageImages, uploadAttachment, deleteAttachment } from '#nubols/lib/api'
 import { messageAttachments, type MessageAttachment } from '#nubols/lib/messageAttachments'
 import { editImageTokens, imageSpans } from '#nubols/lib/imageInput'
@@ -45,8 +45,8 @@ export function UserMessageContent({ chat, content }: { chat?: string; content: 
     {images.length > 0 && <div className="flex max-w-full flex-wrap justify-end gap-2">
       {images.map((image, index) => <ImagePreview key={index} src={image.url} label={image.label} className="size-20 rounded-xl border border-[var(--color-border-default)]" />)}
     </div>}
-    <div className="min-w-0 max-w-full rounded-xl bg-white/[0.08] px-3 py-1 text-sm leading-7 text-white/90 max-sm:text-[16px]">
-      <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{parsed.text}</span>
+    <div className="min-w-0 max-w-full type-scope text-surface rounded-xl bg-white/[0.08] [--pad:0.25] text-sm leading-7 text-white/90 max-sm:text-[16px]">
+      <div className="text-surface-copy whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{parsed.text}</div>
       {!images.length && !pendingImages && parsed.names.length > 0 && <div className="flex flex-wrap gap-1.5 pb-2 pt-2">{parsed.names.map((name, index) => <span key={index} className="max-w-56 truncate rounded bg-[var(--color-surface-recessed)] px-2 py-1 text-xs text-[var(--color-text-muted)]">{name}</span>)}</div>}
     </div>
   </>
@@ -152,7 +152,7 @@ export function UserMessageEditor({ chat, content, cwd, allowed, onCancel, onSub
     }
   }
   return <div className="w-[min(42rem,100%)] min-w-0 rounded-2xl bg-[var(--color-surface-selected)] p-3 text-[var(--color-text-primary)]">
-    {entries.length > 0 && <div className="mb-3 flex flex-wrap gap-2 pr-1 pt-1">
+    {entries.length > 0 && <div className="mb-3 flex flex-wrap gap-2">
       {entries.map((entry, index) => {
         const url = entry.url ?? originalImages.find(image => image.label === (entry.label ?? `Image attachment: ${entry.name}`))?.url
         return <div key={`${entry.path}-${index}`} className="group relative size-20 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-recessed)]">
@@ -186,11 +186,11 @@ export function UserMessageEditor({ chat, content, cwd, allowed, onCancel, onSub
     {(!allowed || error) && <p role="alert" className="mt-1 text-xs text-[var(--color-status-danger)]">{error || 'This message can no longer be edited because a tool was called.'}</p>}
     <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={event => { void addImages([...event.target.files ?? []].map(file => ({ file }))); event.target.value = '' }} />
     <div className="mt-2 flex items-center justify-end gap-2">
-      <Button variant="ghost" size="compact" className="mr-auto w-[var(--control-height-xs)] px-0" disabled={busy} aria-label="Add images" onClick={() => {
+      <IconButton variant="ghost" size="compact" className="mr-auto" disabled={busy} label="Add images" onClick={() => {
         const choose = getRuntimeHostServices().chooseAttachments
         if (choose) void choose().then(files => { if (files) return addImages(files) }).catch(reason => setError(String(reason)))
         else input.current?.click()
-      }}><ImagePlus size={15} /></Button>
+      }}><ImagePlus size={15} /></IconButton>
       <Button size="compact" disabled={sending} onClick={onCancel}>Cancel</Button>
       <Button variant="primary" size="compact" disabled={busy || !allowed} onClick={() => { void submit() }}>{busy ? 'Sending…' : 'Send'}</Button>
     </div>

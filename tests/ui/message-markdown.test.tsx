@@ -136,6 +136,34 @@ describe('assistant Markdown', () => {
     expect(answered).not.toContain('tool-activity-running')
   })
 
+  test('standalone bold titles have more space above than below without changing body paragraphs', () => {
+    const markup = renderToStaticMarkup(<MessageBubble message={assistantMessage(
+      'Introduction.\n\n**1. Check the workspace**\n\nRead the files with **care**.',
+    )} />)
+    expect(markup).toContain('mt-4 mb-1.5 first:mt-0')
+    expect(markup.match(/class="break-words \[overflow-wrap:anywhere\] last:mb-0 mb-3"/g)?.length).toBe(2)
+  })
+
+  test('compaction matches chat typography and only animates while compacting', () => {
+    const renderCompaction = (streaming: boolean) => renderToStaticMarkup(<MessageBubble message={{
+      id: 'compaction', role: 'assistant', event: 'compaction', streaming,
+      blocks: [{ type: 'compaction', content: '' }],
+    }} />)
+    const running = renderCompaction(true)
+    const completed = renderCompaction(false)
+
+    expect(running).toContain('Compacting context...')
+    expect(completed).toContain('Context compacted')
+    for (const markup of [running, completed]) {
+      expect(markup).toContain('text-sm leading-7')
+      expect(markup).toContain('max-sm:text-[16px]')
+      expect(markup).not.toContain('run-spinner')
+      expect(markup).not.toContain('animate-spin')
+    }
+    expect(running).toContain('tool-activity-running')
+    expect(completed).not.toContain('tool-activity-running')
+  })
+
   test('renders LaTeX math written with \\( \\) and \\[ \\] delimiters, and leaves prices as text', () => {
     const content = 'The chance is:\n\n\\[ P = 1-(1-p)^n \\]\n\nHere, \\(p=1/13{,}750\\) per chest. Prices: $5 and $10.'
     const markup = renderToStaticMarkup(<MessageBubble message={assistantMessage(content)} />)

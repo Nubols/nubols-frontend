@@ -20,7 +20,7 @@ export function PlanUsagePanel({ provider, name }: { provider: string; name: str
   }, [provider])
 
   return (
-    <div className="w-72 p-2">
+    <div className="w-72 max-w-full p-2">
       <p className="px-1 pb-2 text-[12px] font-medium text-[var(--color-text-primary)]">{name} plan</p>
       {windows === 'failed' ? (
         <p className="px-1 pb-1 text-[12px] text-[var(--color-text-muted)]">Could not load usage.</p>

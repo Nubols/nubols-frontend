@@ -16,8 +16,8 @@ export const buttonVariants = cva(
       // in index.css) + the 1px border, so it grows with the type. The pads
       // give the earlier heights at the default text: 28, 32, 36, 44 and 52px.
       size: {
-        compact: 'text-xs [--pad:calc(5/12)]',
-        small: 'text-xs [--pad:calc(7/12)]',
+        compact: 'mobile-control text-xs [--pad:calc(5/12)]',
+        small: 'mobile-control text-xs [--pad:calc(7/12)]',
         default: 'text-xs [--pad:calc(9/12)]',
         large: 'text-sm [--pad:calc(11/14)]',
         hero: 'text-sm [--pad:calc(15/14)]',

@@ -461,9 +461,9 @@ function CompactionDivider({ loading = false }: { loading?: boolean }) {
   return (
     <div className="flex w-full items-center gap-3 py-2" role="separator" aria-label={loading ? 'Compacting context' : 'Context compacted'}>
       <div className="h-px flex-1 bg-white/[0.07]" />
-      <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-white/35">
-        {loading ? <span className="run-spinner" aria-hidden="true" /> : <Minimize2 size={12} aria-hidden="true" />}
-        <span>{loading ? 'Compacting context...' : 'Context compacted'}</span>
+      <div className="flex shrink-0 items-center gap-1.5 text-sm leading-7 max-sm:text-base text-white/45 max-sm:text-[16px]">
+        <Minimize2 size={14} aria-hidden="true" />
+        <span className={cn(loading && 'tool-activity-running')}>{loading ? 'Compacting context...' : 'Context compacted'}</span>
       </div>
       <div className="h-px flex-1 bg-white/[0.07]" />
     </div>
@@ -544,7 +544,11 @@ function CommandBubble({ message }: { message: ChatMessage }) {
 const CELL_WIDTH = 'max-w-[min(60vw,32rem)] [:first-child>&]:max-w-[min(38vw,16rem)]'
 
 const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
-  p:      ({ children }) => <p className="mb-3 break-words [overflow-wrap:anywhere] last:mb-0">{children}</p>,
+  p: ({ children, node }) => {
+    const content = node?.children.filter(child => child.type !== 'text' || child.value.trim())
+    const isTitle = content?.length === 1 && content[0].type === 'element' && content[0].tagName === 'strong'
+    return <p className={cn('break-words [overflow-wrap:anywhere] last:mb-0', isTitle ? 'mt-4 mb-1.5 first:mt-0' : 'mb-3')}>{children}</p>
+  },
   strong: ({ children }) => <strong className="font-semibold text-white/95">{children}</strong>,
   em:     ({ children }) => <em className="italic text-white/80">{children}</em>,
   h1:     ({ children }) => <h1 className="text-xl font-bold text-white/95 mt-5 mb-2">{children}</h1>,
@@ -652,7 +656,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
   const [open, setOpen] = useState(false)
   const { header, details } = splitThinkingContent(content)
   if (!details) {
-    return <div className={cn('py-0.5 text-sm leading-7 text-white/45', streaming && 'tool-activity-running')}>{header}</div>
+    return <div className={cn('py-0.5 text-sm leading-7 max-sm:text-base text-white/45', streaming && 'tool-activity-running')}>{header}</div>
   }
   return (
     <div>
@@ -660,7 +664,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        className="group/thinking inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-sm leading-7 text-white/45 transition-colors hover:text-white/65 select-none"
+        className="group/thinking inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-sm leading-7 max-sm:text-base max-sm:text-base text-white/45 transition-colors hover:text-white/65 select-none"
       >
         <span className={cn('min-w-0 truncate', streaming && 'tool-activity-running')}>{header}</span>
         {open
@@ -673,7 +677,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
       >
         <div className="overflow-hidden">
           <div className="model-selector-scrollbar max-h-[24rem] overflow-y-auto pr-2">
-            <p className="mt-2 text-sm text-white/40 whitespace-pre-wrap leading-7">
+            <p className="mt-2 text-sm max-sm:text-base text-white/40 whitespace-pre-wrap leading-7">
               {details}
             </p>
           </div>

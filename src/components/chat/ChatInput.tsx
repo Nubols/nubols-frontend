@@ -192,6 +192,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
   const clipboardFiles = useRef(new Set<File>())
   const nextImage = useRef(1)
   const [agentOpen, setAgentOpen] = useState(false)
+  const [agentDetailsOpen, setAgentDetailsOpen] = useState(false)
   const [projectOpen, setProjectOpen] = useState(false)
   const [projectPath, setProjectPath] = useState(cwd)
   const [projectError, setProjectError] = useState('')
@@ -698,7 +699,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     onClick={() => void chooseFiles()}
                     disabled={uploading}
                     aria-label="Attach a file"
-                    className="flex items-center justify-center w-7 h-7 rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
+                    className="flex items-center justify-center composer-icon-control w-7 h-7 rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
                   >
                     <Paperclip size={14} />
                   </button>
@@ -719,7 +720,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           disabled={streaming}
                           aria-label={`Session project directory: ${projectLabel(cwd, workspaceRoot)}`}
                           className={cn(
-                            'flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium sm:max-w-36 sm:px-2.5',
+                            'composer-icon-control flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium sm:max-w-36 sm:px-2.5',
                             'text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
                             projectOpen && 'bg-white/[0.06] text-white/90',
                           )}
@@ -731,7 +732,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     </TooltipTrigger>
                     <TooltipContent side="top">Session project directory</TooltipContent>
                   </Tooltip>
-                  <PopoverContent side="top" align="start" sideOffset={8} className="w-72 max-w-[calc(100vw-1rem)] min-w-0" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+                  <PopoverContent side="top" align="start" sideOffset={8} className="w-72 max-w-[calc(100vw-1rem)] min-w-0 p-2" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
                     <form
                       onSubmit={event => {
                         event.preventDefault()
@@ -740,11 +741,11 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           .then(() => setProjectOpen(false))
                           .catch(error => setProjectError(error instanceof Error ? error.message : String(error)))
                       }}
-                      className="space-y-3 px-1 py-0.5"
+                      className="space-y-3"
                     >
                       <div>
-                        <p className="text-[12px] font-semibold text-white/90">Session workspace</p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
+                        <p className="mobile-menu-label text-[12px] font-semibold text-white/90">Session workspace</p>
+                        <p className="mobile-menu-description mt-1 text-[11px] leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
                       </div>
                       <div className="flex gap-1.5">
                         <input
@@ -771,7 +772,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                                 .finally(() => setProjectPicking(false))
                             }}
                             aria-label="Browse for project folder"
-                            className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80 disabled:opacity-40"
+                            className="mobile-menu-control flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80 disabled:opacity-40"
                           >
                             <Folder size={13} />
                             Browse
@@ -783,11 +784,11 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                         <button
                           type="button"
                           onClick={() => { setProjectPath(cwd); setProjectError(''); setProjectOpen(false) }}
-                          className="flex h-7 flex-1 items-center justify-center rounded-lg pt-0.5 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
+                          className="mobile-menu-label flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
                         >
                           Cancel
                         </button>
-                        <button type="submit" className="flex h-7 flex-1 items-center justify-center rounded-lg bg-white pt-0.5 text-[11px] font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
+                        <button type="submit" className="mobile-menu-label flex h-8 flex-1 items-center justify-center rounded-lg bg-white text-[11px] font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
                       </div>
                     </form>
                   </PopoverContent>
@@ -813,7 +814,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               {lockedAgent ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className="flex items-center gap-1.5 h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium text-white/70 bg-white/[0.04] select-none">
+                    <div className="flex items-center gap-1.5 mobile-control mobile-compact-control h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium text-white/70 bg-white/[0.04] select-none">
                       <Bot size={15} className="shrink-0 text-white/45" />
                       <span className="hidden sm:inline">{formatAgentName(lockedAgent)}</span>
                     </div>
@@ -821,7 +822,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                   <TooltipContent side="top">Configurer is selected for agent creation</TooltipContent>
                 </Tooltip>
               ) : (
-                <Popover open={agentOpen} onOpenChange={setAgentOpen}>
+                <Popover open={agentOpen} onOpenChange={open => { setAgentOpen(open); setAgentDetailsOpen(false) }}>
                   <Tooltip open={agentOpen ? false : undefined}>
                     <TooltipTrigger asChild>
                       <PopoverTrigger asChild>
@@ -830,7 +831,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           disabled={streaming}
                           aria-label={`Agent: ${selectedAgent ? formatAgentName(selectedAgent) : 'Default'}`}
                           className={cn(
-                            'flex items-center gap-1.5 h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium',
+                            'flex items-center gap-1.5 mobile-control mobile-compact-control h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium',
                             'text-white/60 hover:text-white/90 hover:bg-white/[0.06]',
                             'transition-colors duration-150 select-none disabled:pointer-events-none disabled:opacity-40',
                             agentOpen && 'bg-white/[0.06] text-white/90',
@@ -845,12 +846,13 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     <TooltipContent side="top">Agent selection</TooltipContent>
                   </Tooltip>
 
-                  <PopoverContent side="top" align="start" className="w-48 p-1.5" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+                  <PopoverContent side="top" align="start" className={cn('max-w-[calc(100vw-1rem)] p-1.5', agentDetailsOpen ? 'w-72' : 'w-48')} onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
                     {/* Hovering an agent shows what it runs with beside it, like
                         the account menu's usage; clicking selects it. */}
                     <HoverMenu
                       flyoutAlign="bottom"
-                      onDone={() => setAgentOpen(false)}
+                      onDrill={setAgentDetailsOpen}
+                      onDone={() => { setAgentOpen(false); setAgentDetailsOpen(false) }}
                       items={[
                         {
                           label: 'Default',

@@ -89,9 +89,9 @@ test('compaction divider shows progress and completion separately', () => {
     blocks: [{ type: 'compaction', content: 'Context compacted' }],
   }} />)
   expect(pending).toContain('Compacting context...')
-  expect(pending).toContain('run-spinner')
+  expect(pending).toContain('tool-activity-running')
   expect(complete).toContain('Context compacted')
-  expect(complete).not.toContain('run-spinner')
+  expect(complete).not.toContain('tool-activity-running')
 })
 
 test('command and compaction stream events update one utility result', () => {

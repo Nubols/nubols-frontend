@@ -1196,19 +1196,19 @@ html[data-theme='light'] .nubols-static-image {
   animation: run-spinner 1300ms linear infinite;
 }
 
-.session-name-viewport[data-overflow='true'] {
+.overflow-text-viewport[data-overflow='true'] {
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
 }
 
-.session-name-track {
+.overflow-text-track {
   display: flex;
   width: max-content;
   gap: 20px;
   transform: translateX(0);
 }
 
-.session-name-copy {
+.overflow-text-copy {
   display: block;
   white-space: nowrap;
 }
@@ -1239,19 +1239,19 @@ html[data-theme='light'] .nubols-static-image {
   &::before { content: ''; position: absolute; inset-inline: 0; bottom: 100%; height: var(--gap-above, 0px); }
 }
 
-.session-row:hover .session-name-viewport[data-overflow='true'] {
-  animation: session-name-left-fade 1ms step-end 240ms both;
+:is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] {
+  animation: overflow-text-left-fade 1ms step-end 240ms both;
 }
 
-.session-row:hover .session-name-viewport[data-overflow='true'] .session-name-track {
-  animation: session-name-marquee var(--session-scroll-duration) linear 240ms infinite;
+:is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] .overflow-text-track {
+  animation: overflow-text-marquee var(--overflow-text-scroll-duration) linear 240ms infinite;
 }
 
-@keyframes session-name-marquee {
-  to { transform: translateX(var(--session-loop-offset)); }
+@keyframes overflow-text-marquee {
+  to { transform: translateX(var(--overflow-text-loop-offset)); }
 }
 
-@keyframes session-name-left-fade {
+@keyframes overflow-text-left-fade {
   from {
     -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
     mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
@@ -1263,11 +1263,11 @@ html[data-theme='light'] .nubols-static-image {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .session-row:hover .session-name-viewport[data-overflow='true'] {
+  :is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] {
     animation: none;
   }
 
-  .session-row:hover .session-name-viewport[data-overflow='true'] .session-name-track {
+  :is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] .overflow-text-track {
     animation: none;
   }
 }
@@ -1713,4 +1713,133 @@ html[data-software-renderer] .modal-backdrop {
   background-size: 40vw 100%;
   background-repeat: no-repeat;
   background-position: calc(var(--skeleton-shine, -100vw) - var(--bone-x, 0px)) 0;
+}
+
+
+@media (width < 640px) {
+  .settings-shell {
+    border: 0;
+    border-radius: 0;
+    background: var(--color-surface-sidebar);
+    box-shadow: none;
+  }
+  .settings-shell .settings-sidebar {
+    border: 0;
+    background: var(--color-surface-sidebar);
+  }
+}
+
+
+/* Match the visible text's inset on each edge. Keep line-height spacing
+   between wrapped lines; trim the outside to the capitals and the baseline,
+   so the first line's capitals and the last line's baseline sit --px from the
+   edges, like the sides. Descenders ("g", "[") hang into the bottom padding,
+   as they do in a button. */
+@layer components {
+  .text-surface {
+    padding-block: var(--py);
+    padding-inline: var(--px);
+  }
+  @supports (text-box: trim-both cap alphabetic) {
+    .text-surface {
+      padding-block: var(--px);
+    }
+    .text-surface-copy {
+      text-box: trim-both cap alphabetic;
+    }
+  }
+}
+
+
+/* Shared phone type and touch sizing; desktop keeps each component's scale.
+   Compact composer controls keep a smaller label while retaining a full target. */
+@media (width < 640px) {
+  :root {
+    --font-mobile-body: 1rem;
+    --font-mobile-secondary: 0.875rem;
+    --font-mobile-caption: 0.75rem;
+    --control-mobile-target: 2.75rem;
+    --control-height-field: var(--control-mobile-target);
+  }
+  .mobile-control:not(.control-square) {
+    min-height: var(--control-mobile-target);
+    font-size: var(--font-mobile-body);
+    line-height: 1.5;
+  }
+  .composer-icon-control,
+  .mobile-control.mobile-compact-control {
+    width: 2rem;
+    min-width: 2rem;
+    height: 2rem;
+    min-height: 2rem;
+    padding-inline: 0;
+    justify-content: center;
+    font-size: var(--font-mobile-secondary);
+  }
+  .composer-icon-control svg,
+  .mobile-control.mobile-compact-control svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .mobile-body { font-size: var(--font-mobile-body); }
+  .mobile-secondary { font-size: var(--font-mobile-secondary); line-height: 1.5; }
+  .mobile-heading { font-size: 1.125rem; }
+}
+
+
+/* Project headers and session rows share an inset derived from their fixed
+   row height and the current font's capital height. Keep the vertical rhythm;
+   let horizontal breathing room grow with the phone type and row sizes. */
+@utility sidebar-row {
+  --sidebar-row-height: 2.25rem;
+  --sidebar-row-inset: calc((var(--sidebar-row-height) - 1cap) / 2);
+  height: var(--sidebar-row-height);
+  padding-inline: var(--sidebar-row-inset);
+  font-size: 0.8125rem;
+  @media (width < 640px) {
+    --sidebar-row-height: 2.5rem;
+    font-size: var(--font-mobile-body);
+  }
+}
+
+
+/* A slightly denser phone navigation scale. Scope the type tokens to the
+   drawer so settings, forms and chat keep their independently approved sizes. */
+@media (width < 640px) {
+  [data-navigation-sidebar] {
+    --font-mobile-body: 0.9375rem;
+    --font-mobile-secondary: 0.8125rem;
+    --font-mobile-caption: 0.6875rem;
+    --text-base: var(--font-mobile-body);
+    --text-sm: var(--font-mobile-secondary);
+    --text-xs: var(--font-mobile-caption);
+  }
+}
+
+
+/* Compact contextual menus share a scale distinct from 16px form fields. */
+@media (width < 640px) {
+  :root {
+    --font-mobile-menu: 0.875rem;
+    --font-mobile-menu-description: 0.8125rem;
+    --control-mobile-menu: 2.25rem;
+  }
+  .mobile-menu-control {
+    --pad: 0.5;
+    min-height: var(--control-mobile-menu);
+    font-size: var(--font-mobile-menu);
+    line-height: 1.5;
+  }
+  .mobile-menu-control.control-square {
+    min-width: var(--control-mobile-menu);
+  }
+  .mobile-menu-type,
+  .mobile-menu-label {
+    font-size: var(--font-mobile-menu);
+    line-height: 1.5;
+  }
+  .mobile-menu-description {
+    font-size: var(--font-mobile-menu-description);
+    line-height: 1.5;
+  }
 }

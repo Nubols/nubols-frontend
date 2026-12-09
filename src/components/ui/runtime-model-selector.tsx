@@ -144,8 +144,8 @@ export function RuntimeModelSelector({
                 aria-label={`Model and reasoning: ${selectedModel}, ${effortLabel(effectiveEffort)}`}
                 className={cn(
                   appearance === 'field'
-                    ? 'flex h-8 w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-control)] px-2.5 text-left text-[12px] text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-surface-control-hover)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:opacity-40'
-                    : 'flex h-7 max-w-52 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium sm:px-2.5 text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
+                    ? 'mobile-control flex h-8 w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-control)] px-2.5 text-left text-[12px] text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-surface-control-hover)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:opacity-40'
+                    : 'mobile-control mobile-compact-control flex h-7 max-w-52 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium sm:px-2.5 text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
                   runtimeOpen && appearance === 'compact' && 'bg-white/[0.06] text-white/90',
                 )}
               >
@@ -191,7 +191,7 @@ export function RuntimeModelSelector({
 
           <div className="px-3 pb-3 pt-3">
             <div className="flex items-center justify-between">
-              <div className="text-[12px] font-medium text-white/75">
+              <div className="mobile-menu-label text-[12px] font-medium text-white/75">
                 {reasoningEffortOverride === null
                   ? effortOptions.includes(inheritedReasoningEffort)
                     ? `Default · ${effortLabel(inheritedReasoningEffort)}`
@@ -203,7 +203,7 @@ export function RuntimeModelSelector({
                   <button
                     type="button"
                     onClick={() => onSwitchReasoningEffort('default')}
-                    className="rounded-md px-1.5 py-1 text-[11px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-white/70"
+                    className="mobile-menu-description rounded-md px-1.5 py-1 text-[11px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-white/70"
                   >
                     Use default
                   </button>

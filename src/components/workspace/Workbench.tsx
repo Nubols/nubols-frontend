@@ -1,3 +1,4 @@
+import { OverflowText } from '../ui/overflow-text'
 import { Skeleton, SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_CHANGES, PLACEHOLDER_CODE, PLACEHOLDER_FILES } from '#nubols/lib/placeholders'
 import { useLayoutEffect, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
@@ -43,7 +44,7 @@ function FileAction({ label, onClick, disabled, children }: { label: string; onC
   return <Tooltip>
     <TooltipTrigger asChild><span className="inline-flex shrink-0">
       <button type="button" aria-label={label} disabled={disabled} onClick={onClick}
-        className="grid size-6 place-items-center rounded text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40">{children}</button>
+        className="grid size-9 place-items-center rounded text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40">{children}</button>
     </span></TooltipTrigger>
     <TooltipContent side="bottom">{label}</TooltipContent>
   </Tooltip>
@@ -285,7 +286,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
               type="button"
               onClick={() => { void changeStatus() }}
               disabled={changing}
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
             >
               {changing
                 ? <LoaderCircle size={11} className="animate-spin" />
@@ -298,7 +299,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
           aria-label={explorerOpen ? 'Collapse changed files' : 'Expand changed files'}
           aria-expanded={explorerOpen}
           onClick={() => setExplorerOpen(open => !open)}
-          className="ml-auto grid size-7 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="ml-auto grid size-9 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           {explorerOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
         </button>
@@ -362,9 +363,9 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
           )}
         >
           <div className="flex h-full min-w-0 w-full flex-col">
-            <SearchField value={filter} onChange={setFilter} placeholder="Search changed files" className="m-2" />
+            <SearchField value={filter} onChange={setFilter} placeholder="Search changed files" className="m-2 [--control-mobile-target:var(--control-height-sm)]" />
             <div className="min-h-0 flex-1 px-2 pb-2">
-              <ScrollArea className="h-full w-full min-w-0">
+              <ScrollArea className="h-full w-full min-w-0" viewportClassName="[&>div]:!block">
                 <SkeletonWhen loading={changesLoading} label="Loading changed files">
                 {visibleChanges.length > 0 ? visibleChanges.map(change => (
                   <div key={change.id} className="mb-0.5 h-9 w-full">
@@ -372,7 +373,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
                       type="button"
                       onClick={() => openChange(change.id)}
                       className={cn(
-                        'hit-gap flex h-full w-full items-center gap-1.5 rounded-xl px-2 text-left text-xs transition-colors [--gap:0.125rem]',
+                        'overflow-text-row hit-gap flex h-full w-full min-w-0 items-center gap-1.5 rounded-xl px-2 text-left text-xs transition-colors [--gap:0.125rem]',
                         selectedId === change.id
                           ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
                           : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
@@ -381,7 +382,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
                       <Suspense fallback={<FileCode2 size={14} className="shrink-0 text-[var(--color-text-subtle)]" />}>
                         <FileIcon fileName={baseName(change.path)} autoAssign width={14} height={14} aria-hidden="true" className="size-3.5 shrink-0" />
                       </Suspense>
-                      <span className="min-w-0 flex-1 truncate">{change.path}</span>
+                      <OverflowText text={change.path} />
                       {/* Right inset matches the dot's vertical spacing in the row. */}
                       <span className={cn('mr-[7px] size-1.5 shrink-0 rounded-full', change.status === 'reverted' ? 'bg-[var(--color-status-warning)]' : 'bg-[var(--color-status-success)]')} />
                     </button>
@@ -422,7 +423,7 @@ function ReviewTurnSelector({
           aria-label={`Review turn: ${label}`}
           aria-haspopup="listbox"
           aria-expanded={open}
-          className="flex h-8 min-w-0 max-w-[min(18rem,60vw)] items-center gap-1.5 rounded-md px-2 text-left text-[11px] text-[var(--color-text-muted)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="flex h-9 min-w-0 max-w-[min(18rem,60vw)] items-center gap-1.5 rounded-md px-2 text-left text-[11px] text-[var(--color-text-muted)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           <History size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
           <span className="truncate">{label}</span>
@@ -497,7 +498,7 @@ function FileTreeRow({
       className="h-full w-full pb-0.5"
     >
       <div className={cn(
-        'hit-gap flex h-full min-w-0 items-center gap-1.5 rounded-xl px-2 text-xs text-[var(--color-text-secondary)] transition-colors [--gap:0.125rem]',
+        'overflow-text-row hit-gap flex h-full min-w-0 items-center gap-1.5 rounded-xl px-2 text-xs text-[var(--color-text-secondary)] transition-colors [--gap:0.125rem]',
         node.isSelected
           ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
           : 'hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
@@ -509,7 +510,7 @@ function FileTreeRow({
           : <Suspense fallback={<FileCode2 size={14} className="shrink-0 text-[var(--color-text-subtle)]" />}>
               <FileIcon fileName={node.data.name} autoAssign width={14} height={14} aria-hidden="true" className="size-3.5 shrink-0" />
             </Suspense>}
-        <span className="min-w-0 truncate">{node.data.name}</span>
+        <OverflowText text={node.data.name} />
       </div>
     </div>
   )
@@ -775,20 +776,20 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
           className="h-8 min-w-0 flex-1 rounded border-0 bg-transparent px-1 font-mono text-[11px] text-[var(--color-text-muted)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
         />
         {rootLoading && <LoaderCircle size={13} className="shrink-0 animate-spin text-[var(--color-text-subtle)]" aria-label="Loading directory" />}
-        <button type="button" aria-label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)} className="grid size-7 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"><RefreshCw size={14} /></button>
+        <button type="button" aria-label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)} className="grid size-9 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"><RefreshCw size={14} /></button>
         <button
           type="button"
           aria-label={explorerOpen ? 'Collapse file explorer' : 'Expand file explorer'}
           aria-expanded={explorerOpen}
           onClick={() => setExplorerOpen(open => !open)}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="grid size-9 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           {explorerOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
         </button>
       </div>
       <div className="relative flex min-h-0 min-w-0 flex-1" style={{
         ...explorerLayoutStyle,
-        '--workbench-content-reserve': `${Math.max(128, 30 + 28 * (2 + Number(markdown) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
+        '--workbench-content-reserve': `${Math.max(128, 30 + 36 * (2 + Number(markdown) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
       } as CSSProperties}>
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Tabs
@@ -831,7 +832,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
             {file && !file.binary && <TooltipProvider delayDuration={250}><div
               style={{ right: explorerOpen ? 'calc(var(--workbench-explorer-width) + .75rem)' : '.75rem', maxWidth: explorerOpen ? 'calc(100% - var(--workbench-explorer-width) - 1.5rem)' : 'calc(100% - 1.5rem)' }}
               className="absolute top-3 z-10 flex flex-nowrap justify-end items-center gap-1 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-surface-panel)]/95 p-1 text-[11px] text-[var(--color-text-muted)] shadow-sm transition-[right,max-width] duration-300 motion-reduce:transition-none">
-              {diskChanged.has(selectedPath) && <Tooltip><TooltipTrigger asChild><span role="status" aria-label="Changed on disk" className="grid size-6 place-items-center text-[var(--color-status-danger)]"><History size={12} /></span></TooltipTrigger><TooltipContent>Changed on disk</TooltipContent></Tooltip>}
+              {diskChanged.has(selectedPath) && <Tooltip><TooltipTrigger asChild><span role="status" aria-label="Changed on disk" className="grid size-9 place-items-center text-[var(--color-status-danger)]"><History size={12} /></span></TooltipTrigger><TooltipContent>Changed on disk</TooltipContent></Tooltip>}
               {dirty && <FileAction label="Discard unsaved changes" onClick={() => setDrafts(current => ({ ...current, [selectedPath]: file.content }))}><Undo2 size={12} /></FileAction>}
               <FileAction label="Reload file" onClick={() => { void reloadFile() }}><RefreshCw size={12} /></FileAction>
               <FileAction label={saving ? 'Saving file' : dirty ? 'Save unsaved changes' : 'Save file'} disabled={!dirty || saving} onClick={() => { void saveFile() }}>{saving ? <LoaderCircle size={12} className="animate-spin" /> : <Save size={12} />}</FileAction>
@@ -862,7 +863,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
           )}
         >
           <div className="flex h-full min-w-0 w-full flex-col">
-            <SearchField value={filter} onChange={setFilter} placeholder="Search files" label="Search workspace files" className="m-2" />
+            <SearchField value={filter} onChange={setFilter} placeholder="Search files" label="Search workspace files" className="m-2 [--control-mobile-target:var(--control-height-sm)]" />
             {pathError && <div role="alert" className="px-3 pb-2 text-[10px] text-[var(--color-status-danger)]">{pathError}</div>}
             {error && !file && <div className="px-3 pb-2 text-[10px] text-[var(--color-status-danger)]">{error}</div>}
             <div className="min-h-0 flex-1 px-2 pb-2">
