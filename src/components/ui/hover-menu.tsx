@@ -51,15 +51,24 @@ function useDrillIn(): boolean {
  * owner can close the whole menu. On phones and touch screens a flyout opens
  * in place of the menu instead, with a row that goes back.
  */
-export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
+export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDrill }: {
   items: HoverMenuItem[]
   onDone: () => void
   className?: string
   /** 'bottom' lines a flyout's bottom up with its item, for menus that open upward. */
   flyoutAlign?: 'top' | 'bottom'
+  /** Tells a parent menu this one drilled in or back out, so only the innermost back row shows. */
+  onDrill?: (drilled: boolean) => void
 }) {
   const [open, setOpen] = useState<number | null>(null)
-  const [drilled, setDrilled] = useState<number | null>(null)
+  const [drilled, setDrilledIndex] = useState<number | null>(null)
+  // A drilled-in submenu shows its own back row in place of this one.
+  const [nestedDrilled, setNestedDrilled] = useState(false)
+  const setDrilled = (index: number | null) => {
+    setDrilledIndex(index)
+    setNestedDrilled(false)
+    onDrill?.(index !== null)
+  }
   const drillIn = useDrillIn()
   const show = (index: number | null) => setOpen(index)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -136,6 +145,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
   if (drilledItem) {
     return (
       <div role="menu" className={cn('flex min-w-0 flex-col', className)}>
+        {!nestedDrilled && <>
         <button
           type="button"
           role="menuitem"
@@ -146,8 +156,9 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top' }: {
           <span className="min-w-0 flex-1 truncate font-medium">{drilledItem.label}</span>
         </button>
         <div role="separator" className="mx-1 my-1 h-px bg-[var(--color-border-subtle)]" />
+        </>}
         <div className="min-w-0 max-w-full overflow-x-hidden">
-          {drilledItem.panel ?? <HoverMenu items={drilledItem.submenu ?? []} onDone={onDone} flyoutAlign={flyoutAlign} />}
+          {drilledItem.panel ?? <HoverMenu items={drilledItem.submenu ?? []} onDone={onDone} flyoutAlign={flyoutAlign} onDrill={setNestedDrilled} />}
         </div>
       </div>
     )

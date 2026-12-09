@@ -27,8 +27,7 @@ export function ModelIdentity({
       <ModelName name={name?.trim() || shortModelName(model)} />
       {effort && (
         <>
-          <span className="shrink-0 text-[var(--color-text-faint)]">·</span>
-          <span className="shrink-0">{effortLabel(effort)}</span>
+          <span className="shrink-0 text-[var(--color-text-muted)]">{effortLabel(effort)}</span>
         </>
       )}
     </span>

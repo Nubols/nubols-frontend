@@ -155,7 +155,14 @@ const models: ModelCatalog = {
     { slug: 'gpt-5.2-codex', display_name: 'GPT-5.2 Codex', reasoning_efforts: ['low', 'medium', 'high', 'xhigh'] },
     { slug: 'gpt-5.1-codex-mini', display_name: 'GPT-5.1 Codex mini', reasoning_efforts: ['low', 'medium'] },
   ],
+  // A connected subscription, so the account menu shows Usage.
+  providers: [{ id: 'codex', display_name: 'Codex', configured: true }],
 }
+
+const planWindows = [
+  { provider: 'codex', id: 'five_hour', usedPercent: 18, resetsAt: 1_770_018_000 },
+  { provider: 'codex', id: 'seven_day', usedPercent: 34, resetsAt: 1_770_400_000 },
+]
 
 const capabilities: CapabilityCatalog = {
   mcps,
@@ -615,6 +622,7 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       for (const chat of chats) if (chat.name === name || chat.parent_chat === name) chat.cwd = cwd
       return json({ ...sessionFor(name), cwd })
     }
+    if (route === '/usage/limits') return json({ windows: planWindows })
     const pinMatch = route.match(/^\/chat\/([^/]+)\/pin$/)
     if (pinMatch && method === 'PUT') {
       const pinned = Boolean(JSON.parse(String(init?.body ?? '{}')).pinned)
