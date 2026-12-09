@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { MessageList } from '#nubols/components/chat/MessageList'
+import { MessageList, type OlderMessages } from '#nubols/components/chat/MessageList'
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
 import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
@@ -15,6 +15,8 @@ interface Props {
   onEdit?: (message: ChatMessage, content: string) => Promise<void>
   chatName: string | null
   messages: ChatMessage[]
+  /** Long chats load in pages: older messages exist and load on scroll-up. */
+  older?: OlderMessages
   loading: boolean
   streaming: boolean
   pendingInput: PendingInput | null
@@ -56,7 +58,7 @@ interface Props {
   onOpenReviewChange?: (changeId: string) => void
 }
 
-export function ChatPanel({ chatName, messages, loading, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
+export function ChatPanel({ chatName, messages, older, loading, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
   // chat synchronously so it cannot flash inside the empty-session layout.
   const visibleMessages = chatName ? messages : []
@@ -131,7 +133,7 @@ export function ChatPanel({ chatName, messages, loading, streaming, busy = strea
               {!visibleLoading && (
                 <div className="relative z-10">
                   <ToolPermissionContext.Provider value={permissionTool?.type === 'tool_call' ? permissionTool : null}>
-                    <MessageList messages={visibleMessages} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
+                    <MessageList messages={visibleMessages} older={chatName ? older : undefined} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
                   </ToolPermissionContext.Provider>
                 </div>
               )}
