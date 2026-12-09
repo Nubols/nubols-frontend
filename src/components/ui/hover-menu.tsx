@@ -150,7 +150,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDri
           type="button"
           role="menuitem"
           onClick={() => setDrilled(null)}
-          className="control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-menu-hover)] focus-visible:bg-[var(--color-surface-menu-hover)]"
+          className="control mobile-control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-menu-hover)] focus-visible:bg-[var(--color-surface-menu-hover)]"
         >
           <ChevronLeft className="text-[var(--color-text-muted)]" />
           <span className="min-w-0 flex-1 truncate font-medium">{drilledItem.label}</span>
