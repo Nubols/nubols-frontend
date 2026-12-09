@@ -61,3 +61,27 @@ test('reloading an unchanged chat (app resume) keeps every row identity', () => 
   const shown = chatMessagesFromHistory(saved)
   expect(reconcileChatHistory(shown, saved).map(message => message.id)).toEqual(shown.map(message => message.id))
 })
+
+test('the run-end refresh keeps a finished live reply whose tools are a separate saved message', () => {
+  const call = (id: string) => ({ type: 'tool_call' as const, id, name: 'bash', args: { cmd: id }, result: { exit_code: 0 } })
+  const previous: ChatMessage[] = [
+    { id: 'user', role: 'user', blocks: [{ type: 'text', content: 'Run them' }], requestId: 'run', historyStartIndex: 0, createdAtMs: 1 },
+    { id: 'live', role: 'assistant', createdAtMs: 999,
+      blocks: [call('a'), call('b'), call('c'), { type: 'text', content: 'All passed.' }] },
+  ]
+  // The API view: the tool steps are one message, the answer another.
+  const saved: Message[] = [
+    { role: 'user', content: 'Run them', request_id: 'run', history_start_index: 0, created_at_ms: 1 },
+    { role: 'assistant', content: '', history_start_index: 1, history_end_index: 7, created_at_ms: 2,
+      tool_calls: ['a', 'b', 'c'].map(id => ({ id, name: 'bash', args: { cmd: id }, result: { exit_code: 0 } })) },
+    { role: 'assistant', content: 'All passed.', history_start_index: 8, history_end_index: 8, created_at_ms: 3 },
+  ]
+  const ended = reconcileChatHistory(previous, saved, 'live')
+  expect(ended.map(message => message.id)).toEqual(['user', 'live'])
+  // The run-end refresh names the finished reply: nothing is rebuilt.
+  const refreshed = reconcileChatHistory(ended, saved, ended.findLast(message => message.role === 'assistant')?.id)
+  expect(refreshed.map(message => message.id)).toEqual(['user', 'live'])
+  expect(refreshed[1].blocks).toBe(ended[1].blocks)
+  // Without it, the tool calls come back as a new message: a remount.
+  expect(reconcileChatHistory(ended, saved).some(message => !['user', 'live'].includes(message.id))).toBe(true)
+})
