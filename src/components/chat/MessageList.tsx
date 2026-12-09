@@ -7,7 +7,15 @@ import { cn } from '#nubols/lib/utils'
 import { completedTurnWorkspaceChanges } from '#nubols/lib/turnWorkspaceChanges'
 import { FOLLOW_BOTTOM_EVENT } from './ScrollToBottomButton'
 
+/** Older messages of a long chat, loaded a page at a time as the user scrolls up. */
+export interface OlderMessages {
+  hasMore: boolean
+  loading: boolean
+  load: () => void | Promise<void>
+}
+
 interface Props {
+  older?: OlderMessages
   chatName?: string
   cwd?: string
   onFork?: (message: ChatMessage) => Promise<void>
@@ -20,7 +28,7 @@ interface Props {
 const FOLLOW_STIFFNESS = 256
 const FOLLOW_DAMPING = 32
 
-export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
+export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<number | null>(null)
@@ -33,6 +41,12 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
   const userDetachedRef = useRef(false)
   const lastScrollTopRef = useRef(0)
   const revealFrameRef = useRef<number | null>(null)
+  // Older pages are prepended above the rows on screen: the row that was
+  // first stays where it was, wherever the browser's own scroll anchoring
+  // already put it.
+  const anchorRef = useRef<{ id: string; top: number } | null>(null)
+  const olderRef = useRef(older)
+  useLayoutEffect(() => { olderRef.current = older })
   const [revealOrder, setRevealOrder] = useState<Record<string, number> | null>(null)
   const reduceMotion = useReducedMotion()
   const latestAssistantId = [...messages].reverse().find(message => message.role === 'assistant')?.id
@@ -119,6 +133,41 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
     frameRef.current = window.requestAnimationFrame(step)
   }, [viewport])
 
+  const rowTop = useCallback((id: string) =>
+    listRef.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`)?.getBoundingClientRect().top,
+  [])
+  const noteAnchor = useCallback(() => {
+    const id = listRef.current?.querySelector<HTMLElement>('[data-message-id]')?.dataset.messageId
+    const top = id ? rowTop(id) : undefined
+    anchorRef.current = id && top !== undefined ? { id, top } : null
+  }, [rowTop])
+  // Near the top, the previous page loads; a first page shorter than the
+  // view loads more until it scrolls.
+  const loadOlderNearTop = useCallback(() => {
+    const element = viewport()
+    const current = olderRef.current
+    if (!element || !current?.hasMore || current.loading) return
+    if (element.scrollTop < Math.max(600, element.clientHeight)) void current.load()
+  }, [viewport])
+
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current
+    const element = viewport()
+    if (anchor && element && messages[0]?.id !== anchor.id) {
+      const top = rowTop(anchor.id)
+      if (top !== undefined && top !== anchor.top) {
+        element.scrollTop += top - anchor.top
+        positionRef.current = element.scrollTop
+        lastScrollTopRef.current = element.scrollTop
+      }
+    }
+    noteAnchor()
+  }, [messages, noteAnchor, rowTop, viewport])
+
+  useEffect(() => {
+    if (older?.hasMore && !older.loading) loadOlderNearTop()
+  }, [older?.hasMore, older?.loading, messages.length, loadOlderNearTop])
+
   useLayoutEffect(() => {
     const userId = [...messages].reverse().find(message => message.role === 'user')?.id
     const newUserMessage = mountedRef.current && userId !== undefined && userId !== lastUserIdRef.current
@@ -139,6 +188,8 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
     lastScrollTopRef.current = element.scrollTop
 
     const updatePinnedState = () => {
+      noteAnchor()
+      loadOlderNearTop()
       const distanceFromBottom = element.scrollHeight - element.clientHeight - element.scrollTop
       lastScrollTopRef.current = element.scrollTop
 
@@ -207,7 +258,7 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
       element.removeEventListener('pointerdown', takeScrollControl)
       element.removeEventListener('keydown', takeKeyboardControl)
     }
-  }, [followBottom, stopFollowing, viewport])
+  }, [followBottom, stopFollowing, viewport, noteAnchor, loadOlderNearTop])
 
   useLayoutEffect(() => {
     if (reduceMotion) {
@@ -268,6 +319,11 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
 
   return (
     <div ref={listRef} onMouseLeave={() => setHoveredTurn(null)} className="mx-auto flex w-full min-w-0 max-w-[var(--content-width-reading)] flex-col gap-8 overflow-x-hidden overflow-y-hidden px-4 py-8 sm:px-6">
+      {older?.hasMore && (
+        <div aria-live="polite" className="flex h-6 items-center justify-center text-xs text-muted-foreground">
+          {older.loading ? 'Loading earlier messages…' : ''}
+        </div>
+      )}
       <AnimatePresence>
         {messages.map((msg, index) => {
           const previous = messages[index - 1]

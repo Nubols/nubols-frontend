@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { chatMessagesFromHistory, reconcileChatHistory, type ChatMessage } from '../src/hooks/useChat'
+import { chatMessagesFromHistory, reconcileChatHistory, reconcileChatWindow, type ChatMessage } from '../src/hooks/useChat'
 import type { Message } from '../src/lib/api'
 
 test('completion preserves the live reply identity while attaching durable fork metadata', () => {
@@ -84,4 +84,22 @@ test('the run-end refresh keeps a finished live reply whose tools are a separate
   expect(refreshed[1].blocks).toBe(ended[1].blocks)
   // Without it, the tool calls come back as a new message: a remount.
   expect(reconcileChatHistory(ended, saved).some(message => !['user', 'live'].includes(message.id))).toBe(true)
+})
+
+test('a latest-page refresh keeps older rows loaded by scrolling up', () => {
+  const saved: Message[] = [
+    { role: 'user', content: 'q0', history_start_index: 0, history_revision: 'r1' },
+    { role: 'assistant', content: 'a0', history_start_index: 1, history_end_index: 1, history_revision: 'r1' },
+    { role: 'user', content: 'q1', history_start_index: 2, history_revision: 'r1' },
+    { role: 'assistant', content: 'a1', history_start_index: 3, history_end_index: 3, history_revision: 'r1' },
+  ]
+  const onScreen = chatMessagesFromHistory(saved)
+  const page = { messages: saved.slice(2), hasMore: true, firstIndex: 2, revision: 'r1' }
+  const result = reconcileChatWindow(onScreen, page)
+  expect(result.map(message => message.id)).toEqual(onScreen.map(message => message.id))
+  // A rewritten history (another revision) drops the older rows.
+  const rewritten = { ...page, revision: 'r2', messages: page.messages.map(message => ({ ...message, history_revision: 'r2' })) }
+  expect(reconcileChatWindow(onScreen, rewritten).map(message => message.historyStartIndex)).toEqual([2, 3])
+  // A page with nothing older reconciles like a full history.
+  expect(reconcileChatWindow(onScreen, { messages: saved, hasMore: false }).length).toBe(4)
 })
