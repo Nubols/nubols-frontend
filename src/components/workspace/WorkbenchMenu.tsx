@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { motion, useReducedMotion } from 'framer-motion'
 import { FileDiff, Folder, List, PanelLeft, Terminal } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
-import { desktopSidebarExpandButtonClassName, IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
+import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import { useBorderPreference } from '#nubols/theme/theme'
 
@@ -167,23 +167,32 @@ export function WorkbenchMenu({
           className="absolute inset-0 z-40 cursor-default bg-black/45 backdrop-blur-[1px]"
         />
       )}
-      {!hideToggle && <IconButton
-        label={open ? 'Close workspace tools' : 'Open workspace tools'}
-        title="Workspace tools"
-        aria-expanded={open}
-        aria-controls="workspace-tools-sidebar"
-        variant="ghost"
-        onClick={() => onOpenChange(!open)}
-        className={cn(
-          'absolute right-2 top-[calc(var(--desktop-titlebar-height,0px)+0.5rem)] z-[70]',
-          // On phones it matches the left sidebar button; on desktop it sits
-          // beside the window controls and takes their muted look.
-          mobile ? mobileSidebarToggleButtonClassName
-            : [desktopSidebarExpandButtonClassName, 'border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]'],
-        )}
-      >
-        <PanelLeft size={mobile ? 18 : 14} className="rotate-180" />
-      </IconButton>}
+      {!hideToggle && <TooltipProvider delayDuration={400}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <IconButton
+              label={open ? 'Close workspace tools' : 'Open workspace tools'}
+              aria-expanded={open}
+              aria-controls="workspace-tools-sidebar"
+              variant="ghost"
+              size={mobile ? 'default' : 'small'}
+              onClick={() => onOpenChange(!open)}
+              className={cn(
+                'absolute z-[70]',
+                // On phones it matches the left sidebar button. On desktop it
+                // mirrors the sidebar's collapse button: 32px, centred in the
+                // 64px header, as far from the right edge as from the top.
+                mobile
+                  ? ['right-2 top-[calc(var(--desktop-titlebar-height,0px)+0.5rem)]', mobileSidebarToggleButtonClassName]
+                  : 'right-4 top-[calc(var(--desktop-titlebar-height,0px)+1rem)] border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
+              )}
+            >
+              <PanelLeft size={mobile ? 18 : 14} className="rotate-180" />
+            </IconButton>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{open ? 'Close workspace tools' : 'Workspace tools'}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>}
 
       <div
         ref={panelRef}
@@ -228,7 +237,9 @@ export function WorkbenchMenu({
           <>
               <div className="relative shrink-0 bg-[var(--color-surface-sidebar)] pt-[var(--desktop-titlebar-height,0px)]">
                 <div data-tauri-drag-region aria-hidden="true" className="absolute inset-x-0 top-0 h-[var(--desktop-titlebar-height,0px)]" />
-                <div className={cn('flex h-12 min-w-0 items-center gap-1 px-2', !hideToggle && 'pr-14')}>
+                {/* On desktop the header matches the left sidebar's: 64px tall, 32px
+                    buttons centred in it, the first one as far from the left edge as from the top. */}
+                <div className={cn('flex min-w-0 items-center gap-1', mobile ? 'h-12 px-2' : 'h-16 px-4', !hideToggle && (mobile ? 'pr-14' : 'pr-16'))}>
                 {/* One icon per tool. Clicking opens it; clicking the open one
                     returns to the tool list, keeping its state (terminals). The
                     list itself shows the same tools, so the icons wait until one is open. */}
@@ -245,7 +256,8 @@ export function WorkbenchMenu({
                               aria-pressed={selected}
                               onClick={() => (selected ? onSelectTab(null) : onSelect(id))}
                               className={cn(
-                                'workbench-tab-focus grid size-9 shrink-0 place-items-center rounded-lg transition-colors',
+                                'workbench-tab-focus grid shrink-0 place-items-center rounded-lg transition-colors',
+                                mobile ? 'size-9' : 'size-8',
                                 selected
                                   ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)]'
                                   : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',

@@ -225,7 +225,8 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDri
                   onClick={() => setDrilled(index)}
                   className="control mobile-menu-control control-square shrink-0 text-[12px] leading-[1.5] text-[var(--color-text-disabled)] outline-none [--pad:calc(7/12)] [--round:0.5] hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-surface-menu-hover)]"
                 >
-                  <ChevronRight />
+                  {/* The rows' chevron size: a square keeps its icon's own size otherwise. */}
+                  <ChevronRight style={{ width: 'var(--icon)', height: 'var(--icon)' }} />
                 </button>
               )}
             </div>

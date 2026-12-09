@@ -1134,9 +1134,11 @@ function SessionItem({
       )}
       {reordering && handle && <DragGrip handle={handle} label={`Move ${displayChatTitle(displayName)}`} className="-mr-1 ml-1" />}
       {!renaming && !reordering && (
+        // The row's inset centres capitals; the 20px button is taller, so while it
+        // shows it moves out until its right gap equals its gaps above and below.
         <span className={cn(
-          'ml-0 flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-1.5 group-hover:w-5 group-hover:opacity-100 group-hover:duration-0',
-          open && 'ml-1.5 w-5 opacity-100',
+          'ml-0 flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-150 [--menu-out:calc((var(--sidebar-row-height)-1.25rem)/2-var(--sidebar-row-inset))] group-hover:ml-1.5 group-hover:mr-[var(--menu-out)] group-hover:w-5 group-hover:opacity-100 group-hover:duration-0',
+          open && 'ml-1.5 mr-[var(--menu-out)] w-5 opacity-100',
         )}>
           <Popover
             open={open}
