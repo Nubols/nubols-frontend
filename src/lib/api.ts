@@ -624,6 +624,33 @@ export async function fetchChat(name: string): Promise<Message[]> {
   return Array.isArray(data.messages) ? data.messages as Message[] : []
 }
 
+/** Messages per page of chat history. */
+export const CHAT_PAGE_SIZE = 80
+
+/** One page of a chat's history: its latest messages, or those before `before`. */
+export interface ChatPage {
+  messages: Message[]
+  /** Older messages exist before this page. */
+  hasMore: boolean
+  /** History index of the page's first message: the next page's `before`. */
+  firstIndex?: number
+  revision?: string
+}
+
+/**
+ * The latest `limit` messages, or the `limit` before history index `before`.
+ * A runtime without paging returns the whole history: a page with nothing more.
+ */
+export async function fetchChatPage(name: string, options: { limit?: number; before?: number } = {}): Promise<ChatPage> {
+  const query = new URLSearchParams({ limit: String(options.limit ?? CHAT_PAGE_SIZE) })
+  if (options.before !== undefined) query.set('before', String(options.before))
+  const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(name)}?${query}`))
+  const messages = Array.isArray(data.messages) ? data.messages as Message[] : []
+  const revision = typeof data.history_revision === 'string' ? data.history_revision : undefined
+  if (typeof data.has_more !== 'boolean') return { messages, hasMore: false, revision }
+  return { messages, hasMore: data.has_more, firstIndex: typeof data.first_index === 'number' ? data.first_index : undefined, revision }
+}
+
 export async function forkChat(name: string, throughMessage: number, revision?: string): Promise<string> {
   const response = await runtimeRequest(`/chat/${encodeURIComponent(name)}/fork`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

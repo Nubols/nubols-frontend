@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useCallback, useRef, useEffect } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
 import { REPLAY_WINDOW_MS } from '#nubols/lib/streamReveal'
-import { fetchChat, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
+import { fetchChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
 
 // ── Content block types ───────────────────────────────────────────────────────
 
@@ -165,6 +165,23 @@ export function reconcileChatHistory(previous: ChatMessage[], history: import('#
     used.add(old.id)
     return { ...message, id: old.id }
   })
+}
+
+/**
+ * Reconciles the latest page of history (see `fetchChatPage`) with the rows on
+ * screen. Older rows already loaded, before the page, are kept as they are;
+ * the rest is reconciled with the page like a full history. A rewritten
+ * history (another revision) drops the older rows: they may no longer match.
+ */
+export function reconcileChatWindow(previous: ChatMessage[], page: import('#nubols/lib/api').ChatPage, liveAssistantId?: string | null): ChatMessage[] {
+  const firstIndex = page.firstIndex
+  if (firstIndex === undefined || !page.hasMore) return reconcileChatHistory(previous, page.messages, liveAssistantId)
+  let split = 0
+  while (split < previous.length && previous[split].historyStartIndex !== undefined && previous[split].historyStartIndex! < firstIndex) split++
+  const older = previous.slice(0, split)
+  if (older.some(message => message.historyRevision !== undefined && page.revision !== undefined && message.historyRevision !== page.revision))
+    return reconcileChatHistory(previous.slice(split), page.messages, liveAssistantId)
+  return [...older, ...reconcileChatHistory(previous.slice(split), page.messages, liveAssistantId)]
 }
 
 const NO_QUEUE: QueueItem[] = []
@@ -346,6 +363,49 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const hookEventRef    = useRef<string | null>(null)
   const streamingForRef = useRef<string | null>(null)
   const [streamingOwner, setStreamingOwner] = useState<string | null>(null)
+  // Long chats load in pages: the latest first, older ones as the user
+  // scrolls up. `before` is the history index the next older page ends at.
+  const [older, setOlder] = useState<{ chat: string | null; hasMore: boolean; before?: number }>({ chat: chatName, hasMore: false })
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const loadingOlderRef = useRef(false)
+  const messagesRef = useRef(messages)
+  useLayoutEffect(() => { messagesRef.current = messages })
+  // A refresh fetches the latest page. It answers for older history only when
+  // no older rows were loaded by scrolling up (or a rewritten history drops them).
+  const noteLatestPage = useCallback((chat: string, page: ChatPage) => {
+    const firstIndex = page.firstIndex
+    const olderRows = firstIndex === undefined ? [] : messagesRef.current.filter(message =>
+      message.historyStartIndex !== undefined && message.historyStartIndex < firstIndex)
+    const kept = page.hasMore && olderRows.length > 0 && !olderRows.some(message =>
+      message.historyRevision !== undefined && page.revision !== undefined && message.historyRevision !== page.revision)
+    if (!kept) setOlder({ chat, hasMore: page.hasMore, before: firstIndex })
+  }, [])
+  const applyLatestPage = useCallback((chat: string, page: ChatPage, live: (messages: ChatMessage[]) => string | null | undefined) => {
+    noteLatestPage(chat, page)
+    setMessages(previous => reconcileChatWindow(previous, page, live(previous)))
+  }, [noteLatestPage])
+  const loadOlderMessages = useCallback(async () => {
+    const chat = chatName
+    if (!chat || older.chat !== chat || !older.hasMore || older.before === undefined || loadingOlderRef.current) return
+    loadingOlderRef.current = true
+    setLoadingOlder(true)
+    try {
+      const page = await fetchChatPage(chat, { before: older.before })
+      if (chatNameRef.current !== chat) return
+      const rows = chatMessagesFromHistory(page.messages)
+      setMessages(previous => {
+        // Never twice: rows the window already has stay as they are.
+        const oldest = previous.find(message => message.historyStartIndex !== undefined)?.historyStartIndex
+        return [...(oldest === undefined ? rows : rows.filter(row => row.historyStartIndex === undefined || row.historyStartIndex < oldest)), ...previous]
+      })
+      setOlder({ chat, hasMore: page.hasMore, before: page.firstIndex })
+    } catch {
+      // Scrolling up again retries.
+    } finally {
+      loadingOlderRef.current = false
+      setLoadingOlder(false)
+    }
+  }, [chatName, older])
   const setStreamOwner = useCallback((name: string | null) => {
     streamingForRef.current = name
     setStreamingOwner(name)
@@ -389,18 +449,26 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     setBusyChat(current => current === chatName ? null : current)
     hookMsgRef.current = null
     hookEventRef.current = null
-    setMessages(messages => messages.some(message => message.streaming)
-      ? messages.map(message => message.streaming ? { ...message, streaming: false } : message) : messages)
-    fetchChat(chatName).then(history => {
+    // A reply still marked streaming means the end event was missed: take the
+    // saved transcript. Otherwise the stream ended normally and its reply is
+    // complete on screen; keep its rows, or rebuilding them from history
+    // remounts the tool group and replays its entrance.
+    let missedEnd = false
+    setMessages(messages => {
+      missedEnd = messages.some(message => message.streaming)
+      return missedEnd ? messages.map(message => message.streaming ? { ...message, streaming: false } : message) : messages
+    })
+    fetchChatPage(chatName).then(page => {
       if (!stale && chatNameRef.current === chatName && !streamingForRef.current)
-        setMessages(messages => reconcileChatHistory(messages, history))
+        applyLatestPage(chatName, page, messages => missedEnd ? undefined : messages.findLast(message => message.role === 'assistant')?.id)
     }).catch(() => {})
     return () => { stale = true }
-  }, [chatName, activeRun])
+  }, [chatName, activeRun, applyLatestPage])
 
   const [historyChat, setHistoryChat] = useState(chatName)
   if (historyChat !== chatName) {
     setHistoryChat(chatName)
+    setOlder({ chat: chatName, hasMore: false })
     setMessages(previous => streamingOwner === chatName && previous.some(message => message.streaming) ? previous : [])
     setLoading(Boolean(chatName))
   }
@@ -458,15 +526,16 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
 
     let cancelled = false
 
-    fetchChat(chatName)
-      .then(msgs => {
+    fetchChatPage(chatName)
+      .then(page => {
         if (cancelled) return
+        if (!messagesRef.current.some(m => m.streaming)) noteLatestPage(chatName, page)
         setMessages(prev => {
           if (prev.some(m => m.streaming)) return prev
           // On app resume the rows already on screen keep their ids: rebuilding
           // them would remount every row (text flashing, the changes summary
           // showing before its text) and read as a new message, jumping to the end.
-          return prev.length ? reconcileChatHistory(prev, msgs) : chatMessagesFromHistory(msgs)
+          return prev.length ? reconcileChatWindow(prev, page) : chatMessagesFromHistory(page.messages)
         })
 
         // send() already owns the stream for this chat (new-chat creation calls
@@ -530,8 +599,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
             setStreaming(false)
             setStreamOwner(null)
             abortRef.current = null
-            void fetchChat(chatName).then(history => {
-              if (chatNameRef.current === chatName && !streamingForRef.current) setMessages(previous => reconcileChatHistory(previous, history, assistantId))
+            void fetchChatPage(chatName).then(page => {
+              if (chatNameRef.current === chatName && !streamingForRef.current) applyLatestPage(chatName, page, () => assistantId)
             }).catch(() => {})
           },
           () => { // onNotFound — no active turn
@@ -562,7 +631,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       .finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [chatName, handleUserInput, setStreamOwner, resumeCount])
+  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage, noteLatestPage])
 
   useEffect(() => {
     if (!chatName) return
@@ -659,12 +728,12 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       hookMsgRef.current = null
       hookEventRef.current = null
       setMessages(prev => prev.map(m => m.id === id || m.id === eventId ? { ...m, queued: false, streaming: false, completedAtMs: Date.now() } : m))
-      if (chatName) void fetchChat(chatName).then(history => {
-        if (chatNameRef.current === chatName && !streamingForRef.current && !hookMsgRef.current) setMessages(previous => reconcileChatHistory(previous, history, id))
+      if (chatName) void fetchChatPage(chatName).then(page => {
+        if (chatNameRef.current === chatName && !streamingForRef.current && !hookMsgRef.current) applyLatestPage(chatName, page, () => id)
       }).catch(() => {})
     })
     return () => { hookMsgRef.current = null; hookEventRef.current = null; abort() }
-  }, [chatName, handleUserInput, setStreamOwner, resumeCount])
+  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage])
 
   const send = useCallback(async (text: string, targetName?: string, targetAgent?: string, securityMode?: SecurityMode, reasoningEffort?: ReasoningEffort, model?: string, replaceLastUser?: string, editIdentity?: { index: number; createdAtMs?: number; requestId?: string }) => {
     const name = targetName ?? chatName
@@ -712,9 +781,9 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     if (replaceLastUser === undefined) publishMessages()
     else setMessages(prev => prev.map(message => message.streaming ? { ...message, streaming: false } : message))
     const refreshSaved = async () => {
-      const history = await fetchChat(name)
+      const page = await fetchChatPage(name)
       if (chatNameRef.current !== name || streamingForRef.current) return
-      setMessages(previous => reconcileChatHistory(previous, history, editAccepted || replaceLastUser === undefined ? assistantId : undefined))
+      applyLatestPage(name, page, () => editAccepted || replaceLastUser === undefined ? assistantId : undefined)
     }
     setStreaming(true)
     setStreamOwner(name)
@@ -814,7 +883,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       editIdentity,
     )
     return confirmation
-  }, [chatName, streaming, backgroundBusy, handleUserInput, setStreamOwner])
+  }, [chatName, streaming, backgroundBusy, handleUserInput, setStreamOwner, applyLatestPage])
 
   // Sends a queued message into the running turn and shows it there at once.
   const steerQueued = useCallback(async (id: string) => {
@@ -890,5 +959,6 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     await respondInput(name, pending.id, choice)
   }, [pendingInput])
 
-  return { messages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
+  const hasOlderMessages = older.chat === chatName && older.hasMore
+  return { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
 }
