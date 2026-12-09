@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
+import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 
@@ -60,7 +61,7 @@ export function ImagePreview({ src, label, className, onError }: {
       <AnimatePresence>
         {open && <>
           <Dialog.Overlay forceMount asChild>
-            <motion.div data-image-preview-backdrop className="fixed inset-0 z-[110] bg-black/40 backdrop-blur-[1px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transition} onClick={() => setOpen(false)} />
+            <motion.div data-image-preview-backdrop className={`fixed inset-0 z-[110] ${MODAL_BACKDROP}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transition} onClick={() => setOpen(false)} />
           </Dialog.Overlay>
           <Dialog.Content forceMount asChild aria-describedby={undefined} onInteractOutside={event => {
             // Host window chrome must remain usable without dismissing the image.

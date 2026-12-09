@@ -22,6 +22,7 @@ import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } 
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
 import { SettingsShell, type SettingsSection } from '#nubols/components/workspace/SettingsShell'
 import { useChats } from '#nubols/hooks/useChats'
+import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { useChat, type ChatMessage } from '#nubols/hooks/useChat'
 import { fetchChat, forkChat } from '#nubols/lib/api'
 import { configureRuntimeTransport, fetchAgents, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
@@ -179,7 +180,7 @@ export default function WorkspaceApp({
   })
   const [welcomeOpen, setWelcomeOpen] = useState(() => enableWelcome && !profile.welcomeComplete)
 
-  const { chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat } = useChats()
+  const { chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat } = useChats()
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null)
   const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>('default')
@@ -447,6 +448,12 @@ export default function WorkspaceApp({
     await refreshChats()
   }, [activeChat, refreshChats])
 
+  // The open session moves like a folder switch in its composer, so its header follows.
+  const handleMoveChat = useCallback(async (name: string, path: string) => {
+    if (name === activeChat) await handleSwitchCwd(path)
+    else await moveChat(name, path)
+  }, [activeChat, handleSwitchCwd, moveChat])
+
   const handleSwitchReasoningEffort = useCallback((choice: ReasoningEffortChoice) => {
     const previousEffort = reasoningEffort
     const previousOverride = reasoningEffortOverride
@@ -710,6 +717,9 @@ export default function WorkspaceApp({
           onToggleHooks={toggleHooks}
           onRename={renameChat}
           onPin={pinChat}
+          order={sidebarOrder}
+          onReorder={reorderSidebar}
+          onMove={handleMoveChat}
           activeView={activeExternalView === null ? activeView : null}
           onAgents={handleShowAgents}
           onConnections={handleShowConnections}
@@ -860,7 +870,7 @@ export default function WorkspaceApp({
       <AnimatePresence>
         {settingsOpen && (
           <motion.div
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-5"
+            className={`fixed inset-0 z-[80] flex items-center justify-center p-2 sm:p-5 ${MODAL_BACKDROP}`}
             initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

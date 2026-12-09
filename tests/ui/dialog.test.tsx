@@ -8,7 +8,7 @@ import {
 
 describe('dialog primitives', () => {
   test('uses the shared borderless overlay surface anatomy', () => {
-    expect(dialogOverlayClassName).toContain('bg-black/65')
+    expect(dialogOverlayClassName).toContain('modal-backdrop')
     expect(dialogContentClassName).toContain('bg-[var(--color-surface-overlay)]')
     expect(dialogContentClassName).toContain('rounded-[var(--radius-large)]')
     expect(dialogContentClassName).not.toContain('border')

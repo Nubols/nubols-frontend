@@ -538,6 +538,11 @@ function CommandBubble({ message }: { message: ChatMessage }) {
 
 // ── Text block ────────────────────────────────────────────────────────────────
 
+// Table cells wrap at these widths and the table scrolls sideways beyond
+// them. The cap sits on a block inside the cell: browsers disagree on
+// max-width on table cells themselves.
+const CELL_WIDTH = 'max-w-[min(60vw,32rem)] [:first-child>&]:max-w-[min(38vw,16rem)]'
+
 const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
   p:      ({ children }) => <p className="mb-3 break-words [overflow-wrap:anywhere] last:mb-0">{children}</p>,
   strong: ({ children }) => <strong className="font-semibold text-white/95">{children}</strong>,
@@ -581,10 +586,10 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
     </div>
   ),
   th: ({ children }) => (
-    <th className="max-w-[min(60vw,32rem)] first:max-w-[min(38vw,16rem)] border-b border-r border-white/[0.08] bg-white/[0.05] px-3 py-2 text-left font-semibold text-white/85 break-words [overflow-wrap:anywhere] last:border-r-0">{children}</th>
+    <th className="border-b border-r border-white/[0.08] bg-white/[0.05] px-3 py-2 text-left font-semibold text-white/85 break-words [overflow-wrap:anywhere] last:border-r-0"><div className={CELL_WIDTH}>{children}</div></th>
   ),
   td: ({ children }) => (
-    <td className="max-w-[min(60vw,32rem)] first:max-w-[min(38vw,16rem)] border-b border-r border-white/[0.08] px-3 py-2 text-white/70 break-words [overflow-wrap:anywhere] last:border-r-0">{children}</td>
+    <td className="border-b border-r border-white/[0.08] px-3 py-2 text-white/70 break-words [overflow-wrap:anywhere] last:border-r-0"><div className={CELL_WIDTH}>{children}</div></td>
   ),
 }
 
