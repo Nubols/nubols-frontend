@@ -5,7 +5,7 @@ import { workspacePreviewScenario, workspacePreviewScenarios } from '../src/prev
 test('every gallery screen maps to a runtime fixture or a settings page', () => {
   expect(new Set(workspacePreviewScenarios.map(scenario => scenario.value)).size).toBe(workspacePreviewScenarios.length)
   for (const scenario of workspacePreviewScenarios) {
-    expect(isMockRuntimePreviewMode(scenario.value) || Boolean(scenario.settingsSection)).toBe(true)
+    expect(isMockRuntimePreviewMode(scenario.value) || Boolean(scenario.settingsSection) || Boolean(scenario.workbenchView)).toBe(true)
   }
 })
 

@@ -174,3 +174,29 @@ test('mock image messages can be edited and retain attachments without affecting
   const other = await createMockRuntimeTransport('session').request(path).then(response => response.json())
   expect(other.messages[2].content).toBe(user.content)
 })
+
+
+test('workspace preview supplies files, diffs, prompt and terminal catalogs', async () => {
+  const transport = createMockRuntimeTransport('session')
+  const read = (path: string) => transport.request(path).then(response => response.json())
+  const listing = await read('/workspace/files?path=nubols-frontend')
+  expect(listing.entries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'src', type: 'directory' }),
+    expect.objectContaining({ name: 'README.md', type: 'file' }),
+  ]))
+  expect((await read('/changes')).changes.length).toBeGreaterThanOrEqual(3)
+  expect((await read('/changes/preview-sidebar')).change.patch).toContain('aria-label')
+  expect((await read(`/chat/${mockRuntimePreviewChat}/system-prompt`)).system_prompt).toContain('Preview system instructions')
+  expect((await read(`/chat/${mockRuntimePreviewChat}/terminals`)).items).toHaveLength(3)
+})
+
+test('workspace preview edits stay in memory and reject stale saves', async () => {
+  const transport = createMockRuntimeTransport('session')
+  const path = 'nubols-frontend/README.md'
+  const original = await transport.request(`/workspace/file?path=${path}`).then(response => response.json())
+  const save = (expected: string) => transport.request('/workspace/file', { method: 'PUT', body: JSON.stringify({ path, content: '# Edited preview', expected_content: expected }) })
+  expect((await save(original.content)).status).toBe(200)
+  expect((await save(original.content)).status).toBe(409)
+  const independent = await createMockRuntimeTransport('session').request(`/workspace/file?path=${path}`).then(response => response.json())
+  expect(independent.content).toBe(original.content)
+})

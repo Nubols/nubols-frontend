@@ -1,12 +1,13 @@
+import { PreviewTerminal } from './PreviewTerminal'
 import { RuntimeUnavailable } from '../components/workspace/RuntimeUnavailable'
 import RuntimeWorkspace from '../components/workspace/WorkspaceApp'
 import { createMockRuntimePreview, isMockRuntimePreviewMode } from '../runtime/mockRuntime'
 import { workspacePreviewScenario } from './scenarios'
-import { Building2, Gauge, LogOut } from 'lucide-react'
+import { Building2, Gauge, LogOut, Terminal } from 'lucide-react'
 import type { RuntimeIdentityMenuItem } from '../components/workspace/WorkspaceApp'
 
 const scenario = workspacePreviewScenario(new URLSearchParams(window.location.search).get('preview'))
-const preview = createMockRuntimePreview(isMockRuntimePreviewMode(scenario.value) ? scenario.value : 'workspace')
+const preview = createMockRuntimePreview(isMockRuntimePreviewMode(scenario.value) ? scenario.value : scenario.workbenchView ? 'session' : 'workspace')
 
 // An account menu like a hosted product passes in, with a usage flyout.
 const identityMenuItems: RuntimeIdentityMenuItem[] = [
@@ -44,6 +45,8 @@ export default function WorkspacePreview() {
       transport={preview.transport}
       {...preview.workspaceProps}
       initialSettingsSection={scenario.settingsSection}
+      initialWorkbenchView={scenario.workbenchView}
+      externalNavigation={[{ id: 'terminal', label: 'Terminal', icon: <Terminal size={16} />, rightPanel: true, onSelect: () => {}, content: <PreviewTerminal /> }]}
       {...(scenario.value === 'streaming' ? { identityLabel: 'Alex Morgan · Personal', identityInitial: 'A', identityMenuItems } : {})}
     />
     {(scenario.value === 'activity' || scenario.value === 'streaming') && <ReplayButton />}

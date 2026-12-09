@@ -1,3 +1,4 @@
+import { createMockWorkspace } from './mockWorkspace'
 import previewImage from '../assets/nubols-static-desktop-sm.webp'
 import { messageAttachments } from '../lib/messageAttachments'
 import type {
@@ -516,10 +517,13 @@ function sessionFor(chat: string): SessionInfo {
 export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'workspace'): RuntimeTransport {
   const history = structuredClone(mode === 'events' ? eventMessages : mode === 'activity' ? activityMessages : mode === 'streaming' ? streamingMessages : messages)
   const attachments = new Map<string, string>([['/workspace/attachments/design-preview.webp', previewImage]])
+  const workspaceRequest = createMockWorkspace(previewChat, () => [...changeIdPath].map(([id, path]) => ({ id, path, session: previewChat, run_id: 'preview-investigation', operation: 'modify', status: 'applied', patch: previewPatches[path] ?? '' })))
   let attachmentId = 0
   const request = async (path: string, init?: RequestInit): Promise<Response> => {
     const route = normalizedPath(path)
     const method = init?.method?.toUpperCase() ?? 'GET'
+    const workspaceResponse = workspaceRequest(path, init)
+    if (workspaceResponse) return workspaceResponse
 
     if (route === '/health' || route === '/health/ready') {
       return mode === 'unavailable'
