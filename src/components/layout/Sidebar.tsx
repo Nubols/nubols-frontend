@@ -697,8 +697,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                   <Button variant="ghost" className={cn(
                     'min-w-0 items-center gap-2.5 border-0 text-left',
                     rail
-                      ? 'ml-0.5 h-9 max-sm:min-h-11 w-9 p-0'
-                      : 'h-9 max-sm:min-h-11 w-full justify-start px-2 py-0',
+                      ? 'ml-0.5 h-9 max-sm:min-h-10 w-9 p-0'
+                      : 'h-9 max-sm:min-h-10 w-full justify-start px-2 py-0',
                   )}>
                     <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                       <span className="text-[10px] max-sm:text-xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
@@ -728,7 +728,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
               <TooltipTrigger asChild>
                 <div className={cn(
                   'flex min-w-0 items-center gap-2.5 rounded-xl transition-colors duration-150',
-                  rail ? 'ml-0.5 h-9 max-sm:min-h-11 w-9 justify-center' : 'h-9 max-sm:min-h-11 w-full px-2',
+                  rail ? 'ml-0.5 h-9 max-sm:min-h-10 w-9 justify-center' : 'h-9 max-sm:min-h-10 w-full px-2',
                 )}>
                   <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                     <span className="text-[10px] max-sm:text-xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
@@ -764,16 +764,16 @@ function NavBtn({
       onClick={onClick}
       className={cn(
         // Its own icon column and label: no `control` padding or baseline.
-        'hit-gap ml-0.5 h-9 max-sm:min-h-11 items-center justify-start gap-0 border-0 p-0 [--gap:0.125rem]',
+        'hit-gap ml-0.5 h-9 max-sm:min-h-10 items-center justify-start gap-0 border-0 p-0 [--gap:0.125rem]',
         collapsed ? 'w-9' : 'w-[calc(100%-0.125rem)]',
         active
           ? 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]'
           : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
       )}
     >
-      <span className="flex h-9 max-sm:min-h-11 w-9 flex-shrink-0 items-center justify-center">{icon}</span>
+      <span className="flex h-9 max-sm:min-h-10 w-9 flex-shrink-0 items-center justify-center">{icon}</span>
       <span
-        className="flex h-9 max-sm:min-h-11 items-center overflow-hidden whitespace-nowrap transition-all duration-[260ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
+        className="flex h-9 max-sm:min-h-10 items-center overflow-hidden whitespace-nowrap transition-all duration-[260ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
         style={{
           maxWidth: collapsed ? 0 : 160,
           opacity: collapsed ? 0 : 1,
@@ -827,7 +827,7 @@ function treeGuides(chat: ChatSession, chats: ChatSession[]): boolean[] {
 /** Thin connectors from a subagent to its parent: one column per level. */
 function TreeConnector({ depth, last, guides }: { depth: number; last: boolean; guides: boolean[] }) {
   return (
-    <span aria-hidden="true" className="relative mr-1.5 flex h-9 max-sm:min-h-11 shrink-0 self-stretch">
+    <span aria-hidden="true" className="relative mr-1.5 flex h-9 max-sm:min-h-10 shrink-0 self-stretch">
       {Array.from({ length: depth }, (_, level) => {
         const own = level === depth - 1
         return (
@@ -1010,7 +1010,7 @@ function DragPreview({ item, groups }: { item: DragItem; groups: ProjectGroup[] 
     ? group?.label
     : chat && displayChatTitle(isGeneratedChatName(chat.name) ? (chat.display_name ?? 'New chat') : (chat.display_name ?? chat.name))
   return (
-    <div className="flex h-9 max-sm:min-h-11 cursor-grabbing items-center gap-2 rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] px-2.5 text-[13px] max-sm:text-base text-white/90 shadow-lg ring-1 ring-white/[0.08]">
+    <div className="flex h-9 max-sm:min-h-10 cursor-grabbing items-center gap-2 rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] px-2.5 text-[13px] max-sm:text-base text-white/90 shadow-lg ring-1 ring-white/[0.08]">
       {item.type === 'project' && <Folder size={13} className="shrink-0 text-white/45" />}
       <span className="truncate">{label}</span>
     </div>
@@ -1170,7 +1170,7 @@ function SessionItem({
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="ml-1.5 flex h-5 w-[13px] shrink-0 items-center justify-center text-white/40" aria-label="Pinned">
-              <Pin size={11} className="max-sm:size-3.5" />
+              <Pin size={11} className="max-sm:size-[0.8125rem]" />
             </span>
           </TooltipTrigger>
           <TooltipContent>Pinned</TooltipContent>

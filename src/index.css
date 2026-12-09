@@ -1795,7 +1795,21 @@ html[data-software-renderer] .modal-backdrop {
   padding-inline: var(--sidebar-row-inset);
   font-size: 0.8125rem;
   @media (width < 640px) {
-    --sidebar-row-height: 2.75rem;
-    font-size: 1rem;
+    --sidebar-row-height: 2.5rem;
+    font-size: var(--font-mobile-body);
+  }
+}
+
+
+/* A slightly denser phone navigation scale. Scope the type tokens to the
+   drawer so settings, forms and chat keep their independently approved sizes. */
+@media (width < 640px) {
+  [data-navigation-sidebar] {
+    --font-mobile-body: 0.9375rem;
+    --font-mobile-secondary: 0.8125rem;
+    --font-mobile-caption: 0.6875rem;
+    --text-base: var(--font-mobile-body);
+    --text-sm: var(--font-mobile-secondary);
+    --text-xs: var(--font-mobile-caption);
   }
 }
