@@ -8,8 +8,10 @@ export type ToolRenderItem =
   /**
    * `live`: the run ends with the agent's current action, which the row shows.
    * `entries`: the calls plus the thinking between them, in order, for the expanded group.
+   * `thinking`: while the reply streams, the agent is thinking after the run's
+   * last call; the group shows it on its current line (see `LiveToolGroup`).
    */
-  | { type: 'group'; kind: ToolGroupKind; blocks: ToolCallBlock[]; entries: ContentBlock[]; index: number; live: boolean }
+  | { type: 'group'; kind: ToolGroupKind; blocks: ToolCallBlock[]; entries: ContentBlock[]; index: number; live: boolean; thinking?: ContentBlock }
 
 function normalizedName(name: string): string {
   return name.trim().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[-\s]+/g, '_').toLowerCase()
@@ -44,8 +46,12 @@ export function toolCallFailed(result: unknown): boolean {
  * (even a run of one): it shows as a summary of the earlier calls with one
  * row for the current call under it (see `splitLiveGroup`). Earlier replies
  * are followed by more text and only fold into summaries.
+ *
+ * While the reply streams (`streaming`), thinking after a finished last call
+ * belongs to its run: the group keeps one summary line and one current line,
+ * and the thinking takes the current line instead of adding a row below.
  */
-export function groupToolBlocks(blocks: ContentBlock[], latest = true): ToolRenderItem[] {
+export function groupToolBlocks(blocks: ContentBlock[], latest = true, streaming = false): ToolRenderItem[] {
   let lastTool = -1
   blocks.forEach((block, index) => { if (block.type === 'tool_call') lastTool = index })
   const textAfterLastTool = !latest || (lastTool >= 0 && blocks.slice(lastTool + 1).some(block => block.type === 'text' && block.content.trim()))
@@ -71,10 +77,19 @@ export function groupToolBlocks(blocks: ContentBlock[], latest = true): ToolRend
       end = next + 1
     }
     const live = end - 1 === current
+    // The agent thinking after the run's finished last call: nothing but
+    // thinking (or empty text) follows it.
+    let trailing = end
+    if (kind && live && streaming && (blocks[end - 1] as ToolCallBlock).result !== undefined)
+      while (trailing < blocks.length && between(blocks[trailing])) trailing++
+    const thinking = trailing > end && trailing === blocks.length
+      ? blocks.slice(end, trailing).findLast(block => block.type === 'thinking')
+      : undefined
+    if (thinking) end = trailing
     const entries = blocks.slice(index, end)
     const calls = entries.filter((block): block is ToolCallBlock => block.type === 'tool_call')
     if (kind && (calls.length >= 2 || live)) {
-      items.push({ type: 'group', kind, blocks: calls, entries, index, live })
+      items.push({ type: 'group', kind, blocks: calls, entries, index, live, ...(thinking && { thinking }) })
     } else {
       for (let single = index; single < end; single++) items.push({ type: 'block', block: blocks[single], index: single })
     }

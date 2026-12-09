@@ -53,7 +53,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
   if (message.role === 'event') return <EventBubble message={message} />
   const isUser = message.role === 'user'
   // A text block that has not received any text yet takes no row (and no gap).
-  const renderItems = isUser ? [] : groupToolBlocks(message.blocks, isLatestAssistant || Boolean(message.streaming))
+  const renderItems = isUser ? [] : groupToolBlocks(message.blocks, isLatestAssistant || Boolean(message.streaming), Boolean(message.streaming))
     .filter(item => item.type === 'group' || (item.block.type !== 'text' && item.block.type !== 'thinking') ||
       item.block.content.trim() ||
       // A thinking block without text (models that think silently) is only a
@@ -92,7 +92,8 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
                 const before = message.blocks[item.index - 1]
                 const replacesThinking = tool && before?.type === 'thinking' && !before.content.trim()
                 const content = item.type === 'group'
-                  ? <LiveToolGroup kind={item.kind} blocks={item.blocks} entries={item.entries} live={item.live} renderNote={renderGroupNote} />
+                  ? <LiveToolGroup kind={item.kind} blocks={item.blocks} entries={item.entries} live={item.live} renderNote={renderGroupNote}
+                      activity={item.thinking && <Block block={item.thinking} streaming />} />
                   : <Block block={item.block} streaming={message.streaming && item.index === message.blocks.length - 1} replayUntil={message.replayUntilMs} />
                 const silentThinking = item.type === 'block' && item.block.type === 'thinking' && !item.block.content.trim()
                 return (
