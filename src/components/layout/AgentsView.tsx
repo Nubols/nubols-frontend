@@ -20,6 +20,8 @@ import { effortLabel, filterModels, MODEL_SEARCH_THRESHOLD, modelDisplayName, mo
 import { ModelSearchEmpty, ModelSearchField } from '../ui/model-select'
 import { Checkbox } from '../ui/form'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
+import { SkeletonWhen } from '#nubols/components/ui/skeleton'
+import { PLACEHOLDER_AGENTS } from '#nubols/lib/placeholders'
 import { fetchConfigurationDocument, fetchCapabilities, type AgentInfo, type CapabilityCatalog, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, saveAgent } from '#nubols/lib/api'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { cn } from '#nubols/lib/utils'
@@ -29,6 +31,8 @@ interface Props {
   onEdit?: (message: ChatMessage, content: string) => Promise<void>
   initialCreating?: boolean
   agents: AgentInfo[]
+  /** The agents are still loading: the list shows as a skeleton. */
+  agentsLoading?: boolean
   mcps: McpInfo[]
   chatName: string | null
   messages: ChatMessage[]
@@ -147,7 +151,7 @@ function draftFromAgent(agent: AgentInfo): AgentDraft {
 
 export function AgentsView({
   initialCreating = false,
-  agents, mcps, chatName, messages, loading, streaming, pendingInput,
+  agents, agentsLoading = false, mcps, chatName, messages, loading, streaming, pendingInput,
   onSend, onAbort, onRespond, onRefreshAgents, reasoningEffort,
   onFork, onEdit,
   reasoningEffortOverride, inheritedReasoningEffort, onSwitchReasoningEffort,
@@ -304,14 +308,16 @@ export function AgentsView({
               editingName={editingName}
             />
           ) : (
+            <SkeletonWhen loading={agentsLoading} label="Loading agents">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {agents.map((agent, index) => <AgentCard key={agent.name} agent={agent} models={models} index={index} reduceMotion={Boolean(reduceMotion)} onClick={() => { void openAgent(agent) }} />)}
-              {agents.length === 0 && (
+              {(agentsLoading ? PLACEHOLDER_AGENTS : agents).map((agent, index) => <AgentCard key={agent.name} agent={agent} models={models} index={index} reduceMotion={Boolean(reduceMotion)} onClick={() => { void openAgent(agent) }} />)}
+              {!agentsLoading && agents.length === 0 && (
                 <div className="col-span-full flex min-h-[170px] items-center justify-center rounded-[var(--radius-surface)] bg-black/20 p-10 text-center text-xs font-medium text-[var(--color-text-secondary)] backdrop-blur-md">
                   No agents are configured yet.
                 </div>
               )}
             </div>
+            </SkeletonWhen>
           )}
         </motion.main>
         </ContentContainer>
@@ -483,20 +489,20 @@ function AgentBuilder({
       </DocumentPanelGroup>
 
       <DocumentPanelGroup title="Capabilities">
-        <DocumentField title="MCP servers" description={mcps.length === 0 ? 'No connections configured in this workspace.' : undefined}>
-          <MultiSelect appearance="row" icon={<McpIcon size={14} />} options={mcps.map(mcp => ({ value: mcp.name, label: formatName(mcp.name), description: mcp.transport }))} value={draft.mcps} onChange={value => onUpdate('mcps', value)} placeholder="None" disabled={mcps.length === 0} />
+        <DocumentField title="MCP servers" description={capabilities && mcps.length === 0 ? 'No connections configured in this workspace.' : undefined}>
+          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<McpIcon size={14} />} options={mcps.map(mcp => ({ value: mcp.name, label: formatName(mcp.name), description: mcp.transport }))} value={draft.mcps} onChange={value => onUpdate('mcps', value)} placeholder="None" disabled={mcps.length === 0} /></SkeletonWhen>
         </DocumentField>
         {editingName === 'Default' && <DocumentField title="Skill inheritance">
           <Checkbox appearance="field" checked={draft.inheritSkills} onChange={e => onUpdate('inheritSkills', e.target.checked)} label={draft.inheritSkills ? 'All workspace skills' : 'Selected skills only'} />
         </DocumentField>}
         <DocumentField title="Skills">
-          <MultiSelect appearance="row" icon={<SkillIcon size={14} />} options={(capabilities?.skills ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: item.description }))} value={draft.skills} onChange={value => onUpdate('skills', value)} placeholder={draft.inheritSkills ? 'All workspace skills' : 'None'} disabled={draft.inheritSkills} />
+          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<SkillIcon size={14} />} options={(capabilities?.skills ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: item.description }))} value={draft.skills} onChange={value => onUpdate('skills', value)} placeholder={draft.inheritSkills ? 'All workspace skills' : 'None'} disabled={draft.inheritSkills} /></SkeletonWhen>
         </DocumentField>
         <DocumentField title="Hooks" description="Events that can start work automatically.">
-          <MultiSelect appearance="row" icon={<HookIcon size={14} />} options={(capabilities?.hooks ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: item.event }))} value={draft.hooks} onChange={value => onUpdate('hooks', value)} placeholder="None" />
+          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<HookIcon size={14} />} options={(capabilities?.hooks ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: item.event }))} value={draft.hooks} onChange={value => onUpdate('hooks', value)} placeholder="None" /></SkeletonWhen>
         </DocumentField>
         <DocumentField title="Rules">
-          <MultiSelect appearance="row" icon={<RuleIcon size={14} />} options={(capabilities?.rules ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: 'Reusable workspace rule' }))} value={draft.rules} onChange={value => onUpdate('rules', value)} placeholder="None" />
+          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<RuleIcon size={14} />} options={(capabilities?.rules ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: 'Reusable workspace rule' }))} value={draft.rules} onChange={value => onUpdate('rules', value)} placeholder="None" /></SkeletonWhen>
         </DocumentField>
         <DocumentField title="Tools" description="Native actions exposed to the model.">
           <ToolPolicyPicker names={toolNames} tools={draft.tools} onSetTool={onSetTool} />

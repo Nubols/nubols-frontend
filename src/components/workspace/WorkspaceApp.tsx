@@ -179,7 +179,7 @@ export default function WorkspaceApp({
   })
   const [welcomeOpen, setWelcomeOpen] = useState(() => enableWelcome && !profile.welcomeComplete)
 
-  const { chats, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat } = useChats()
+  const { chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat } = useChats()
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null)
   const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>('default')
@@ -197,6 +197,7 @@ export default function WorkspaceApp({
   const [catalogLoaded, setCatalogLoaded]   = useState(false)
   const [connectedProviders, setConnectedProviders] = useState<string[]>([])
   const [agents, setAgents]               = useState<AgentInfo[]>([])
+  const [agentsLoaded, setAgentsLoaded]   = useState(false)
   const [mcps, setMcps]                   = useState<McpInfo[]>([])
   const [activeView, setActiveView]       = useState<RuntimeWorkspaceView>(initialView)
   const [activeExternalView, setActiveExternalView] = useState<string | null>(null)
@@ -263,7 +264,7 @@ export default function WorkspaceApp({
 
   useEffect(() => {
     let active = true
-    void fetchAgents().then(next => { if (active) setAgents(next) }).catch(() => {})
+    void fetchAgents().then(next => { if (active) setAgents(next) }).catch(() => {}).finally(() => { if (active) setAgentsLoaded(true) })
     void fetchMcps().then(next => { if (active) setMcps(next) }).catch(() => {})
     void fetchModels().then(catalog => {
       if (!active) return
@@ -699,6 +700,7 @@ export default function WorkspaceApp({
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
         <Sidebar
           chats={chats}
+          chatsLoading={chatsLoading}
           activeChat={activeExternalView === null ? activeChat : null}
           onSelect={handleSelect}
           onNew={handleNew}
@@ -747,6 +749,7 @@ export default function WorkspaceApp({
               onFork={handleForkMessage} onEdit={handleEditMessage}
               initialCreating={initialAgentBuilder}
               agents={agents}
+              agentsLoading={!agentsLoaded}
               mcps={mcps}
               chatName={activeChat}
               messages={messages}
@@ -827,7 +830,8 @@ export default function WorkspaceApp({
             >
               {workbenchTabs.map(view => (
                 <div key={view} aria-hidden={activeWorkbenchView !== view} className={activeWorkbenchView === view ? 'absolute inset-0 flex' : 'hidden'}>
-                  <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1 items-center justify-center text-xs text-[var(--color-text-muted)]">Loading workspace tool…</div>}>
+                  {/* The tool's code loads in a moment; the tool then shows its own skeleton. */}
+                  <Suspense fallback={<div role="status" aria-label="Loading workspace tool" className="flex-1" />}>
                     <WorkspaceWorkbench
                       view={view}
                       active={workbenchOpen && activeWorkbenchView === view}

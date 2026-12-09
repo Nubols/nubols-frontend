@@ -110,6 +110,9 @@
   --color-surface-menu-hover: rgb(255 255 255 / 6%);
   --color-tree-line: rgb(255 255 255 / 16%);
   --color-surface-selected: rgb(255 255 255 / 10%);
+  /* Skeleton bars (components/ui/skeleton.tsx) and the shimmer across them. */
+  --color-skeleton: rgb(255 255 255 / 7%);
+  --color-skeleton-shine: rgb(255 255 255 / 12%);
   --color-surface-tab-selected: var(--color-surface-selected);
   --color-surface-glass: rgb(18 18 18 / 92%);
   --color-surface-glass-subtle: rgb(0 0 0 / 20%);
@@ -377,6 +380,8 @@ html[data-theme='light'] {
   --color-surface-menu-hover: rgb(0 0 0 / 5%);
   --color-tree-line: rgb(0 0 0 / 18%);
   --color-surface-selected: rgb(0 0 0 / 8%);
+  --color-skeleton: rgb(0 0 0 / 6%);
+  --color-skeleton-shine: rgb(0 0 0 / 10%);
   --color-surface-tab-selected: rgb(0 0 0 / 14%);
   --color-surface-glass: rgb(250 250 250 / 92%);
   --color-surface-glass-subtle: rgb(255 255 255 / 58%);
@@ -1382,11 +1387,6 @@ html[data-theme='light'] .nubols-static-image {
   background: var(--color-text-primary);
 }
 
-@keyframes chat-skeleton-sheen {
-  0% { transform: translateX(-135%); }
-  55%, 100% { transform: translateX(135%); }
-}
-
 @keyframes message-actions-appear {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -1396,29 +1396,9 @@ html[data-theme='light'] .nubols-static-image {
   animation: message-actions-appear 150ms ease-out;
 }
 
-.chat-skeleton-sheen::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-  pointer-events: none;
-  background: linear-gradient(
-    105deg,
-    transparent 35%,
-    rgba(255, 255, 255, 0.035) 48%,
-    rgba(255, 255, 255, 0.065) 52%,
-    transparent 65%
-  );
-  animation: chat-skeleton-sheen 2.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .message-actions-latest {
     animation: none;
-  }
-
-  .chat-skeleton-sheen::after {
-    animation: none;
-    opacity: 0;
   }
 
   .tool-activity-running {
@@ -1692,4 +1672,32 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
   /* Each glyph is 0.5em inside its button; these margins put the glyphs where
      a `lead-icon` would be, so the last one mirrors the first icon. */
   margin-inline: calc((var(--cap) - var(--icon)) / 2 - 0.5em);
+}
+
+/* Skeletons (components/ui/skeleton.tsx): the real view, its content hidden
+   and drawn as bars. One shimmer sweeps across every bar on screen at once. */
+[data-skeleton] *:not(.skeleton-bones, .skeleton-bone) {
+  color: transparent !important;
+  text-shadow: none !important;
+  caret-color: transparent !important;
+  transition: none !important;
+  animation: none !important;
+}
+[data-skeleton] ::placeholder { color: transparent !important; }
+[data-skeleton] :is(svg, img, video, canvas, [role=meter], [role=progressbar], [data-skeleton-block]) { opacity: 0 !important; }
+.skeleton-bone {
+  position: absolute;
+  background-color: var(--color-skeleton);
+  background-image: linear-gradient(100deg, transparent 30%, var(--color-skeleton-shine) 50%, transparent 70%);
+  background-size: 200vw 100%;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  animation: skeleton-shine 1.6s ease-in-out infinite;
+}
+@keyframes skeleton-shine {
+  from { background-position: 100vw 0; }
+  to { background-position: -100vw 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-bone { animation: none; background-image: none; }
 }

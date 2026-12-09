@@ -1,3 +1,5 @@
+import { Skeleton, SkeletonWhen } from '#nubols/components/ui/skeleton'
+import { PLACEHOLDER_CHANGES, PLACEHOLDER_CODE, PLACEHOLDER_FILES } from '#nubols/lib/placeholders'
 import { useLayoutEffect, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Tree, type NodeRendererProps } from 'react-arborist'
@@ -258,7 +260,8 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
   }
 
   if (!chatName) return <WorkbenchEmpty>No active chat to review yet.</WorkbenchEmpty>
-  const visibleChanges = turnChanges.filter(change => change.path.toLowerCase().includes(filter.trim().toLowerCase()))
+  const changesLoading = loading && turnChanges.length === 0
+  const visibleChanges = (changesLoading ? PLACEHOLDER_CHANGES : turnChanges).filter(change => change.path.toLowerCase().includes(filter.trim().toLowerCase()))
   const baseName = (path: string) => path.split('/').at(-1) || path
 
   return (
@@ -339,7 +342,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
           </Tabs>
           {error && <div role="alert" className="border-b border-[var(--color-border-subtle)] px-4 py-2 text-xs text-[var(--color-status-danger)]">{error}</div>}
           <div className="model-selector-scrollbar min-h-0 flex-1 overflow-auto">
-            {detailLoading ? <WorkbenchLoading label="Loading diff" className="min-h-20 p-4" />
+            {detailLoading || (loading && turnChanges.length === 0) ? <WorkbenchLoading label="Loading diff" className="py-4" />
               : selectedChange && diff.length > 0 ? <DiffCodeContent lines={diff} path={selectedChange.path} className="py-4" />
                 : <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">
                   {loading ? 'Loading workspace changes…' : turnChanges.length === 0 ? 'No tracked file changes for this turn.' : selectedChange ? 'No diff content for this file.' : 'Select a changed file to inspect its diff.'}
@@ -362,6 +365,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
             <SearchField value={filter} onChange={setFilter} placeholder="Search changed files" className="m-2" />
             <div className="min-h-0 flex-1 px-2 pb-2">
               <ScrollArea className="h-full w-full min-w-0">
+                <SkeletonWhen loading={changesLoading} label="Loading changed files">
                 {visibleChanges.length > 0 ? visibleChanges.map(change => (
                   <div key={change.id} className="mb-0.5 h-9 w-full">
                     <button
@@ -384,9 +388,10 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
                   </div>
                 )) : (
                   <div className="px-2 py-3 text-xs text-[var(--color-text-muted)]">
-                    {loading ? 'Loading changed files…' : filter ? 'No matching files.' : 'No changed files.'}
+                    {filter ? 'No matching files.' : 'No changed files.'}
                   </div>
                 )}
+                </SkeletonWhen>
               </ScrollArea>
             </div>
           </div>
@@ -451,6 +456,8 @@ function ReviewTurnSelector({
 interface FileTreeNode extends WorkspaceFileEntry {
   children?: FileTreeNode[]
 }
+
+const PLACEHOLDER_TREE: FileTreeNode[] = makeNodes(PLACEHOLDER_FILES)
 
 function makeNodes(entries: WorkspaceFileEntry[]): FileTreeNode[] {
   return entries.map(entry => ({ ...entry, ...(entry.type === 'directory' ? { children: [] } : {}) }))
@@ -517,6 +524,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
   const [loadingPaths, setLoadingPaths] = useState<Set<string>>(() => new Set())
   const [filter, setFilter] = useState('')
   const [rootLoading, setRootLoading] = useState(true)
+  const treeLoading = rootLoading && nodes.length === 0
   const [pathError, setPathError] = useState('')
   const [selectedPath, setSelectedPath] = useState('')
   const [openPaths, setOpenPaths] = useState<string[]>([])
@@ -830,7 +838,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
               {markdown && <FileAction label={previewPath === selectedPath ? 'Edit file' : 'Preview markdown'} onClick={() => setPreviewPath(current => current === selectedPath ? '' : selectedPath)}>{previewPath === selectedPath ? <Pencil size={12} /> : <Eye size={12} />}</FileAction>}
             </div></TooltipProvider>}
             <div className={cn('h-full', file && !file.binary && (!markdown || previewPath !== selectedPath) ? 'overflow-hidden' : 'model-selector-scrollbar overflow-auto')}>
-            {fileLoading ? <div className="flex h-full items-center justify-center gap-2 text-xs text-[var(--color-text-muted)]"><LoaderCircle size={14} className="animate-spin" />Loading file…</div>
+            {fileLoading ? <WorkbenchLoading label="Loading file" className="h-full" />
               : error && !file ? <WorkbenchError error={error} />
                 : !file ? <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">Select a file to preview it.</div>
                   : file.binary ? <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-[var(--color-text-muted)]"><File size={22} />This file cannot be previewed as text.</div>
@@ -860,10 +868,11 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
             <div className="min-h-0 flex-1 px-2 pb-2">
               <div ref={treeContainer} className="h-full overflow-hidden">
                 {treeSize.height > 100 && (
+                  <SkeletonWhen loading={treeLoading} label="Loading files">
                   <Tree<FileTreeNode>
                     className="model-selector-scrollbar"
                     openByDefault={false}
-                    data={nodes}
+                    data={treeLoading ? PLACEHOLDER_TREE : nodes}
                     idAccessor="path"
                     width={treeSize.width}
                     height={treeSize.height}
@@ -884,6 +893,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
                       onSelectFile={path => { void selectFile(path) }}
                     />}
                   </Tree>
+                  </SkeletonWhen>
                 )}
               </div>
             </div>
@@ -981,8 +991,9 @@ const NumberedCodeContent = memo(function NumberedCodeContent({ content, languag
   )
 })
 
+/** Code (a prompt, a diff, a file) still loading: the code view as a skeleton. */
 function WorkbenchLoading({ label, className }: { label: string; className?: string }) {
-  return <div role="status" aria-label={label} className={cn('flex flex-1 items-center justify-center gap-2 text-xs text-[var(--color-text-muted)]', className)}><LoaderCircle size={14} className="animate-spin" />{label}…</div>
+  return <Skeleton label={label} className={cn('min-h-0 flex-1 overflow-hidden', className)}><NumberedCodeContent content={PLACEHOLDER_CODE} language="text" /></Skeleton>
 }
 
 function WorkbenchEmpty({ children }: { children: ReactNode }) {

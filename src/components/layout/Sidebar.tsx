@@ -1,5 +1,7 @@
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { projectGroups } from '#nubols/lib/projectGroups'
+import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
+import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
@@ -20,6 +22,8 @@ import { type RuntimeIdentityMenuItem, type RuntimeNavigationItem } from '#nubol
 
 interface Props {
   chats: ChatSession[]
+  /** The sessions are still loading: the list shows as a skeleton. */
+  chatsLoading?: boolean
   activeChat: string | null
   onSelect: (name: string) => void
   onNew: () => void
@@ -71,7 +75,7 @@ function clampSidebarWidth(width: number): number {
 }
 
 
-export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
+export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   const [mobile, setMobile] = useState(isMobileSidebar)
   const [collapsed, setCollapsed] = useState(isMobileSidebar)
   // The icon rail is a desktop layout; a phone drawer always shows its full content.
@@ -88,7 +92,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
   const [confirmProject, setConfirmProject] = useState<string | null>(null)
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
   const reduceMotion              = useReducedMotion()
-  const groupedChats = useMemo(() => projectGroups(chats), [chats])
+  const groupedChats = useMemo(() => projectGroups(chatsLoading ? PLACEHOLDER_CHATS : chats), [chats, chatsLoading])
   const footerIdentityMenuItems = useMemo<RuntimeIdentityMenuItem[]>(() => {
     if (identityMenuItems.some(item => item.label.toLowerCase() === 'settings')) {
       return identityMenuItems
@@ -414,6 +418,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
               Sessions
             </p>
 
+            <SkeletonWhen loading={chatsLoading} label="Loading sessions">
             <div className="w-0 min-w-full space-y-1">
               {groupedChats.map((group, groupIndex) => {
                 const closed = closedProjects.has(group.key)
@@ -569,6 +574,7 @@ export function Sidebar({ chats, activeChat, onSelect, onNew, onNewInProject, on
                 )
               })}
             </div>
+            </SkeletonWhen>
           </ScrollArea>
         ) : (
           <div className="flex-1" />

@@ -11,6 +11,8 @@ import { Tabs, TabsList, TabsTrigger } from '#nubols/components/ui/tabs'
 import { capabilityKinds, capabilityMetadata, type CapabilityKind } from '../ui/capability-metadata'
 import { MetadataChip } from '../ui/metadata-chip'
 import { Checkbox } from '../ui/form'
+import { SkeletonWhen } from '#nubols/components/ui/skeleton'
+import { PLACEHOLDER_CAPABILITIES } from '#nubols/lib/placeholders'
 import {
   deleteCapability, fetchConfigurationEntry, fetchConfigurationDocument, fetchCapabilities, saveFileCapability, saveHook, saveMcp,
   type CapabilityCatalog, type CapabilityFileInfo, type HookInfo, type McpInfo,
@@ -52,6 +54,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
   const reduceMotion = useReducedMotion()
   const [tab, setTab] = useState<Tab>('mcps')
   const [catalog, setCatalog] = useState<CapabilityCatalog>({ ...emptyCatalog, mcps })
+  const [catalogLoaded, setCatalogLoaded] = useState(false)
   const [sharedRevision, setSharedRevision] = useState('')
   const [documentRevision, setDocumentRevision] = useState('missing')
   const editorRequest = useRef(0)
@@ -89,6 +92,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
     let active = true
     void fetchCapabilities().then(next => { if (active) setCatalog(next) })
       .catch(() => { if (active) setCatalog(current => ({ ...current, mcps })) })
+      .finally(() => { if (active) setCatalogLoaded(true) })
     return () => { active = false }
   }, [mcps])
 
@@ -116,7 +120,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
     resetEditor()
     setTab(nextTab)
   }
-  const items = useMemo(() => catalog[tab] ?? [], [catalog, tab])
+  const items = useMemo(() => (catalogLoaded ? catalog : PLACEHOLDER_CAPABILITIES)[tab] ?? [], [catalog, catalogLoaded, tab])
   const activeItem = editing ? (items as Array<McpInfo | CapabilityFileInfo | HookInfo>).find(item => item.name === editing) : undefined
   const currentEditor = { name, description, content, transport, event, detail, envJson, headersJson, includeText, excludeText, excluded, hookDefault, filterJson, every, at, secret, telegramToken }
   const currentSignature = capabilitySignature(currentEditor)
@@ -319,10 +323,10 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
         </DocumentLayout>
       </DocumentEditor>}
 
-      {!creating && <div key={tab} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {!creating && <SkeletonWhen key={tab} loading={!catalogLoaded} label={`Loading ${tab}`}><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(items as Array<McpInfo | CapabilityFileInfo | HookInfo>).map((item, index) => <CapabilityCard key={`${tab}:${item.name}`} tab={tab} item={item} index={index} onClick={() => { void editItem(item) }} />)}
-        {items.length === 0 && <div className="col-span-full flex min-h-[164px] items-center justify-center rounded-[var(--radius-surface)] bg-[var(--color-surface-glass-subtle)] p-10 text-center text-xs text-white/40 backdrop-blur-[var(--blur-glass)]">No {tab} are configured yet.</div>}
-      </div>}
+        {catalogLoaded && items.length === 0 && <div className="col-span-full flex min-h-[164px] items-center justify-center rounded-[var(--radius-surface)] bg-[var(--color-surface-glass-subtle)] p-10 text-center text-xs text-white/40 backdrop-blur-[var(--blur-glass)]">No {tab} are configured yet.</div>}
+      </div></SkeletonWhen>}
     </motion.main></ContentContainer></div>
   </div>
 }
