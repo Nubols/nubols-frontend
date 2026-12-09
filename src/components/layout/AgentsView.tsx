@@ -568,7 +568,7 @@ function ToolPolicyPicker({ names, tools, onSetTool }: { names: string[]; tools:
   const [open, setOpen] = useState(false)
   const selected = Object.values(tools).filter(Boolean).length
   return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><button type="button" className="ui-border-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-[12px] font-medium text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 sm:w-52">
+    <PopoverTrigger asChild><button type="button" className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-[12px] font-medium text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 sm:w-52">
       <span className="flex min-w-0 items-center gap-2"><Wrench size={14} className="shrink-0 text-[var(--color-text-muted)]" /><span className="truncate">{selected ? `${selected} tools configured` : 'Configure tool access'}</span></span><ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />
     </button></PopoverTrigger>
     <PopoverContent side="bottom" align="end" className="w-[360px] p-2">
@@ -650,7 +650,7 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
         <button
           type="button"
           aria-label={`Model and reasoning: ${selected}, ${effortLabel(effort)}`}
-          className="ui-border-control flex h-[var(--control-height-field)] w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-left text-[12px] text-white/80 outline-none transition-colors hover:bg-[var(--color-surface-field-focus)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
+          className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-left text-[12px] text-white/80 outline-none transition-colors hover:bg-[var(--color-surface-field-focus)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
         >
           <ModelIdentity model={selected} name={selectedInfo?.display_name} provider={selectedInfo?.provider} effort={effectiveEffort} className="flex-1" />
           <ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />

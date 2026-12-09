@@ -698,7 +698,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     onClick={() => void chooseFiles()}
                     disabled={uploading}
                     aria-label="Attach a file"
-                    className="flex items-center justify-center w-7 h-7 max-sm:h-11 max-sm:w-11 rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
+                    className="flex items-center justify-center composer-icon-control w-7 h-7 rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
                   >
                     <Paperclip size={14} />
                   </button>
@@ -719,7 +719,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           disabled={streaming}
                           aria-label={`Session project directory: ${projectLabel(cwd, workspaceRoot)}`}
                           className={cn(
-                            'flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium sm:max-w-36 sm:px-2.5',
+                            'composer-icon-control flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium sm:max-w-36 sm:px-2.5',
                             'text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
                             projectOpen && 'bg-white/[0.06] text-white/90',
                           )}
@@ -887,7 +887,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                 disabled={!stopping && !canSend}
                 aria-label={stopping ? 'Stop response' : busy ? 'Queue message' : 'Send message'}
                 className={cn(
-                  'flex items-center justify-center w-8 h-8 max-sm:h-11 max-sm:w-11 rounded-lg transition-all duration-150 shrink-0',
+                  'flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 shrink-0',
                   stopping
                     ? 'bg-white/88 text-black hover:bg-white/95 shadow-md'
                     : canSend

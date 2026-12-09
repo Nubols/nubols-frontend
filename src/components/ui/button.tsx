@@ -67,5 +67,5 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   ref,
 ) {
   // `control-square`: as wide as the button is tall, the icon centred.
-  return <Button ref={ref} aria-label={label} size={size} className={cn('control-square mobile-icon-control', className)} {...props} />
+  return <Button ref={ref} aria-label={label} size={size} className={cn('control-square', className)} {...props} />
 })

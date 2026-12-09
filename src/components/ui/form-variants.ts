@@ -43,7 +43,7 @@ export const formMessageVariants = cva(
 )
 
 export const checkboxLabelVariants = cva(
-  'flex cursor-pointer gap-2 text-[12px] text-[var(--color-text-muted)] transition-colors duration-[var(--motion-duration-fast)] has-[:disabled]:cursor-not-allowed',
+  'mobile-control flex cursor-pointer gap-2 text-[12px] text-[var(--color-text-muted)] transition-colors duration-[var(--motion-duration-fast)] has-[:disabled]:cursor-not-allowed',
   {
     variants: {
       appearance: {

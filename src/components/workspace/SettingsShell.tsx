@@ -94,7 +94,7 @@ export function SettingsShell({
               aria-current={activeSection === section.id ? 'page' : undefined}
               onClick={() => onSectionChange(section.id)}
               className={cn(
-                'relative h-11 shrink-0 rounded-none border-0 bg-transparent px-5 text-[14px] hover:bg-transparent',
+                'mobile-body relative h-11 shrink-0 rounded-none border-0 bg-transparent px-5 text-[14px] hover:bg-transparent',
                 activeSection === section.id
                   ? 'text-[var(--color-text-primary)]'
                   : 'text-[var(--color-text-muted)] hover:bg-transparent hover:text-[var(--color-text-primary)]',

@@ -1158,7 +1158,7 @@ function SessionItem({
       </span>
       {label && !renaming && (
         <span className={cn(
-          'text-[11px] max-sm:text-xs text-white/30 ml-2 flex-shrink-0 group-hover:hidden',
+          'text-[11px] max-sm:text-sm text-white/30 ml-2 flex-shrink-0 group-hover:hidden',
           open && 'hidden',
         )}>
           {formatChatName(label)}
@@ -1173,7 +1173,7 @@ function SessionItem({
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="ml-1.5 flex h-5 w-[13px] shrink-0 items-center justify-center text-white/40" aria-label="Pinned">
-              <Pin size={11} />
+              <Pin size={11} className="max-sm:size-3.5" />
             </span>
           </TooltipTrigger>
           <TooltipContent>Pinned</TooltipContent>

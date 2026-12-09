@@ -59,7 +59,7 @@ function ProviderActionSkeleton() {
 
 function ConnectedBadge() {
   return (
-    <span className="flex h-8 items-center gap-1.5 pr-1 text-[12px] text-[var(--color-status-success)]">
+    <span className="flex h-8 items-center gap-1.5 pr-1 mobile-secondary text-[12px] text-[var(--color-status-success)]">
       <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--color-status-success)]" />
       Connected
     </span>
@@ -99,7 +99,7 @@ function ReauthConfirm({ message, confirmLabel, onKeep, onConfirm }: {
       }}
       className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-3"
     >
-      <p className="text-[11px] leading-5 text-[var(--color-text-muted)]">{message}</p>
+      <p className="text-[11px] max-sm:text-xs leading-5 text-[var(--color-text-muted)]">{message}</p>
       <div className="flex items-center gap-2">
         <Button size="small" variant="secondary" autoFocus onClick={onKeep}>
           Keep current
@@ -248,11 +248,11 @@ function ApiKeyProviderCard({
     <ProviderFrame appearance={appearance}>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--color-text-primary)]">
+          <p className="flex items-center gap-2 mobile-body text-[13px] font-medium text-[var(--color-text-primary)]">
             {icon}
             {title}
           </p>
-          <p className="mt-1 text-[12px] leading-5 text-[var(--color-text-muted)]">
+          <p className="mt-1 mobile-secondary text-[12px] leading-5 text-[var(--color-text-muted)]">
             {description(setError)}
             {fromEnvironment ? <> Using <code>{environmentVariable}</code> from the environment.</> : null}
           </p>
@@ -398,11 +398,11 @@ function OllamaCard({ transport, appearance, onAvailableChange, onChanged }: {
     <ProviderFrame appearance={appearance}>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--color-text-primary)]">
+          <p className="flex items-center gap-2 mobile-body text-[13px] font-medium text-[var(--color-text-primary)]">
             <ModelSourceIcon model="ollama" provider="ollama" />
             Ollama
           </p>
-          <p className="mt-1 text-[12px] leading-5 text-[var(--color-text-muted)]">
+          <p className="mt-1 mobile-secondary text-[12px] leading-5 text-[var(--color-text-muted)]">
             {detail ?? (status === 'failed'
               ? 'Could not check Ollama.'
               : <>Local models, free to run. Start the server with <code>ollama serve</code> where Nubols runs.</>)}
@@ -656,11 +656,11 @@ export function ProviderSettings({
       <ProviderFrame appearance={appearance}>
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--color-text-primary)]">
+            <p className="flex items-center gap-2 mobile-body text-[13px] font-medium text-[var(--color-text-primary)]">
               <ModelSourceIcon model="codex" provider="codex" />
               Codex
             </p>
-            <p className="mt-1 text-[12px] leading-5 text-[var(--color-text-muted)]">
+            <p className="mt-1 mobile-secondary text-[12px] leading-5 text-[var(--color-text-muted)]">
               Use your ChatGPT plan to run OpenAI models in Nubols.
             </p>
           </div>
@@ -685,7 +685,7 @@ export function ProviderSettings({
         </div>
         {chatGptFlow && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-3">
-            <p role="status" className="text-[11px] leading-5 text-[var(--color-text-muted)]">
+            <p role="status" className="text-[11px] max-sm:text-xs leading-5 text-[var(--color-text-muted)]">
               {environment === 'remote'
                 ? 'Open the sign-in link on your computer. If it ends at a localhost connection error, copy that full URL and paste it below.'
                 : 'Finish signing in in a browser on the same machine as Nubols.'}
@@ -729,11 +729,11 @@ export function ProviderSettings({
         <ProviderFrame appearance={appearance}>
           <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--color-text-primary)]">
+              <p className="flex items-center gap-2 mobile-body text-[13px] font-medium text-[var(--color-text-primary)]">
                 <ModelSourceIcon model="claude" provider="claude-agent" />
                 Claude Code
               </p>
-              <p className="mt-1 text-[12px] leading-5 text-[var(--color-text-muted)]">
+              <p className="mt-1 mobile-secondary text-[12px] leading-5 text-[var(--color-text-muted)]">
                 {claudeAction && claudeSetupState === 'done' ? (claudeAction === 'install' ? 'Claude Code is installed.' : 'Claude Code is connected.')
                   : claudeAction && claudeError ? 'Setup stopped. Review the output below or retry.'
                   : claudeAction === 'install' ? 'Installing the official Claude Code CLI…'
