@@ -389,11 +389,19 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     setBusyChat(current => current === chatName ? null : current)
     hookMsgRef.current = null
     hookEventRef.current = null
-    setMessages(messages => messages.some(message => message.streaming)
-      ? messages.map(message => message.streaming ? { ...message, streaming: false } : message) : messages)
+    // A reply still marked streaming means the end event was missed: take the
+    // saved transcript. Otherwise the stream ended normally and its reply is
+    // complete on screen; keep its rows, or rebuilding them from history
+    // remounts the tool group and replays its entrance.
+    let missedEnd = false
+    setMessages(messages => {
+      missedEnd = messages.some(message => message.streaming)
+      return missedEnd ? messages.map(message => message.streaming ? { ...message, streaming: false } : message) : messages
+    })
     fetchChat(chatName).then(history => {
       if (!stale && chatNameRef.current === chatName && !streamingForRef.current)
-        setMessages(messages => reconcileChatHistory(messages, history))
+        setMessages(messages => reconcileChatHistory(messages, history,
+          missedEnd ? undefined : messages.findLast(message => message.role === 'assistant')?.id))
     }).catch(() => {})
     return () => { stale = true }
   }, [chatName, activeRun])
