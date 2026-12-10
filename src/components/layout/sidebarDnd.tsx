@@ -52,25 +52,56 @@ const sortOf = (data: unknown) => (data as SortData)?.sortable
  * up, or its last row, moving down; passing over the subagents between does
  * nothing. Rects are where the families sat when the drag started.
  */
+/**
+ * Where the held item was grabbed: the pointer's distance from its top, and
+ * its height. Set when a drag starts.
+ */
+let grab: { offset: number; height: number } | null = null
+
+/**
+ * An item's place in the layout, read from the page: dnd-kit's own
+ * measurements lag behind when a list changes mid-drag (a session moving
+ * into a folder shifts every row below it). Slides in progress, on the item
+ * and on the folders around it, are left out, so this is the slot itself.
+ */
+function layoutRect(node: HTMLElement) {
+  const rect = node.getBoundingClientRect()
+  let y = 0
+  for (let element: HTMLElement | null = node; element && !element.hasAttribute('data-navigation-sidebar'); element = element.parentElement) {
+    const transform = getComputedStyle(element).transform
+    if (transform && transform !== 'none') y += new DOMMatrixReadOnly(transform).m42
+  }
+  return { top: rect.top - y, bottom: rect.bottom - y, left: rect.left, right: rect.right, height: rect.height }
+}
+
 const ownListCollision: CollisionDetection = args => {
   const from = sortOf(args.active.data.current)
   const pointer = args.pointerCoordinates
   if (!from || !pointer) return []
   const list = args.droppableContainers.flatMap(container => {
     const sort = sortOf(container.data.current)
-    const rect = args.droppableRects.get(container.id)
-    return sort && rect && sort.containerId === from.containerId ? [{ container, index: sort.index, rect }] : []
+    const node = container.node.current
+    if (!sort || !node || sort.containerId !== from.containerId) return []
+    return [{ container, index: sort.index, rect: layoutRect(node) }]
   })
   if (list.length === 0) return []
   const top = Math.min(...list.map(item => item.rect.top))
   const bottom = Math.max(...list.map(item => item.rect.bottom))
   const sidebar = list[0].rect
   if (pointer.y < top - 8 || pointer.y > bottom + 8 || pointer.x < sidebar.left || pointer.x > sidebar.right) return []
+  // The held item's top and bottom rows, if it followed the pointer from
+  // where it was grabbed. It swaps with a family once its top row reaches
+  // that family's parent row (moving up) or its bottom row reaches the
+  // family's last row (moving down): the row grabbed stays under the pointer.
+  const offset = grab?.offset ?? 0
+  const height = grab?.height ?? 0
   let target = from.index
   for (const { container, index, rect } of list) {
     const row = container.node.current?.querySelector('.session-row')?.getBoundingClientRect().height ?? 36
-    if (index < from.index && pointer.y < rect.top + row / 2) target = Math.min(target, index)
-    if (index > from.index && pointer.y > rect.bottom - row / 2) target = Math.max(target, index)
+    const top = pointer.y - offset + row / 2
+    const bottom = pointer.y - offset + Math.max(height, row) - row / 2
+    if (index < from.index && top < rect.top + row / 2) target = Math.min(target, index)
+    if (index > from.index && bottom > rect.bottom - row / 2) target = Math.max(target, index)
   }
   const hit = list.find(item => item.index === target)
   return hit ? [{ id: hit.container.id, data: { droppableContainer: hit.container, value: 0 } }] : []
@@ -163,6 +194,12 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
         measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
         onDragStart={event => {
           started.current = itemOf(event.active.data.current) ?? null
+          const start = event.activatorEvent as PointerEvent | TouchEvent
+          const startY = 'touches' in start ? start.touches[0]?.clientY ?? 0 : start.clientY
+          // Measured here: dnd-kit has not measured the held item yet.
+          const node = document.querySelector(`[data-sortable-key="${window.CSS.escape(String(event.active.id))}"]`)
+          const rect = node && layoutRect(node as HTMLElement)
+          grab = rect ? { offset: startY - rect.top, height: rect.height } : null
           setActive(started.current)
         }}
         // On every move, not only when the target changes: where the pointer

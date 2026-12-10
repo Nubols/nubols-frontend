@@ -133,7 +133,10 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   const reordering = reorderMode && touch
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
   // A session held over another folder shows there, opening a gap, until it drops.
-  const [dragPreview, setDragPreview] = useState<{ name: string; to: string; before: string | null } | null>(null)
+  // While it shows in another folder, the folder it came from keeps its space
+  // (`from`, `height`): closing it would move every folder below it, and the
+  // rows under the pointer with them.
+  const [dragPreview, setDragPreview] = useState<{ name: string; to: string; before: string | null; from: string; height: number } | null>(null)
   // After a drop, the new order shows until the saved order (and, across
   // folders, the moved session) comes back, instead of the old one flashing.
   const [dropped, setDropped] = useState<ProjectGroup[] | null>(null)
@@ -179,19 +182,40 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
       slide.currentTime = 0
     }
   })
+  const previewAt = (active: Extract<DragItem, { type: 'chat' }>, to: string, before: string | null) => {
+    rememberRows()
+    const height = dragPreview?.height ?? sidebarRef.current
+      ?.querySelector(`[data-sortable-key="${CSS.escape(active.name)}"]`)?.getBoundingClientRect().height ?? 0
+    setDragPreview({ name: active.name, to, before, from: active.group, height })
+  }
   const handleOver = (active: DragItem | null, over: DragItem | null, lowerHalf = false, pointerY?: number) => {
     if (!active) { if (dragPreview) rememberRows(); setDragPreview(null); return }
     if (active.type !== 'chat' || !over) return
     const target = over.type === 'chat' ? over.group : over.key
     const heads = chatFamilies(placedGroups.find(group => group.key === target)?.chats ?? [])
       .map(family => family[0].name).filter(name => name !== active.name)
-    // Over a folder, its own included: first over its header, last below
-    // the header (past its last session, or in the space after the folder).
+    const folder = sidebarRef.current?.querySelector(`[data-sortable-key="${CSS.escape(projectDragId(target))}"]`)
+    const header = folder?.querySelector('[aria-expanded]')?.getBoundingClientRect()
+    const rows = folder?.querySelectorAll('.session-row')
+    const lastBottom = rows?.length ? rows[rows.length - 1].getBoundingClientRect().bottom : header?.bottom
+    const placed = dragPreview?.name === active.name ? dragPreview : null
+    const showsIn = placed ? placed.to : active.group
+    // Past a folder's last session (or in the space after the folder): last in it.
+    if (pointerY !== undefined && lastBottom !== undefined && pointerY > lastBottom + 8) {
+      if (placed?.to !== target || placed.before !== null) {
+        if (showsIn === target && heads.length === 0) return
+        previewAt(active, target, null)
+      }
+      return
+    }
+    // Over a folder, its own included: first over its header, last past its
+    // last session (or in the space after the folder). In between it stays
+    // where it is: moving it can shift the folder under a pointer that has
+    // not moved, which would otherwise send it straight to the other end.
     if (over.type === 'project') {
-      const header = sidebarRef.current?.querySelector(`[data-sortable-key="${CSS.escape(projectDragId(target))}"] [aria-expanded]`)
-      const below = pointerY !== undefined && header !== null && header !== undefined && pointerY > header.getBoundingClientRect().bottom
-      const before = below ? null : heads[0] ?? null
-      if (dragPreview?.to !== target || dragPreview.before !== before) { rememberRows(); setDragPreview({ name: active.name, to: target, before }) }
+      if (pointerY !== undefined && header && pointerY > header.bottom && showsIn === target) return
+      const before = heads[0] ?? null
+      if (dragPreview?.to !== target || dragPreview.before !== before) previewAt(active, target, before)
       return
     }
     // Within the list it shows in, the list itself reorders.
@@ -199,8 +223,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
     if (target === active.group) { rememberRows(); setDragPreview(null); return }
     // Entering another folder over a session: above it, or below it (and its
     // subagents) from its lower half.
-    rememberRows()
-    setDragPreview({ name: active.name, to: target, before: lowerHalf ? heads[heads.indexOf(over.name) + 1] ?? null : over.name })
+    previewAt(active, target, lowerHalf ? heads[heads.indexOf(over.name) + 1] ?? null : over.name)
   }
 
   const projectPath = (key: string) => {
@@ -608,6 +631,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                 // height: adding and removing them would, while a session is
                 // dragged between folders, briefly leave two items with one id.
                 const renderFamilies = (list: ChatSession[][]) => (
+                  <>
                   <SortableList id={`${group.key}:sessions`} items={list.filter(shown).map(family => family[0].name)}>
                     {list.map((family, familyIndex) => (
                       <Sortable
@@ -659,6 +683,10 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                       </Sortable>
                     ))}
                   </SortableList>
+                  {dragPreview && dragPreview.from === group.key && dragPreview.to !== group.key && (
+                    <div aria-hidden style={{ height: dragPreview.height }} />
+                  )}
+                  </>
                 )
                 return (
                   <Sortable
