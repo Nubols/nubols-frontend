@@ -766,7 +766,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           </Button>
                       </RowSideTooltip>
 
-                      {reordering && projectHandle ? <DragGrip handle={projectHandle} label={`Move ${group.label}`} className="mr-2" /> : (
+                      {reordering && projectHandle ? <DragGrip handle={projectHandle} label={`Move ${group.label}`} className="-mr-1" /> : (
                       <div className={cn(
                         'flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100 group-hover/project:duration-0',
                         confirmProject === group.key && 'opacity-100',
