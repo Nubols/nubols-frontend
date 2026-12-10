@@ -1938,8 +1938,19 @@ html[data-software-renderer] .modal-backdrop {
 @media (prefers-reduced-motion: reduce) {
   .edge-fade { transition: none; }
 }
-.edge-fade[data-fade-start] { --fade-start: 2rem; }
-.edge-fade[data-fade-end] { --fade-end: 2rem; }
+/* The same, top and bottom, for a list that scrolls down. */
+.edge-fade-y {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  transition: --fade-start 220ms ease-out, --fade-end 220ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge-fade-y { transition: none; }
+}
+:is(.edge-fade, .edge-fade-y)[data-fade-start] { --fade-start: 2rem; }
+:is(.edge-fade, .edge-fade-y)[data-fade-end] { --fade-end: 2rem; }
 
 /* A sideways row of attached images (ImageStrip). Its scrollbar sits under
    the images, outside the fade: the second mask layer keeps that strip whole. */

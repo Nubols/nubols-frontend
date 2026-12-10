@@ -6,6 +6,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { floatingSurfaceVariants } from '../components/ui/floating-variants'
 import { cn } from '#nubols/lib/utils'
 import { useModelColors, useModelName } from './modelPresentation'
+import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
+import { Pagination } from '#nubols/components/ui/pagination'
 import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalLink } from '../lib/externalLink'
 import { costSourceSummary, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
@@ -16,7 +18,6 @@ import {
   ModelCompanyIcon,
   ModelSourceIcon,
   PageHeader,
-  ScrollArea,
   Surface,
   Tabs,
   TabsList,
@@ -337,7 +338,7 @@ function UsageOverview({
             </TabsList>
           </Tabs>
         </div>
-        <BreakdownTable personal={personal} mode={breakdownMode} metric={metric} />
+        <BreakdownTable key={`${breakdownMode}:${personal.rangeDays}`} personal={personal} mode={breakdownMode} metric={metric} />
       </section>
 
       {organization && (
@@ -365,10 +366,12 @@ function ModelShares({ models, totals, metric }: {
 }) {
   const total = metric === 'cost' ? totals.estimatedCostMicrousd : totals.totalTokens
   const colorOf = useModelColors(models)
+  // Fades at the top or bottom while more of the list is past that edge.
+  const fade = useEdgeFade<HTMLDivElement>('y')
   return (
     <div className="relative mt-8 min-h-0 flex-1 overflow-hidden">
-      <ScrollArea className="h-full">
-        <div className="space-y-6 pb-9 pr-5 [mask-image:linear-gradient(to_bottom,#000_0%,#000_calc(100%-2.25rem),transparent_100%)]">
+      <div ref={fade} className="edge-fade-y h-full overflow-y-auto">
+        <div className="space-y-6 pr-5">
         {models.length === 0 ? (
           <p className="text-xs text-[var(--color-text-subtle)]">Model distribution will appear after the first turn.</p>
         ) : models.map(model => {
@@ -406,7 +409,7 @@ function ModelShares({ models, totals, metric }: {
           )
         })}
         </div>
-      </ScrollArea>
+      </div>
     </div>
   )
 }
@@ -782,6 +785,8 @@ function MetricStrip({
   )
 }
 
+const BREAKDOWN_PAGE_SIZE = 10
+
 function BreakdownTable({ personal, mode, metric }: {
   personal: PersonalUsageResponse
   mode: BreakdownMode
@@ -808,6 +813,12 @@ function BreakdownTable({ personal, mode, metric }: {
           ...session,
         }))
 
+  // Ten rows a page; the day list over 90 days runs long.
+  const [page, setPage] = useState(1)
+  const pages = Math.max(1, Math.ceil(rows.length / BREAKDOWN_PAGE_SIZE))
+  const current = Math.min(page, pages)
+  const shown = rows.slice((current - 1) * BREAKDOWN_PAGE_SIZE, current * BREAKDOWN_PAGE_SIZE)
+
   return (
     <div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-5 py-2.5 text-xs text-[var(--color-text-muted)]">
@@ -815,7 +826,7 @@ function BreakdownTable({ personal, mode, metric }: {
         <span>Turns</span>
         <span className="min-w-24 text-right">{metric === 'cost' ? 'Cost' : 'Tokens'}</span>
       </div>
-      {rows.length === 0 ? <EmptyRow label="No model turns have been recorded yet." /> : rows.map(row => (
+      {rows.length === 0 ? <EmptyRow label="No model turns have been recorded yet." /> : shown.map(row => (
         <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-5 border-t border-[var(--color-border-subtle)] py-3.5 text-sm">
           <div className="min-w-0">
             {mode === 'model' ? (
@@ -837,6 +848,7 @@ function BreakdownTable({ personal, mode, metric }: {
           </span>
         </div>
       ))}
+      {pages > 1 && <Pagination id="usage-breakdown-pagination" label="Breakdown pages" page={current} pages={pages} onPage={setPage} />}
     </div>
   )
 }
