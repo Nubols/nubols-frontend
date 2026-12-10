@@ -184,6 +184,40 @@ export function reconcileChatWindow(previous: ChatMessage[], page: import('#nubo
   return [...older, ...reconcileChatHistory(previous.slice(split), page.messages, liveAssistantId)]
 }
 
+/**
+ * A running turn saves its progress to history after every step, and a
+ * stream that rejoins it replays the turn from its start. Drops the saved
+ * copy of that turn, so it shows once, as the live rows (`liveIds`).
+ *
+ * The turn's saved rows start at the row matching the first live row (a
+ * hook's event row, or a background notice). For a turn the user started
+ * (`userTurn`), it begins after the last saved user message.
+ */
+export function dropSavedRunRows(rows: ChatMessage[], liveIds: ReadonlyArray<string | null | undefined>, userTurn = false): ChatMessage[] {
+  const live = new Set(liveIds.filter((id): id is string => Boolean(id)))
+  const firstLive = rows.find(row => live.has(row.id))
+  if (!firstLive) return rows
+  const firstLiveIndex = rows.indexOf(firstLive)
+  const notice = firstLive.blocks[0]?.type === 'notice' ? firstLive.blocks[0].content : undefined
+  const sameStart = (row: ChatMessage) => firstLive.role === 'event' && !notice
+    ? row.role === 'event' && row.hook === firstLive.hook && JSON.stringify(row.blocks) === JSON.stringify(firstLive.blocks)
+    : notice !== undefined
+      ? row.blocks.some(block => block.type === 'notice' && block.content === notice)
+      : false
+  let start = -1
+  for (let index = firstLiveIndex - 1; index >= 0; index--) {
+    if (live.has(rows[index].id)) continue
+    if (notice !== undefined || firstLive.role === 'event') {
+      if (sameStart(rows[index])) { start = index; break }
+    } else if (userTurn && rows[index].role === 'user' && !rows[index].steered) {
+      start = index + 1
+      break
+    }
+  }
+  if (start < 0) return rows
+  return rows.filter((row, index) => index < start || live.has(row.id) || (index > firstLiveIndex && row.role === 'user'))
+}
+
 const NO_QUEUE: QueueItem[] = []
 const NO_TERMINALS: TerminalItem[] = []
 
@@ -531,6 +565,14 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         if (cancelled) return
         if (!messagesRef.current.some(m => m.streaming)) noteLatestPage(chatName, page)
         setMessages(prev => {
+          // A background run's replay can arrive before this page (after
+          // switching back to the chat): keep its live rows after the saved
+          // history, not instead of it.
+          const hookLive = [hookEventRef.current, hookMsgRef.current]
+          if (hookLive.some(id => id && prev.some(m => m.id === id && m.streaming)) && !prev.some(m => m.streaming && !hookLive.includes(m.id))) {
+            const saved = reconcileChatWindow(prev.filter(m => !hookLive.includes(m.id)), page)
+            return dropSavedRunRows([...saved, ...prev.filter(m => hookLive.includes(m.id))], hookLive)
+          }
           if (prev.some(m => m.streaming)) return prev
           // On app resume the rows already on screen keep their ids: rebuilding
           // them would remount every row (text flashing, the changes summary
@@ -562,14 +604,14 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
               gotFirstEvent = true
               setStreamOwner(chatName)
               setStreaming(true)
-              setMessages(prev => [...prev, {
+              setMessages(prev => dropSavedRunRows([...prev, {
                 id: assistantId,
                 role: 'assistant',
                 blocks: [],
                 streaming: true,
                 replayUntilMs: performance.now() + REPLAY_WINDOW_MS,
                 createdAtMs: activeRunRef.current?.started_at_ms ?? Date.now(),
-              }])
+              }], [assistantId], true))
               activeAssistantIdRef.current = assistantId
             }
             if (event.type === 'status' && event.status === 'stopped') {
@@ -680,8 +722,10 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         setMessages(prev => {
           if (prev.some(m => m.id === id)) return prev.map(m => m.id === id ? hookMessage : m)
           const responseIndex = prev.findIndex(m => m.id === hookMsgRef.current)
-          return responseIndex < 0 ? [...prev, hookMessage]
+          const next = responseIndex < 0 ? [...prev, hookMessage]
             : [...prev.slice(0, responseIndex), hookMessage, ...prev.slice(responseIndex)]
+          // A rejoined run replays from its start: drop its saved copy.
+          return dropSavedRunRows(next, [id, hookMsgRef.current])
         })
         return
       }
@@ -715,13 +759,19 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         return
       }
       if (!['text', 'thinking', 'tool_call', 'tool_result', 'compaction', 'notice'].includes(event.type)) return
-      if (!hookMsgRef.current) {
+      const opening = !hookMsgRef.current
+      if (opening) {
         const id = uid()
         hookMsgRef.current = id
         setMessages(prev => [...prev, { id, role: 'assistant', blocks: [], streaming: true }])
       }
-      const id = hookMsgRef.current
-      setMessages(prev => applyLiveContent(prev, id, event as SSEEvent))
+      const id = hookMsgRef.current!
+      const eventId = hookEventRef.current
+      setMessages(prev => {
+        const next = applyLiveContent(prev, id, event as SSEEvent)
+        // The run's first row (a background notice) tells where its saved copy starts.
+        return opening ? dropSavedRunRows(next, [eventId, id]) : next
+      })
     }, () => {
       const id = hookMsgRef.current
       const eventId = hookEventRef.current

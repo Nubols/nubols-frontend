@@ -52,6 +52,13 @@ export function turnReplies(messages: ChatMessage[]): TurnReplies {
       last = undefined
     }
     keyOf.set(message.id, key)
+    // A run still going (a hook's or a background notice's, which continue
+    // the turn without a new message) takes the footer from the reply before
+    // it at once, not only when it writes text. A streaming reply shows none.
+    if (message.streaming && (message.role === 'assistant' || message.role === 'event')) {
+      last = message.role === 'assistant' ? message.id : undefined
+      if (message.role === 'event') continue
+    }
     if (message.role !== 'assistant') continue
     const text = message.blocks
       .flatMap(block => block.type === 'text' && block.content.trim() ? [block.content] : [])
