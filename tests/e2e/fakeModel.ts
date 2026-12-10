@@ -71,7 +71,9 @@ const SHORT_RUN = (reason: string): ((pace: Pace) => ModelStep)[] => [
 export function fakeModel(pace: Pace = PLAYGROUND_PACE) {
   return (request: ModelRequest): ModelStep => {
     const { message, steps } = trigger(request.messages)
-    const said = text(message)
+    // Only what the user or hook said: the runtime's notes (a steered message
+    // arrives inside one that mentions "background") are not part of it.
+    const said = text(message).replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim()
     let run: ((pace: Pace) => ModelStep)[]
     if (message.role === 'event') {
       run = (message as { hook?: string }).hook ? SHORT_RUN('A webhook fired.') : SHORT_RUN('A background job finished.')

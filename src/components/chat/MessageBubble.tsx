@@ -411,9 +411,11 @@ function HookRow({ icon, title, failed = false, status, children }: {
 
 function EventBubble({ message }: { message: ChatMessage }) {
   const title = message.hook || 'Hook'
+  // No spinner while its run goes: the reply below shows that, as it does
+  // after a notice row.
   const status = message.queued
     ? <span className="text-xs text-[var(--color-text-subtle)]">Queued</span>
-    : message.streaming ? <Loader2 size={11} className="animate-spin text-[var(--color-text-subtle)]" /> : null
+    : null
   const body = message.blocks.length > 0 || message.stopped
     ? <>
         {message.trigger && <span className="text-xs text-[var(--color-text-subtle)]">{message.trigger}</span>}

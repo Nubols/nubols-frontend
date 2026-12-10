@@ -194,7 +194,7 @@ export function PanelSwap({ contentKey, reduceMotion, children }: {
   }, [])
   const ease = [0.22, 1, 0.36, 1] as const
   return (
-    <motion.div initial={false} animate={{ height }} className="overflow-hidden"
+    <motion.div data-panel-swap initial={false} animate={{ height }} className="overflow-hidden"
       transition={reduceMotion ? { duration: 0 } : { duration: 0.26, ease }}>
       <div ref={inner} className="relative">
         <AnimatePresence initial={false} mode="popLayout">
