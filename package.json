@@ -1,7 +1,7 @@
 {
   "name": "@nebula/runtime-ui",
   "private": true,
-  "version": "0.2.5-rc.3",
+  "version": "0.2.5-rc.4",
   "type": "module",
   "files": [
     "dist",
