@@ -82,3 +82,9 @@ test('while the reply streams, thinking after the last finished call joins its r
   expect(groupToolBlocks([tool('bash', 'a'), thinking('')], true, false).map(item => item.type)).toEqual(['group', 'block'])
   expect(live([tool('bash', 'a'), thinking('Next'), text('Done.')]).map(item => item.type)).toEqual(['block', 'block', 'block'])
 })
+
+test('every search counts, even a repeated pattern', () => {
+  const search = (pattern: string, path = '.') => ({ type: 'tool_call', id: pattern + path + Math.random(), name: 'search_files', args: { pattern, path } })
+  const blocks = [search('^## |^###'), search('^## |^###', 'docs'), search('^##')]
+  expect(toolGroupSummary('explore', blocks as never)).toBe('Searched 3 patterns')
+})

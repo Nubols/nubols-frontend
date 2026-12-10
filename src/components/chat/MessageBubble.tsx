@@ -362,7 +362,8 @@ function HookRow({ icon, title, failed = false, status, children }: {
   const [open, setOpen] = useState(false)
   const expandable = Boolean(children)
   return (
-    <div data-hook-row className="w-full min-w-0 max-w-full text-sm leading-7">
+    // The same size as a tool row (ToolCallCard), on phones too.
+    <div data-hook-row className="w-full min-w-0 max-w-full text-ui-lg leading-7">
       <button
         type="button"
         onClick={() => expandable && setOpen(current => !current)}
@@ -373,12 +374,12 @@ function HookRow({ icon, title, failed = false, status, children }: {
         )}
       >
         {createElement(icon, {
-          size: 14,
+          size: 13,
           'aria-hidden': true,
           className: cn('shrink-0', failed ? 'text-[var(--color-status-danger)]' : 'text-[var(--color-text-subtle)]'),
         })}
         <span className={cn(
-          'min-w-0 truncate text-sm transition-colors',
+          'min-w-0 truncate text-sm max-sm:text-base transition-colors',
           failed ? 'text-[var(--color-status-danger)]' : 'text-[var(--color-text-muted)] group-hover/hook:text-[var(--color-text-primary)]',
         )}>
           {title}

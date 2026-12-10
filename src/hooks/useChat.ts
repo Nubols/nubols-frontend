@@ -538,6 +538,14 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   // app without reporting it), do what switching away and back does: drop the
   // readers, reload the chat and reattach to a turn that is still running.
   // The runtime replays that turn from its start, so nothing is lost.
+  // Messages the user steered leave the queue at once. The runtime's next
+  // queue updates still list them (as next) until the turn takes them;
+  // showing them again would slide the queue back in and out.
+  const steeredRef = useRef(new Set<string>())
+  const withoutSteered = useCallback((items: QueueItem[]) => {
+    for (const id of steeredRef.current) if (!items.some(item => item.id === id)) steeredRef.current.delete(id)
+    return items.filter(item => !steeredRef.current.has(item.id))
+  }, [])
   const [resumeCount, setResumeCount] = useState(0)
   useEffect(() => onAppResume(() => {
     pendingEditRef.current?.()
@@ -678,7 +686,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   useEffect(() => {
     if (!chatName) return
     void fetchQueue(chatName).then(items => {
-      if (chatNameRef.current === chatName) setQueueState({ chat: chatName, items })
+      if (chatNameRef.current === chatName) setQueueState({ chat: chatName, items: withoutSteered(items) })
     }).catch(() => {})
     void fetchTerminals(chatName).then(items => {
       if (chatNameRef.current === chatName) setTerminalState({ chat: chatName, items: items.filter(item => item.running) })
@@ -688,7 +696,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     const abort = streamHookEvents(chatName, (event) => {
       if (chatNameRef.current !== chatName) return
       if (event.type === 'queue') {
-        setQueueState({ chat: chatName, items: event.items })
+        setQueueState({ chat: chatName, items: withoutSteered(event.items) })
         return
       }
       if (event.type === 'terminals') {
@@ -699,13 +707,17 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         // One of the user's queued messages starts: their bubble, then the reply.
         const message = event.message as Message & { display_content?: string }
         const startedAtMs = message.created_at_ms ?? Date.now()
-        hookMsgRef.current = null
+        // The reply row starts with it, as for a message sent directly, so
+        // "Working for" and the thinking line show at once, not at the
+        // reply's first output.
+        const replyId = uid()
+        hookMsgRef.current = replyId
         hookEventRef.current = null
         setBusyChat(chatName)
         setMessages(prev => [...dropPendingSteer(prev, message.display_content ?? message.content), {
           id: uid(), role: 'user', createdAtMs: startedAtMs,
           blocks: [{ type: 'text', content: message.display_content ?? message.content }],
-        }])
+        }, { id: replyId, role: 'assistant', blocks: [], streaming: true, createdAtMs: startedAtMs }])
         return
       }
       if (event.type === 'hook_start' || event.type === 'background_start') {
@@ -783,7 +795,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       }).catch(() => {})
     })
     return () => { hookMsgRef.current = null; hookEventRef.current = null; abort() }
-  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage])
+  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage, withoutSteered])
 
   const send = useCallback(async (text: string, targetName?: string, targetAgent?: string, securityMode?: SecurityMode, reasoningEffort?: ReasoningEffort, model?: string, replaceLastUser?: string, editIdentity?: { index: number; createdAtMs?: number; requestId?: string }) => {
     const name = targetName ?? chatName
@@ -939,6 +951,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const steerQueued = useCallback(async (id: string) => {
     const name = chatNameRef.current
     if (!name) return
+    steeredRef.current.add(id)
     const item = queue.find(entry => entry.id === id && entry.kind === 'message')
     const pendingId = uid()
     if (item) {
@@ -948,6 +961,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     try {
       await steerQueuedMessage(name, id)
     } catch (error) {
+      steeredRef.current.delete(id)
       setMessages(prev => prev.filter(message => message.id !== pendingId))
       void fetchQueue(name).then(items => {
         if (chatNameRef.current === name) setQueueState({ chat: name, items })

@@ -448,10 +448,26 @@ function ActivityText({ text, swapKey, className }: { text: string; swapKey?: st
   )
 }
 
+/**
+ * Groups the user opened, by their first call. A live group's summary row is
+ * rebuilt as calls join it and as the run settles, so its open state lives
+ * here instead of in the row, and a call moving into an open group keeps it open.
+ */
+const openGroups = new Set<string>()
+
 export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, renderNote }: {
   kind: ToolGroupKind; blocks: ToolCallBlockType[]; entries?: ContentBlock[]; renderNote?: GroupNoteRenderer
 }) {
-  const [open, setOpen] = useState(false)
+  const groupId = blocks[0]?.id
+  const [open, setOpenState] = useState(() => groupId !== undefined && openGroups.has(groupId))
+  const setOpen = (update: (current: boolean) => boolean) => setOpenState(current => {
+    const next = update(current)
+    if (groupId !== undefined) {
+      if (next) openGroups.add(groupId)
+      else openGroups.delete(groupId)
+    }
+    return next
+  })
   const files = useMemo(() => kind === 'edit' ? editsByFile(blocks) : [], [kind, blocks])
   const lines = useEditedFileLines(files)
   // The same call repeated reads as that call; anything else, as a summary.

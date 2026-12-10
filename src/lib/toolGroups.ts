@@ -107,6 +107,12 @@ function pathOf(block: ToolCallBlock): string {
 
 /** What a call works on: the same tool on the same file or pattern is the same target. */
 function targetOf(block: ToolCallBlock): string {
+  // A search's target is its pattern in its folder: the same pattern in two
+  // folders, or two patterns in one, are separate searches.
+  if (normalizedName(block.name) === 'search_files') {
+    const { pattern, query, path } = block.args
+    return `search_files:${JSON.stringify([pattern ?? query ?? '', path ?? ''])}`
+  }
   const subject = block.args.path ?? block.args.file_path ?? block.args.pattern ?? block.args.query ?? block.args.url ?? block.display?.primary
   return `${normalizedName(block.name)}:${typeof subject === 'string' ? subject : JSON.stringify(subject ?? '')}`
 }
@@ -157,10 +163,12 @@ export function toolGroupSummary(kind: ToolGroupKind, blocks: ToolCallBlock[]): 
     const more = files.length > 2 ? ` · ${files.length - 2} more` : ''
     return `Edited ${shown || plural(blocks.length, 'file')}${more}`
   }
+  const count = (names: string[]) => blocks.filter(block => names.includes(normalizedName(block.name))).length
   const distinct = (names: string[]) => new Set(blocks.filter(block => names.includes(normalizedName(block.name))).map(targetOf)).size
   const parts = [
     distinct(['read_file']) && `read ${plural(distinct(['read_file']), 'file')}`,
-    distinct(['search_files']) && `searched ${plural(distinct(['search_files']), 'pattern')}`,
+    // Every search is its own row, so each counts (a repeat may cover new files).
+    count(['search_files']) && `searched ${plural(count(['search_files']), 'pattern')}`,
     distinct(['list_files']) && `listed ${plural(distinct(['list_files']), 'folder')}`,
     distinct(['web_search']) && `searched the web ${plural(distinct(['web_search']), 'time')}`,
     distinct(['web_fetch']) && `fetched ${plural(distinct(['web_fetch']), 'page')}`,

@@ -1890,6 +1890,17 @@ html[data-software-renderer] .modal-backdrop {
     --font-mobile-menu-description: 0.8125rem;
     --control-mobile-menu: 2.25rem;
   }
+  /* Buttons inside a menu or popover (a delete confirmation, say) take the
+     menu's scale, not the full-screen touch size. */
+  [data-radix-popper-content-wrapper] .mobile-control:not(.control-square) {
+    --pad: 0.5;
+    min-height: var(--control-mobile-menu);
+    font-size: var(--font-mobile-menu);
+    line-height: 1.5;
+  }
+  [data-radix-popper-content-wrapper] .control.mobile-control:not(.control-square) {
+    --py: max(calc(var(--pad, 0.5) * 1em), calc((var(--control-mobile-menu) - 1lh) / 2 - var(--control-border, 0px)));
+  }
   .mobile-menu-control {
     --pad: 0.5;
     min-height: var(--control-mobile-menu);

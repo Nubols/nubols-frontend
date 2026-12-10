@@ -1,15 +1,22 @@
+import { useState } from 'react'
 import { PreviewTerminal } from './PreviewTerminal'
 import { RuntimeUnavailable } from '../components/workspace/RuntimeUnavailable'
 import RuntimeWorkspace from '../components/workspace/WorkspaceApp'
 import { createMockRuntimePreview, isMockRuntimePreviewMode } from '../runtime/mockRuntime'
+import { createLocalRuntimeTransport } from '../runtime/transport'
 import { workspacePreviewScenario } from './scenarios'
 import { Building2, Gauge, LayoutDashboard, LogOut, Terminal } from 'lucide-react'
 import { PersonalDashboard } from '../dashboard/PersonalDashboard'
 import { previewUsage } from './previewUsage'
 import type { RuntimeIdentityMenuItem } from '../components/workspace/WorkspaceApp'
 
-const scenario = workspacePreviewScenario(new URLSearchParams(window.location.search).get('preview'))
+const params = new URLSearchParams(window.location.search)
+const scenario = workspacePreviewScenario(params.get('preview'))
 const preview = createMockRuntimePreview(isMockRuntimePreviewMode(scenario.value) ? scenario.value : scenario.workbenchView ? 'session' : 'workspace')
+// `?runtime=<token>`: a real runtime behind the dev server's /api proxy
+// (NUBOLS_E2E_RUNTIME), for end-to-end tests.
+const runtimeToken = params.get('runtime')
+const transport = runtimeToken ? createLocalRuntimeTransport({ origin: '/api', token: runtimeToken }) : preview.transport
 
 // An account menu like a hosted product passes in, with a usage flyout.
 const identityMenuItems: RuntimeIdentityMenuItem[] = [
@@ -38,14 +45,58 @@ function ReplayButton() {
   )
 }
 
+/** Types into the real composer and sends, as the user would. */
+function sendThroughComposer(text: string) {
+  const textarea = document.querySelector<HTMLTextAreaElement>('textarea')
+  if (!textarea) return
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(textarea, text)
+  textarea.dispatchEvent(new Event('input', { bubbles: true }))
+  requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('button[aria-label="Send message"], button[aria-label="Queue message"]')?.click())
+}
+
+/**
+ * Starts the fake model's scenarios (tests/e2e/fakeModel.ts) on a real
+ * runtime. Messages go through the composer into the open chat; while the
+ * agent works they queue, and Steer in the queue sends them into the run.
+ */
+function PlaygroundPanel({ token }: { token: string }) {
+  const [open, setOpen] = useState(true)
+  const fireHook = () => void fetch('/api/webhook/play', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note: `fired at ${new Date().toLocaleTimeString()}` }),
+  })
+  const actions: [string, () => void][] = [
+    ['Many tools', () => sendThroughComposer('Run the tools tour')],
+    ['Long answer', () => sendThroughComposer('Please write a long answer')],
+    ['Background job', () => sendThroughComposer('Start a background job')],
+    ['Short reply', () => sendThroughComposer('Hello there')],
+    ['Fire hook', fireHook],
+  ]
+  return (
+    <div className="fixed right-16 top-3 z-[200] flex flex-col items-end gap-1 text-xs">
+      <button type="button" onClick={() => setOpen(value => !value)}
+        className="rounded-lg bg-[var(--color-surface-panel)] px-3 py-1.5 text-[var(--color-text-primary)] shadow-[var(--shadow-surface)]">
+        Playground {open ? '▴' : '▾'}
+      </button>
+      {open && actions.map(([label, run]) => (
+        <button key={label} type="button" onClick={run}
+          className="rounded-lg bg-[var(--color-surface-panel)] px-3 py-1.5 text-[var(--color-text-secondary)] shadow-[var(--shadow-surface)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]">
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export default function WorkspacePreview() {
   if (scenario.value === 'unavailable') {
     return <RuntimeUnavailable checking={false} onRetry={() => window.location.reload()} />
   }
   return <>
     <RuntimeWorkspace
-      transport={preview.transport}
-      {...preview.workspaceProps}
+      transport={transport}
+      {...(runtimeToken ? {} : preview.workspaceProps)}
       initialSettingsSection={scenario.settingsSection}
       initialWorkbenchView={scenario.workbenchView}
       externalNavigation={[
@@ -55,6 +106,7 @@ export default function WorkspacePreview() {
       ]}
       {...(scenario.value === 'streaming' ? { identityLabel: 'Alex Morgan · Personal', identityInitial: 'A', identityMenuItems } : {})}
     />
-    {(scenario.value === 'activity' || scenario.value === 'streaming') && <ReplayButton />}
+    {!runtimeToken && (scenario.value === 'activity' || scenario.value === 'streaming') && <ReplayButton />}
+    {runtimeToken && <PlaygroundPanel token={runtimeToken} />}
   </>
 }

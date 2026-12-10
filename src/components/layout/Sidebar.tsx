@@ -150,6 +150,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   const [reorderMode, setReordering] = useState(false)
   // Reorder mode is a touch screen thing; a mouse drags directly.
   const reordering = reorderMode && touch
+  // Hiding the sidebar ends reorder mode, like tapping Done.
+  if (collapsed && reorderMode) setReordering(false)
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
   // A session held over another folder shows there, opening a gap, until it drops.
   // While it shows in another folder, the folder it came from keeps its space
