@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
+import { ImageStrip } from '#nubols/components/chat/ImageStrip'
 import { cn } from '#nubols/lib/utils'
 import { composerEnterSubmits, touchComposerInput } from '#nubols/lib/composerKeyboard'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
@@ -229,18 +230,6 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const activeAgentRef = useRef<HTMLButtonElement>(null)
-  const attachmentStripRef = useCallback((row: HTMLDivElement | null) => {
-    if (!row) return
-    const scroll = (event: WheelEvent) => {
-      if (!event.shiftKey || row.scrollWidth <= row.clientWidth) return
-      event.preventDefault()
-      const delta = event.deltaX || event.deltaY
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? row.clientWidth : 1
-      row.scrollLeft += delta * unit
-    }
-    row.addEventListener('wheel', scroll, { passive: false })
-    return () => row.removeEventListener('wheel', scroll)
-  }, [])
 
   useEffect(() => {
     if (agentOpen) requestAnimationFrame(() => activeAgentRef.current?.focus())
@@ -640,11 +629,11 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           {sendError && <FormMessage role="alert" tone="danger" className="px-4 pt-3">{sendError}</FormMessage>}
           {attachmentError && <FormMessage role="alert" tone="danger" className="px-4 pt-3">{attachmentError}</FormMessage>}
           {files.length > 0 && (
-            <div ref={attachmentStripRef} className="flex items-start gap-2 overflow-x-auto px-4 pb-2 pt-4 scrollbar-none">
+            <ImageStrip className="px-4 pb-1.5 pt-4">
               {files.map((f, i) => (
                 <AttachmentPreview key={`${f.name}-${f.lastModified}-${i}`} file={f} disabled={uploading} onRemove={() => void removeFile(i)} />
               ))}
-            </div>
+            </ImageStrip>
           )}
           </motion.div>}
           </AnimatePresence>
