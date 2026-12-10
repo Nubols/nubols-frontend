@@ -8,7 +8,7 @@ export type PrismStyle = Record<string, CSSProperties>
 
 export const codeTypography = {
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-  fontSize: '12px',
+  fontSize: 'var(--text-ui-sm)',
   lineHeight: '1.25rem',
 } as const
 

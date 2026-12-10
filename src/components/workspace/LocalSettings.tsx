@@ -57,7 +57,7 @@ export function LocalSettings({
     />
   )
 
-  const status = error && <p role="alert" className="text-[12px] text-[var(--color-status-danger)]">{error}</p>
+  const status = error && <p role="alert" className="text-ui-sm text-[var(--color-status-danger)]">{error}</p>
 
   if (section === 'models') {
     return (

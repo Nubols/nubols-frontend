@@ -1,3 +1,4 @@
+import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { Button, IconButton } from '#nubols/components/ui/button'
@@ -45,7 +46,7 @@ export function UserMessageContent({ chat, content }: { chat?: string; content: 
     {images.length > 0 && <div className="flex max-w-full flex-wrap justify-end gap-2">
       {images.map((image, index) => <ImagePreview key={index} src={image.url} label={image.label} className="size-20 rounded-xl border border-[var(--color-border-default)]" />)}
     </div>}
-    <div className="min-w-0 max-w-full type-scope text-surface rounded-xl bg-white/[0.08] [--pad:0.25] text-sm leading-7 text-white/90 max-sm:text-[16px]">
+    <div className="min-w-0 max-w-full type-scope text-surface rounded-xl bg-white/[0.08] [--pad:0.25] text-ui-lg leading-7 text-white/90">
       <div className="text-surface-copy whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{parsed.text}</div>
       {!images.length && !pendingImages && parsed.names.length > 0 && <div className="flex flex-wrap gap-1.5 pb-2 pt-2">{parsed.names.map((name, index) => <span key={index} className="max-w-56 truncate rounded bg-[var(--color-surface-recessed)] px-2 py-1 text-xs text-[var(--color-text-muted)]">{name}</span>)}</div>}
     </div>
@@ -152,15 +153,15 @@ export function UserMessageEditor({ chat, content, cwd, allowed, onCancel, onSub
     }
   }
   return <div className="w-[min(42rem,100%)] min-w-0 rounded-2xl bg-[var(--color-surface-selected)] p-3 text-[var(--color-text-primary)]">
-    {entries.length > 0 && <div className="mb-3 flex flex-wrap gap-2">
-      {entries.map((entry, index) => {
+    {entries.length > 0 && <ImageStrip className="-mx-1.5 -mt-1.5 mb-1.5 px-1.5 pb-1.5 pt-1.5 [--strip-inset:0.375rem]">
+      {entries.map(entry => {
         const url = entry.url ?? originalImages.find(image => image.label === (entry.label ?? `Image attachment: ${entry.name}`))?.url
-        return <div key={`${entry.path}-${index}`} className="group relative size-20 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-recessed)]">
+        return <StripItem key={entry.path}><div className="group relative size-20 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-recessed)]">
           {url ? <ImagePreview src={url} label={entry.label ?? 'Attached image'} className="size-full rounded-xl" /> : <span className="block overflow-hidden p-2 text-xs">{entry.name}</span>}
           <button type="button" aria-label={`Remove ${entry.name}`} disabled={busy} onClick={() => remove(entry)} className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-[var(--color-control-primary)] text-[var(--color-control-on-primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><X size={12} /></button>
-        </div>
+        </div></StripItem>
       })}
-    </div>}
+    </ImageStrip>}
     <textarea ref={textarea} value={text} rows={3} aria-label="Edit your message" disabled={busy} className="block min-h-[72px] w-full resize-none overflow-hidden bg-transparent text-sm leading-6 outline-none"
       onChange={event => {
         const edited = editImageTokens(text, event.target.value, entries.flatMap(entry => entry.label ? [entry.label] : []))

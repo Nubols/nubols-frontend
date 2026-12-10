@@ -183,7 +183,7 @@ export function WorkbenchMenu({
                 // mirrors the sidebar's collapse button: 32px, centred in the
                 // 64px header, as far from the right edge as from the top.
                 mobile
-                  ? ['right-2 top-[calc(var(--desktop-titlebar-height,0px)+0.5rem)]', mobileSidebarToggleButtonClassName]
+                  ? ['right-4 top-[calc(var(--desktop-titlebar-height,0px)+0.75rem)]', mobileSidebarToggleButtonClassName]
                   : 'right-4 top-[calc(var(--desktop-titlebar-height,0px)+1rem)] border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
               )}
             >
@@ -257,7 +257,7 @@ export function WorkbenchMenu({
                               onClick={() => (selected ? onSelectTab(null) : onSelect(id))}
                               className={cn(
                                 'workbench-tab-focus grid shrink-0 place-items-center rounded-lg transition-colors',
-                                mobile ? 'size-9' : 'size-8',
+                                mobile ? 'size-(--control-height-md)' : 'size-(--control-height-sm)',
                                 selected
                                   ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)]'
                                   : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
@@ -286,9 +286,11 @@ export function WorkbenchMenu({
                         type="button"
                         aria-current={tabs.includes(id) ? 'page' : undefined}
                         onClick={() => onSelect(id)}
-                        className="hit-gap flex h-10 w-full items-center gap-2.5 rounded-lg bg-[var(--color-surface-panel)] [--gap:0.25rem] px-3 text-left text-[12px] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+                        // A `control` row: padding and icon follow the text, which on
+                        // phones grows to the 16px, 44px touch size (`mobile-control`).
+                        className="control mobile-control hit-gap flex w-full bg-[var(--color-surface-panel)] text-left text-ui-sm leading-[1.5] text-[var(--color-text-secondary)] transition-colors [--gap:0.25rem] [--pad:calc(10/12)] [--round:0.5] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
                       >
-                        <Icon size={14} className="shrink-0 text-[var(--color-text-muted)]" />
+                        <Icon className="text-[var(--color-text-muted)]" />
                         <span>{label}</span>
                       </button>
                     ))}

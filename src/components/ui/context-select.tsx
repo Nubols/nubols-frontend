@@ -27,7 +27,7 @@ export function ContextSelect<T extends string>({
 
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
-      <button type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} className={cn('mobile-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-[12px] text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1', 'ui-border-control', appearance === 'row' && 'sm:w-52')}>
+      <button type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} className={cn('mobile-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-ui-sm text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1', 'ui-border-control', appearance === 'row' && 'sm:w-52')}>
         <span className="flex min-w-0 items-center gap-2">
           {selected.icon && <span aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]">{selected.icon}</span>}
           <span className="truncate">{selected.label}</span>

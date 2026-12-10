@@ -79,7 +79,7 @@ describe('assistant Markdown', () => {
     expect(markup).toContain('src/example.ts')
     expect(markup).toContain('>+1</span>')
     expect(markup).toContain('>−1</span>')
-    expect(markup).toContain('min-h-9 items-center justify-between gap-3 px-3 py-1')
+    expect(markup).toContain('min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1')
     expect(markup).toContain('leading-6 font-mono text-white/40 select-none')
     expect(markup).toContain('font-mono text-xs text-[var(--color-status-success)]')
     expect(markup).toContain('font-mono text-xs text-[var(--color-status-danger)]')
@@ -108,7 +108,7 @@ describe('assistant Markdown', () => {
 
     expect(summaryOnly).not.toContain('aria-expanded')
     expect(withDetails).toContain('aria-expanded="false"')
-    expect(withDetails).toContain('model-selector-scrollbar')
+    expect(withDetails).toContain('max-h-[24rem] overflow-y-auto')
   })
 
   test('running thinking shares the tool sheen and tool headers align with message text', () => {
@@ -155,8 +155,7 @@ describe('assistant Markdown', () => {
     expect(running).toContain('Compacting context...')
     expect(completed).toContain('Context compacted')
     for (const markup of [running, completed]) {
-      expect(markup).toContain('text-sm leading-7')
-      expect(markup).toContain('max-sm:text-[16px]')
+      expect(markup).toContain('text-ui-lg leading-7')
       expect(markup).not.toContain('run-spinner')
       expect(markup).not.toContain('animate-spin')
     }

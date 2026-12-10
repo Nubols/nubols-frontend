@@ -14,7 +14,7 @@ export function ModelSearchField({ value, onChange, onSubmit }: {
 }
 
 export function ModelSearchEmpty() {
-  return <p className="px-2.5 py-2 text-[12px] text-[var(--color-text-disabled)]">No matching models</p>
+  return <p className="px-2.5 py-2 text-ui-sm text-[var(--color-text-disabled)]">No matching models</p>
 }
 
 export function ModelSelectionList({
@@ -52,7 +52,7 @@ export function ModelSelectionList({
           }}
         />
       ) : null}
-      <div role="listbox" aria-label="Models" className="model-selector-scrollbar -mx-1.5 mt-1.5 max-h-52 overflow-y-auto">
+      <div role="listbox" aria-label="Models" className="-mx-1.5 mt-1.5 max-h-52 overflow-y-auto">
         {showDefault ? (
           <ModelOption
             model={defaultModel}

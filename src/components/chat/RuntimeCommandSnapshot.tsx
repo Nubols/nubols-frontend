@@ -70,12 +70,12 @@ export function UsageSnapshot({ data }: Props) {
             disabled={option === 'cost' && !priced}
             title={option === 'cost' && !priced ? 'No priced requests in this period' : undefined}
             onClick={() => setMetric(option)}
-            className={cn('rounded-[calc(var(--radius-control)-2px)] px-2 py-0.5 text-[11px] transition-colors disabled:opacity-40',
+            className={cn('rounded-[calc(var(--radius-control)-2px)] px-2 py-0.5 text-ui-xs transition-colors disabled:opacity-40',
               metric === option ? 'bg-[var(--color-surface-segment-selected)] text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]')}
           >{option === 'tokens' ? 'Tokens' : 'Cost'}</button>)}
         </div>
         <button type="button" aria-pressed={showTable} onClick={() => setShowTable(current => !current)}
-          className={cn('rounded-[var(--radius-control)] px-2 py-1 text-[11px] transition-colors hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)]',
+          className={cn('rounded-[var(--radius-control)] px-2 py-1 text-ui-xs transition-colors hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)]',
             showTable ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)]')}>Table</button>
     </div>
 
@@ -90,7 +90,7 @@ export function UsageSnapshot({ data }: Props) {
       <UsageStat label="Cached input" value={`${cachedShare}%`} detail={`${compact.format(sum('cached'))} tokens`} />
     </dl>
 
-    {showTable ? <div className="model-selector-scrollbar max-h-64 overflow-auto">
+    {showTable ? <div className="max-h-64 overflow-auto">
       <table className="w-full text-left tabular-nums">
         <thead className="sticky top-0 bg-[var(--color-surface-panel)] text-[var(--color-text-subtle)]">
           <tr><th className="py-1 font-normal">Period</th><th className="py-1 text-right font-normal">Tokens</th><th className="py-1 text-right font-normal">Cost</th><th className="py-1 text-right font-normal">Requests</th></tr>
@@ -106,7 +106,7 @@ export function UsageSnapshot({ data }: Props) {
       <div role="img" aria-label={`${metric === 'cost' ? 'Estimated cost' : 'Tokens'} per ${buckets.length > 45 ? 'period' : 'day'}; peak ${format(value(buckets[peakIndex] ?? buckets[0] ?? { tokens: 0, cost: 0 } as UsageBucket))} on ${buckets[peakIndex]?.label ?? ''}`}
         className="relative ml-11 h-36 pt-5">
         {[1, 0.5, 0].map(fraction => <div key={fraction} aria-hidden="true" className="absolute inset-x-0 border-t border-[var(--color-border-subtle)]" style={{ bottom: `calc(${fraction} * (100% - 1.25rem))` }}>
-          <span className="absolute -left-11 w-9 -translate-y-1/2 text-right text-[10px] tabular-nums text-[var(--color-text-subtle)]">{format(top * fraction, true)}</span>
+          <span className="absolute -left-11 w-9 -translate-y-1/2 text-right text-ui-2xs tabular-nums text-[var(--color-text-subtle)]">{format(top * fraction, true)}</span>
         </div>)}
         <div className={cn('relative flex h-full items-end', columnGap)}>
           {buckets.map((bucket, index) => {
@@ -117,7 +117,7 @@ export function UsageSnapshot({ data }: Props) {
               <div aria-hidden="true" className={cn('absolute inset-x-0 bottom-0 top-0 rounded-t-[4px] transition-colors', hovered === index && 'usage-column-track-active')} />
               {value(bucket) > 0 && <div aria-hidden="true" className={cn('usage-column relative w-full rounded-t-[4px] transition-[height,opacity] duration-300', hovered !== null && hovered !== index && 'opacity-55')}
                 style={{ height: `max(2px, ${share * 100}%)` }} />}
-              {index === peakIndex && value(bucket) > 0 && hovered === null && <span aria-hidden="true" className="absolute left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap pb-1 text-[10px] tabular-nums text-[var(--color-text-muted)]" style={{ bottom: `${share * 100}%` }}>{format(value(bucket), true)}</span>}
+              {index === peakIndex && value(bucket) > 0 && hovered === null && <span aria-hidden="true" className="absolute left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap pb-1 text-ui-2xs tabular-nums text-[var(--color-text-muted)]" style={{ bottom: `${share * 100}%` }}>{format(value(bucket), true)}</span>}
             </div>
           })}
         </div>
@@ -135,12 +135,12 @@ export function UsageSnapshot({ data }: Props) {
       </div>
       <div aria-hidden="true" className={cn('ml-11 mt-1.5 flex', columnGap)}>
         {buckets.map((bucket, index) => <div key={bucket.key} className="relative h-3.5 min-w-0 flex-1">
-          {shownTick(index) && <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] text-[var(--color-text-subtle)]">{bucket.tick}</span>}
+          {shownTick(index) && <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-ui-2xs text-[var(--color-text-subtle)]">{bucket.tick}</span>}
         </div>)}
       </div>
     </div>}
 
-    {(unknownUsage > 0 || (metric === 'cost' && unknownPricing > 0) || subscription > 0 || n(data.undated_legacy_requests) > 0) && <div className="space-y-0.5 text-[11px] text-[var(--color-text-subtle)]">
+    {(unknownUsage > 0 || (metric === 'cost' && unknownPricing > 0) || subscription > 0 || n(data.undated_legacy_requests) > 0) && <div className="space-y-0.5 text-ui-xs text-[var(--color-text-subtle)]">
       {unknownUsage > 0 && <p>* {unknownUsage.toLocaleString()} requests did not report token usage</p>}
       {unknownPricing > 0 && <p>{unknownPricing.toLocaleString()} requests have unknown pricing and are not in the cost</p>}
       {subscription > 0 && <p>{planCost > 0 ? 'Plan requests are covered by your subscription; their cost is estimated at API list prices' : 'Subscription requests are covered by plan quotas, not API cost'}</p>}
@@ -151,8 +151,8 @@ export function UsageSnapshot({ data }: Props) {
 
 function UsageStat({ label, value, detail }: { label: string; value: string; detail: string }) {
   return <div className="min-w-0">
-    <dt className="text-[11px] text-[var(--color-text-subtle)]">{label}</dt>
-    <dd className="truncate text-[15px] font-semibold tabular-nums text-[var(--color-text-primary)]">{value}</dd>
-    <dd className="truncate text-[11px] text-[var(--color-text-muted)]">{detail}</dd>
+    <dt className="text-ui-xs text-[var(--color-text-subtle)]">{label}</dt>
+    <dd className="truncate text-ui-xl font-semibold tabular-nums text-[var(--color-text-primary)]">{value}</dd>
+    <dd className="truncate text-ui-xs text-[var(--color-text-muted)]">{detail}</dd>
   </div>
 }

@@ -56,7 +56,7 @@ export function ScrollToBottomButton({ viewportRef, working }: {
             viewportRef.current?.dispatchEvent(new CustomEvent(FOLLOW_BOTTOM_EVENT))
           }}
           className={cn(
-            'ui-border-floating pointer-events-auto absolute bottom-full left-1/2 mb-3 flex size-9 -translate-x-1/2 items-center justify-center rounded-full',
+            'ui-border-floating pointer-events-auto absolute bottom-full left-1/2 mb-3 flex size-(--control-height-md) -translate-x-1/2 items-center justify-center rounded-full',
             'bg-[var(--color-surface-overlay)] text-[var(--color-text-secondary)] shadow-[var(--shadow-surface)] backdrop-blur-[var(--blur-overlay)]',
             'outline-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-2',
           )}

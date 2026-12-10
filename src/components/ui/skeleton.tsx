@@ -1,5 +1,5 @@
 import { MotionConfig } from 'framer-motion'
-import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '#nubols/lib/utils'
 
 /**
@@ -90,9 +90,21 @@ export function Skeleton({ children, label = 'Loading', className, style }: {
   return className || style ? <div className={cn('relative', className)} style={style}>{skeleton}</div> : skeleton
 }
 
-/** `children` as they are, or as a skeleton while `loading`. */
-export function SkeletonWhen({ loading, children, ...props }: Parameters<typeof Skeleton>[0] & { loading: boolean }) {
-  return loading ? <Skeleton {...props}>{children}</Skeleton> : <>{children}</>
+/**
+ * `children` as they are, or as a skeleton while `loading`. With `delayMs`,
+ * the first stretch of loading keeps the space empty (the layout stays), so a
+ * quick load never flashes placeholders that the content then replaces.
+ */
+export function SkeletonWhen({ loading, delayMs = 0, children, ...props }: Parameters<typeof Skeleton>[0] & { loading: boolean; delayMs?: number }) {
+  const [waited, setWaited] = useState(delayMs <= 0)
+  useEffect(() => {
+    if (!loading || delayMs <= 0) return
+    const timer = window.setTimeout(() => setWaited(true), delayMs)
+    return () => window.clearTimeout(timer)
+  }, [loading, delayMs])
+  if (!loading) return <>{children}</>
+  if (!waited) return <div aria-busy="true" className="invisible">{children}</div>
+  return <Skeleton {...props}>{children}</Skeleton>
 }
 
 const InsideSkeleton = createContext(false)

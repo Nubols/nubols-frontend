@@ -25,7 +25,7 @@ export function ThemeModePicker({ value, onChange, ariaLabel = 'Color mode' }: {
             aria-label={label}
             title={label}
             onClick={() => onChange(mode)}
-            className={'flex h-7 w-8 items-center justify-center rounded-[calc(var(--radius-control)-2px)] transition-colors '
+            className={'flex h-(--control-height-xs) w-8 items-center justify-center rounded-[calc(var(--radius-control)-2px)] transition-colors '
               + (selected
                 ? 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]'
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]')}

@@ -272,7 +272,7 @@ function MessageTimestamp({ createdAtMs, revealed = false }: { createdAtMs?: num
   return (
     <time
       dateTime={new Date(createdAtMs).toISOString()}
-      className={cn('ml-1 mr-1 whitespace-nowrap text-[13px] leading-none text-white/30 transition-opacity duration-150 ease-out', revealed ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100')}
+      className={cn('ml-1 mr-1 whitespace-nowrap text-ui-md leading-none text-white/30 transition-opacity duration-150 ease-out', revealed ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100')}
     >
       {label}
     </time>
@@ -461,7 +461,7 @@ function CompactionDivider({ loading = false }: { loading?: boolean }) {
   return (
     <div className="flex w-full items-center gap-3 py-2" role="separator" aria-label={loading ? 'Compacting context' : 'Context compacted'}>
       <div className="h-px flex-1 bg-white/[0.07]" />
-      <div className="flex shrink-0 items-center gap-1.5 text-sm leading-7 max-sm:text-base text-white/45 max-sm:text-[16px]">
+      <div className="flex shrink-0 items-center gap-1.5 text-ui-lg leading-7 text-white/45">
         <Minimize2 size={14} aria-hidden="true" />
         <span className={cn(loading && 'tool-activity-running')}>{loading ? 'Compacting context...' : 'Context compacted'}</span>
       </div>
@@ -504,8 +504,8 @@ function CommandBubble({ message }: { message: ChatMessage }) {
     ? Math.min(100, autoCompactThreshold / count('limit') * 100) : null
   return (
     <section className="relative mt-1 mb-1 w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)] text-xs" aria-label={`/${message.command ?? 'command'} result`}>
-      <header className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
-        <span className="text-[11px] leading-6 font-mono text-white/40 select-none">
+      <header className="flex min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1">
+        <span className="text-ui-xs leading-6 font-mono text-white/40 select-none">
           {result.format === 'context' ? 'Context' : result.format === 'help' ? 'Commands' : commandHeading(message.command)}
         </span>
       </header>
@@ -561,7 +561,7 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
     <blockquote className="my-3 min-w-0 max-w-full border-l-2 border-white/20 pl-4 text-white/60 italic">{children}</blockquote>
   ),
   code: ({ children }) => (
-    <code className="max-w-full break-all rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[12px] text-white/85 max-sm:text-[14px]">
+    <code className="max-w-full break-all rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-ui-sm text-white/85">
       {children}
     </code>
   ),
@@ -586,7 +586,7 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
   ),
   table: ({ children }) => (
     <div className="my-3 w-full min-w-0 max-w-full overflow-x-auto overscroll-x-none rounded-xl border border-white/[0.08] bg-white/[0.015]">
-      <table className="w-max min-w-full border-separate border-spacing-0 text-[13px] [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
+      <table className="ui-type-desktop w-max min-w-full border-separate border-spacing-0 text-ui-md [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
     </div>
   ),
   th: ({ children }) => (
@@ -638,7 +638,7 @@ const MarkdownContent = memo(function MarkdownContent({ content, timeline, epoch
     for (const word of containerRef.current.querySelectorAll<HTMLElement>('span.stream-word')) startWordFade(word)
   }, [timeline, content, epoch])
   return (
-    <div ref={containerRef} className="min-w-0 max-w-full overflow-x-hidden max-sm:text-[16px]">
+    <div ref={containerRef} className="min-w-0 max-w-full overflow-x-hidden text-ui-lg">
       <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={mdComponents}>
         {normalizeMathDelimiters(content)}
       </ReactMarkdown>
@@ -676,8 +676,8 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
         style={{ gridTemplateRows: open && details ? '1fr' : '0fr' }}
       >
         <div className="overflow-hidden">
-          <div className="model-selector-scrollbar max-h-[24rem] overflow-y-auto pr-2">
-            <p className="mt-2 text-sm max-sm:text-base text-white/40 whitespace-pre-wrap leading-7">
+          <div className="max-h-[24rem] overflow-y-auto pr-2">
+            <p className="mt-2 text-ui-lg text-white/40 whitespace-pre-wrap leading-7">
               {details}
             </p>
           </div>

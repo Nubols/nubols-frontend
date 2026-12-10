@@ -125,7 +125,7 @@ export function ChatPanel({ chatName, messages, older, loading, streaming, busy 
             transition: 'opacity 0.4s ease',
           }}
         >
-          <div ref={viewportRef} data-scroll-viewport className="caption-scroll-viewport model-selector-scrollbar h-full overflow-y-auto overflow-x-hidden">
+          <div ref={viewportRef} data-scroll-viewport className="caption-scroll-viewport h-full overflow-y-auto overflow-x-hidden">
             <div
               className="relative"
               style={{ minHeight: 'calc(100% - var(--caption-scroll-inset, 0px))', paddingBottom: overlapComposer ? composerHeight + approvalHeight : 0 }}

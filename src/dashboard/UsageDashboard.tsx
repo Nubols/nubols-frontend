@@ -2,7 +2,12 @@ import { UsageMeter } from '#nubols/components/ui/usage-meter'
 import { Skeleton } from '../components/ui/skeleton'
 import { placeholderUsage } from '../lib/placeholders'
 import { usageSnapshotCache, usageSnapshotKey, type ReadyUsageState } from './usageSnapshots'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { floatingSurfaceVariants } from '../components/ui/floating-variants'
+import { cn } from '#nubols/lib/utils'
+import { useModelColors, useModelName } from './modelPresentation'
+import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
+import { Pagination } from '#nubols/components/ui/pagination'
 import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalLink } from '../lib/externalLink'
 import { costSourceSummary, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
@@ -13,15 +18,11 @@ import {
   ModelCompanyIcon,
   ModelSourceIcon,
   PageHeader,
-  ScrollArea,
   Surface,
   Tabs,
   TabsList,
   TabsTrigger,
-  Tooltip,
-  TooltipContent,
   TooltipProvider,
-  TooltipTrigger,
 } from './components'
 import { CircleAlert, RefreshCw, X } from 'lucide-react'
 import { BsAnthropic, BsOpenai } from 'react-icons/bs'
@@ -45,16 +46,6 @@ type UsageState =
 type UsageRange = 7 | 30 | 90
 type UsageMetric = 'cost' | 'tokens'
 type BreakdownMode = 'model' | 'day' | 'sessions'
-
-const MODEL_COLORS = [
-  'var(--color-data-series-1)',
-  'var(--color-data-series-2)',
-  'var(--color-data-series-3)',
-  'var(--color-data-series-4)',
-  'var(--color-data-series-5)',
-  'var(--color-data-series-6)',
-  'var(--color-data-series-7)',
-] as const
 
 const OpenCodeIcon: IconType = props => (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
@@ -230,7 +221,7 @@ function UsageOverview({
       <div className="space-y-10">
       <section className="grid gap-10 pt-5 lg:h-[360px] lg:grid-cols-[minmax(260px,0.72fr)_minmax(0,1.28fr)]">
         <div className="flex max-h-[430px] min-h-0 flex-col overflow-hidden lg:h-full lg:max-h-none">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-subtle)]">
+          <p className="text-ui-2xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-subtle)]">
             {metric === 'cost' ? 'Estimated model cost' : 'Processed tokens'}
           </p>
           <p className="mt-2 text-[clamp(2rem,3.4vw,3rem)] font-medium leading-none tracking-[-0.05em] text-[var(--color-text-primary)]">
@@ -347,7 +338,7 @@ function UsageOverview({
             </TabsList>
           </Tabs>
         </div>
-        <BreakdownTable personal={personal} mode={breakdownMode} metric={metric} />
+        <BreakdownTable key={`${breakdownMode}:${personal.rangeDays}`} personal={personal} mode={breakdownMode} metric={metric} />
       </section>
 
       {organization && (
@@ -374,16 +365,19 @@ function ModelShares({ models, totals, metric }: {
   metric: UsageMetric
 }) {
   const total = metric === 'cost' ? totals.estimatedCostMicrousd : totals.totalTokens
+  const colorOf = useModelColors(models)
+  // Fades at the top or bottom while more of the list is past that edge.
+  const fade = useEdgeFade<HTMLDivElement>('y')
   return (
     <div className="relative mt-8 min-h-0 flex-1 overflow-hidden">
-      <ScrollArea className="h-full">
-        <div className="space-y-6 pb-9 pr-5 [mask-image:linear-gradient(to_bottom,#000_0%,#000_calc(100%-2.25rem),transparent_100%)]">
+      <div ref={fade} className="edge-fade-y h-full overflow-y-auto">
+        <div className="space-y-6 pr-5">
         {models.length === 0 ? (
           <p className="text-xs text-[var(--color-text-subtle)]">Model distribution will appear after the first turn.</p>
         ) : models.map(model => {
           const value = metric === 'cost' ? model.estimatedCostMicrousd : model.totalTokens
           const percentage = total > 0 ? Math.min(100, (value / total) * 100) : 0
-          const color = modelColor(model.provider, model.model)
+          const color = colorOf(model.provider, model.model)
           return (
             <div key={`${model.provider}:${model.model}`}>
               <div className="flex items-center justify-between gap-4 text-sm">
@@ -407,7 +401,7 @@ function ModelShares({ models, totals, metric }: {
                   style={{ width: `${percentage}%`, backgroundColor: color }}
                 />
               </div>
-              <p className="mt-1.5 text-[11px] text-[var(--color-text-subtle)]">
+              <p className="mt-1.5 text-ui-xs text-[var(--color-text-subtle)]">
                 {percentage.toFixed(1)}% of {metric === 'cost' ? 'cost' : 'processed tokens'}
                 {' · '}{formatCompactNumber(model.totalTokens)} tokens
               </p>
@@ -415,7 +409,7 @@ function ModelShares({ models, totals, metric }: {
           )
         })}
         </div>
-      </ScrollArea>
+      </div>
     </div>
   )
 }
@@ -450,30 +444,13 @@ function providerPresentation(provider: string, model: string): {
 }
 
 function ModelCompanyLabel({ provider, model }: { provider: string; model: string }) {
+  const nameOf = useModelName()
   return (
     <span className="flex min-w-0 items-center gap-2.5 leading-none text-[var(--color-text-secondary)]">
       <ModelCompanyIcon provider={provider} model={model} />
-      <span className="inline-flex min-h-4 items-center truncate leading-4">{displayModelName(model)}</span>
+      <span className="inline-flex min-h-4 items-center truncate leading-4">{nameOf(model)}</span>
     </span>
   )
-}
-
-function modelColor(provider: string, model: string): string {
-  const identity = `${provider}:${model}`.toLowerCase()
-  let hash = 0
-  for (let index = 0; index < identity.length; index += 1) {
-    hash = ((hash << 5) - hash + identity.charCodeAt(index)) | 0
-  }
-  return MODEL_COLORS[Math.abs(hash) % MODEL_COLORS.length]
-}
-
-function displayModelName(model: string): string {
-  const normalized = model.trim()
-  if (!normalized) return 'Unknown model'
-  if (normalized.toLowerCase().startsWith('opencode-go/')) {
-    return normalized.slice('opencode-go/'.length)
-  }
-  return normalized
 }
 
 function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onMetricChange }: {
@@ -485,6 +462,11 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
   onMetricChange: (metric: UsageMetric) => void
 }) {
   const gradientId = useId()
+  const colorOf = useModelColors(models)
+  const nameOf = useModelName()
+  // The day being looked at: follows the mouse, a finger sliding sideways,
+  // or the arrow keys, and stays after a finger lifts until a tap elsewhere.
+  const [active, setActive] = useState<number | null>(null)
   const visible = useMemo(() => fillTimeline(timeline, rangeDays), [timeline, rangeDays])
   const valueFor = (day: PersonalUsageResponse['timeline'][number]) => (
     metric === 'cost' ? day.estimatedCostMicrousd : day.totalTokens
@@ -506,7 +488,8 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
     chartTop,
     chartBottom,
     maximum,
-  }), [visible, modelTimeline, models, metric, maximum])
+    colorOf,
+  }), [visible, modelTimeline, models, metric, maximum, colorOf])
   const labelDates = visible.length > 0
     ? [visible[0], visible[Math.floor((visible.length - 1) / 2)], visible.at(-1)!]
     : []
@@ -536,7 +519,7 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
           </div>
         ) : (
           <>
-            <div className="pointer-events-none absolute inset-0 z-10 text-[10px] tabular-nums text-[var(--color-text-subtle)]">
+            <div className="pointer-events-none absolute inset-0 z-10 text-ui-2xs tabular-nums text-[var(--color-text-subtle)]">
               {axisMarks.map(({ y, value, translate }) => (
                 <span
                   key={y}
@@ -595,45 +578,31 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
               </g>
             ))}
             </svg>
-            <div className="pointer-events-none absolute inset-0 z-20">
-              {series.flatMap(item => item.points.map(({ x, y, day, value }) => {
-                const provider = providerPresentation(item.provider, item.model)
-                return (
-                  <Tooltip key={`${item.key}:${day.date}`}>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label={`${provider.label} ${displayModelName(item.model)}, ${formatChartDate(day.date)}`}
-                        className="group pointer-events-auto absolute flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-default items-center justify-center rounded-full"
-                        style={{
-                          left: `${(x / chartWidth) * 100}%`,
-                          top: `${(y / chartHeight) * 100}%`,
-                        }}
-                      >
-                        <span
-                          className="size-1.5 rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                          style={{ backgroundColor: item.color }}
-                        />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">
-                      <span className="font-medium text-[var(--color-text-primary)]">
-                        {provider.label} · {displayModelName(item.model)}
-                      </span>
-                      <span className="ml-1.5 text-[var(--color-text-muted)]">
-                        {formatChartDate(day.date)} · {metric === 'cost'
-                          ? formatCurrencyMicrousd(value)
-                          : `${formatNumber(value)} tokens`}
-                      </span>
-                    </TooltipContent>
-                  </Tooltip>
-                )
-              }))}
-            </div>
+            <ChartScrubber
+              count={visible.length}
+              active={active}
+              onActive={setActive}
+              chartWidth={chartWidth}
+              chartLeft={chartLeft}
+              label={metric === 'cost' ? 'Daily cost by day' : 'Daily tokens by day'}
+            />
+            {active !== null && visible[active] && (
+              <ChartReadout
+                day={visible[active]}
+                x={series[0]?.points[active]?.x ?? 0}
+                chartWidth={chartWidth}
+                chartHeight={chartHeight}
+                entries={series
+                  .map(item => ({ key: item.key, color: item.color, provider: item.provider, model: item.model, ...item.points[active] }))
+                  .sort((first, second) => second.value - first.value)}
+                metric={metric}
+                nameOf={nameOf}
+              />
+            )}
           </>
         )}
       </div>
-      <div className="mt-2 grid grid-cols-3 text-[9px] uppercase tracking-[0.12em] text-[var(--color-text-subtle)]">
+      <div className="mt-2 grid grid-cols-3 text-ui-2xs uppercase tracking-[0.12em] text-[var(--color-text-subtle)]">
         {labelDates.map((day, index) => (
           <span key={day.date} className={index === 1 ? 'text-center' : index === 2 ? 'text-right' : ''}>
             {formatChartDate(day.date)}
@@ -654,6 +623,7 @@ function buildModelSeries({
   chartTop,
   chartBottom,
   maximum,
+  colorOf,
 }: {
   visible: PersonalUsageResponse['timeline']
   modelTimeline: PersonalUsageResponse['modelTimeline']
@@ -664,6 +634,7 @@ function buildModelSeries({
   chartTop: number
   chartBottom: number
   maximum: number
+  colorOf: (provider: string, model: string) => string
 }) {
   const valueFor = (usage: UsageTotals) => (
     metric === 'cost' ? usage.estimatedCostMicrousd : usage.totalTokens
@@ -701,7 +672,7 @@ function buildModelSeries({
       key: modelSeriesKey(model.provider, model.model),
       provider: model.provider,
       model: model.model,
-      color: modelColor(model.provider, model.model),
+      color: colorOf(model.provider, model.model),
       // Older cached control-plane responses did not include modelTimeline.
       // Preserve model identity in that compatibility window instead of
       // collapsing every model into a misleading "All models" series.
@@ -805,7 +776,7 @@ function MetricStrip({
     <Surface bordered density="none" radius="surface" variant="panel" className="grid overflow-hidden sm:grid-cols-2 lg:grid-cols-5">
       {metrics.map(([label, value, detail], index) => (
         <div key={label} className={`min-w-0 px-5 py-4 ${index > 0 ? 'border-t border-[var(--color-border-subtle)] sm:border-l lg:border-t-0' : ''}`}>
-          <p className="text-[13px] text-[var(--color-text-muted)]">{label}</p>
+          <p className="text-ui-md text-[var(--color-text-muted)]">{label}</p>
           <p className="mt-1.5 text-xl font-medium tabular-nums tracking-[-0.025em] text-[var(--color-text-primary)]">{value}</p>
           <p className="mt-1 text-xs text-[var(--color-text-subtle)]">{detail}</p>
         </div>
@@ -813,6 +784,8 @@ function MetricStrip({
     </Surface>
   )
 }
+
+const BREAKDOWN_PAGE_SIZE = 10
 
 function BreakdownTable({ personal, mode, metric }: {
   personal: PersonalUsageResponse
@@ -840,6 +813,12 @@ function BreakdownTable({ personal, mode, metric }: {
           ...session,
         }))
 
+  // Ten rows a page; the day list over 90 days runs long.
+  const [page, setPage] = useState(1)
+  const pages = Math.max(1, Math.ceil(rows.length / BREAKDOWN_PAGE_SIZE))
+  const current = Math.min(page, pages)
+  const shown = rows.slice((current - 1) * BREAKDOWN_PAGE_SIZE, current * BREAKDOWN_PAGE_SIZE)
+
   return (
     <div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-5 py-2.5 text-xs text-[var(--color-text-muted)]">
@@ -847,7 +826,7 @@ function BreakdownTable({ personal, mode, metric }: {
         <span>Turns</span>
         <span className="min-w-24 text-right">{metric === 'cost' ? 'Cost' : 'Tokens'}</span>
       </div>
-      {rows.length === 0 ? <EmptyRow label="No model turns have been recorded yet." /> : rows.map(row => (
+      {rows.length === 0 ? <EmptyRow label="No model turns have been recorded yet." /> : shown.map(row => (
         <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-5 border-t border-[var(--color-border-subtle)] py-3.5 text-sm">
           <div className="min-w-0">
             {mode === 'model' ? (
@@ -869,6 +848,7 @@ function BreakdownTable({ personal, mode, metric }: {
           </span>
         </div>
       ))}
+      {pages > 1 && <Pagination id="usage-breakdown-pagination" label="Breakdown pages" page={current} pages={pages} onPage={setPage} />}
     </div>
   )
 }
@@ -1003,4 +983,129 @@ function fillTimeline(
     })
   }
   return result
+}
+
+/**
+ * The chart's touch and pointer surface. Anywhere across it picks the nearest
+ * day: the mouse by hovering, a finger by pressing and sliding sideways (an
+ * up or down swipe still scrolls the page), the keyboard with the arrows.
+ * A finger's day stays after it lifts, until a tap elsewhere.
+ */
+function ChartScrubber({ count, active, onActive, chartWidth, chartLeft, label }: {
+  count: number
+  active: number | null
+  onActive: (index: number | null) => void
+  chartWidth: number
+  chartLeft: number
+  label: string
+}) {
+  const surface = useRef<HTMLDivElement>(null)
+  // A touch day stays after the finger lifts; a tap anywhere else clears it.
+  useEffect(() => {
+    if (active === null) return
+    const away = (event: PointerEvent) => {
+      if (!surface.current?.contains(event.target as Node)) onActive(null)
+    }
+    document.addEventListener('pointerdown', away, true)
+    return () => document.removeEventListener('pointerdown', away, true)
+  }, [active, onActive])
+  const indexAt = (element: HTMLElement, clientX: number) => {
+    const rect = element.getBoundingClientRect()
+    const x = ((clientX - rect.left) / rect.width) * chartWidth
+    const fraction = (x - chartLeft) / (chartWidth - chartLeft)
+    return Math.min(count - 1, Math.max(0, Math.round(fraction * (count - 1))))
+  }
+  return (
+    <div
+      ref={surface}
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={Math.max(0, count - 1)}
+      aria-valuenow={active ?? undefined}
+      className="absolute inset-0 z-20 cursor-crosshair touch-pan-y rounded-md outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color)]"
+      onPointerDown={event => onActive(indexAt(event.currentTarget, event.clientX))}
+      onPointerMove={event => {
+        if (event.pointerType === 'mouse' || event.buttons) onActive(indexAt(event.currentTarget, event.clientX))
+      }}
+      onPointerLeave={event => { if (event.pointerType === 'mouse') onActive(null) }}
+      onBlur={() => onActive(null)}
+      onKeyDown={event => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+        if (step) onActive(Math.min(count - 1, Math.max(0, (active ?? (step > 0 ? -1 : count)) + step)))
+        else if (event.key === 'Home') onActive(0)
+        else if (event.key === 'End') onActive(count - 1)
+        else if (event.key === 'Escape') onActive(null)
+        else return
+        event.preventDefault()
+      }}
+    />
+  )
+}
+
+/** The looked-at day: a guide line, a dot on each model's line, and their values. */
+function ChartReadout({ day, x, chartWidth, chartHeight, entries, metric, nameOf }: {
+  day: PersonalUsageResponse['timeline'][number]
+  x: number
+  chartWidth: number
+  chartHeight: number
+  entries: Array<{ key: string; color: string; provider: string; model: string; x: number; y: number; value: number }>
+  metric: UsageMetric
+  nameOf: (model: string) => string
+}) {
+  const left = (x / chartWidth) * 100
+  // Models with nothing that day stay out of the readout and off the line.
+  const shown = entries.filter(entry => entry.value > 0)
+  const top = Math.min(chartHeight * 0.4, ...shown.map(entry => entry.y))
+  // The readout stays inside the chart: centred on the day, pushed in near an edge.
+  const box = useRef<HTMLDivElement>(null)
+  const [offset, setOffset] = useState(0)
+  useLayoutEffect(() => {
+    const readout = box.current
+    const frame = readout?.parentElement
+    if (!readout || !frame) return
+    const width = frame.clientWidth
+    const half = readout.offsetWidth / 2
+    const at = (left / 100) * width
+    setOffset(Math.min(width - half, Math.max(half, at)) - at)
+  }, [left, shown.length, metric])
+  const format = (value: number) => metric === 'cost' ? formatCurrencyMicrousd(value) : `${formatNumber(value)} tokens`
+  const total = shown.reduce((sum, entry) => sum + entry.value, 0)
+  return (
+    <div className="pointer-events-none absolute inset-0 z-30">
+      <span className="absolute bottom-0 top-0 w-px -translate-x-1/2 bg-[var(--color-border-strong)]" style={{ left: `${left}%` }} />
+      {shown.map(entry => (
+        <span
+          key={entry.key}
+          className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_var(--color-surface-page)]"
+          style={{ left: `${left}%`, top: `${(entry.y / chartHeight) * 100}%`, backgroundColor: entry.color }}
+        />
+      ))}
+      <div
+        ref={box}
+        role="status"
+        className={cn(floatingSurfaceVariants({ kind: 'tooltip' }), 'absolute w-max max-w-full')}
+        style={{ left: `calc(${left}% + ${offset}px)`, top: `${(top / chartHeight) * 100}%`, transform: 'translate(-50%, calc(-100% - 0.875rem))' }}
+      >
+        <span className="block text-[var(--color-text-muted)]">{formatChartDate(day.date)}</span>
+        {shown.length === 0 && <span className="mt-1 block text-[var(--color-text-primary)]">No usage</span>}
+        {shown.map(entry => (
+          <span key={entry.key} className="mt-1 flex items-center gap-1.5 whitespace-nowrap">
+            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
+            <span className="min-w-0 truncate font-medium text-[var(--color-text-primary)]">
+              {providerPresentation(entry.provider, entry.model).label} · {nameOf(entry.model)}
+            </span>
+            <span className="ml-auto pl-3 tabular-nums text-[var(--color-text-muted)]">{format(entry.value)}</span>
+          </span>
+        ))}
+        {shown.length > 1 && (
+          <span className="mt-1 flex whitespace-nowrap border-t border-[var(--color-border-subtle)] pt-1">
+            <span className="font-medium text-[var(--color-text-primary)]">Total</span>
+            <span className="ml-auto pl-3 tabular-nums text-[var(--color-text-muted)]">{format(total)}</span>
+          </span>
+        )}
+      </div>
+    </div>
+  )
 }

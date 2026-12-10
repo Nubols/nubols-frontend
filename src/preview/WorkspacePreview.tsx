@@ -3,7 +3,9 @@ import { RuntimeUnavailable } from '../components/workspace/RuntimeUnavailable'
 import RuntimeWorkspace from '../components/workspace/WorkspaceApp'
 import { createMockRuntimePreview, isMockRuntimePreviewMode } from '../runtime/mockRuntime'
 import { workspacePreviewScenario } from './scenarios'
-import { Building2, Gauge, LogOut, Terminal } from 'lucide-react'
+import { Building2, Gauge, LayoutDashboard, LogOut, Terminal } from 'lucide-react'
+import { PersonalDashboard } from '../dashboard/PersonalDashboard'
+import { previewUsage } from './previewUsage'
 import type { RuntimeIdentityMenuItem } from '../components/workspace/WorkspaceApp'
 
 const scenario = workspacePreviewScenario(new URLSearchParams(window.location.search).get('preview'))
@@ -46,7 +48,11 @@ export default function WorkspacePreview() {
       {...preview.workspaceProps}
       initialSettingsSection={scenario.settingsSection}
       initialWorkbenchView={scenario.workbenchView}
-      externalNavigation={[{ id: 'terminal', label: 'Terminal', icon: <Terminal size={16} />, rightPanel: true, onSelect: () => {}, content: <PreviewTerminal /> }]}
+      externalNavigation={[
+        // The Dashboard a host adds, with made-up usage.
+        { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={13} />, onSelect: () => {}, content: ({ active }) => <PersonalDashboard active={active} dataSource={previewUsage} /> },
+        { id: 'terminal', label: 'Terminal', icon: <Terminal size={16} />, rightPanel: true, onSelect: () => {}, content: <PreviewTerminal /> },
+      ]}
       {...(scenario.value === 'streaming' ? { identityLabel: 'Alex Morgan · Personal', identityInitial: 'A', identityMenuItems } : {})}
     />
     {(scenario.value === 'activity' || scenario.value === 'streaming') && <ReplayButton />}

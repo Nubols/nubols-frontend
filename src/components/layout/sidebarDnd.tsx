@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type ReactNode, useMemo } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -11,6 +11,8 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
+  MeasuringStrategy,
   type DraggableAttributes,
   type DraggableSyntheticListeners,
 } from '@dnd-kit/core'
@@ -26,7 +28,7 @@ import { cn } from '#nubols/lib/utils'
  */
 
 export type DragItem =
-  | { type: 'chat'; name: string; group: string; pinned: boolean }
+  | { type: 'chat'; name: string; group: string }
   | { type: 'project'; key: string }
 
 
@@ -41,12 +43,78 @@ const useSidebarDnd = () => useContext(DndStateContext)
 
 const itemOf = (data: unknown) => (data as { item?: DragItem } | undefined)?.item
 
-/** Sessions land on the session under the pointer, else on that project.
- *  Projects only reorder among projects. */
+type SortData = { sortable?: { containerId: string; index: number } } | undefined
+const sortOf = (data: unknown) => (data as SortData)?.sortable
+
+/**
+ * In its own list a session swaps with a family (a session and its
+ * subagents) only once the pointer reaches that family's parent row, moving
+ * up, or its last row, moving down; passing over the subagents between does
+ * nothing. Rects are where the families sat when the drag started.
+ */
+/**
+ * Where the held item was grabbed: the pointer's distance from its top, and
+ * its height. Set when a drag starts.
+ */
+let grab: { offset: number; height: number } | null = null
+
+/**
+ * An item's place in the layout, read from the page: dnd-kit's own
+ * measurements lag behind when a list changes mid-drag (a session moving
+ * into a folder shifts every row below it). Slides in progress, on the item
+ * and on the folders around it, are left out, so this is the slot itself.
+ */
+function layoutRect(node: HTMLElement) {
+  const rect = node.getBoundingClientRect()
+  let y = 0
+  for (let element: HTMLElement | null = node; element && !element.hasAttribute('data-navigation-sidebar'); element = element.parentElement) {
+    const transform = getComputedStyle(element).transform
+    if (transform && transform !== 'none') y += new DOMMatrixReadOnly(transform).m42
+  }
+  return { top: rect.top - y, bottom: rect.bottom - y, left: rect.left, right: rect.right, height: rect.height }
+}
+
+const ownListCollision: CollisionDetection = args => {
+  const from = sortOf(args.active.data.current)
+  const pointer = args.pointerCoordinates
+  if (!from || !pointer) return []
+  const list = args.droppableContainers.flatMap(container => {
+    const sort = sortOf(container.data.current)
+    const node = container.node.current
+    if (!sort || !node || sort.containerId !== from.containerId) return []
+    return [{ container, index: sort.index, rect: layoutRect(node) }]
+  })
+  if (list.length === 0) return []
+  const top = Math.min(...list.map(item => item.rect.top))
+  const bottom = Math.max(...list.map(item => item.rect.bottom))
+  const sidebar = list[0].rect
+  if (pointer.y < top - 8 || pointer.y > bottom + 8 || pointer.x < sidebar.left || pointer.x > sidebar.right) return []
+  // The held item's top and bottom rows, if it followed the pointer from
+  // where it was grabbed. It swaps with a family once its top row reaches
+  // that family's parent row (moving up) or its bottom row reaches the
+  // family's last row (moving down): the row grabbed stays under the pointer.
+  const offset = grab?.offset ?? 0
+  const height = grab?.height ?? 0
+  let target = from.index
+  for (const { container, index, rect } of list) {
+    const row = container.node.current?.querySelector('.session-row')?.getBoundingClientRect().height ?? 36
+    const top = pointer.y - offset + row / 2
+    const bottom = pointer.y - offset + Math.max(height, row) - row / 2
+    if (index < from.index && top < rect.top + row / 2) target = Math.min(target, index)
+    if (index > from.index && bottom > rect.bottom - row / 2) target = Math.max(target, index)
+  }
+  const hit = list.find(item => item.index === target)
+  return hit ? [{ id: hit.container.id, data: { droppableContainer: hit.container, value: 0 } }] : []
+}
+
+/** Sessions land as above in their own list, else on the session under the
+ *  pointer, else on that project. Projects only reorder among projects. */
 const collisions: CollisionDetection = args => {
   const type = itemOf(args.active.data.current)?.type
   const ofType = (kind: DragItem['type']) => args.droppableContainers.filter(container => itemOf(container.data.current)?.type === kind)
   if (type === 'project') return closestCenter({ ...args, droppableContainers: ofType('project') })
+  const own = ownListCollision(args)
+  if (own.length) return own
   const within = pointerWithin(args)
   const typeOf = (id: string | number) => itemOf(args.droppableContainers.find(container => container.id === id)?.data.current)?.type
   const chats = within.filter(collision => typeOf(collision.id) === 'chat')
@@ -56,6 +124,7 @@ const collisions: CollisionDetection = args => {
   return closestCenter({ ...args, droppableContainers: ofType('chat') })
 }
 
+
 export interface DropResult {
   active: DragItem
   over: DragItem
@@ -63,18 +132,23 @@ export interface DropResult {
   sameList: { from: number; to: number } | null
 }
 
-export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, renderOverlay, children }: {
+export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver, renderOverlay, children }: {
   enabled: boolean
   reordering: boolean
+  /** The drop. `active` is the item as the drag started (its own project). */
   onDrop: (drop: DropResult) => void
   /** The project a session is dragged over, from another project; null when none. */
   onTargetGroup: (group: string | null) => void
+  /** What the held item (as it started) is over, and whether the pointer is
+   *  in its lower half; both null when the drag ends. */
+  onOver?: (active: DragItem | null, over: DragItem | null, lowerHalf?: boolean, pointerY?: number) => void
   renderOverlay: (item: DragItem) => ReactNode
   children: ReactNode
 }) {
   const [active, setActive] = useState<DragItem | null>(null)
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
   const justDropped = useRef(false)
+  const started = useRef<DragItem | null>(null)
   const mouse = useSensor(MouseSensor, { activationConstraint: { distance: 6 } })
   const touch = useSensor(TouchSensor, { activationConstraint: { distance: 4 } })
   const keyboard = useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -84,15 +158,16 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, renderO
     setActive(null)
     setTargetGroup(null)
     onTargetGroup(null)
+    onOver?.(null, null)
     // The mouseup that ends a drag also clicks the row under it.
     justDropped.current = true
     window.setTimeout(() => { justDropped.current = false }, 0)
   }
   const end = (event: DragEndEvent) => {
-    const from = itemOf(event.active.data.current)
+    const from = started.current
     const to = itemOf(event.over?.data.current)
     finish()
-    if (!from || !to || event.active.id === event.over?.id) return
+    if (!from || !to) return
     const fromSort = (event.active.data.current as { sortable?: { containerId: string; index: number } }).sortable
     const toSort = (event.over?.data.current as { sortable?: { containerId: string; index: number } } | undefined)?.sortable
     const sameList = fromSort && toSort && fromSort.containerId === toSort.containerId
@@ -100,15 +175,39 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, renderO
       : null
     onDrop({ active: from, over: to, sameList })
   }
+  const over = (event: DragMoveEvent) => {
+    const from = started.current
+    const to = itemOf(event.over?.data.current)
+    const start = event.activatorEvent as PointerEvent | TouchEvent
+    const pointerY = ('touches' in start ? start.touches[0]?.clientY ?? 0 : start.clientY) + event.delta.y
+    const rect = event.over?.rect
+    onOver?.(from, to ?? null, rect ? pointerY > rect.top + rect.height / 2 : false, pointerY)
+  }
   if (!enabled) return <DndStateContext.Provider value={{ reordering: false, targetGroup: null }}>{children}</DndStateContext.Provider>
   return (
     <DndStateContext.Provider value={{ reordering, targetGroup }}>
       <DndContext
         sensors={reordering ? all : mouseOnly}
         collisionDetection={collisions}
-        onDragStart={event => setActive(itemOf(event.active.data.current) ?? null)}
+        // Lists change while a session is held over another folder, so the
+        // rows are measured every frame rather than only when the drag starts.
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+        onDragStart={event => {
+          started.current = itemOf(event.active.data.current) ?? null
+          const start = event.activatorEvent as PointerEvent | TouchEvent
+          const startY = 'touches' in start ? start.touches[0]?.clientY ?? 0 : start.clientY
+          // Measured here: dnd-kit has not measured the held item yet.
+          const node = document.querySelector(`[data-sortable-key="${window.CSS.escape(String(event.active.id))}"]`)
+          const rect = node && layoutRect(node as HTMLElement)
+          grab = rect ? { offset: startY - rect.top, height: rect.height } : null
+          setActive(started.current)
+        }}
+        // On every move, not only when the target changes: where the pointer
+        // is within a folder decides where in it the session goes.
+        onDragMove={event => over(event)}
         onDragOver={event => {
-          const from = itemOf(event.active.data.current)
+          over(event)
+          const from = started.current
           const to = itemOf(event.over?.data.current)
           const group = !to ? null : to.type === 'chat' ? to.group : to.key
           const target = from?.type === 'chat' && group !== from.group ? group : null
@@ -128,14 +227,23 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, renderO
         >
           {children}
         </div>
-        <DragOverlay dropAnimation={null}>{active ? renderOverlay(active) : null}</DragOverlay>
+        {/* The held item itself moves into the slot it would drop into (the
+            list makes room), so it snaps from slot to slot. The overlay only
+            tracks the pointer, for hit testing, and stays invisible. */}
+        <DragOverlay dropAnimation={null} className="opacity-0">{active ? renderOverlay(active) : null}</DragOverlay>
       </DndContext>
     </DndStateContext.Provider>
   )
 }
 
 export function SortableList({ id, items, children }: { id: string; items: string[]; children: ReactNode }) {
-  return <SortableContext id={id} items={items} strategy={verticalListSortingStrategy}>{children}</SortableContext>
+  // dnd-kit compares the list by reference, and a new array (one per render
+  // of the sidebar) turns its slide animation off for that frame, so rows
+  // jumped instead of sliding. Keep the same array while the ids match.
+  const key = items.join('\n')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stable = useMemo(() => items, [key])
+  return <SortableContext id={id} items={stable} strategy={verticalListSortingStrategy}>{children}</SortableContext>
 }
 
 export interface DragHandle {
@@ -161,14 +269,26 @@ export function Sortable({ id, item, disabled = false, handleOnly = false, class
 }) {
   const { reordering } = useSidebarDnd()
   const {
-    setNodeRef: attachNode, setActivatorNodeRef: attach, attributes, listeners, transform, transition, isDragging,
-  } = useSortable({ id, data: { item }, disabled })
+    setNodeRef: attachNode, setActivatorNodeRef: attach, attributes, listeners, transform, transition, isDragging, overIndex,
+  } = useSortable({
+    id, data: { item }, disabled,
+    // The sidebar slides rows whose place in the layout changes itself (they
+    // can move between lists, which dnd-kit cannot follow); dnd-kit doing it
+    // too would move them twice.
+    animateLayoutChanges: () => false,
+  })
+  // Held over something outside its list (a project header), the held item
+  // stays in its slot rather than shifting back to where the drag started.
+  const shift = isDragging && overIndex === -1 ? null : transform
   const whole = !reordering && !disabled && !handleOnly
   return (
     <div
       ref={attachNode}
-      className={cn(className, isDragging && 'opacity-40')}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      data-sortable-key={id}
+      // The highlight covers the held rows only, not the gap below the last
+      // one, so it is exactly as tall as the rows it holds.
+      className={cn(className, isDragging && 'relative z-10 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:bottom-0.5 before:-z-10 before:rounded-xl before:bg-[var(--color-surface-raised,#1c1c1c)] before:shadow-lg before:ring-1 before:ring-inset before:ring-white/[0.08]')}
+      style={{ transform: CSS.Translate.toString(shift), transition }}
       {...(whole ? listeners : {})}
     >
       {children((reordering || handleOnly) && !disabled ? { attributes, listeners, attach } : null, isDragging)}

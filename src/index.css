@@ -1,6 +1,38 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+/* UI type scale. Components name a step (text-ui-2xs … text-ui-xl), never a
+   pixel size. Desktop keeps its compact sizes; on phones each step moves to
+   the shared phone scale below (caption, secondary, body, heading), so one
+   class covers both. `static` keeps every step defined for inline styles. */
+@theme static {
+  --text-ui-2xs: var(--type-ui-2xs);
+  --text-ui-xs: var(--type-ui-xs);
+  --text-ui-sm: var(--type-ui-sm);
+  --text-ui-md: var(--type-ui-md);
+  --text-ui-lg: var(--type-ui-lg);
+  --text-ui-xl: var(--type-ui-xl);
+}
+/* The desktop size of each step. */
+:root {
+  --type-ui-2xs: 10px;
+  --type-ui-xs: 11px;
+  --type-ui-sm: 12px;
+  --type-ui-md: 13px;
+  --type-ui-lg: 14px;
+  --type-ui-xl: 15px;
+}
+/* A dense surface that keeps the desktop sizes on phones (the panel over the
+   composer, chat tables). Its children still name steps as usual. */
+.ui-type-desktop {
+  --text-ui-2xs: var(--type-ui-2xs);
+  --text-ui-xs: var(--type-ui-xs);
+  --text-ui-sm: var(--type-ui-sm);
+  --text-ui-md: var(--type-ui-md);
+  --text-ui-lg: var(--type-ui-lg);
+  --text-ui-xl: var(--type-ui-xl);
+}
+
 @font-face {
   font-family: 'Courier Prime';
   src: url('./assets/fonts/CourierPrime-Regular.ttf') format('truetype');
@@ -31,21 +63,10 @@
   height: var(--caption-scroll-inset, 0px);
   flex-shrink: 0;
 }
-/* Desktop WebViews use WebKit scrollbar styling. Keep the spacer in scrolling
-   content, but the reserved track margin fixed outside the scroll offset. */
-.runtime-main-pane .caption-scroll-viewport {
-  scrollbar-width: auto;
-  scrollbar-color: auto;
-}
-.runtime-main-pane .caption-scroll-viewport::-webkit-scrollbar {
-  width: 8px;
-}
-.runtime-main-pane .caption-scroll-viewport::-webkit-scrollbar-button {
-  display: none;
-}
+/* Keep the spacer in scrolling content, but the track starts below the
+   window caption, outside the scroll offset. */
 .runtime-main-pane .caption-scroll-viewport::-webkit-scrollbar-track {
   margin-top: var(--caption-scrollbar-inset, var(--caption-scroll-inset, 0px));
-  background: transparent;
 }
 .runtime-main-pane[data-workbench-open='true'] > [data-workspace-kind='chat'] {
   --caption-scrollbar-inset: 0px;
@@ -54,10 +75,6 @@
    Leave that rail interactive rather than covering it with the drag region. */
 .runtime-main-pane[data-workbench-open='true'] > [data-tauri-drag-region] {
   right: 8px;
-}
-.runtime-main-pane .caption-scroll-viewport::-webkit-scrollbar-thumb {
-  background: var(--color-border-default);
-  border-radius: 999px;
 }
 .runtime-main-pane > [data-workspace-kind='chat'][data-empty='true'] {
   padding-top: var(--desktop-titlebar-height, 0px);
@@ -203,6 +220,7 @@
   --control-height-field: 34px;
   --control-height-md: 36px;
   --control-height-lg: 44px;
+  --control-height-row: 2.25rem;
   --control-height-hero: 52px;
 
   /* Motion. */
@@ -324,27 +342,51 @@ html[data-borders='off'] {
   display: none;
 }
 
-.model-selector-scrollbar {
-  scrollbar-color: var(--color-border-default) transparent;
-  scrollbar-width: thin;
+/* Scrollbars: one look everywhere, an 8px pill in the border colour on a
+   clear track. Contextual menus (anything in a popover or menu, or marked
+   `scrollbar-menu`) use a 6px one. Chrome, Edge and Safari draw these WebKit
+   rules only while an element sets no scrollbar-width or scrollbar-color
+   (with those, Chrome switches to its own bar), so components set neither;
+   Firefox has no WebKit rules and gets the standard properties instead. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
-
-.model-selector-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+::-webkit-scrollbar-button {
+  display: none;
 }
-
-.model-selector-scrollbar::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
-
-.model-selector-scrollbar::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-thumb {
   border-radius: var(--radius-pill);
   background: var(--color-border-default);
 }
-
-.model-selector-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--color-border-strong);
+/* Hovering or dragging the bar makes it stronger, so it reads as grabbable. */
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-focus);
+}
+::-webkit-scrollbar-thumb:active {
+  background: var(--color-text-muted);
+}
+:where([data-radix-popper-content-wrapper], .scrollbar-menu) ::-webkit-scrollbar,
+.scrollbar-menu::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-default) transparent;
+  }
+}
+/* A strip that scrolls sideways without a bar (chips, tabs). */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* The destination height is measured with its native scrollbar state before
@@ -1201,6 +1243,14 @@ html[data-theme='light'] .nubols-static-image {
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
 }
 
+/* react-arborist (3.16+) gives each row min-width: max-content, so a long
+   name widens its row past the panel instead of fading and scrolling in it
+   (`OverflowText`). The file tree never scrolls sideways: rows keep the
+   panel's width. */
+.file-tree-row {
+  min-width: 0 !important;
+}
+
 .overflow-text-track {
   display: flex;
   width: max-content;
@@ -1758,13 +1808,33 @@ html[data-software-renderer] .modal-backdrop {
     --font-mobile-body: 1rem;
     --font-mobile-secondary: 0.875rem;
     --font-mobile-caption: 0.75rem;
+    --font-mobile-heading: 1.125rem;
+    --control-height-row: 2.5rem;
     --control-mobile-target: 2.75rem;
     --control-height-field: var(--control-mobile-target);
+  }
+  /* Each UI step on phones. Redeclared on the navigation drawer, which sets
+     its own denser phone scale, so the steps resolve against that scale. */
+  :root,
+  [data-navigation-sidebar] {
+    --text-ui-2xs: var(--font-mobile-caption);
+    --text-ui-xs: var(--font-mobile-caption);
+    --text-ui-sm: var(--font-mobile-secondary);
+    --text-ui-md: var(--font-mobile-body);
+    --text-ui-lg: var(--font-mobile-body);
+    --text-ui-xl: var(--font-mobile-heading);
   }
   .mobile-control:not(.control-square) {
     min-height: var(--control-mobile-target);
     font-size: var(--font-mobile-body);
     line-height: 1.5;
+  }
+  /* A `control` reaches the touch height through its own padding: it lays
+     its label on the baseline from the top, so a min-height alone would put
+     all the extra space under the label. The radius and inline padding
+     follow --py. */
+  .control.mobile-control:not(.control-square) {
+    --py: max(calc(var(--pad, 0.5) * 1em), calc((var(--control-mobile-target) - 1lh) / 2 - var(--control-border, 0px)));
   }
   .composer-icon-control,
   .mobile-control.mobile-compact-control {
@@ -1783,7 +1853,7 @@ html[data-software-renderer] .modal-backdrop {
   }
   .mobile-body { font-size: var(--font-mobile-body); }
   .mobile-secondary { font-size: var(--font-mobile-secondary); line-height: 1.5; }
-  .mobile-heading { font-size: 1.125rem; }
+  .mobile-heading { font-size: var(--font-mobile-heading); }
 }
 
 
@@ -1791,15 +1861,11 @@ html[data-software-renderer] .modal-backdrop {
    row height and the current font's capital height. Keep the vertical rhythm;
    let horizontal breathing room grow with the phone type and row sizes. */
 @utility sidebar-row {
-  --sidebar-row-height: 2.25rem;
+  --sidebar-row-height: var(--control-height-row);
   --sidebar-row-inset: calc((var(--sidebar-row-height) - 1cap) / 2);
   height: var(--sidebar-row-height);
   padding-inline: var(--sidebar-row-inset);
-  font-size: 0.8125rem;
-  @media (width < 640px) {
-    --sidebar-row-height: 2.5rem;
-    font-size: var(--font-mobile-body);
-  }
+  font-size: var(--text-ui-md);
 }
 
 
@@ -1842,4 +1908,74 @@ html[data-software-renderer] .modal-backdrop {
     font-size: var(--font-mobile-menu-description);
     line-height: 1.5;
   }
+}
+
+/* A sidebar session fades in when it first appears (EnterOnce in Sidebar). */
+@keyframes session-enter {
+  from { opacity: 0; transform: translateY(-5px); }
+}
+.session-enter {
+  animation: session-enter 200ms ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-enter { animation: none; }
+}
+
+/* Registered so the fade widths can ease in and out instead of snapping. */
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+/* A sideways-scrolling row that fades out at an edge with more past it
+   (useEdgeFade sets the attributes). The fade is a mask, so it blends with
+   whatever surface holds the row. */
+.edge-fade {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  transition: --fade-start 220ms ease-out, --fade-end 220ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge-fade { transition: none; }
+}
+/* The same, top and bottom, for a list that scrolls down. */
+.edge-fade-y {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  /* Quicker than the sideways rows: a short list reaches its ends fast. */
+  transition: --fade-start 90ms ease-out, --fade-end 90ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge-fade-y { transition: none; }
+}
+:is(.edge-fade, .edge-fade-y)[data-fade-start] { --fade-start: 2rem; }
+:is(.edge-fade, .edge-fade-y)[data-fade-end] { --fade-end: 2rem; }
+
+/* A sideways row of attached images (ImageStrip). Its scrollbar sits under
+   the images, outside the fade: the second mask layer keeps that strip whole. */
+.image-strip {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent),
+    linear-gradient(#000, #000);
+  mask-image:
+    linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent),
+    linear-gradient(#000, #000);
+  -webkit-mask-size: 100% calc(100% - 8px), 100% 8px;
+  mask-size: 100% calc(100% - 8px), 100% 8px;
+  -webkit-mask-position: top, bottom;
+  mask-position: top, bottom;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.image-strip > * { flex-shrink: 0; }
+/* The scrollbar lines up with the text, inside the row's side padding
+   (--strip-inset, set to that padding where the row is used). */
+.image-strip::-webkit-scrollbar-track {
+  margin-left: var(--strip-inset, 0px);
+  margin-right: var(--strip-inset, 0px);
 }

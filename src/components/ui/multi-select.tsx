@@ -45,7 +45,7 @@ export function MultiSelect({ options, value, onChange, placeholder = 'Select op
           aria-haspopup="listbox"
           className={cn(
             // Styled as a field (the inputs' 34px height), not a `control` button.
-            'mobile-control ui-border-control h-[var(--control-height-field)] min-w-0 items-center justify-between rounded-[var(--radius-control)] px-3 py-0 text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
+            'mobile-control ui-border-control h-[var(--control-height-field)] min-w-0 items-center justify-between rounded-[var(--radius-control)] px-3 py-0 text-ui-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
             appearance === 'field'
               ? 'w-full bg-[var(--color-surface-field)] hover:bg-[var(--color-surface-field-focus)]'
               : 'w-full bg-[var(--color-surface-field)] sm:w-52 hover:bg-[var(--color-surface-field-focus)]',
@@ -65,7 +65,7 @@ export function MultiSelect({ options, value, onChange, placeholder = 'Select op
       >
         <div role="listbox" aria-multiselectable="true" className="max-h-52 overflow-y-auto">
           {options.length === 0 ? (
-            <p className="px-2 py-2 text-[12px] text-[var(--color-text-disabled)]">No options available.</p>
+            <p className="px-2 py-2 text-ui-sm text-[var(--color-text-disabled)]">No options available.</p>
           ) : options.map(option => {
             const selected = value.includes(option.value)
             return (
@@ -85,7 +85,7 @@ export function MultiSelect({ options, value, onChange, placeholder = 'Select op
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{option.label}</span>
-                  {option.description && <span className="block truncate text-[10px] text-[var(--color-text-disabled)]">{option.description}</span>}
+                  {option.description && <span className="block truncate text-ui-2xs text-[var(--color-text-disabled)]">{option.description}</span>}
                 </span>
               </button>
             )

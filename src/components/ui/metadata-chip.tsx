@@ -15,7 +15,7 @@ export const MetadataChip = forwardRef<HTMLSpanElement, MetadataChipProps>(funct
       ref={ref}
       className={cn(
         // A `control` (index.css): 20px at 10px text; 8px corners at that size.
-        'control inline-flex bg-[var(--legacy-white-06)] text-[10px] leading-none text-[var(--color-text-muted)] [--round:0.8]',
+        'control inline-flex bg-[var(--legacy-white-06)] text-ui-2xs leading-none text-[var(--color-text-muted)] [--round:0.8]',
         className,
       )}
       {...props}

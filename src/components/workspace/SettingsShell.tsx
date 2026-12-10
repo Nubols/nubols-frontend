@@ -74,7 +74,7 @@ export function SettingsShell({
       className="settings-shell ui-border-surface relative flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[var(--radius-large)] bg-[var(--color-surface-overlay)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)] sm:h-[min(720px,calc(100vh-2rem))] sm:flex-row"
     >
       <header className="flex h-12 max-sm:h-14 shrink-0 items-center px-4 pr-12 sm:hidden">
-        <h2 className="mobile-body text-[14px] font-semibold text-[var(--color-text-primary)]">{title}</h2>
+        <h2 className="text-ui-lg font-semibold text-[var(--color-text-primary)]">{title}</h2>
       </header>
 
       <aside className="settings-sidebar ui-border-sidebar flex w-full shrink-0 flex-col bg-[var(--color-surface-sidebar)] sm:w-56 sm:p-2">
@@ -85,7 +85,7 @@ export function SettingsShell({
         <nav
           ref={mobileNav}
           aria-label="Settings sections"
-          className="flex min-w-0 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 overflow-x-auto px-4 scrollbar-none"
         >
           {sections.map(section => (
             <Button
@@ -94,7 +94,7 @@ export function SettingsShell({
               aria-current={activeSection === section.id ? 'page' : undefined}
               onClick={() => onSectionChange(section.id)}
               className={cn(
-                'mobile-body relative h-11 shrink-0 rounded-none border-0 bg-transparent px-5 text-[14px] hover:bg-transparent',
+                ' relative h-(--control-height-lg) shrink-0 rounded-none border-0 bg-transparent px-5 text-ui-lg hover:bg-transparent',
                 activeSection === section.id
                   ? 'text-[var(--color-text-primary)]'
                   : 'text-[var(--color-text-muted)] hover:bg-transparent hover:text-[var(--color-text-primary)]',
@@ -119,7 +119,7 @@ export function SettingsShell({
           <nav aria-label="Settings sections" className="pr-1">
             {Object.entries(groups).map(([group, items]) => (
               <div key={group} className="mb-5 last:mb-0">
-                <p className="mb-1 px-3 text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--color-text-disabled)]">
+                <p className="mb-1 px-3 text-ui-2xs font-medium uppercase tracking-[0.14em] text-[var(--color-text-disabled)]">
                   {group}
                 </p>
                 <div className="space-y-0.5">
@@ -131,13 +131,13 @@ export function SettingsShell({
                       onClick={() => onSectionChange(section.id)}
                       className={cn(
                         // Its own icon column and label: no `control` padding or baseline.
-                        'ml-0.5 h-9 w-[calc(100%-0.125rem)] items-center justify-start gap-0 p-0 text-left text-[12px]',
+                        'ml-0.5 h-(--control-height-md) w-[calc(100%-0.125rem)] items-center justify-start gap-0 p-0 text-left text-ui-sm',
                         activeSection === section.id
                           ? 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]'
                           : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
                       )}
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center" aria-hidden="true">
+                      <span className="flex size-(--control-height-md) shrink-0 items-center justify-center" aria-hidden="true">
                         {section.icon}
                       </span>
                       <span className="truncate pr-2">{section.label}</span>
@@ -147,7 +147,7 @@ export function SettingsShell({
               </div>
             ))}
             {Object.keys(groups).length === 0 && (
-              <p className="px-2 py-3 text-[12px] text-[var(--color-text-disabled)]">No settings found.</p>
+              <p className="px-2 py-3 text-ui-sm text-[var(--color-text-disabled)]">No settings found.</p>
             )}
           </nav>
         </ScrollArea>

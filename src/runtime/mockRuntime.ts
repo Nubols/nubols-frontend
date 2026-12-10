@@ -157,6 +157,17 @@ const models: ModelCatalog = {
   models: [
     { slug: 'gpt-5.2-codex', display_name: 'GPT-5.2 Codex', reasoning_efforts: ['low', 'medium', 'high', 'xhigh'] },
     { slug: 'gpt-5.1-codex-mini', display_name: 'GPT-5.1 Codex mini', reasoning_efforts: ['low', 'medium'] },
+    // Enough more that the picker's list scrolls.
+    { slug: 'gpt-5.2', display_name: 'GPT-5.2', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-5.1-codex', display_name: 'GPT-5.1 Codex', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-5.1', display_name: 'GPT-5.1', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-5-codex', display_name: 'GPT-5 Codex', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-5', display_name: 'GPT-5', reasoning_efforts: ['minimal', 'low', 'medium', 'high'] },
+    { slug: 'gpt-5-mini', display_name: 'GPT-5 mini', reasoning_efforts: ['low', 'medium'] },
+    { slug: 'gpt-5-nano', display_name: 'GPT-5 nano' },
+    { slug: 'o4-mini', display_name: 'o4-mini', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'o3', display_name: 'o3', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-4.1', display_name: 'GPT-4.1' },
   ],
   // A connected subscription, so the account menu shows Usage.
   providers: [{ id: 'codex', display_name: 'Codex', configured: true }],

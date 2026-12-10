@@ -1,16 +1,13 @@
 import { OverflowText } from '../ui/overflow-text'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
-import { chatFamilies, isPinned, moveChat, moveProject, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
+import { chatFamilies, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
 import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, type DropResult } from '#nubols/components/layout/sidebarDnd'
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import {
-  Blocks, Bot, Search, Settings, SquarePen,
-  ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2,
-} from 'lucide-react'
+import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { displayChatTitle } from '#nubols/lib/chatTitle'
 import { NebulaMark } from '#nubols/components/ui/NebulaMark'
@@ -18,6 +15,8 @@ import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '#nubols/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
+import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
+import { forgetFolder, rememberFolders, useKeptFolders } from '#nubols/hooks/useKeptFolders'
 import { Button, IconButton, desktopSidebarExpandButtonClassName, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import { type ChatSession } from '#nubols/lib/api'
@@ -84,6 +83,44 @@ function clampSidebarWidth(width: number): number {
 }
 
 
+/**
+ * A session row that fades in once, when it first appears. The entrance comes
+ * off when it ends: a row React moves within its list (as rows do while a
+ * session is dragged) would otherwise replay it, dipping and fading again.
+ */
+function EnterOnce({ skip, delay, style, children }: { skip: boolean; delay: number; style: CSSProperties; children: ReactNode }) {
+  const [enter, setEnter] = useState(!skip)
+  return (
+    <div
+      className={enter ? 'session-enter' : undefined}
+      style={{ ...style, animationDelay: enter ? `${delay}ms` : undefined }}
+      onAnimationEnd={event => { if (event.target === event.currentTarget) setEnter(false) }}
+    >{children}</div>
+  )
+}
+
+/**
+ * A tooltip beside a sidebar row, past its right edge, for a trigger inside
+ * the row (a folder's name, which ends where the row's buttons begin).
+ */
+function RowSideTooltip({ label, children }: { label: ReactNode; children: ReactNode }) {
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [offset, setOffset] = useState(8)
+  return (
+    <Tooltip onOpenChange={open => {
+      const node = trigger.current
+      const row = node?.closest('.sidebar-row')
+      if (open && node && row) setOffset(row.getBoundingClientRect().right - node.getBoundingClientRect().right + 8)
+    }}>
+      <TooltipTrigger asChild ref={trigger}>{children}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={offset}>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** The folders and sessions in their shown order, to compare two orders. */
+const groupsKey = (groups: ProjectGroup[]) => groups.map(group => `${group.key}:${group.chats.map(chat => chat.name).join(',')}`).join('|')
+
 export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   const [mobile, setMobile] = useState(isMobileSidebar)
   const [collapsed, setCollapsed] = useState(isMobileSidebar)
@@ -101,7 +138,12 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   const [confirmProject, setConfirmProject] = useState<string | null>(null)
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
   const reduceMotion              = useReducedMotion()
-  const groupedChats = useMemo(() => projectGroups(chatsLoading ? PLACEHOLDER_CHATS : chats, order), [chats, chatsLoading, order])
+  const keptFolders = useKeptFolders()
+  const groupedChats = useMemo(
+    () => chatsLoading ? projectGroups(PLACEHOLDER_CHATS, order) : projectGroups(chats, order, keptFolders),
+    [chats, chatsLoading, order, keptFolders])
+  // Remember every folder shown, so one stays after its last session leaves.
+  useEffect(() => { if (!chatsLoading) rememberFolders(groupedChats) }, [chatsLoading, groupedChats])
   // Touch screens: holding a session opens its menu, and Reorder in that menu
   // shows drag handles until Done.
   const touch = useMediaQuery('(hover: none)')
@@ -109,33 +151,149 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   // Reorder mode is a touch screen thing; a mouse drags directly.
   const reordering = reorderMode && touch
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
+  // A session held over another folder shows there, opening a gap, until it drops.
+  // While it shows in another folder, the folder it came from keeps its space
+  // (`from`, `height`): closing it would move every folder below it, and the
+  // rows under the pointer with them.
+  const [dragPreview, setDragPreview] = useState<{ name: string; to: string; before: string | null; from: string; fromBefore: string | null; height: number } | null>(null)
+  // After a drop, the new order shows until the saved order (and, across
+  // folders, the moved session) comes back, instead of the old one flashing.
+  const [dropped, setDropped] = useState<ProjectGroup[] | null>(null)
+  const droppedArrived = dropped !== null && groupsKey(groupedChats) === groupsKey(dropped)
+  useEffect(() => {
+    if (!dropped) return
+    const timer = window.setTimeout(() => setDropped(null), droppedArrived ? 0 : 5000)
+    return () => window.clearTimeout(timer)
+  }, [dropped, droppedArrived])
+  // The order on screen before any drag: a drag starts from it, not from an
+  // order still being saved.
+  const placedGroups = dropped && !droppedArrived ? dropped : groupedChats
+  const shownGroups = useMemo(
+    () => dragPreview ? previewMove(placedGroups, dragPreview.name, dragPreview.to, dragPreview.before) : placedGroups,
+    [placedGroups, dragPreview])
+  // Rows that change list (into another folder, or as a drop lands) are new
+  // elements, which dnd-kit cannot slide; they slide from where they were.
+  const slideFrom = useRef<Map<string, number> | null>(null)
+  const rememberRows = () => {
+    if (slideFrom.current || reduceMotion) return
+    const tops = new Map<string, number>()
+    // Where each row shows now, partway through any slide still running.
+    for (const node of sidebarRef.current?.querySelectorAll<HTMLElement>('[data-sortable-key]') ?? []) {
+      const body = node.firstElementChild
+      if (body) tops.set(node.dataset.sortableKey!, body.getBoundingClientRect().top)
+    }
+    slideFrom.current = tops
+  }
+  useLayoutEffect(() => {
+    const tops = slideFrom.current
+    if (!tops) return
+    slideFrom.current = null
+    for (const node of sidebarRef.current?.querySelectorAll<HTMLElement>('[data-sortable-key]') ?? []) {
+      const before = tops.get(node.dataset.sortableKey!)
+      const body = node.firstElementChild as HTMLElement | null
+      if (before === undefined || !body) continue
+      for (const slide of body.getAnimations()) slide.cancel()
+      const by = before - body.getBoundingClientRect().top
+      if (Math.abs(by) < 1) continue
+      const slide = body.animate([{ transform: `translateY(${by}px)` }, { transform: 'translateY(0)' }], { duration: 200, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' })
+      // Applied now, not from the next frame, so a second change in the same
+      // frame (a fast pointer) measures the row where it shows.
+      slide.currentTime = 0
+    }
+  })
+  const previewAt = (active: Extract<DragItem, { type: 'chat' }>, to: string, before: string | null) => {
+    rememberRows()
+    const height = dragPreview?.height ?? sidebarRef.current
+      ?.querySelector(`[data-sortable-key="${CSS.escape(active.name)}"]`)?.getBoundingClientRect().height ?? 0
+    // The session it showed above in its own folder as it left (after any
+    // reordering there), where its space stays so no row there moves.
+    let fromBefore = dragPreview ? dragPreview.fromBefore : null
+    if (!dragPreview) {
+      const folder = sidebarRef.current?.querySelector(`[data-sortable-key="${CSS.escape(projectDragId(active.group))}"]`)
+      const shown = [...folder?.querySelectorAll<HTMLElement>('[data-sortable-key]') ?? []]
+        .map(node => ({ name: node.dataset.sortableKey!, top: node.getBoundingClientRect().top }))
+        .sort((a, b) => a.top - b.top)
+      fromBefore = shown[shown.findIndex(item => item.name === active.name) + 1]?.name ?? null
+    }
+    setDragPreview({ name: active.name, to, before, from: active.group, fromBefore, height })
+  }
+  const handleOver = (active: DragItem | null, over: DragItem | null, lowerHalf = false, pointerY?: number) => {
+    if (!active) { if (dragPreview) rememberRows(); setDragPreview(null); return }
+    if (active.type !== 'chat' || !over) return
+    const target = over.type === 'chat' ? over.group : over.key
+    const heads = chatFamilies(placedGroups.find(group => group.key === target)?.chats ?? [])
+      .map(family => family[0].name).filter(name => name !== active.name)
+    const folder = sidebarRef.current?.querySelector(`[data-sortable-key="${CSS.escape(projectDragId(target))}"]`)
+    const header = folder?.querySelector('[aria-expanded]')?.getBoundingClientRect()
+    const rows = folder?.querySelectorAll('.session-row')
+    const lastBottom = rows?.length ? rows[rows.length - 1].getBoundingClientRect().bottom : header?.bottom
+    const placed = dragPreview?.name === active.name ? dragPreview : null
+    const showsIn = placed ? placed.to : active.group
+    // Past a folder's last session (or in the space after the folder): last in it.
+    if (pointerY !== undefined && lastBottom !== undefined && pointerY > lastBottom + 8) {
+      if (placed?.to !== target || placed.before !== null) {
+        if (showsIn === target && heads.length === 0) return
+        previewAt(active, target, null)
+      }
+      return
+    }
+    // Over a folder, its own included: first over its header, last past its
+    // last session (or in the space after the folder). In between it stays
+    // where it is: moving it can shift the folder under a pointer that has
+    // not moved, which would otherwise send it straight to the other end.
+    if (over.type === 'project') {
+      if (pointerY !== undefined && header && pointerY > header.bottom && showsIn === target) return
+      const before = heads[0] ?? null
+      if (dragPreview?.to !== target || dragPreview.before !== before) previewAt(active, target, before)
+      return
+    }
+    // Within the list it shows in, the list itself reorders.
+    if (target === (dragPreview?.to ?? active.group)) return
+    if (target === active.group) { rememberRows(); setDragPreview(null); return }
+    // Entering another folder over a session: above it, or below it (and its
+    // subagents) from its lower half.
+    previewAt(active, target, lowerHalf ? heads[heads.indexOf(over.name) + 1] ?? null : over.name)
+  }
 
   const projectPath = (key: string) => {
-    const group = groupedChats.find(item => item.key === key)
+    const group = placedGroups.find(item => item.key === key)
     return !group || group.key === '__workspace__' ? '.' : group.path
+  }
+  const settle = (groups: ProjectGroup[]) => {
+    rememberRows()
+    setDropped(groupsKey(groups) === groupsKey(groupedChats) ? null : groups)
   }
   const handleDrop = ({ active, over, sameList }: DropResult) => {
     if (!onReorder) return
     let next: SidebarOrder
     if (active.type === 'project') {
-      const keys = groupedChats.map(group => group.key)
+      if (over.type === 'project' && over.key === active.key) return
+      const keys = placedGroups.map(group => group.key)
       const overKey = over.type === 'project' ? over.key : over.group
       const moved = arrayMove(keys, keys.indexOf(active.key), keys.indexOf(overKey))
-      next = moveProject(groupedChats, active.key, moved[moved.indexOf(active.key) + 1] ?? null)
+      next = moveProject(placedGroups, active.key, moved[moved.indexOf(active.key) + 1] ?? null)
+      settle(moved.map(key => placedGroups.find(group => group.key === key)!))
     } else {
-      const toGroup = over.type === 'chat' ? over.group : over.key
-      const heads = chatFamilies(groupedChats.find(group => group.key === toGroup)?.chats ?? []).map(family => family[0])
+      // Over itself: it stays where it shows, in a folder it was held over or its own.
+      const self = over.type === 'chat' && over.name === active.name
+      if (self && !dragPreview) return
+      const toGroup = self ? dragPreview!.to : over.type === 'chat' ? over.group : over.key
+      const shown = shownGroups.find(group => group.key === toGroup)
+      const heads = chatFamilies(shown?.chats ?? []).map(family => family[0])
       let before: string | null
-      if (over.type === 'project') before = heads[0]?.name ?? null
+      if (self) before = dragPreview!.before
+      else if (over.type === 'project') before = heads.find(chat => chat.name !== active.name)?.name ?? null
       else if (sameList) {
-        const zone = heads.filter(chat => isPinned(chat) === active.pinned).map(chat => chat.name)
+        // The list being reordered: a closed folder shows only its pinned sessions and the held one.
+        const zone = heads.filter(chat => !closedProjects.has(toGroup) || isPinned(chat) || chat.name === active.name).map(chat => chat.name)
         const moved = arrayMove(zone, sameList.from, sameList.to)
         before = moved[moved.indexOf(active.name) + 1] ?? null
       } else before = over.name
-      next = moveChat(groupedChats, active.name, toGroup, before)
-      if (toGroup !== active.group && onMove) void onMove(active.name, projectPath(toGroup)).catch(() => {})
+      next = moveChat(placedGroups, active.name, toGroup, before)
+      settle(previewMove(placedGroups, active.name, toGroup, before))
+      if (toGroup !== active.group && onMove) void onMove(active.name, projectPath(toGroup)).catch(() => setDropped(null))
     }
-    void onReorder(next).catch(() => {})
+    void onReorder(next).catch(() => setDropped(null))
   }
   const footerIdentityMenuItems = useMemo<RuntimeIdentityMenuItem[]>(() => {
     if (identityMenuItems.some(item => item.label.toLowerCase() === 'settings')) {
@@ -148,6 +306,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   }, [identityMenuItems, onSettings])
   const sidebarRef = useRef<HTMLDivElement>(null)
   const resizeStart = useRef({ pointerX: 0, width: SIDEBAR_MIN_WIDTH })
+  const scrimTapClosesMenu = useRef(false)
   const liveResizeWidth = useRef(sidebarWidth)
   const desktopCollapsed = useRef(false)
 
@@ -281,7 +440,13 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
             'absolute inset-0 z-20 cursor-default bg-black/45 backdrop-blur-[1px] transition-opacity duration-300 ease-out motion-reduce:transition-none',
             collapsed ? 'pointer-events-none opacity-0' : 'opacity-100',
           )}
-          onClick={() => setCollapsed(true)}
+          // A tap outside an open menu (a session's options) only closes the
+          // menu: the menu goes on pointer-down, before this click lands.
+          onPointerDown={() => { scrimTapClosesMenu.current = Boolean(document.querySelector('[data-radix-popper-content-wrapper]')) }}
+          onClick={() => {
+            if (scrimTapClosesMenu.current) { scrimTapClosesMenu.current = false; return }
+            setCollapsed(true)
+          }}
         />
       )}
 
@@ -290,7 +455,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
           label="Open sidebar"
           variant="ghost"
           onClick={() => setCollapsed(false)}
-          className={cn(mobileSidebarToggleButtonClassName, 'absolute left-2 top-2 z-30')}
+          // Its left edge sits on the pages' 16px phone margin.
+          className={cn(mobileSidebarToggleButtonClassName, 'absolute left-4 top-3 z-30')}
         >
           <Menu size={18} />
         </IconButton>
@@ -457,14 +623,16 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
 
         {/* ── Sessions list (expanded only) ── */}
         {!rail ? (
-          <ScrollArea className="flex-1 px-2 pb-2">
+          // The bottom spacing scrolls with the list (the end spacer below): on the
+          // clipping box it would cut rows off above the footer's line.
+          <ScrollArea className="flex-1 px-2">
               <div className="sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none">
-              <p className="text-[10px] max-sm:text-xs font-semibold text-white/35 uppercase tracking-widest">Sessions</p>
+              <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest">Sessions</p>
               {reordering && (
                 <button
                   type="button"
                   onClick={() => setReordering(false)}
-                  className="-my-1 rounded-lg px-2 py-1 text-[12px] max-sm:text-sm font-medium text-white/85 hover:bg-white/[0.06]"
+                  className="-my-1 rounded-lg px-2 py-1 text-ui-sm font-medium text-white/85 hover:bg-white/[0.06]"
                 >
                   Done
                 </button>
@@ -477,32 +645,57 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
               reordering={reordering}
               onDrop={handleDrop}
               onTargetGroup={setTargetGroup}
+              onOver={handleOver}
               renderOverlay={item => <DragPreview item={item} groups={groupedChats} />}
             >
-            <SortableList id="projects" items={groupedChats.map(group => projectDragId(group.key))}>
+            <SortableList id="projects" items={shownGroups.map(group => projectDragId(group.key))}>
             <div className="w-0 min-w-full space-y-1">
-              {groupedChats.map((group, groupIndex) => {
+              {shownGroups.map((group, groupIndex) => {
                 const closed = closedProjects.has(group.key)
                 const families = chatFamilies(group.chats)
-                // Pinned sessions stay visible while their project is collapsed.
-                const pinnedFamilies = families.filter(family => isPinned(family[0]))
-                const otherFamilies = families.filter(family => !isPinned(family[0]))
+                // A closed folder still shows its pinned sessions, in their place,
+                // and one being dragged into it.
+                const shown = (family: ChatSession[]) => !closed || isPinned(family[0]) || family[0].name === dragPreview?.name
                 const moveTargets = chatsLoading ? [] : groupedChats.filter(other => other.key !== group.key)
-                const renderFamilies = (list: ChatSession[][], zone: 'pinned' | 'other') => (
-                  <SortableList id={`${group.key}:${zone}`} items={list.map(family => family[0].name)}>
+                // Every family stays mounted, and a hidden one collapses to no
+                // height: adding and removing them would, while a session is
+                // dragged between folders, briefly leave two items with one id.
+                // Where the held session was, while it shows in another folder:
+                // a block in the shape of its highlight (its rows, not the gap
+                // below the last one), before the session it was above.
+                const heldSpace = (before: string | null) =>
+                  dragPreview && dragPreview.from === group.key && dragPreview.to !== group.key && dragPreview.fromBefore === before
+                    ? <div aria-hidden style={{ height: dragPreview.height }} className="pb-0.5"><div className="h-full rounded-xl bg-white/[0.05]" /></div>
+                    : null
+                const renderFamilies = (list: ChatSession[][]) => (
+                  <>
+                  <SortableList id={`${group.key}:sessions`} items={list.filter(shown).map(family => family[0].name)}>
                     {list.map((family, familyIndex) => (
+                      <Fragment key={family[0].name}>
+                      {heldSpace(family[0].name)}
                       <Sortable
                         key={family[0].name}
                         id={family[0].name}
-                        item={{ type: 'chat', name: family[0].name, group: group.key, pinned: zone === 'pinned' }}
-                        disabled={!onReorder || chatsLoading}
+                        item={{ type: 'chat', name: family[0].name, group: group.key }}
+                        disabled={!onReorder || chatsLoading || !shown(family)}
                       >
-                        {handle => family.map((chat, index) => (
-                          <motion.div
+                        {/* It clips only while collapsed or sliding: a drag moves the
+                            whole family, and clipping would hide the rows it moves. */}
+                        {(handle, held) => <motion.div
+                          initial={false}
+                          animate={shown(family)
+                            ? { height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }
+                            : { height: 0, opacity: 0, overflow: 'hidden' }}
+                          transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+                          aria-hidden={!shown(family) || undefined}
+                          inert={!shown(family) || undefined}
+                        >{family.map((chat, index) => (
+                          <EnterOnce
                             key={chat.name}
-                            initial={reduceMotion ? false : { opacity: 0, y: -5 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={reduceMotion ? { duration: 0 } : { duration: 0.2, delay: familyIndex * 0.02 }}
+                            // A held session moving between folders is the same
+                            // session, so it shows at once.
+                            skip={held}
+                            delay={familyIndex * 20}
                             // Subagent connectors reach into the gap so their lines stay continuous.
                             // Padding, not margin, so the row's gap hit area stays inside the clip.
                             style={{ overflow: (chat.depth ?? 0) > 0 ? 'visible' : 'hidden', paddingBottom: 2 }}
@@ -524,11 +717,14 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                               onMove={onMove && (path => onMove(chat.name, path))}
                               onReorderMode={touch && onReorder && !chatsLoading ? () => setReordering(true) : undefined}
                             />
-                          </motion.div>
-                        ))}
+                          </EnterOnce>
+                        ))}</motion.div>}
                       </Sortable>
+                      </Fragment>
                     ))}
+                  {heldSpace(null)}
                   </SortableList>
+                  </>
                 )
                 return (
                   <Sortable
@@ -551,8 +747,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                     )}
                     ref={projectHandle && !reordering ? projectHandle.attach : undefined}
                     {...(projectHandle && !reordering ? projectHandle.listeners : {})}>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
+                      <RowSideTooltip label={group.path}>
                           <Button
                             variant="ghost"
                             onClick={() => setClosedProjects(current => {
@@ -562,18 +757,16 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                               return next
                             })}
                             aria-expanded={!closed}
-                            className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl p-0 text-left text-[12px] max-sm:text-base text-white/70 hover:bg-transparent hover:text-white/90"
+                            className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl p-0 text-left text-ui-sm max-sm:text-base text-white/70 hover:bg-transparent hover:text-white/90"
                           >
                             {closed
                               ? <Folder size={13} className="shrink-0 text-white/45" />
                               : <FolderOpen size={13} className="shrink-0 text-white/45" />}
                             <span className="truncate">{group.label}</span>
                           </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" align="start">{group.path}</TooltipContent>
-                      </Tooltip>
+                      </RowSideTooltip>
 
-                      {reordering && projectHandle ? <DragGrip handle={projectHandle} label={`Move ${group.label}`} className="mr-2" /> : (
+                      {reordering && projectHandle ? <DragGrip handle={projectHandle} label={`Move ${group.label}`} className="-mr-1" /> : (
                       <div className={cn(
                         'flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100 group-hover/project:duration-0',
                         confirmProject === group.key && 'opacity-100',
@@ -596,6 +789,22 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           <TooltipContent>New session here</TooltipContent>
                         </Tooltip>
 
+                        {group.chats.length === 0 ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <IconButton
+                                label={`Remove ${group.label}`}
+                                variant="ghost"
+                                size="compact"
+                                onClick={event => { event.stopPropagation(); forgetFolder(group.key) }}
+                                className="h-5 w-5 p-0 text-white/35"
+                              >
+                                <FolderMinus size={12} />
+                              </IconButton>
+                            </TooltipTrigger>
+                            <TooltipContent>Remove empty folder</TooltipContent>
+                          </Tooltip>
+                        ) : (
                         <Popover open={confirmProject === group.key} onOpenChange={open => setConfirmProject(open ? group.key : null)}>
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -619,8 +828,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           <PopoverContent side="right" align="center" sideOffset={8} className="w-44 min-w-0" onOpenAutoFocus={event => event.preventDefault()}>
                             <div className="space-y-3 px-1 py-0.5">
                               <div>
-                                <p className="text-[12px] max-sm:text-sm font-semibold text-white/90">Delete project sessions?</p>
-                                <p className="mt-1 text-[11px] max-sm:text-xs leading-relaxed text-white/45">
+                                <p className="text-ui-sm font-semibold text-white/90">Delete project sessions?</p>
+                                <p className="mt-1 text-ui-xs leading-relaxed text-white/45">
                                   Removes all {group.chats.length} chat {group.chats.length === 1 ? 'history' : 'histories'} in {group.label}.
                                   The folder and agent definitions are not affected.
                                 </p>
@@ -630,7 +839,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                                   variant="ghost"
                                   size="compact"
                                   onClick={event => { event.stopPropagation(); setConfirmProject(null) }}
-                                  className="flex-1 text-[11px] max-sm:text-xs"
+                                  className="flex-1 text-ui-xs"
                                 >
                                   Cancel
                                 </Button>
@@ -643,7 +852,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                                     void onDeleteProject(group.chats.map(chat => chat.name))
                                       .catch(() => setConfirmProject(group.key))
                                   }}
-                                  className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px] max-sm:text-xs"
+                                  className="flex-1 bg-[var(--color-status-danger-surface)] text-ui-xs"
                                 >
                                   Delete
                                 </Button>
@@ -651,26 +860,13 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                             </div>
                           </PopoverContent>
                         </Popover>
+                        )}
                       </div>
                       )}
                     </div>
 
 
-                    {renderFamilies(pinnedFamilies, 'pinned')}
-                    <AnimatePresence initial={false}>
-                      {!closed && otherFamilies.length > 0 && (
-                        <motion.div
-                          key="sessions"
-                          initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-                          className="overflow-hidden"
-                        >
-                          {renderFamilies(otherFamilies, 'other')}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                    {renderFamilies(families)}
                   </motion.section>
                     )}
                   </Sortable>
@@ -680,6 +876,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
             </SortableList>
             </SidebarDnd>
             </SkeletonWhen>
+            <div aria-hidden="true" className="h-2" />
           </ScrollArea>
         ) : (
           <div className="flex-1" />
@@ -698,14 +895,14 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                   <Button variant="ghost" className={cn(
                     'min-w-0 items-center gap-2.5 border-0 text-left',
                     rail
-                      ? 'ml-0.5 h-9 max-sm:min-h-10 w-9 p-0'
-                      : 'h-9 max-sm:min-h-10 w-full justify-start px-2 py-0',
+                      ? 'ml-0.5 h-(--control-height-row) w-9 p-0'
+                      : 'h-(--control-height-row) w-full justify-start px-2 py-0',
                   )}>
                     <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
-                      <span className="text-[10px] max-sm:text-xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
+                      <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                     </div>
                     {!rail && (
-                      <span className="min-w-0 flex-1 truncate text-[13px] max-sm:text-base text-white/65">{identityLabel}</span>
+                      <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{identityLabel}</span>
                     )}
                   </Button>
                 </PopoverTrigger>
@@ -714,7 +911,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
             </Tooltip>
             <PopoverContent side={rail ? 'right' : 'top'} align="start" sideOffset={8} className="w-56 p-1.5">
               <div className="mb-1 border-b border-[var(--color-border-subtle)] px-2 py-2">
-                <p className="truncate text-[12px] max-sm:text-sm font-medium text-white/80">{identityLabel}</p>
+                <p className="truncate text-ui-sm font-medium text-white/80">{identityLabel}</p>
               </div>
               <HoverMenu
                 items={footerIdentityMenuItems}
@@ -729,12 +926,12 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
               <TooltipTrigger asChild>
                 <div className={cn(
                   'flex min-w-0 items-center gap-2.5 rounded-xl transition-colors duration-150',
-                  rail ? 'ml-0.5 h-9 max-sm:min-h-10 w-9 justify-center' : 'h-9 max-sm:min-h-10 w-full px-2',
+                  rail ? 'ml-0.5 h-(--control-height-row) w-9 justify-center' : 'h-(--control-height-row) w-full px-2',
                 )}>
                   <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
-                    <span className="text-[10px] max-sm:text-xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
+                    <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                   </div>
-                  {!rail && <span className="min-w-0 flex-1 truncate text-[13px] max-sm:text-base text-white/65">{identityLabel}</span>}
+                  {!rail && <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{identityLabel}</span>}
                 </div>
               </TooltipTrigger>
               {rail && <TooltipContent side="right">{identityLabel}</TooltipContent>}
@@ -765,22 +962,22 @@ function NavBtn({
       onClick={onClick}
       className={cn(
         // Its own icon column and label: no `control` padding or baseline.
-        'hit-gap ml-0.5 h-9 max-sm:min-h-10 items-center justify-start gap-0 border-0 p-0 [--gap:0.125rem]',
+        'hit-gap ml-0.5 h-(--control-height-row) items-center justify-start gap-0 border-0 p-0 [--gap:0.125rem]',
         collapsed ? 'w-9' : 'w-[calc(100%-0.125rem)]',
         active
           ? 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]'
           : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
       )}
     >
-      <span className="flex h-9 max-sm:min-h-10 w-9 flex-shrink-0 items-center justify-center">{icon}</span>
+      <span className="flex h-(--control-height-row) w-9 flex-shrink-0 items-center justify-center">{icon}</span>
       <span
-        className="flex h-9 max-sm:min-h-10 items-center overflow-hidden whitespace-nowrap transition-all duration-[260ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
+        className="flex h-(--control-height-row) items-center overflow-hidden whitespace-nowrap transition-all duration-[260ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
         style={{
           maxWidth: collapsed ? 0 : 160,
           opacity: collapsed ? 0 : 1,
         }}
       >
-        <span className="-translate-y-px text-[13px] max-sm:text-base font-medium leading-none">{label}</span>
+        <span className="-translate-y-px text-ui-md font-medium leading-none">{label}</span>
       </span>
     </Button>
   )
@@ -828,7 +1025,7 @@ function treeGuides(chat: ChatSession, chats: ChatSession[]): boolean[] {
 /** Thin connectors from a subagent to its parent: one column per level. */
 function TreeConnector({ depth, last, guides }: { depth: number; last: boolean; guides: boolean[] }) {
   return (
-    <span aria-hidden="true" className="relative mr-1.5 flex h-9 max-sm:min-h-10 shrink-0 self-stretch">
+    <span aria-hidden="true" className="relative mr-1.5 flex h-(--control-height-row) shrink-0 self-stretch">
       {Array.from({ length: depth }, (_, level) => {
         const own = level === depth - 1
         return (
@@ -851,7 +1048,7 @@ function SessionName({ name, isSubagent }: {
 }) {
   return <OverflowText
     text={displayChatTitle(name)}
-    className={cn('mobile-body text-[13px] max-sm:text-base font-medium', isSubagent && 'text-white/45')}
+    className={cn('text-ui-md font-medium', isSubagent && 'text-white/45')}
   />
 }
 
@@ -878,7 +1075,7 @@ function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => v
             variant="ghost"
             size="compact"
             className={cn(
-              'absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 p-0 text-[10px] max-sm:text-xs leading-none hover:bg-amber-400/10 hover:text-amber-200',
+              'absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 p-0 text-ui-2xs leading-none hover:bg-amber-400/10 hover:text-amber-200',
               waitingForInput ? 'text-amber-300/90' : 'text-sky-300/85',
             )}
             onClick={e => {
@@ -928,19 +1125,6 @@ function HookIndicator({ chat, onToggleHooks }: {
   )
 }
 
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches === true)
-  useEffect(() => {
-    const media = window.matchMedia?.(query)
-    if (!media) return
-    const update = () => setMatches(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [query])
-  return matches
-}
-
 /** The touch reorder handle. */
 function DragGrip({ handle: { attach, attributes, listeners }, label, className }: { handle: DragHandle; label: string; className?: string }) {
   return (
@@ -951,7 +1135,7 @@ function DragGrip({ handle: { attach, attributes, listeners }, label, className 
       {...attributes}
       {...listeners}
       onClick={event => event.stopPropagation()}
-      className={cn('flex h-7 w-7 shrink-0 touch-none items-center justify-center rounded-lg text-white/45', className)}
+      className={cn('flex size-(--control-height-xs) shrink-0 touch-none items-center justify-center rounded-lg text-white/45', className)}
     >
       <GripVertical size={15} />
     </button>
@@ -966,7 +1150,7 @@ function DragPreview({ item, groups }: { item: DragItem; groups: ProjectGroup[] 
     ? group?.label
     : chat && displayChatTitle(isGeneratedChatName(chat.name) ? (chat.display_name ?? 'New chat') : (chat.display_name ?? chat.name))
   return (
-    <div className="flex h-9 max-sm:min-h-10 cursor-grabbing items-center gap-2 rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] px-2.5 text-[13px] max-sm:text-base text-white/90 shadow-lg ring-1 ring-white/[0.08]">
+    <div className="flex h-(--control-height-row) cursor-grabbing items-center gap-2 rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] px-2.5 text-ui-md text-white/90 shadow-lg ring-1 ring-white/[0.08]">
       {item.type === 'project' && <Folder size={13} className="shrink-0 text-white/45" />}
       <span className="truncate">{label}</span>
     </div>
@@ -1111,7 +1295,7 @@ function SessionItem({
       </span>
       {label && !renaming && (
         <span className={cn(
-          'text-[11px] max-sm:text-sm text-white/30 ml-2 flex-shrink-0 group-hover:hidden',
+          'text-ui-xs max-sm:text-sm text-white/30 ml-2 flex-shrink-0 group-hover:hidden',
           open && 'hidden',
         )}>
           {formatChatName(label)}
@@ -1174,8 +1358,8 @@ function SessionItem({
               {confirmOpen ? (
                 <div className="space-y-3 px-1 py-0.5">
                   <div>
-                    <p className="text-[12px] max-sm:text-sm font-semibold text-white/90">Delete session?</p>
-                    <p className="text-[11px] max-sm:text-xs text-white/45 mt-1 leading-relaxed">
+                    <p className="text-ui-sm font-semibold text-white/90">Delete session?</p>
+                    <p className="text-ui-xs text-white/45 mt-1 leading-relaxed">
                       Removes the chat history and its agent config link.
                       The agent definition itself is not affected.
                     </p>
@@ -1185,7 +1369,7 @@ function SessionItem({
                       variant="ghost"
                       size="compact"
                       onClick={e => { e.stopPropagation(); setConfirmOpen(false) }}
-                      className="flex-1 text-[11px] max-sm:text-xs"
+                      className="flex-1 text-ui-xs"
                     >
                       Cancel
                     </Button>
@@ -1197,7 +1381,7 @@ function SessionItem({
                         setConfirmOpen(false)
                         void onDelete().catch(() => setConfirmOpen(true))
                       }}
-                      className="flex-1 bg-[var(--color-status-danger-surface)] text-[11px] max-sm:text-xs"
+                      className="flex-1 bg-[var(--color-status-danger-surface)] text-ui-xs"
                     >
                       Delete
                     </Button>
@@ -1253,7 +1437,7 @@ function RenameField({ initial, onDone, onCancel }: {
         if (event.key === 'Escape') { finished.current = true; onCancel() }
       }}
       onBlur={save}
-      className="h-6 min-w-0 flex-1 select-text rounded-md border border-white/15 bg-white/[0.04] px-1.5 text-[13px] max-sm:text-base text-white outline-none focus:border-white/30"
+      className="h-6 min-w-0 flex-1 select-text rounded-md border border-white/15 bg-white/[0.04] px-1.5 text-ui-md text-white outline-none focus:border-white/30"
     />
   )
 }

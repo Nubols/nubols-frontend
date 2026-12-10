@@ -18,13 +18,14 @@ function normalizePath(path?: string): string {
 }
 
 /**
- * Sessions grouped by project folder. Pinned sessions come first in their
- * project, then the rest; within each, sessions follow the saved order, and
- * ones it doesn't list (new or newly pinned) come first in their default
- * order. Projects follow the saved order the same way. Subagents stay right
- * below their parent.
+ * Sessions grouped by project folder. Within a project sessions follow the
+ * saved order, and ones it doesn't list (new) come first in their default
+ * order; pinning doesn't move a session. Projects follow the saved order the
+ * same way. Subagents stay right below their parent. A kept folder whose
+ * sessions have all moved or gone stays as an empty project, so sessions can
+ * be moved back into it.
  */
-export function projectGroups(chats: ChatSession[], order: SidebarOrder = { chats: [], projects: [] }): ProjectGroup[] {
+export function projectGroups(chats: ChatSession[], order: SidebarOrder = { chats: [], projects: [] }, kept: KeptFolder[] = []): ProjectGroup[] {
   const groups = new Map<string, ProjectGroup>()
   const chatsByName = new Map(chats.map(chat => [chat.name, chat]))
   for (const chat of chats) {
@@ -49,8 +50,11 @@ export function projectGroups(chats: ChatSession[], order: SidebarOrder = { chat
     }
     group.chats.push(chat)
   }
+  for (const folder of kept) {
+    if (!groups.has(folder.key)) groups.set(folder.key, { ...folder, chats: [] })
+  }
   const chatRank = ranks(order.chats)
-  for (const group of groups.values()) group.chats = pinnedFirst(group.chats, chatRank)
+  for (const group of groups.values()) group.chats = savedOrder(group.chats, chatRank)
   const projectRank = ranks(order.projects)
   return [...groups.values()]
     .map((group, index) => ({ group, index }))
@@ -79,18 +83,16 @@ export function chatFamilies(chats: ChatSession[]): ChatSession[][] {
 
 export const isPinned = (chat: ChatSession) => (chat.pinned_at_ms ?? 0) > 0
 
-/** Pinned families first (newest pin first unless saved), then the rest. */
-function pinnedFirst(chats: ChatSession[], rank: Map<string, number>): ChatSession[] {
-  const pinnedAt = (family: ChatSession[]) => family[0].pinned_at_ms ?? 0
+/** Families by their saved place, unsaved ones first in their default order. */
+function savedOrder(chats: ChatSession[], rank: Map<string, number>): ChatSession[] {
   return chatFamilies(chats)
     .map((family, index) => ({ family, index }))
-    .sort((a, b) =>
-      Number(isPinned(b.family[0])) - Number(isPinned(a.family[0]))
-      || byRank(rank, a.family[0].name, b.family[0].name)
-      || pinnedAt(b.family) - pinnedAt(a.family)
-      || a.index - b.index)
+    .sort((a, b) => byRank(rank, a.family[0].name, b.family[0].name) || a.index - b.index)
     .flatMap(({ family }) => family)
 }
+
+/** A project folder the sidebar keeps while it has no sessions. */
+export type KeptFolder = Pick<ProjectGroup, 'key' | 'label' | 'path'>
 
 /** A project's drag id, apart from session names. */
 export const projectDragId = (key: string) => `project:${key}`
@@ -103,26 +105,16 @@ export function currentOrder(groups: ProjectGroup[]): SidebarOrder {
   }
 }
 
-/**
- * The order after moving a session into a project, before another session
- * (or to the end). A session stays on its side of the pinned line: dropped
- * among the other side, it goes to the nearest end of its own.
- */
+/** The order after moving a session into a project, before another session (or to the end). */
 export function moveChat(groups: ProjectGroup[], name: string, toGroup: string, before: string | null): SidebarOrder {
   const order = currentOrder(groups)
   const source = groups.find(group => group.chats.some(chat => chat.name === name))
   const target = groups.find(group => group.key === toGroup)
   const moved = source?.chats.find(chat => chat.name === name)
   if (!source || !target || !moved) return order
-  const pinned = isPinned(moved)
   const heads = chatFamilies(target.chats).map(family => family[0]).filter(chat => chat.name !== name)
-  const firstUnpinned = heads.findIndex(chat => !isPinned(chat))
-  const zoneEnd = firstUnpinned === -1 ? heads.length : firstUnpinned
-  const beforeIndex = before === null ? -1 : heads.findIndex(chat => chat.name === before)
-  let at = beforeIndex === -1 ? (pinned ? zoneEnd : heads.length) : beforeIndex
-  if (pinned) at = Math.min(at, zoneEnd)
-  else at = Math.max(at, zoneEnd)
-  heads.splice(at, 0, moved)
+  const at = before === null ? -1 : heads.findIndex(chat => chat.name === before)
+  heads.splice(at === -1 ? heads.length : at, 0, moved)
   const placed = groups.map(group => group.key === toGroup
     ? heads.map(chat => chat.name)
     : chatFamilies(group.chats).map(family => family[0].name).filter(chatName => chatName !== name))
@@ -136,4 +128,21 @@ export function moveProject(groups: ProjectGroup[], key: string, before: string 
   const at = before === null ? -1 : projects.indexOf(before)
   projects.splice(at === -1 ? projects.length : at, 0, key)
   return { chats: order.chats, projects }
+}
+
+/**
+ * The groups with a session (and its subagents) moved into another project
+ * before a session there (or to the end): how the sidebar looks while a
+ * session is dragged over another folder.
+ */
+export function previewMove(groups: ProjectGroup[], name: string, toGroup: string, before: string | null): ProjectGroup[] {
+  const family = groups.flatMap(group => chatFamilies(group.chats)).find(item => item[0].name === name)
+  if (!family || !groups.some(group => group.key === toGroup)) return groups
+  return groups.map(group => {
+    const families = chatFamilies(group.chats).filter(item => item[0].name !== name)
+    if (group.key !== toGroup) return families.length === chatFamilies(group.chats).length ? group : { ...group, chats: families.flat() }
+    const at = before === null ? -1 : families.findIndex(item => item[0].name === before)
+    families.splice(at === -1 ? families.length : at, 0, family)
+    return { ...group, chats: families.flat() }
+  })
 }

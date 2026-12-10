@@ -150,7 +150,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDri
           type="button"
           role="menuitem"
           onClick={() => setDrilled(null)}
-          className="control mobile-menu-control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-menu-hover)] focus-visible:bg-[var(--color-surface-menu-hover)]"
+          className="control mobile-menu-control flex w-full text-left text-ui-sm leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-menu-hover)] focus-visible:bg-[var(--color-surface-menu-hover)]"
         >
           <ChevronLeft className="text-[var(--color-text-muted)]" />
           <span className="min-w-0 flex-1 truncate font-medium">{drilledItem.label}</span>
@@ -202,7 +202,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDri
                 className={cn(
                   // A `control` row (index.css): 32px at 12px text, padding and icon
                   // spacing from the type.
-                  'control mobile-menu-control flex w-full text-left text-[12px] leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] disabled:pointer-events-none disabled:text-[var(--color-text-disabled)]',
+                  'control mobile-menu-control flex w-full text-left text-ui-sm leading-[1.5] outline-none transition-colors [--pad:calc(7/12)] [--round:0.5] disabled:pointer-events-none disabled:text-[var(--color-text-disabled)]',
                   item.tone === 'danger'
                     ? 'text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-surface-muted)] hover:text-[var(--color-status-danger-strong)]'
                     : cn(
@@ -223,7 +223,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDri
                   type="button"
                   aria-label={`Details for ${item.label}`}
                   onClick={() => setDrilled(index)}
-                  className="control mobile-menu-control control-square shrink-0 text-[12px] leading-[1.5] text-[var(--color-text-disabled)] outline-none [--pad:calc(7/12)] [--round:0.5] hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-surface-menu-hover)]"
+                  className="control mobile-menu-control control-square shrink-0 text-ui-sm leading-[1.5] text-[var(--color-text-disabled)] outline-none [--pad:calc(7/12)] [--round:0.5] hover:bg-[var(--color-surface-menu-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-surface-menu-hover)]"
                 >
                   {/* The rows' chevron size: a square keeps its icon's own size otherwise. */}
                   <ChevronRight style={{ width: 'var(--icon)', height: 'var(--icon)' }} />

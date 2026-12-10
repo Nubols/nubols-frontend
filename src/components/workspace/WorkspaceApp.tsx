@@ -15,7 +15,7 @@ import { SearchView } from '#nubols/components/layout/SearchView'
 import { ProviderSettings, type ProviderSettingsProps } from '#nubols/components/workspace/ProviderSettings'
 import { AppearanceSettings } from '#nubols/components/workspace/AppearanceSettings'
 import { WelcomeSetup } from './WelcomeSetup'
-import { ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
+import { ModelCatalogContext, ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { LocalSettings } from './LocalSettings'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
@@ -28,6 +28,7 @@ import { fetchChat, forkChat } from '#nubols/lib/api'
 import { configureRuntimeTransport, fetchAgents, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
 import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
+import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
 import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runtime/transport'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
@@ -255,6 +256,9 @@ export default function WorkspaceApp({
         : agent))
     } catch { /* keep the last known catalog */ }
   }, [])
+
+  // Focusing a small field on iOS would zoom the page in and leave it there.
+  useEffect(() => preventIosInputZoom(), [])
 
   // While the workspace is shown its panes scroll, never the page (see index.css).
   useEffect(() => {
@@ -703,6 +707,7 @@ export default function WorkspaceApp({
   return (
     <ProviderConfigurationContext.Provider value={handleConfigureProvider}>
     <ModelCatalogPendingContext.Provider value={!catalogLoaded}>
+    <ModelCatalogContext.Provider value={models}>
     <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
         <Sidebar
@@ -922,6 +927,7 @@ export default function WorkspaceApp({
         onRefreshModels={refreshModels} onComplete={next => { updateProfile(next); setWelcomeOpen(false) }} />}
 
     </div>
+    </ModelCatalogContext.Provider>
     </ModelCatalogPendingContext.Provider>
     </ProviderConfigurationContext.Provider>
   )

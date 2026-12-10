@@ -18,10 +18,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/t
 
 /**
  * The panel's type: set once on the panel; everything inside scales from it.
+ * It keeps the desktop sizes on phones too (`ui-type-desktop`), so the panel
+ * stays a compact strip over the composer.
  * --pad 1 makes --py 1em, so the space around icons and text is
  * roomier than a control's (0.5em); all of it grows from that one number.
  */
-export const panelType = 'type-scope text-[13px] [--pad:1]'
+export const panelType = 'type-scope ui-type-desktop text-ui-md [--pad:1]'
 
 /** The panel's maximum height before it scrolls: about eight rows. */
 export const panelMaxHeight = 'max-h-[min(21em,40vh)]'
@@ -123,7 +125,7 @@ export function PanelScroll({ children, className }: { children: ReactNode; clas
   const mask = `linear-gradient(to bottom, ${edges.top ? 'transparent' : '#000'}, #000 ${fade}, #000 calc(100% - ${fade}), ${edges.bottom ? 'transparent' : '#000'})`
   return (
     <div ref={ref} style={{ maskImage: mask, WebkitMaskImage: mask }}
-      className={cn('overflow-y-auto overscroll-contain [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]', className)}>
+      className={cn('overflow-y-auto overscroll-contain', className)}>
       <div>{children}</div>
     </div>
   )
@@ -137,7 +139,7 @@ export function PanelText({ children, title, mono = false, muted = false }: {
   muted?: boolean
 }) {
   return (
-    <span title={title} className={cn('min-w-0 truncate', mono && 'font-mono text-[12px]',
+    <span title={title} className={cn('min-w-0 truncate', mono && 'font-mono text-ui-sm',
       muted ? 'shrink-0 text-[var(--color-text-muted)]' : 'flex-1')}>
       {children}
     </span>
