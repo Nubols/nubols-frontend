@@ -91,7 +91,7 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
       merged.push(msgs[i])
     }
   }
-  return merged.map(m => {
+  return joinRunSteps(merged.map(m => {
     const blocks: ContentBlock[] = []
     if (m.role === 'event') {
       if (m.event === 'compaction') {
@@ -128,7 +128,31 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
       createdAtMs: m.created_at_ms,
       completedAtMs: m.completed_at_ms,
     }
-  })
+  }))
+}
+
+/** History keeps each model step of a run as its own reply; the live stream
+ *  shows them as one. A reply that ends in tool calls is joined with the one
+ *  that continues it, so a reload (or the saved copy replacing the live one)
+ *  shows the same rows, spaced the same way. */
+function joinRunSteps(messages: ChatMessage[]): ChatMessage[] {
+  const out: ChatMessage[] = []
+  for (const message of messages) {
+    const previous = out[out.length - 1]
+    if (message.role === 'assistant' && previous?.role === 'assistant' && !previous.stopped &&
+        previous.blocks[previous.blocks.length - 1]?.type === 'tool_call') {
+      out[out.length - 1] = {
+        ...previous,
+        blocks: [...previous.blocks, ...message.blocks],
+        historyEndIndex: message.historyEndIndex ?? previous.historyEndIndex,
+        completedAtMs: message.completedAtMs ?? previous.completedAtMs,
+        stopped: message.stopped,
+      }
+      continue
+    }
+    out.push(message)
+  }
+  return out
 }
 
 /** Refresh durable metadata without remounting rows already shown by a live stream. */
