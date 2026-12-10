@@ -99,6 +99,25 @@ function EnterOnce({ skip, delay, style, children }: { skip: boolean; delay: num
   )
 }
 
+/**
+ * A tooltip beside a sidebar row, past its right edge, for a trigger inside
+ * the row (a folder's name, which ends where the row's buttons begin).
+ */
+function RowSideTooltip({ label, children }: { label: ReactNode; children: ReactNode }) {
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [offset, setOffset] = useState(8)
+  return (
+    <Tooltip onOpenChange={open => {
+      const node = trigger.current
+      const row = node?.closest('.sidebar-row')
+      if (open && node && row) setOffset(row.getBoundingClientRect().right - node.getBoundingClientRect().right + 8)
+    }}>
+      <TooltipTrigger asChild ref={trigger}>{children}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={offset}>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 /** The folders and sessions in their shown order, to compare two orders. */
 const groupsKey = (groups: ProjectGroup[]) => groups.map(group => `${group.key}:${group.chats.map(chat => chat.name).join(',')}`).join('|')
 
@@ -727,8 +746,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                     )}
                     ref={projectHandle && !reordering ? projectHandle.attach : undefined}
                     {...(projectHandle && !reordering ? projectHandle.listeners : {})}>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
+                      <RowSideTooltip label={group.path}>
                           <Button
                             variant="ghost"
                             onClick={() => setClosedProjects(current => {
@@ -745,9 +763,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                               : <FolderOpen size={13} className="shrink-0 text-white/45" />}
                             <span className="truncate">{group.label}</span>
                           </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" align="start">{group.path}</TooltipContent>
-                      </Tooltip>
+                      </RowSideTooltip>
 
                       {reordering && projectHandle ? <DragGrip handle={projectHandle} label={`Move ${group.label}`} className="mr-2" /> : (
                       <div className={cn(
