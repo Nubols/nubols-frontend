@@ -586,7 +586,7 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
   ),
   table: ({ children }) => (
     <div className="my-3 w-full min-w-0 max-w-full overflow-x-auto overscroll-x-none rounded-xl border border-white/[0.08] bg-white/[0.015]">
-      <table className="w-max min-w-full border-separate border-spacing-0 text-ui-md [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
+      <table className="ui-type-desktop w-max min-w-full border-separate border-spacing-0 text-ui-md [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
     </div>
   ),
   th: ({ children }) => (

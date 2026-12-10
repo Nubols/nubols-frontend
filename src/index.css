@@ -6,12 +6,31 @@
    the shared phone scale below (caption, secondary, body, heading), so one
    class covers both. `static` keeps every step defined for inline styles. */
 @theme static {
-  --text-ui-2xs: 10px;
-  --text-ui-xs: 11px;
-  --text-ui-sm: 12px;
-  --text-ui-md: 13px;
-  --text-ui-lg: 14px;
-  --text-ui-xl: 15px;
+  --text-ui-2xs: var(--type-ui-2xs);
+  --text-ui-xs: var(--type-ui-xs);
+  --text-ui-sm: var(--type-ui-sm);
+  --text-ui-md: var(--type-ui-md);
+  --text-ui-lg: var(--type-ui-lg);
+  --text-ui-xl: var(--type-ui-xl);
+}
+/* The desktop size of each step. */
+:root {
+  --type-ui-2xs: 10px;
+  --type-ui-xs: 11px;
+  --type-ui-sm: 12px;
+  --type-ui-md: 13px;
+  --type-ui-lg: 14px;
+  --type-ui-xl: 15px;
+}
+/* A dense surface that keeps the desktop sizes on phones (the panel over the
+   composer, chat tables). Its children still name steps as usual. */
+.ui-type-desktop {
+  --text-ui-2xs: var(--type-ui-2xs);
+  --text-ui-xs: var(--type-ui-xs);
+  --text-ui-sm: var(--type-ui-sm);
+  --text-ui-md: var(--type-ui-md);
+  --text-ui-lg: var(--type-ui-lg);
+  --text-ui-xl: var(--type-ui-xl);
 }
 
 @font-face {

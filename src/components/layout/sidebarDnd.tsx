@@ -26,7 +26,7 @@ import { cn } from '#nubols/lib/utils'
  */
 
 export type DragItem =
-  | { type: 'chat'; name: string; group: string; pinned: boolean }
+  | { type: 'chat'; name: string; group: string }
   | { type: 'project'; key: string }
 
 

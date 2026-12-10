@@ -793,7 +793,9 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
       </div>
       <div className="relative flex min-h-0 min-w-0 flex-1" style={{
         ...explorerLayoutStyle,
-        '--workbench-content-reserve': `${Math.max(128, 30 + 36 * (2 + Number(markdown) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
+        // The file actions' width: 36px buttons 4px apart, the bar's 4px padding and
+        // border, and its 12px margin on each side.
+        '--workbench-content-reserve': `${Math.max(128, 30 + 40 * (2 + Number(markdown) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
       } as CSSProperties}>
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Tabs
@@ -836,11 +838,11 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
             {file && !file.binary && <TooltipProvider delayDuration={250}><div
               style={{ right: explorerOpen ? 'calc(var(--workbench-explorer-width) + .75rem)' : '.75rem', maxWidth: explorerOpen ? 'calc(100% - var(--workbench-explorer-width) - 1.5rem)' : 'calc(100% - 1.5rem)' }}
               className="absolute top-3 z-10 flex flex-nowrap justify-end items-center gap-1 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-surface-panel)]/95 p-1 text-ui-xs text-[var(--color-text-muted)] shadow-sm transition-[right,max-width] duration-300 motion-reduce:transition-none">
-              {diskChanged.has(selectedPath) && <Tooltip><TooltipTrigger asChild><span role="status" aria-label="Changed on disk" className="grid size-(--control-height-md) place-items-center text-[var(--color-status-danger)]"><History size={12} /></span></TooltipTrigger><TooltipContent>Changed on disk</TooltipContent></Tooltip>}
-              {dirty && <FileAction label="Discard unsaved changes" onClick={() => setDrafts(current => ({ ...current, [selectedPath]: file.content }))}><Undo2 size={12} /></FileAction>}
-              <FileAction label="Reload file" onClick={() => { void reloadFile() }}><RefreshCw size={12} /></FileAction>
-              <FileAction label={saving ? 'Saving file' : dirty ? 'Save unsaved changes' : 'Save file'} disabled={!dirty || saving} onClick={() => { void saveFile() }}>{saving ? <LoaderCircle size={12} className="animate-spin" /> : <Save size={12} />}</FileAction>
-              {markdown && <FileAction label={previewPath === selectedPath ? 'Edit file' : 'Preview markdown'} onClick={() => setPreviewPath(current => current === selectedPath ? '' : selectedPath)}>{previewPath === selectedPath ? <Pencil size={12} /> : <Eye size={12} />}</FileAction>}
+              {diskChanged.has(selectedPath) && <Tooltip><TooltipTrigger asChild><span role="status" aria-label="Changed on disk" className="grid size-(--control-height-md) place-items-center text-[var(--color-status-danger)]"><History size={14} /></span></TooltipTrigger><TooltipContent>Changed on disk</TooltipContent></Tooltip>}
+              {dirty && <FileAction label="Discard unsaved changes" onClick={() => setDrafts(current => ({ ...current, [selectedPath]: file.content }))}><Undo2 size={14} /></FileAction>}
+              <FileAction label="Reload file" onClick={() => { void reloadFile() }}><RefreshCw size={14} /></FileAction>
+              <FileAction label={saving ? 'Saving file' : dirty ? 'Save unsaved changes' : 'Save file'} disabled={!dirty || saving} onClick={() => { void saveFile() }}>{saving ? <LoaderCircle size={14} className="animate-spin" /> : <Save size={14} />}</FileAction>
+              {markdown && <FileAction label={previewPath === selectedPath ? 'Edit file' : 'Preview markdown'} onClick={() => setPreviewPath(current => current === selectedPath ? '' : selectedPath)}>{previewPath === selectedPath ? <Pencil size={14} /> : <Eye size={14} />}</FileAction>}
             </div></TooltipProvider>}
             <div className={cn('h-full', file && !file.binary && (!markdown || previewPath !== selectedPath) ? 'overflow-hidden' : 'model-selector-scrollbar overflow-auto')}>
             {fileLoading ? <WorkbenchLoading label="Loading file" className="h-full" />

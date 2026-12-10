@@ -8,20 +8,22 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/t
  * shares one set of styles so its parts read as one surface. Every size is
  * relative to the panel's type (`panelType`, 13px) through the rules in
  * index.css, so the panel keeps its proportions if that one size changes:
- *   heading 0.85em, muted, medium
- *   row one line plus 0.5em above and below (32px at 13px), --px from
+ *   heading  0.85em, muted, medium
+ *   row      one line plus 0.5em above and below (32px at 13px), --px from
  *            the sides; a `lead-icon` first
- *   meta 0.85em muted figures (times, "Next"), centred on the capitals
- *   actions icon buttons with a tooltip; the last glyph mirrors the icon
- *   callout an icon beside a title and body (an approval)
+ *   meta     0.85em muted figures (times, "Next"), centred on the capitals
+ *   actions  icon buttons with a tooltip; the last glyph mirrors the icon
+ *   callout  an icon beside a title and body (an approval)
  */
 
 /**
  * The panel's type: set once on the panel; everything inside scales from it.
+ * It keeps the desktop sizes on phones too (`ui-type-desktop`), so the panel
+ * stays a compact strip over the composer.
  * --pad 1 makes --py 1em, so the space around icons and text is
  * roomier than a control's (0.5em); all of it grows from that one number.
  */
-export const panelType = 'type-scope text-ui-md [--pad:1]'
+export const panelType = 'type-scope ui-type-desktop text-ui-md [--pad:1]'
 
 /** The panel's maximum height before it scrolls: about eight rows. */
 export const panelMaxHeight = 'max-h-[min(21em,40vh)]'

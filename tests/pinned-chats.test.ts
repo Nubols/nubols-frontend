@@ -5,7 +5,7 @@ import type { ChatSession } from '../src/lib/api'
 const chat = (name: string, extra: Partial<ChatSession> = {}): ChatSession =>
   ({ name, cwd: '/w/app', workspace_root: '/w', ...extra })
 
-test('pinned chats come first in their project, most recently pinned first, with their subagents', () => {
+test('pinning does not move a session; subagents stay below their parent', () => {
   const [group] = projectGroups([
     chat('a'),
     chat('b', { pinned_at_ms: 10 }),
@@ -13,7 +13,7 @@ test('pinned chats come first in their project, most recently pinned first, with
     chat('c'),
     chat('d', { pinned_at_ms: 20 }),
   ])
-  expect(group.chats.map(item => item.name)).toEqual(['d', 'b', 'b-child', 'a', 'c'])
+  expect(group.chats.map(item => item.name)).toEqual(['a', 'b', 'b-child', 'c', 'd'])
 })
 
 test('without pins the order is unchanged', () => {
@@ -23,10 +23,10 @@ test('without pins the order is unchanged', () => {
 
 const other = (name: string, extra: Partial<ChatSession> = {}) => chat(name, { cwd: '/w/docs', ...extra })
 
-test('pinned sessions stay first; the saved order sorts each side; unsaved sessions come first', () => {
+test('the saved order sorts sessions, pinned or not; unsaved sessions come first', () => {
   const order = { chats: ['c', 'a', 'd', 'b'], projects: [] }
   const [group] = projectGroups([chat('a'), chat('b', { pinned_at_ms: 10 }), chat('c'), chat('d', { pinned_at_ms: 20 }), chat('new')], order)
-  expect(group.chats.map(item => item.name)).toEqual(['d', 'b', 'new', 'c', 'a'])
+  expect(group.chats.map(item => item.name)).toEqual(['new', 'c', 'a', 'd', 'b'])
 })
 
 test('projects follow the saved order, unsaved ones first', () => {
@@ -34,29 +34,35 @@ test('projects follow the saved order, unsaved ones first', () => {
   expect(groups.map(group => group.key)).toEqual(['__workspace__', '/w/app', '/w/docs'])
 })
 
-test('a dragged session stays on its side of the pinned line', () => {
+test('a dragged session goes where it is dropped, pinned or not', () => {
   const groups = projectGroups([chat('p', { pinned_at_ms: 5 }), chat('q', { pinned_at_ms: 4 }), chat('a'), chat('b')])
-  // An unpinned session dropped among pinned ones goes to the top of the unpinned ones.
-  expect(moveChat(groups, 'b', '/w/app', 'p').chats).toEqual(['p', 'q', 'b', 'a'])
-  // A pinned one dropped among unpinned ones goes to the end of the pinned ones.
-  expect(moveChat(groups, 'p', '/w/app', 'b').chats).toEqual(['q', 'p', 'a', 'b'])
-  expect(moveChat(groups, 'a', '/w/app', null).chats).toEqual(['p', 'q', 'b', 'a'])
+  expect(moveChat(groups, 'b', '/w/app', 'p').chats).toEqual(['b', 'p', 'q', 'a'])
+  expect(moveChat(groups, 'p', '/w/app', 'b').chats).toEqual(['q', 'a', 'p', 'b'])
+  expect(moveChat(groups, 'p', '/w/app', null).chats).toEqual(['q', 'a', 'b', 'p'])
 })
 
-test('a session moves to another project, with its subagents, keeping its pin side', () => {
+test('a session moves to another project, with its subagents', () => {
   const groups = projectGroups([
     chat('a'), chat('a-child', { kind: 'subagent', parent_chat: 'a', depth: 1 }), other('x', { pinned_at_ms: 3 }), other('y'),
   ])
   const order = moveChat(groups, 'a', '/w/docs', 'x')
-  expect(order.chats).toEqual(['x', 'a', 'y'])
+  expect(order.chats).toEqual(['a', 'x', 'y'])
   const moved = projectGroups([
     other('a'), other('a-child', { kind: 'subagent', parent_chat: 'a', depth: 1 }), other('x', { pinned_at_ms: 3 }), other('y'),
   ], order)
-  expect(moved[0].chats.map(item => item.name)).toEqual(['x', 'a', 'a-child', 'y'])
+  expect(moved[0].chats.map(item => item.name)).toEqual(['a', 'a-child', 'x', 'y'])
 })
 
 test('projects reorder', () => {
   const groups = projectGroups([chat('a'), other('b'), chat('w', { cwd: '/w' })])
   expect(moveProject(groups, '/w/docs', '/w/app').projects).toEqual(['/w/docs', '/w/app', '__workspace__'])
   expect(moveProject(groups, '/w/app', null).projects).toEqual(['/w/docs', '__workspace__', '/w/app'])
+})
+
+test('a kept folder stays as an empty project, and is not doubled while it has sessions', () => {
+  const kept = [{ key: '/w/docs', label: 'docs', path: '/w/docs' }, { key: '/w/app', label: 'app', path: '/w/app' }]
+  const groups = projectGroups([chat('a')], { chats: [], projects: ['/w/docs', '/w/app'] }, kept)
+  expect(groups.map(group => [group.key, group.chats.length])).toEqual([['/w/docs', 0], ['/w/app', 1]])
+  // A session can be moved back into the empty folder.
+  expect(moveChat(groups, 'a', '/w/docs', null).chats).toEqual(['a'])
 })

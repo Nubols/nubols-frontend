@@ -7,10 +7,7 @@ import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import {
-  Blocks, Bot, Search, Settings, SquarePen,
-  ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2,
-} from 'lucide-react'
+import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { displayChatTitle } from '#nubols/lib/chatTitle'
 import { NebulaMark } from '#nubols/components/ui/NebulaMark'
@@ -19,6 +16,7 @@ import {
 } from '#nubols/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
+import { forgetFolder, rememberFolders, useKeptFolders } from '#nubols/hooks/useKeptFolders'
 import { Button, IconButton, desktopSidebarExpandButtonClassName, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import { type ChatSession } from '#nubols/lib/api'
@@ -102,7 +100,12 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   const [confirmProject, setConfirmProject] = useState<string | null>(null)
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
   const reduceMotion              = useReducedMotion()
-  const groupedChats = useMemo(() => projectGroups(chatsLoading ? PLACEHOLDER_CHATS : chats, order), [chats, chatsLoading, order])
+  const keptFolders = useKeptFolders()
+  const groupedChats = useMemo(
+    () => chatsLoading ? projectGroups(PLACEHOLDER_CHATS, order) : projectGroups(chats, order, keptFolders),
+    [chats, chatsLoading, order, keptFolders])
+  // Remember every folder shown, so one stays after its last session leaves.
+  useEffect(() => { if (!chatsLoading) rememberFolders(groupedChats) }, [chatsLoading, groupedChats])
   // Touch screens: holding a session opens its menu, and Reorder in that menu
   // shows drag handles until Done.
   const touch = useMediaQuery('(hover: none)')
@@ -129,7 +132,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
       let before: string | null
       if (over.type === 'project') before = heads[0]?.name ?? null
       else if (sameList) {
-        const zone = heads.filter(chat => isPinned(chat) === active.pinned).map(chat => chat.name)
+        // The list being reordered: a closed folder shows only its pinned sessions.
+        const zone = heads.filter(chat => !closedProjects.has(toGroup) || isPinned(chat)).map(chat => chat.name)
         const moved = arrayMove(zone, sameList.from, sameList.to)
         before = moved[moved.indexOf(active.name) + 1] ?? null
       } else before = over.name
@@ -494,17 +498,24 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
               {groupedChats.map((group, groupIndex) => {
                 const closed = closedProjects.has(group.key)
                 const families = chatFamilies(group.chats)
-                // Pinned sessions stay visible while their project is collapsed.
-                const pinnedFamilies = families.filter(family => isPinned(family[0]))
-                const otherFamilies = families.filter(family => !isPinned(family[0]))
+                // A closed folder still shows its pinned sessions, in their place.
+                const visibleFamilies = closed ? families.filter(family => isPinned(family[0])) : families
                 const moveTargets = chatsLoading ? [] : groupedChats.filter(other => other.key !== group.key)
-                const renderFamilies = (list: ChatSession[][], zone: 'pinned' | 'other') => (
-                  <SortableList id={`${group.key}:${zone}`} items={list.map(family => family[0].name)}>
+                const renderFamilies = (list: ChatSession[][]) => (
+                  <SortableList id={`${group.key}:sessions`} items={list.map(family => family[0].name)}>
+                    <AnimatePresence initial={false}>
                     {list.map((family, familyIndex) => (
-                      <Sortable
+                      <motion.div
                         key={family[0].name}
+                        initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+                        className="overflow-hidden"
+                      >
+                      <Sortable
                         id={family[0].name}
-                        item={{ type: 'chat', name: family[0].name, group: group.key, pinned: zone === 'pinned' }}
+                        item={{ type: 'chat', name: family[0].name, group: group.key }}
                         disabled={!onReorder || chatsLoading}
                       >
                         {handle => family.map((chat, index) => (
@@ -537,7 +548,9 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           </motion.div>
                         ))}
                       </Sortable>
+                      </motion.div>
                     ))}
+                    </AnimatePresence>
                   </SortableList>
                 )
                 return (
@@ -606,6 +619,22 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           <TooltipContent>New session here</TooltipContent>
                         </Tooltip>
 
+                        {group.chats.length === 0 ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <IconButton
+                                label={`Remove ${group.label}`}
+                                variant="ghost"
+                                size="compact"
+                                onClick={event => { event.stopPropagation(); forgetFolder(group.key) }}
+                                className="h-5 w-5 p-0 text-white/35"
+                              >
+                                <FolderMinus size={12} />
+                              </IconButton>
+                            </TooltipTrigger>
+                            <TooltipContent>Remove empty folder</TooltipContent>
+                          </Tooltip>
+                        ) : (
                         <Popover open={confirmProject === group.key} onOpenChange={open => setConfirmProject(open ? group.key : null)}>
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -661,26 +690,13 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                             </div>
                           </PopoverContent>
                         </Popover>
+                        )}
                       </div>
                       )}
                     </div>
 
 
-                    {renderFamilies(pinnedFamilies, 'pinned')}
-                    <AnimatePresence initial={false}>
-                      {!closed && otherFamilies.length > 0 && (
-                        <motion.div
-                          key="sessions"
-                          initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-                          className="overflow-hidden"
-                        >
-                          {renderFamilies(otherFamilies, 'other')}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                    {renderFamilies(visibleFamilies)}
                   </motion.section>
                     )}
                   </Sortable>

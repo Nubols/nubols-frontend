@@ -28,7 +28,7 @@ test('components size text with the UI scale, not fixed sizes', () => {
 
 test('every scale step has a phone size', () => {
   const css = readFileSync(join(import.meta.dir, '../../src/index.css'), 'utf8')
-  const steps = [...css.matchAll(/^\s*--text-ui-([\w-]+):\s*\d/gm)].map(match => match[1])
+  const steps = [...css.matchAll(/^\s*--type-ui-([\w-]+):\s*\d/gm)].map(match => match[1])
   expect(steps).toEqual(['2xs', 'xs', 'sm', 'md', 'lg', 'xl'])
   for (const step of steps) expect(css).toMatch(new RegExp(`--text-ui-${step}: var\\(--font-mobile-`))
 })
