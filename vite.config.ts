@@ -25,6 +25,9 @@ export default defineConfig(({ command }) => ({
   server: process.env.NUBOLS_E2E_RUNTIME ? {
     proxy: { '/api': { target: process.env.NUBOLS_E2E_RUNTIME, changeOrigin: true, rewrite: (path: string) => path.replace(/^\/api/, '') } },
   } : undefined,
+  // Its own dependency cache: another dev server rebuilding the shared one
+  // (--force) would pull it out from under the e2e server.
+  cacheDir: process.env.NUBOLS_E2E_RUNTIME ? 'node_modules/.vite-e2e' : undefined,
   css: { postcss: { plugins: [katexWoff2Only] } },
   build: command === 'build' ? {
     lib: {

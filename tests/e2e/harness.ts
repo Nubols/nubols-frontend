@@ -81,7 +81,7 @@ const WORKSPACE_FILES: Record<string, string> = {
   'src/client.ts': 'export async function call(url: string) {\n  return fetch(url)\n}\n',
 }
 
-export async function startHarness(script: Script, { browser = false, webPort: fixedWebPort }: { browser?: boolean; webPort?: number } = {}): Promise<Harness> {
+export async function startHarness(script: Script, { browser = false, webPort: fixedWebPort, onWebExit }: { browser?: boolean; webPort?: number; onWebExit?: (code: number) => void } = {}): Promise<Harness> {
   const binary = process.env.NUBOLS_BIN
   if (!binary) throw new Error('Set NUBOLS_BIN to the nubols binary (for example ~/nubols-agent/nubols).')
   const home = mkdtempSync(join(tmpdir(), 'nubols-e2e-'))
@@ -139,11 +139,18 @@ export async function startHarness(script: Script, { browser = false, webPort: f
   await waitFor('the runtime', async () => (await probe(`http://127.0.0.1:${runtimePort}/health/ready`, { headers: { Authorization: `Bearer ${token}` } })).ok)
 
   const webPort = fixedWebPort ?? await freePort()
-  const loud = process.env.NUBOLS_E2E_DEBUG ? 'inherit' : 'ignore'
-  processes.push(Bun.spawn([process.execPath, '--bun', './node_modules/.bin/vite', '--port', String(webPort), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'], {
-    cwd: resolve(import.meta.dir, '../..'), stdout: loud, stderr: loud,
+  // Errors always show; its normal output only with NUBOLS_E2E_DEBUG.
+  const vite = Bun.spawn([process.execPath, '--bun', './node_modules/.bin/vite', '--port', String(webPort), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'], {
+    cwd: resolve(import.meta.dir, '../..'), stdout: process.env.NUBOLS_E2E_DEBUG ? 'inherit' : 'ignore', stderr: 'inherit',
     env: { ...process.env, NUBOLS_E2E_RUNTIME: `http://127.0.0.1:${runtimePort}` },
-  }))
+  })
+  processes.push(vite)
+  let closing = false
+  void vite.exited.then(code => {
+    if (closing) return
+    console.error(`The web server stopped (exit code ${code}); the page at port ${webPort} is gone.`)
+    if (onWebExit) onWebExit(code)
+  })
   await waitFor('the dev server', async () => (await probe(`http://127.0.0.1:${webPort}/`)).ok, 60_000)
   const url = `http://127.0.0.1:${webPort}/?runtime=${token}`
 
@@ -161,6 +168,7 @@ export async function startHarness(script: Script, { browser = false, webPort: f
   return {
     api, fireHook, requests, url, page,
     close: async () => {
+      closing = true
       model.stop(true)
       for (const child of processes) child.kill()
       await Promise.all(processes.map(child => child.exited))

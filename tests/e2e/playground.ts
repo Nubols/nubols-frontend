@@ -12,7 +12,8 @@ import { startHarness } from './harness'
 import { fakeModel } from './fakeModel'
 
 const port = Number(process.env.PLAYGROUND_PORT ?? 5200)
-const harness = await startHarness(fakeModel(), { webPort: port })
+// Without its page the playground is useless: stop everything, say why.
+const harness = await startHarness(fakeModel(), { webPort: port, onWebExit: () => void harness.close().then(() => process.exit(1)) })
 console.log(`Playground ready: ${harness.url}`)
 console.log('Ctrl+C to stop.')
 const stop = async () => { await harness.close(); process.exit(0) }
