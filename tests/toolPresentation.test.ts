@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { commandDescription, commandText, fallbackToolDisplay, isRulesDeferral, legacyEditDiff, parseUnifiedDiff, toolActivityDescription } from '../src/lib/toolPresentation'
+import { commandDescription, commandText, labelIsCommandText, fallbackToolDisplay, isRulesDeferral, legacyEditDiff, parseUnifiedDiff, toolActivityDescription } from '../src/lib/toolPresentation'
 
 test('tool display matches terminal naming and primary argument rules', () => {
   expect(fallbackToolDisplay('load_mcp', { name: 'github' })).toEqual({
@@ -109,3 +109,10 @@ test('a described command shows its description; the command stays available for
   expect(toolActivityDescription('bash', { cmd: 'git status', description: '  ' }, 'complete')).toBe('git status')
 })
 
+
+test('only a raw shell command reads in the code font', () => {
+  expect(labelIsCommandText('bash', { command: 'make test' })).toBe(true)
+  expect(labelIsCommandText('bash', { command: 'make test', description: 'Run the tests' })).toBe(false)
+  expect(labelIsCommandText('terminal', { action: 'read', id: 'bash-1' })).toBe(false)
+  expect(labelIsCommandText('web_search', { query: 'x' })).toBe(false)
+})
