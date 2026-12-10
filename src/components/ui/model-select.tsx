@@ -52,7 +52,7 @@ export function ModelSelectionList({
           }}
         />
       ) : null}
-      <div role="listbox" aria-label="Models" className="model-selector-scrollbar -mx-1.5 mt-1.5 max-h-52 overflow-y-auto">
+      <div role="listbox" aria-label="Models" className="-mx-1.5 mt-1.5 max-h-52 overflow-y-auto">
         {showDefault ? (
           <ModelOption
             model={defaultModel}

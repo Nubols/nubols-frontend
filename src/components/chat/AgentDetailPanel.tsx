@@ -32,7 +32,7 @@ export function AgentDetailPanel({ agent, models = [] }: { agent?: AgentInfo; mo
   ].filter(item => item.count > 0)
 
   return (
-    <div data-agent-detail className="model-selector-scrollbar max-h-[min(28rem,70vh)] w-72 max-w-full overflow-y-auto p-3">
+    <div data-agent-detail className="max-h-[min(28rem,70vh)] w-72 max-w-full overflow-y-auto p-3">
       <p className="mobile-menu-description break-words text-ui-sm leading-relaxed text-white/48">
         {agent?.description || (agent ? 'No description provided.' : "Uses the workspace's default configuration.")}
       </p>

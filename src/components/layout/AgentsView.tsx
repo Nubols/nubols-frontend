@@ -573,7 +573,7 @@ function ToolPolicyPicker({ names, tools, onSetTool }: { names: string[]; tools:
     </button></PopoverTrigger>
     <PopoverContent side="bottom" align="end" className="w-[360px] p-2">
       <div className="mb-2 flex items-center justify-between px-1"><div><p className="text-ui-sm font-medium text-white/80">Native tools</p><p className="text-ui-2xs text-white/35">Unavailable tools are hidden from the model.</p></div><button onClick={() => names.forEach(name => onSetTool(name, ''))} className="pr-1 text-ui-2xs text-white/40 hover:text-white/70">Clear</button></div>
-      <div className="model-selector-scrollbar max-h-72 space-y-1 overflow-y-auto pr-1">{names.map(name => <div key={name} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"><span className="min-w-0 truncate text-ui-xs text-white/60">{formatName(name)}</span><PolicySelect value={tools[name] ?? ''} onChange={policy => onSetTool(name, policy)} /></div>)}</div>
+      <div className="max-h-72 space-y-1 overflow-y-auto pr-1">{names.map(name => <div key={name} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"><span className="min-w-0 truncate text-ui-xs text-white/60">{formatName(name)}</span><PolicySelect value={tools[name] ?? ''} onChange={policy => onSetTool(name, policy)} /></div>)}</div>
     </PopoverContent>
   </Popover>
 }
@@ -668,7 +668,7 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
               }}
             />
           ) : null}
-          <div role="listbox" aria-label="Models" className="model-selector-scrollbar -mx-1.5 mt-1.5 max-h-52 overflow-y-auto">
+          <div role="listbox" aria-label="Models" className="-mx-1.5 mt-1.5 max-h-52 overflow-y-auto">
             {showDefault ? (
               <ModelOption
                 active={!model}

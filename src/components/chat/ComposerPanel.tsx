@@ -125,7 +125,7 @@ export function PanelScroll({ children, className }: { children: ReactNode; clas
   const mask = `linear-gradient(to bottom, ${edges.top ? 'transparent' : '#000'}, #000 ${fade}, #000 calc(100% - ${fade}), ${edges.bottom ? 'transparent' : '#000'})`
   return (
     <div ref={ref} style={{ maskImage: mask, WebkitMaskImage: mask }}
-      className={cn('overflow-y-auto overscroll-contain [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]', className)}>
+      className={cn('overflow-y-auto overscroll-contain', className)}>
       <div>{children}</div>
     </div>
   )

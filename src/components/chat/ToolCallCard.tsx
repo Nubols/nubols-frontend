@@ -252,7 +252,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
               <div
                 ref={outputScrollerRef}
                 data-transitioning={viewTransitioning || undefined}
-                className="model-selector-scrollbar tool-output-scroller w-full max-h-[24rem] min-w-0 max-w-full overflow-auto"
+                className="tool-output-scroller w-full max-h-[24rem] min-w-0 max-w-full overflow-auto"
               >
                 <AnimatePresence initial={false} mode="popLayout">
                   <motion.div
@@ -554,7 +554,7 @@ function EditedFileDiff({ path, lines }: { path: string; lines: DiffLine[] }) {
           <span className="text-[var(--color-status-danger)]">−{removed}</span>
         </span>
       </div>
-      <div className="model-selector-scrollbar max-h-[24rem] min-w-0 max-w-full overflow-auto">
+      <div className="max-h-[24rem] min-w-0 max-w-full overflow-auto">
         <DiffCodeContent lines={lines} path={path} style={{ fontSize: 'var(--text-ui-xs)' }} />
       </div>
     </div>

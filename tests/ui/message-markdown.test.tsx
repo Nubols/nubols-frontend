@@ -108,7 +108,7 @@ describe('assistant Markdown', () => {
 
     expect(summaryOnly).not.toContain('aria-expanded')
     expect(withDetails).toContain('aria-expanded="false"')
-    expect(withDetails).toContain('model-selector-scrollbar')
+    expect(withDetails).toContain('max-h-[24rem] overflow-y-auto')
   })
 
   test('running thinking shares the tool sheen and tool headers align with message text', () => {

@@ -573,7 +573,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               className={cn(
                 'ui-border-chat-input absolute inset-x-2 bottom-[calc(100%-0.5rem)] z-0 rounded-t-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface)] sm:inset-x-3',
                 panel === 'commands'
-                  ? 'max-h-56 overflow-y-auto pb-3 pt-2 [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]'
+                  ? 'scrollbar-menu max-h-56 overflow-y-auto pb-3 pt-2'
                   // pb-2 (not em): the panel's last 8px sit behind the
                   // composer, a fixed overlap set by bottom-[calc(100%-0.5rem)].
                   : cn('overflow-hidden pb-2', panelType),
@@ -640,7 +640,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           {sendError && <FormMessage role="alert" tone="danger" className="px-4 pt-3">{sendError}</FormMessage>}
           {attachmentError && <FormMessage role="alert" tone="danger" className="px-4 pt-3">{attachmentError}</FormMessage>}
           {files.length > 0 && (
-            <div ref={attachmentStripRef} className="flex items-start gap-2 overflow-x-auto px-4 pb-2 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div ref={attachmentStripRef} className="flex items-start gap-2 overflow-x-auto px-4 pb-2 pt-4 scrollbar-none">
               {files.map((f, i) => (
                 <AttachmentPreview key={`${f.name}-${f.lastModified}-${i}`} file={f} disabled={uploading} onRemove={() => void removeFile(i)} />
               ))}
@@ -690,7 +690,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           <TooltipProvider delayDuration={0} disableHoverableContent>
           <div className="flex min-w-0 items-center gap-1 px-2.5 pb-2.5 pt-1 sm:gap-2 sm:px-3 sm:pb-3">
 
-            <div className="flex w-0 min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&>*]:shrink-0 [&::-webkit-scrollbar]:hidden">
+            <div className="flex w-0 min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain scrollbar-none [&>*]:shrink-0">
 
               {/* Attach */}
               <Tooltip>

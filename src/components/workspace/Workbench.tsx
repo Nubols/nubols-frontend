@@ -314,7 +314,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
             <TabsList
               aria-label="Open changed files"
               className={cn(
-                'relative flex h-12 w-full shrink-0 items-stretch overflow-x-auto overscroll-x-contain !max-w-none !rounded-none !bg-[var(--color-surface-sidebar)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+                'relative flex h-12 w-full shrink-0 items-stretch overflow-x-auto overscroll-x-contain !max-w-none !rounded-none !bg-[var(--color-surface-sidebar)] scrollbar-none',
                 openIds.length > 0 && 'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-0 after:h-px after:bg-[var(--color-border-subtle)]',
               )}
             >
@@ -346,7 +346,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
             </TabsList>
           </Tabs>
           {error && <div role="alert" className="border-b border-[var(--color-border-subtle)] px-4 py-2 text-xs text-[var(--color-status-danger)]">{error}</div>}
-          <div className="model-selector-scrollbar min-h-0 flex-1 overflow-auto">
+          <div className="min-h-0 flex-1 overflow-auto">
             {detailLoading || (loading && turnChanges.length === 0) ? <WorkbenchLoading label="Loading diff" className="py-4" />
               : selectedChange && diff.length > 0 ? <DiffCodeContent lines={diff} path={selectedChange.path} className="py-4" />
                 : <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">
@@ -806,7 +806,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
             <TabsList
               aria-label="Open files"
               className={cn(
-                'relative flex h-12 w-full shrink-0 items-stretch overflow-x-auto overscroll-x-contain !max-w-none !rounded-none !bg-[var(--color-surface-sidebar)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+                'relative flex h-12 w-full shrink-0 items-stretch overflow-x-auto overscroll-x-contain !max-w-none !rounded-none !bg-[var(--color-surface-sidebar)] scrollbar-none',
                 openPaths.length > 0 && 'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-0 after:h-px after:bg-[var(--color-border-subtle)]',
               )}
             >
@@ -844,7 +844,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
               <FileAction label={saving ? 'Saving file' : dirty ? 'Save unsaved changes' : 'Save file'} disabled={!dirty || saving} onClick={() => { void saveFile() }}>{saving ? <LoaderCircle size={14} className="animate-spin" /> : <Save size={14} />}</FileAction>
               {markdown && <FileAction label={previewPath === selectedPath ? 'Edit file' : 'Preview markdown'} onClick={() => setPreviewPath(current => current === selectedPath ? '' : selectedPath)}>{previewPath === selectedPath ? <Pencil size={14} /> : <Eye size={14} />}</FileAction>}
             </div></TooltipProvider>}
-            <div className={cn('h-full', file && !file.binary && (!markdown || previewPath !== selectedPath) ? 'overflow-hidden' : 'model-selector-scrollbar overflow-auto')}>
+            <div className={cn('h-full', file && !file.binary && (!markdown || previewPath !== selectedPath) ? 'overflow-hidden' : 'overflow-auto')}>
             {fileLoading ? <WorkbenchLoading label="Loading file" className="h-full" />
               : error && !file ? <WorkbenchError error={error} />
                 : !file ? <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">Select a file to preview it.</div>
@@ -877,7 +877,6 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
                 {treeSize.height > 100 && (
                   <SkeletonWhen loading={treeLoading} label="Loading files">
                   <Tree<FileTreeNode>
-                    className="model-selector-scrollbar"
                     rowClassName="file-tree-row"
                     openByDefault={false}
                     data={treeLoading ? PLACEHOLDER_TREE : nodes}

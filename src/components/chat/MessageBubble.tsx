@@ -676,7 +676,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
         style={{ gridTemplateRows: open && details ? '1fr' : '0fr' }}
       >
         <div className="overflow-hidden">
-          <div className="model-selector-scrollbar max-h-[24rem] overflow-y-auto pr-2">
+          <div className="max-h-[24rem] overflow-y-auto pr-2">
             <p className="mt-2 text-ui-lg text-white/40 whitespace-pre-wrap leading-7">
               {details}
             </p>

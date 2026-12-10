@@ -77,7 +77,7 @@ export const DocumentBody = forwardRef<HTMLTextAreaElement, TextareaHTMLAttribut
       className={cn(
         // Plain like the title: no box. It fills its column and scrolls on its
         // own, so a scrollbar appears only once the text is longer than the space.
-        'block min-h-[16rem] w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent py-1 pl-0 pr-2 text-ui-md leading-6 text-[var(--color-text-primary)] outline-none [scrollbar-color:rgba(255,255,255,0.3)_transparent] [scrollbar-width:thin] placeholder:text-[var(--color-text-disabled)]',
+        'block min-h-[16rem] w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent py-1 pl-0 pr-2 text-ui-md leading-6 text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-disabled)]',
         className,
       )}
       {...props}

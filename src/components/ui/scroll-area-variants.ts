@@ -1,2 +1,4 @@
-export const scrollAreaScrollbarClassName = 'flex w-[6px] touch-none select-none p-px transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-selected)]'
-export const scrollAreaThumbClassName = 'relative flex-1 rounded-[var(--radius-pill)] bg-[var(--color-border-default)] transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-border-strong)]'
+// Drawn to match the app's native scrollbars (index.css): an 8px pill in the
+// border colour on a clear track.
+export const scrollAreaScrollbarClassName = 'flex w-2 touch-none select-none'
+export const scrollAreaThumbClassName = 'relative flex-1 rounded-[var(--radius-pill)] bg-[var(--color-border-default)]'

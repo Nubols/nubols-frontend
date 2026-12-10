@@ -67,7 +67,6 @@ export function WorkspaceCodeEditor({ path, content, readOnly, onChange, onSave 
         }),
       ],
     })
-    editor.scrollDOM.classList.add('model-selector-scrollbar')
     view.current = editor
     const description = LanguageDescription.matchFilename(languages, path.split('/').at(-1) ?? path)
     if (description) void description.load().then(support => {

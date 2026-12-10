@@ -85,7 +85,7 @@ export function SettingsShell({
         <nav
           ref={mobileNav}
           aria-label="Settings sections"
-          className="flex min-w-0 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 overflow-x-auto px-4 scrollbar-none"
         >
           {sections.map(section => (
             <Button

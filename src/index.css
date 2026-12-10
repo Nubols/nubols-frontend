@@ -63,21 +63,10 @@
   height: var(--caption-scroll-inset, 0px);
   flex-shrink: 0;
 }
-/* Desktop WebViews use WebKit scrollbar styling. Keep the spacer in scrolling
-   content, but the reserved track margin fixed outside the scroll offset. */
-.runtime-main-pane .caption-scroll-viewport {
-  scrollbar-width: auto;
-  scrollbar-color: auto;
-}
-.runtime-main-pane .caption-scroll-viewport::-webkit-scrollbar {
-  width: 8px;
-}
-.runtime-main-pane .caption-scroll-viewport::-webkit-scrollbar-button {
-  display: none;
-}
+/* Keep the spacer in scrolling content, but the track starts below the
+   window caption, outside the scroll offset. */
 .runtime-main-pane .caption-scroll-viewport::-webkit-scrollbar-track {
   margin-top: var(--caption-scrollbar-inset, var(--caption-scroll-inset, 0px));
-  background: transparent;
 }
 .runtime-main-pane[data-workbench-open='true'] > [data-workspace-kind='chat'] {
   --caption-scrollbar-inset: 0px;
@@ -86,10 +75,6 @@
    Leave that rail interactive rather than covering it with the drag region. */
 .runtime-main-pane[data-workbench-open='true'] > [data-tauri-drag-region] {
   right: 8px;
-}
-.runtime-main-pane .caption-scroll-viewport::-webkit-scrollbar-thumb {
-  background: var(--color-border-default);
-  border-radius: 999px;
 }
 .runtime-main-pane > [data-workspace-kind='chat'][data-empty='true'] {
   padding-top: var(--desktop-titlebar-height, 0px);
@@ -357,27 +342,44 @@ html[data-borders='off'] {
   display: none;
 }
 
-.model-selector-scrollbar {
-  scrollbar-color: var(--color-border-default) transparent;
-  scrollbar-width: thin;
+/* Scrollbars: one look everywhere, an 8px pill in the border colour on a
+   clear track. Contextual menus (anything in a popover or menu, or marked
+   `scrollbar-menu`) use a 6px one. Chrome, Edge and Safari draw these WebKit
+   rules only while an element sets no scrollbar-width or scrollbar-color
+   (with those, Chrome switches to its own bar), so components set neither;
+   Firefox has no WebKit rules and gets the standard properties instead. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
-
-.model-selector-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+::-webkit-scrollbar-button {
+  display: none;
 }
-
-.model-selector-scrollbar::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
-
-.model-selector-scrollbar::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-thumb {
   border-radius: var(--radius-pill);
   background: var(--color-border-default);
 }
-
-.model-selector-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--color-border-strong);
+:where([data-radix-popper-content-wrapper], .scrollbar-menu) ::-webkit-scrollbar,
+.scrollbar-menu::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-default) transparent;
+  }
+}
+/* A strip that scrolls sideways without a bar (chips, tabs). */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* The destination height is measured with its native scrollbar state before

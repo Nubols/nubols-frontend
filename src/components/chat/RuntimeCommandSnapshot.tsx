@@ -90,7 +90,7 @@ export function UsageSnapshot({ data }: Props) {
       <UsageStat label="Cached input" value={`${cachedShare}%`} detail={`${compact.format(sum('cached'))} tokens`} />
     </dl>
 
-    {showTable ? <div className="model-selector-scrollbar max-h-64 overflow-auto">
+    {showTable ? <div className="max-h-64 overflow-auto">
       <table className="w-full text-left tabular-nums">
         <thead className="sticky top-0 bg-[var(--color-surface-panel)] text-[var(--color-text-subtle)]">
           <tr><th className="py-1 font-normal">Period</th><th className="py-1 text-right font-normal">Tokens</th><th className="py-1 text-right font-normal">Cost</th><th className="py-1 text-right font-normal">Requests</th></tr>
