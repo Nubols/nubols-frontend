@@ -684,7 +684,11 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                     ))}
                   </SortableList>
                   {dragPreview && dragPreview.from === group.key && dragPreview.to !== group.key && (
-                    <div aria-hidden style={{ height: dragPreview.height }} />
+                    // Outlines where the held session was, in the shape of its
+                    // highlight (its rows, not the gap below the last one).
+                    <div aria-hidden style={{ height: dragPreview.height }} className="pb-0.5">
+                      <div className="h-full rounded-xl border border-dashed border-white/[0.14]" />
+                    </div>
                   )}
                   </>
                 )
