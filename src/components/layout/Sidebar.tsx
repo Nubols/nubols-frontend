@@ -505,20 +505,21 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                   <SortableList id={`${group.key}:sessions`} items={list.map(family => family[0].name)}>
                     <AnimatePresence initial={false}>
                     {list.map((family, familyIndex) => (
-                      <motion.div
-                        key={family[0].name}
-                        initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-                        className="overflow-hidden"
-                      >
                       <Sortable
+                        key={family[0].name}
                         id={family[0].name}
                         item={{ type: 'chat', name: family[0].name, group: group.key }}
                         disabled={!onReorder || chatsLoading}
                       >
-                        {handle => family.map((chat, index) => (
+                        {/* Slides open and shut as its folder opens and closes (pinned
+                            sessions stay). It clips only while sliding: a drag moves the
+                            whole family, and clipping would hide the rows it moves. */}
+                        {handle => <motion.div
+                          initial={reduceMotion ? false : { height: 0, opacity: 0, overflow: 'hidden' }}
+                          animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
+                          exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
+                          transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+                        >{family.map((chat, index) => (
                           <motion.div
                             key={chat.name}
                             initial={reduceMotion ? false : { opacity: 0, y: -5 }}
@@ -546,9 +547,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                               onReorderMode={touch && onReorder && !chatsLoading ? () => setReordering(true) : undefined}
                             />
                           </motion.div>
-                        ))}
+                        ))}</motion.div>}
                       </Sortable>
-                      </motion.div>
                     ))}
                     </AnimatePresence>
                   </SortableList>

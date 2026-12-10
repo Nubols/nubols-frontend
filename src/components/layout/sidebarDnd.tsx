@@ -13,6 +13,7 @@ import {
   type DragEndEvent,
   type DraggableAttributes,
   type DraggableSyntheticListeners,
+  type Modifier,
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -54,6 +55,26 @@ const collisions: CollisionDetection = args => {
   const projects = within.filter(collision => typeOf(collision.id) === 'project')
   if (projects.length) return projects
   return closestCenter({ ...args, droppableContainers: ofType('chat') })
+}
+
+type SortData = { sortable?: { containerId: string; index: number } } | undefined
+
+/**
+ * The held item snaps to the slot it would drop into rather than following
+ * the pointer. Rects are where items sat when the drag started: in its own
+ * list it takes the hovered item's place (the others shift around it), and
+ * elsewhere it goes just before the hovered item or onto the project header.
+ */
+const snapToSlot: Modifier = ({ transform, active, activeNodeRect, over }) => {
+  if (!active || !activeNodeRect) return transform
+  if (!over || over.id === active.id) return { ...transform, x: 0, y: 0 }
+  const from = (active.data.current as SortData)?.sortable
+  const to = (over.data.current as SortData)?.sortable
+  const sameList = from && to && from.containerId === to.containerId
+  const top = sameList && to.index > from.index
+    ? over.rect.top + over.rect.height - activeNodeRect.height
+    : over.rect.top
+  return { ...transform, x: 0, y: top - activeNodeRect.top }
 }
 
 export interface DropResult {
@@ -128,7 +149,7 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, renderO
         >
           {children}
         </div>
-        <DragOverlay dropAnimation={null}>{active ? renderOverlay(active) : null}</DragOverlay>
+        <DragOverlay dropAnimation={null} modifiers={[snapToSlot]}>{active ? renderOverlay(active) : null}</DragOverlay>
       </DndContext>
     </DndStateContext.Provider>
   )
