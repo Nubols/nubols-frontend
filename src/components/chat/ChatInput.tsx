@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
-import { ImageStrip } from '#nubols/components/chat/ImageStrip'
+import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
 import { cn } from '#nubols/lib/utils'
 import { composerEnterSubmits, touchComposerInput } from '#nubols/lib/composerKeyboard'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
@@ -21,6 +21,15 @@ import { projectDirectoryLabel as projectLabel } from '../../lib/workspacePath'
 import { FormMessage } from '#nubols/components/ui/form'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
 import { type AgentInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
+
+// A stable key per attached file, so removing one keeps the others mounted.
+const fileKeys = new WeakMap<File, string>()
+let nextFileKey = 0
+function fileKey(file: File) {
+  let key = fileKeys.get(file)
+  if (!key) fileKeys.set(file, key = `file-${++nextFileKey}`)
+  return key
+}
 
 interface Props {
   onSend: (text: string, files?: File[]) => void | Promise<void>
@@ -631,7 +640,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           {files.length > 0 && (
             <ImageStrip className="px-4 pb-1.5 pt-4 [--strip-inset:1rem]">
               {files.map((f, i) => (
-                <AttachmentPreview key={`${f.name}-${f.lastModified}-${i}`} file={f} disabled={uploading} onRemove={() => void removeFile(i)} />
+                <StripItem key={fileKey(f)}><AttachmentPreview file={f} disabled={uploading} onRemove={() => void removeFile(i)} /></StripItem>
               ))}
             </ImageStrip>
           )}

@@ -363,6 +363,13 @@ html[data-borders='off'] {
   border-radius: var(--radius-pill);
   background: var(--color-border-default);
 }
+/* Hovering or dragging the bar makes it stronger, so it reads as grabbable. */
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-focus);
+}
+::-webkit-scrollbar-thumb:active {
+  background: var(--color-text-muted);
+}
 :where([data-radix-popper-content-wrapper], .scrollbar-menu) ::-webkit-scrollbar,
 .scrollbar-menu::-webkit-scrollbar {
   width: 6px;

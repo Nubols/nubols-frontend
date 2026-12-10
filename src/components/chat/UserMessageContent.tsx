@@ -1,4 +1,4 @@
-import { ImageStrip } from '#nubols/components/chat/ImageStrip'
+import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { Button, IconButton } from '#nubols/components/ui/button'
@@ -154,12 +154,12 @@ export function UserMessageEditor({ chat, content, cwd, allowed, onCancel, onSub
   }
   return <div className="w-[min(42rem,100%)] min-w-0 rounded-2xl bg-[var(--color-surface-selected)] p-3 text-[var(--color-text-primary)]">
     {entries.length > 0 && <ImageStrip className="-mx-1.5 -mt-1.5 mb-1.5 px-1.5 pb-1.5 pt-1.5 [--strip-inset:0.375rem]">
-      {entries.map((entry, index) => {
+      {entries.map(entry => {
         const url = entry.url ?? originalImages.find(image => image.label === (entry.label ?? `Image attachment: ${entry.name}`))?.url
-        return <div key={`${entry.path}-${index}`} className="group relative size-20 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-recessed)]">
+        return <StripItem key={entry.path}><div className="group relative size-20 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-recessed)]">
           {url ? <ImagePreview src={url} label={entry.label ?? 'Attached image'} className="size-full rounded-xl" /> : <span className="block overflow-hidden p-2 text-xs">{entry.name}</span>}
           <button type="button" aria-label={`Remove ${entry.name}`} disabled={busy} onClick={() => remove(entry)} className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-[var(--color-control-primary)] text-[var(--color-control-on-primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><X size={12} /></button>
-        </div>
+        </div></StripItem>
       })}
     </ImageStrip>}
     <textarea ref={textarea} value={text} rows={3} aria-label="Edit your message" disabled={busy} className="block min-h-[72px] w-full resize-none overflow-hidden bg-transparent text-sm leading-6 outline-none"
