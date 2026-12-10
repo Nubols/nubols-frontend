@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { moveChat, moveProject, projectGroups } from '../src/lib/projectGroups'
+import { moveChat, moveProject, previewMove, projectGroups } from '../src/lib/projectGroups'
 import type { ChatSession } from '../src/lib/api'
 
 const chat = (name: string, extra: Partial<ChatSession> = {}): ChatSession =>
@@ -65,4 +65,16 @@ test('a kept folder stays as an empty project, and is not doubled while it has s
   expect(groups.map(group => [group.key, group.chats.length])).toEqual([['/w/docs', 0], ['/w/app', 1]])
   // A session can be moved back into the empty folder.
   expect(moveChat(groups, 'a', '/w/docs', null).chats).toEqual(['a'])
+})
+
+test('while dragged over another folder, a session shows there with its subagents', () => {
+  const groups = projectGroups([
+    chat('a'), chat('a-child', { kind: 'subagent', parent_chat: 'a', depth: 1 }), chat('b'), other('x'), other('y'),
+  ])
+  const shown = previewMove(groups, 'a', '/w/docs', 'y')
+  expect(shown.map(group => [group.key, group.chats.map(item => item.name)])).toEqual([
+    ['/w/app', ['b']],
+    ['/w/docs', ['x', 'a', 'a-child', 'y']],
+  ])
+  expect(previewMove(groups, 'a', '/w/docs', null)[1].chats.map(item => item.name)).toEqual(['x', 'y', 'a', 'a-child'])
 })

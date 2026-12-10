@@ -129,3 +129,20 @@ export function moveProject(groups: ProjectGroup[], key: string, before: string 
   projects.splice(at === -1 ? projects.length : at, 0, key)
   return { chats: order.chats, projects }
 }
+
+/**
+ * The groups with a session (and its subagents) moved into another project
+ * before a session there (or to the end): how the sidebar looks while a
+ * session is dragged over another folder.
+ */
+export function previewMove(groups: ProjectGroup[], name: string, toGroup: string, before: string | null): ProjectGroup[] {
+  const family = groups.flatMap(group => chatFamilies(group.chats)).find(item => item[0].name === name)
+  if (!family || !groups.some(group => group.key === toGroup)) return groups
+  return groups.map(group => {
+    const families = chatFamilies(group.chats).filter(item => item[0].name !== name)
+    if (group.key !== toGroup) return families.length === chatFamilies(group.chats).length ? group : { ...group, chats: families.flat() }
+    const at = before === null ? -1 : families.findIndex(item => item[0].name === before)
+    families.splice(at === -1 ? families.length : at, 0, family)
+    return { ...group, chats: families.flat() }
+  })
+}

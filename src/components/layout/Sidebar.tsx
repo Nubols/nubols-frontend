@@ -1,6 +1,6 @@
 import { OverflowText } from '../ui/overflow-text'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
-import { chatFamilies, isPinned, moveChat, moveProject, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
+import { chatFamilies, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
 import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, type DropResult } from '#nubols/components/layout/sidebarDnd'
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
@@ -113,6 +113,30 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   // Reorder mode is a touch screen thing; a mouse drags directly.
   const reordering = reorderMode && touch
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
+  // A session held over another folder shows there, opening a gap, until it drops.
+  const [dragPreview, setDragPreview] = useState<{ name: string; to: string; before: string | null } | null>(null)
+  const shownGroups = useMemo(
+    () => dragPreview ? previewMove(groupedChats, dragPreview.name, dragPreview.to, dragPreview.before) : groupedChats,
+    [groupedChats, dragPreview])
+  const handleOver = (active: DragItem | null, over: DragItem | null, lowerHalf = false) => {
+    if (!active) { setDragPreview(null); return }
+    if (active.type !== 'chat' || !over) return
+    const target = over.type === 'chat' ? over.group : over.key
+    const heads = chatFamilies(groupedChats.find(group => group.key === target)?.chats ?? [])
+      .map(family => family[0].name).filter(name => name !== active.name)
+    // Over a folder's header, its own included: first in that folder.
+    if (over.type === 'project') {
+      const before = heads[0] ?? null
+      if (dragPreview?.to !== target || dragPreview.before !== before) setDragPreview({ name: active.name, to: target, before })
+      return
+    }
+    // Within the list it shows in, the list itself reorders.
+    if (target === (dragPreview?.to ?? active.group)) return
+    if (target === active.group) { setDragPreview(null); return }
+    // Entering another folder over a session: above it, or below it (and its
+    // subagents) from its lower half.
+    setDragPreview({ name: active.name, to: target, before: lowerHalf ? heads[heads.indexOf(over.name) + 1] ?? null : over.name })
+  }
 
   const projectPath = (key: string) => {
     const group = groupedChats.find(item => item.key === key)
@@ -122,18 +146,24 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
     if (!onReorder) return
     let next: SidebarOrder
     if (active.type === 'project') {
+      if (over.type === 'project' && over.key === active.key) return
       const keys = groupedChats.map(group => group.key)
       const overKey = over.type === 'project' ? over.key : over.group
       const moved = arrayMove(keys, keys.indexOf(active.key), keys.indexOf(overKey))
       next = moveProject(groupedChats, active.key, moved[moved.indexOf(active.key) + 1] ?? null)
     } else {
-      const toGroup = over.type === 'chat' ? over.group : over.key
-      const heads = chatFamilies(groupedChats.find(group => group.key === toGroup)?.chats ?? []).map(family => family[0])
+      // Over itself: it stays where it shows, in a folder it was held over or its own.
+      const self = over.type === 'chat' && over.name === active.name
+      if (self && !dragPreview) return
+      const toGroup = self ? dragPreview!.to : over.type === 'chat' ? over.group : over.key
+      const shown = shownGroups.find(group => group.key === toGroup)
+      const heads = chatFamilies(shown?.chats ?? []).map(family => family[0])
       let before: string | null
-      if (over.type === 'project') before = heads[0]?.name ?? null
+      if (self) before = dragPreview!.before
+      else if (over.type === 'project') before = heads.find(chat => chat.name !== active.name)?.name ?? null
       else if (sameList) {
-        // The list being reordered: a closed folder shows only its pinned sessions.
-        const zone = heads.filter(chat => !closedProjects.has(toGroup) || isPinned(chat)).map(chat => chat.name)
+        // The list being reordered: a closed folder shows only its pinned sessions and the held one.
+        const zone = heads.filter(chat => !closedProjects.has(toGroup) || isPinned(chat) || chat.name === active.name).map(chat => chat.name)
         const moved = arrayMove(zone, sameList.from, sameList.to)
         before = moved[moved.indexOf(active.name) + 1] ?? null
       } else before = over.name
@@ -491,34 +521,41 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
               reordering={reordering}
               onDrop={handleDrop}
               onTargetGroup={setTargetGroup}
+              onOver={handleOver}
               renderOverlay={item => <DragPreview item={item} groups={groupedChats} />}
             >
-            <SortableList id="projects" items={groupedChats.map(group => projectDragId(group.key))}>
+            <SortableList id="projects" items={shownGroups.map(group => projectDragId(group.key))}>
             <div className="w-0 min-w-full space-y-1">
-              {groupedChats.map((group, groupIndex) => {
+              {shownGroups.map((group, groupIndex) => {
                 const closed = closedProjects.has(group.key)
                 const families = chatFamilies(group.chats)
                 // A closed folder still shows its pinned sessions, in their place.
-                const visibleFamilies = closed ? families.filter(family => isPinned(family[0])) : families
+                // A closed folder still shows its pinned sessions, in their place,
+                // and one being dragged into it.
+                const shown = (family: ChatSession[]) => !closed || isPinned(family[0]) || family[0].name === dragPreview?.name
                 const moveTargets = chatsLoading ? [] : groupedChats.filter(other => other.key !== group.key)
+                // Every family stays mounted, and a hidden one collapses to no
+                // height: adding and removing them would, while a session is
+                // dragged between folders, briefly leave two items with one id.
                 const renderFamilies = (list: ChatSession[][]) => (
-                  <SortableList id={`${group.key}:sessions`} items={list.map(family => family[0].name)}>
-                    <AnimatePresence initial={false}>
+                  <SortableList id={`${group.key}:sessions`} items={list.filter(shown).map(family => family[0].name)}>
                     {list.map((family, familyIndex) => (
                       <Sortable
                         key={family[0].name}
                         id={family[0].name}
                         item={{ type: 'chat', name: family[0].name, group: group.key }}
-                        disabled={!onReorder || chatsLoading}
+                        disabled={!onReorder || chatsLoading || !shown(family)}
                       >
-                        {/* Slides open and shut as its folder opens and closes (pinned
-                            sessions stay). It clips only while sliding: a drag moves the
+                        {/* It clips only while collapsed or sliding: a drag moves the
                             whole family, and clipping would hide the rows it moves. */}
                         {handle => <motion.div
-                          initial={reduceMotion ? false : { height: 0, opacity: 0, overflow: 'hidden' }}
-                          animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
-                          exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
+                          initial={false}
+                          animate={shown(family)
+                            ? { height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }
+                            : { height: 0, opacity: 0, overflow: 'hidden' }}
                           transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+                          aria-hidden={!shown(family) || undefined}
+                          inert={!shown(family) || undefined}
                         >{family.map((chat, index) => (
                           <motion.div
                             key={chat.name}
@@ -550,7 +587,6 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                         ))}</motion.div>}
                       </Sortable>
                     ))}
-                    </AnimatePresence>
                   </SortableList>
                 )
                 return (
@@ -696,7 +732,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                     </div>
 
 
-                    {renderFamilies(visibleFamilies)}
+                    {renderFamilies(families)}
                   </motion.section>
                     )}
                   </Sortable>
