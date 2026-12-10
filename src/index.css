@@ -1944,7 +1944,8 @@ html[data-software-renderer] .modal-backdrop {
   --fade-end: 0px;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
-  transition: --fade-start 220ms ease-out, --fade-end 220ms ease-out;
+  /* Quicker than the sideways rows: a short list reaches its ends fast. */
+  transition: --fade-start 90ms ease-out, --fade-end 90ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .edge-fade-y { transition: none; }
