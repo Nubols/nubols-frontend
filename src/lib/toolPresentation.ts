@@ -50,6 +50,16 @@ export function commandDescription(name: string, args: Record<string, unknown>):
 }
 
 /**
+ * True when a row's label is the shell command itself (no description), so
+ * it reads in the code font. Other command tools, such as reading a
+ * terminal, have sentence labels in the normal font.
+ */
+export function labelIsCommandText(name: string, args: Record<string, unknown>): boolean {
+  const normalized = normalizedToolName(name)
+  return (normalized === 'bash' || normalized === 'shell') && !commandDescription(name, args)
+}
+
+/**
  * The part of a command worth reading in one line: leading setup (`cd dir &&`,
  * `source env &&`, `export A=b;`) is dropped. The full command shows when
  * the row is opened.
