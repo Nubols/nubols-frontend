@@ -5,6 +5,8 @@ import type { UsageDataSource, UsageDaySummary, UsageModelDaySummary, UsageRange
 const MODELS = [
   { provider: 'openai', model: 'gpt-5.2-codex' },
   { provider: 'anthropic', model: 'claude-opus-5-5' },
+  { provider: 'anthropic', model: 'claude-sonnet-5-5' },
+  { provider: 'openai', model: 'gpt-5.1-codex-mini' },
 ]
 const SESSIONS = [
   { sessionId: 'preview-design-system', displayName: 'Refine the design system' },

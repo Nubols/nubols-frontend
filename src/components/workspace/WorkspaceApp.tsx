@@ -15,7 +15,7 @@ import { SearchView } from '#nubols/components/layout/SearchView'
 import { ProviderSettings, type ProviderSettingsProps } from '#nubols/components/workspace/ProviderSettings'
 import { AppearanceSettings } from '#nubols/components/workspace/AppearanceSettings'
 import { WelcomeSetup } from './WelcomeSetup'
-import { ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
+import { ModelCatalogContext, ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { LocalSettings } from './LocalSettings'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
@@ -707,6 +707,7 @@ export default function WorkspaceApp({
   return (
     <ProviderConfigurationContext.Provider value={handleConfigureProvider}>
     <ModelCatalogPendingContext.Provider value={!catalogLoaded}>
+    <ModelCatalogContext.Provider value={models}>
     <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
         <Sidebar
@@ -926,6 +927,7 @@ export default function WorkspaceApp({
         onRefreshModels={refreshModels} onComplete={next => { updateProfile(next); setWelcomeOpen(false) }} />}
 
     </div>
+    </ModelCatalogContext.Provider>
     </ModelCatalogPendingContext.Provider>
     </ProviderConfigurationContext.Provider>
   )
