@@ -183,7 +183,7 @@ export function WorkbenchMenu({
                 // mirrors the sidebar's collapse button: 32px, centred in the
                 // 64px header, as far from the right edge as from the top.
                 mobile
-                  ? ['right-2 top-[calc(var(--desktop-titlebar-height,0px)+0.5rem)]', mobileSidebarToggleButtonClassName]
+                  ? ['right-4 top-[calc(var(--desktop-titlebar-height,0px)+0.75rem)]', mobileSidebarToggleButtonClassName]
                   : 'right-4 top-[calc(var(--desktop-titlebar-height,0px)+1rem)] border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
               )}
             >

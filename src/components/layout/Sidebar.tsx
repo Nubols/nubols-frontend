@@ -455,7 +455,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
           label="Open sidebar"
           variant="ghost"
           onClick={() => setCollapsed(false)}
-          className={cn(mobileSidebarToggleButtonClassName, 'absolute left-2 top-2 z-30')}
+          // Its left edge sits on the pages' 16px phone margin.
+          className={cn(mobileSidebarToggleButtonClassName, 'absolute left-4 top-3 z-30')}
         >
           <Menu size={18} />
         </IconButton>

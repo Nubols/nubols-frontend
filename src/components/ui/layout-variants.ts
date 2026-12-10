@@ -12,7 +12,8 @@ export const contentContainerVariants = cva('mx-auto w-full min-w-0', {
     gutter: {
       none: '',
       responsive: 'px-4 sm:px-6 lg:px-8',
-      workspace: 'px-8',
+      // 16px on phones (the usual phone margin), 32px from 640px up.
+      workspace: 'px-4 sm:px-8',
     },
     spacing: {
       none: '',
@@ -24,7 +25,7 @@ export const contentContainerVariants = cva('mx-auto w-full min-w-0', {
 })
 
 export const pageHeaderVariants = cva(
-  'flex items-start justify-between gap-4 max-sm:pt-4',
+  'flex items-start justify-between gap-4 max-sm:pt-7',
   {
     variants: {
       spacing: {
