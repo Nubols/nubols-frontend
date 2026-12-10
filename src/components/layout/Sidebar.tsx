@@ -5,7 +5,7 @@ import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, typ
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
@@ -136,7 +136,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   // While it shows in another folder, the folder it came from keeps its space
   // (`from`, `height`): closing it would move every folder below it, and the
   // rows under the pointer with them.
-  const [dragPreview, setDragPreview] = useState<{ name: string; to: string; before: string | null; from: string; height: number } | null>(null)
+  const [dragPreview, setDragPreview] = useState<{ name: string; to: string; before: string | null; from: string; fromBefore: string | null; height: number } | null>(null)
   // After a drop, the new order shows until the saved order (and, across
   // folders, the moved session) comes back, instead of the old one flashing.
   const [dropped, setDropped] = useState<ProjectGroup[] | null>(null)
@@ -186,7 +186,17 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
     rememberRows()
     const height = dragPreview?.height ?? sidebarRef.current
       ?.querySelector(`[data-sortable-key="${CSS.escape(active.name)}"]`)?.getBoundingClientRect().height ?? 0
-    setDragPreview({ name: active.name, to, before, from: active.group, height })
+    // The session it showed above in its own folder as it left (after any
+    // reordering there), where its space stays so no row there moves.
+    let fromBefore = dragPreview ? dragPreview.fromBefore : null
+    if (!dragPreview) {
+      const folder = sidebarRef.current?.querySelector(`[data-sortable-key="${CSS.escape(projectDragId(active.group))}"]`)
+      const shown = [...folder?.querySelectorAll<HTMLElement>('[data-sortable-key]') ?? []]
+        .map(node => ({ name: node.dataset.sortableKey!, top: node.getBoundingClientRect().top }))
+        .sort((a, b) => a.top - b.top)
+      fromBefore = shown[shown.findIndex(item => item.name === active.name) + 1]?.name ?? null
+    }
+    setDragPreview({ name: active.name, to, before, from: active.group, fromBefore, height })
   }
   const handleOver = (active: DragItem | null, over: DragItem | null, lowerHalf = false, pointerY?: number) => {
     if (!active) { if (dragPreview) rememberRows(); setDragPreview(null); return }
@@ -630,10 +640,19 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                 // Every family stays mounted, and a hidden one collapses to no
                 // height: adding and removing them would, while a session is
                 // dragged between folders, briefly leave two items with one id.
+                // Where the held session was, while it shows in another folder:
+                // a block in the shape of its highlight (its rows, not the gap
+                // below the last one), before the session it was above.
+                const heldSpace = (before: string | null) =>
+                  dragPreview && dragPreview.from === group.key && dragPreview.to !== group.key && dragPreview.fromBefore === before
+                    ? <div aria-hidden style={{ height: dragPreview.height }} className="pb-0.5"><div className="h-full rounded-xl bg-white/[0.05]" /></div>
+                    : null
                 const renderFamilies = (list: ChatSession[][]) => (
                   <>
                   <SortableList id={`${group.key}:sessions`} items={list.filter(shown).map(family => family[0].name)}>
                     {list.map((family, familyIndex) => (
+                      <Fragment key={family[0].name}>
+                      {heldSpace(family[0].name)}
                       <Sortable
                         key={family[0].name}
                         id={family[0].name}
@@ -681,15 +700,10 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           </EnterOnce>
                         ))}</motion.div>}
                       </Sortable>
+                      </Fragment>
                     ))}
+                  {heldSpace(null)}
                   </SortableList>
-                  {dragPreview && dragPreview.from === group.key && dragPreview.to !== group.key && (
-                    // Marks where the held session was, in the shape of its
-                    // highlight (its rows, not the gap below the last one).
-                    <div aria-hidden style={{ height: dragPreview.height }} className="pb-0.5">
-                      <div className="h-full rounded-xl bg-white/[0.05]" />
-                    </div>
-                  )}
                   </>
                 )
                 return (
