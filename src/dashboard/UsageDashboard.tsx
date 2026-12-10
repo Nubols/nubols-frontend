@@ -230,7 +230,7 @@ function UsageOverview({
       <div className="space-y-10">
       <section className="grid gap-10 pt-5 lg:h-[360px] lg:grid-cols-[minmax(260px,0.72fr)_minmax(0,1.28fr)]">
         <div className="flex max-h-[430px] min-h-0 flex-col overflow-hidden lg:h-full lg:max-h-none">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-subtle)]">
+          <p className="text-ui-2xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-subtle)]">
             {metric === 'cost' ? 'Estimated model cost' : 'Processed tokens'}
           </p>
           <p className="mt-2 text-[clamp(2rem,3.4vw,3rem)] font-medium leading-none tracking-[-0.05em] text-[var(--color-text-primary)]">
@@ -407,7 +407,7 @@ function ModelShares({ models, totals, metric }: {
                   style={{ width: `${percentage}%`, backgroundColor: color }}
                 />
               </div>
-              <p className="mt-1.5 text-[11px] text-[var(--color-text-subtle)]">
+              <p className="mt-1.5 text-ui-xs text-[var(--color-text-subtle)]">
                 {percentage.toFixed(1)}% of {metric === 'cost' ? 'cost' : 'processed tokens'}
                 {' · '}{formatCompactNumber(model.totalTokens)} tokens
               </p>
@@ -536,7 +536,7 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
           </div>
         ) : (
           <>
-            <div className="pointer-events-none absolute inset-0 z-10 text-[10px] tabular-nums text-[var(--color-text-subtle)]">
+            <div className="pointer-events-none absolute inset-0 z-10 text-ui-2xs tabular-nums text-[var(--color-text-subtle)]">
               {axisMarks.map(({ y, value, translate }) => (
                 <span
                   key={y}
@@ -633,7 +633,7 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
           </>
         )}
       </div>
-      <div className="mt-2 grid grid-cols-3 text-[9px] uppercase tracking-[0.12em] text-[var(--color-text-subtle)]">
+      <div className="mt-2 grid grid-cols-3 text-ui-2xs uppercase tracking-[0.12em] text-[var(--color-text-subtle)]">
         {labelDates.map((day, index) => (
           <span key={day.date} className={index === 1 ? 'text-center' : index === 2 ? 'text-right' : ''}>
             {formatChartDate(day.date)}
@@ -805,7 +805,7 @@ function MetricStrip({
     <Surface bordered density="none" radius="surface" variant="panel" className="grid overflow-hidden sm:grid-cols-2 lg:grid-cols-5">
       {metrics.map(([label, value, detail], index) => (
         <div key={label} className={`min-w-0 px-5 py-4 ${index > 0 ? 'border-t border-[var(--color-border-subtle)] sm:border-l lg:border-t-0' : ''}`}>
-          <p className="text-[13px] text-[var(--color-text-muted)]">{label}</p>
+          <p className="text-ui-md text-[var(--color-text-muted)]">{label}</p>
           <p className="mt-1.5 text-xl font-medium tabular-nums tracking-[-0.025em] text-[var(--color-text-primary)]">{value}</p>
           <p className="mt-1 text-xs text-[var(--color-text-subtle)]">{detail}</p>
         </div>

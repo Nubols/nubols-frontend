@@ -84,7 +84,7 @@ export function ModelOption({ active, model, provider, title, onClick }: {
       )}
     >
       <ModelCompanyIcon model={model} provider={provider} />
-      <span className={cn('mobile-menu-label min-w-0 truncate text-[12px] font-medium', active ? 'text-white/90' : 'text-white/65')}>
+      <span className={cn('mobile-menu-label min-w-0 truncate text-ui-sm font-medium', active ? 'text-white/90' : 'text-white/65')}>
         {title}
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1.5">

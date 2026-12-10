@@ -33,11 +33,11 @@ export function AgentDetailPanel({ agent, models = [] }: { agent?: AgentInfo; mo
 
   return (
     <div data-agent-detail className="model-selector-scrollbar max-h-[min(28rem,70vh)] w-72 max-w-full overflow-y-auto p-3">
-      <p className="mobile-menu-description break-words text-[12px] leading-relaxed text-white/48">
+      <p className="mobile-menu-description break-words text-ui-sm leading-relaxed text-white/48">
         {agent?.description || (agent ? 'No description provided.' : "Uses the workspace's default configuration.")}
       </p>
       {agent && (
-        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-[11px] max-sm:text-xs text-[var(--color-text-muted)]">
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-ui-xs text-[var(--color-text-muted)]">
           {agent.model && (
             <ModelIdentity model={agent.model} name={modelInfo?.display_name} provider={modelInfo?.provider}
               effort={agent.reasoning_effort} className="max-w-full" />
@@ -54,11 +54,11 @@ export function AgentDetailPanel({ agent, models = [] }: { agent?: AgentInfo; mo
         <div className="mt-3 space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
           {byPermission.map(group => (
             <div key={group.permission} className="space-y-0.5">
-              <div className="flex items-center gap-1.5 text-[11px] max-sm:text-xs text-[var(--color-text-secondary)]">
+              <div className="flex items-center gap-1.5 text-ui-xs text-[var(--color-text-secondary)]">
                 <span aria-hidden="true" className={cn('size-1.5 rounded-full', permissionStyle[group.permission].dot)} />
                 {group.names.length} {permissionStyle[group.permission].label}
               </div>
-              <p className="text-[11px] max-sm:text-xs leading-5 text-[var(--color-text-muted)]">{group.names.map(readable).join(', ')}</p>
+              <p className="text-ui-xs leading-5 text-[var(--color-text-muted)]">{group.names.map(readable).join(', ')}</p>
             </div>
           ))}
         </div>

@@ -44,7 +44,7 @@ function FileAction({ label, onClick, disabled, children }: { label: string; onC
   return <Tooltip>
     <TooltipTrigger asChild><span className="inline-flex shrink-0">
       <button type="button" aria-label={label} disabled={disabled} onClick={onClick}
-        className="grid size-9 place-items-center rounded text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40">{children}</button>
+        className="grid size-(--control-height-md) place-items-center rounded text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40">{children}</button>
     </span></TooltipTrigger>
     <TooltipContent side="bottom">{label}</TooltipContent>
   </Tooltip>
@@ -271,7 +271,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
+      <div className="flex h-(--control-height-lg) shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
         <ReviewTurnSelector
           value={selectedTurnId}
           label={selectedTurnOption?.label ?? turnPlaceholder}
@@ -290,7 +290,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
               type="button"
               onClick={() => { void changeStatus() }}
               disabled={changing}
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
+              className="flex h-(--control-height-md) shrink-0 items-center gap-1.5 rounded-md px-2 text-ui-xs text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
             >
               {changing
                 ? <LoaderCircle size={11} className="animate-spin" />
@@ -303,7 +303,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
           aria-label={explorerOpen ? 'Collapse changed files' : 'Expand changed files'}
           aria-expanded={explorerOpen}
           onClick={() => setExplorerOpen(open => !open)}
-          className="ml-auto grid size-9 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="ml-auto grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           {explorerOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
         </button>
@@ -372,7 +372,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
               <ScrollArea className="h-full w-full min-w-0" viewportClassName="[&>div]:!block">
                 <SkeletonWhen loading={changesLoading} label="Loading changed files">
                 {visibleChanges.length > 0 ? visibleChanges.map(change => (
-                  <div key={change.id} className="mb-0.5 h-9 w-full">
+                  <div key={change.id} className="mb-0.5 h-(--control-height-md) w-full">
                     <button
                       type="button"
                       onClick={() => openChange(change.id)}
@@ -427,7 +427,7 @@ function ReviewTurnSelector({
           aria-label={`Review turn: ${label}`}
           aria-haspopup="listbox"
           aria-expanded={open}
-          className="flex h-9 min-w-0 max-w-[min(18rem,60vw)] items-center gap-1.5 rounded-md px-2 text-left text-[11px] text-[var(--color-text-muted)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="flex h-(--control-height-md) min-w-0 max-w-[min(18rem,60vw)] items-center gap-1.5 rounded-md px-2 text-left text-ui-xs text-[var(--color-text-muted)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           <History size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
           <span className="truncate">{label}</span>
@@ -447,7 +447,7 @@ function ReviewTurnSelector({
             >
               <span className="flex min-w-0 flex-col">
                 <span className="truncate">{option.label}</span>
-                <span className="text-[10px] text-[var(--color-text-disabled)]">{option.detail}</span>
+                <span className="text-ui-2xs text-[var(--color-text-disabled)]">{option.detail}</span>
               </span>
               <Check size={13} className={cn('shrink-0', option.value === value ? 'opacity-100' : 'opacity-0')} />
             </button>
@@ -765,7 +765,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
   const markdown = ['md', 'mdx', 'markdown'].includes(ext ?? '')
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
+      <div className="flex h-(--control-height-lg) shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
         <Folder size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
         <input
           aria-label="Workspace directory"
@@ -777,16 +777,16 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
             else if (event.key === 'Escape') { setPathDraft(rootDirectory.absolutePath); setPathError('') }
           }}
           placeholder={rootDirectory.absolutePath}
-          className="h-8 min-w-0 flex-1 rounded border-0 bg-transparent px-1 font-mono text-[11px] text-[var(--color-text-muted)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
+          className="h-(--control-height-sm) min-w-0 flex-1 rounded border-0 bg-transparent px-1 font-mono text-ui-xs text-[var(--color-text-muted)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
         />
         {rootLoading && <LoaderCircle size={13} className="shrink-0 animate-spin text-[var(--color-text-subtle)]" aria-label="Loading directory" />}
-        <button type="button" aria-label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)} className="grid size-9 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"><RefreshCw size={14} /></button>
+        <button type="button" aria-label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)} className="grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"><RefreshCw size={14} /></button>
         <button
           type="button"
           aria-label={explorerOpen ? 'Collapse file explorer' : 'Expand file explorer'}
           aria-expanded={explorerOpen}
           onClick={() => setExplorerOpen(open => !open)}
-          className="grid size-9 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           {explorerOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
         </button>
@@ -835,8 +835,8 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
           <div className="relative min-h-0 flex-1">
             {file && !file.binary && <TooltipProvider delayDuration={250}><div
               style={{ right: explorerOpen ? 'calc(var(--workbench-explorer-width) + .75rem)' : '.75rem', maxWidth: explorerOpen ? 'calc(100% - var(--workbench-explorer-width) - 1.5rem)' : 'calc(100% - 1.5rem)' }}
-              className="absolute top-3 z-10 flex flex-nowrap justify-end items-center gap-1 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-surface-panel)]/95 p-1 text-[11px] text-[var(--color-text-muted)] shadow-sm transition-[right,max-width] duration-300 motion-reduce:transition-none">
-              {diskChanged.has(selectedPath) && <Tooltip><TooltipTrigger asChild><span role="status" aria-label="Changed on disk" className="grid size-9 place-items-center text-[var(--color-status-danger)]"><History size={12} /></span></TooltipTrigger><TooltipContent>Changed on disk</TooltipContent></Tooltip>}
+              className="absolute top-3 z-10 flex flex-nowrap justify-end items-center gap-1 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-surface-panel)]/95 p-1 text-ui-xs text-[var(--color-text-muted)] shadow-sm transition-[right,max-width] duration-300 motion-reduce:transition-none">
+              {diskChanged.has(selectedPath) && <Tooltip><TooltipTrigger asChild><span role="status" aria-label="Changed on disk" className="grid size-(--control-height-md) place-items-center text-[var(--color-status-danger)]"><History size={12} /></span></TooltipTrigger><TooltipContent>Changed on disk</TooltipContent></Tooltip>}
               {dirty && <FileAction label="Discard unsaved changes" onClick={() => setDrafts(current => ({ ...current, [selectedPath]: file.content }))}><Undo2 size={12} /></FileAction>}
               <FileAction label="Reload file" onClick={() => { void reloadFile() }}><RefreshCw size={12} /></FileAction>
               <FileAction label={saving ? 'Saving file' : dirty ? 'Save unsaved changes' : 'Save file'} disabled={!dirty || saving} onClick={() => { void saveFile() }}>{saving ? <LoaderCircle size={12} className="animate-spin" /> : <Save size={12} />}</FileAction>
@@ -868,8 +868,8 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
         >
           <div className="flex h-full min-w-0 w-full flex-col">
             <SearchField value={filter} onChange={setFilter} placeholder="Search files" label="Search workspace files" className="m-2" />
-            {pathError && <div role="alert" className="px-3 pb-2 text-[10px] text-[var(--color-status-danger)]">{pathError}</div>}
-            {error && !file && <div className="px-3 pb-2 text-[10px] text-[var(--color-status-danger)]">{error}</div>}
+            {pathError && <div role="alert" className="px-3 pb-2 text-ui-2xs text-[var(--color-status-danger)]">{pathError}</div>}
+            {error && !file && <div className="px-3 pb-2 text-ui-2xs text-[var(--color-status-danger)]">{error}</div>}
             <div className="min-h-0 flex-1 px-2 pb-2">
               <div ref={treeContainer} className="h-full overflow-hidden">
                 {treeSize.height > 100 && (

@@ -36,15 +36,15 @@ export function TurnChangeSummary({
 
   return (
     <section aria-label="Files changed in this turn" className="mt-1 mb-1 w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)]">
-      <header className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
-        <span className="text-[11px] leading-6 font-mono text-white/40 select-none">
+      <header className="flex min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1">
+        <span className="text-ui-xs leading-6 font-mono text-white/40 select-none">
           Changed {files.length} {files.length === 1 ? 'file' : 'files'}
         </span>
         {onOpenChange && (
           <button
             type="button"
             onClick={openFirst}
-            className="shrink-0 rounded-md bg-transparent text-[11px] text-white/40 transition-colors hover:bg-transparent hover:text-white/70"
+            className="shrink-0 rounded-md bg-transparent text-ui-xs text-white/40 transition-colors hover:bg-transparent hover:text-white/70"
           >
             View changes
           </button>

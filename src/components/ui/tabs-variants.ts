@@ -25,7 +25,7 @@ export const tabsListVariants = cva(
 export const tabsTriggerVariants = cva(
   [
     'relative inline-flex h-full shrink-0 cursor-pointer items-center justify-center',
-    'gap-1.5 px-3 text-[12px] text-[var(--color-text-subtle)]',
+    'gap-1.5 px-3 text-ui-sm text-[var(--color-text-subtle)]',
     'outline-none transition-[color,background-color,border-color] duration-[var(--motion-duration-deliberate)]',
     'hover:text-[var(--color-text-secondary)]',
     'focus-visible:[outline:var(--focus-ring-width-strong)_solid_var(--focus-ring-color-strong)]',

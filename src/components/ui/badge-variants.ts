@@ -15,8 +15,8 @@ export const badgeVariants = cva(
       },
       size: {
         // leading-none after the size: tailwind-merge drops an earlier one.
-        compact: 'text-[10px] leading-none [--pad:0.5]',
-        default: 'text-[11px] leading-none [--pad:calc(6.5/11)]',
+        compact: 'text-ui-2xs leading-none [--pad:0.5]',
+        default: 'text-ui-xs leading-none [--pad:calc(6.5/11)]',
       },
     },
     defaultVariants: { tone: 'neutral', size: 'compact' },

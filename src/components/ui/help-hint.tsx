@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { cn } from '#nubols/lib/utils'
 
-const contentClassName = 'max-w-xs whitespace-normal text-left text-[12px] font-normal leading-5 max-sm:text-sm'
+const contentClassName = 'max-w-xs whitespace-normal text-left text-ui-sm font-normal leading-5 '
 
 /**
  * A "?" beside a heading that explains it: on hover or keyboard focus, and on

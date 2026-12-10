@@ -1,6 +1,19 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+/* UI type scale. Components name a step (text-ui-2xs … text-ui-xl), never a
+   pixel size. Desktop keeps its compact sizes; on phones each step moves to
+   the shared phone scale below (caption, secondary, body, heading), so one
+   class covers both. `static` keeps every step defined for inline styles. */
+@theme static {
+  --text-ui-2xs: 10px;
+  --text-ui-xs: 11px;
+  --text-ui-sm: 12px;
+  --text-ui-md: 13px;
+  --text-ui-lg: 14px;
+  --text-ui-xl: 15px;
+}
+
 @font-face {
   font-family: 'Courier Prime';
   src: url('./assets/fonts/CourierPrime-Regular.ttf') format('truetype');
@@ -203,6 +216,7 @@
   --control-height-field: 34px;
   --control-height-md: 36px;
   --control-height-lg: 44px;
+  --control-height-row: 2.25rem;
   --control-height-hero: 52px;
 
   /* Motion. */
@@ -1766,8 +1780,21 @@ html[data-software-renderer] .modal-backdrop {
     --font-mobile-body: 1rem;
     --font-mobile-secondary: 0.875rem;
     --font-mobile-caption: 0.75rem;
+    --font-mobile-heading: 1.125rem;
+    --control-height-row: 2.5rem;
     --control-mobile-target: 2.75rem;
     --control-height-field: var(--control-mobile-target);
+  }
+  /* Each UI step on phones. Redeclared on the navigation drawer, which sets
+     its own denser phone scale, so the steps resolve against that scale. */
+  :root,
+  [data-navigation-sidebar] {
+    --text-ui-2xs: var(--font-mobile-caption);
+    --text-ui-xs: var(--font-mobile-caption);
+    --text-ui-sm: var(--font-mobile-secondary);
+    --text-ui-md: var(--font-mobile-body);
+    --text-ui-lg: var(--font-mobile-body);
+    --text-ui-xl: var(--font-mobile-heading);
   }
   .mobile-control:not(.control-square) {
     min-height: var(--control-mobile-target);
@@ -1798,7 +1825,7 @@ html[data-software-renderer] .modal-backdrop {
   }
   .mobile-body { font-size: var(--font-mobile-body); }
   .mobile-secondary { font-size: var(--font-mobile-secondary); line-height: 1.5; }
-  .mobile-heading { font-size: 1.125rem; }
+  .mobile-heading { font-size: var(--font-mobile-heading); }
 }
 
 
@@ -1806,15 +1833,11 @@ html[data-software-renderer] .modal-backdrop {
    row height and the current font's capital height. Keep the vertical rhythm;
    let horizontal breathing room grow with the phone type and row sizes. */
 @utility sidebar-row {
-  --sidebar-row-height: 2.25rem;
+  --sidebar-row-height: var(--control-height-row);
   --sidebar-row-inset: calc((var(--sidebar-row-height) - 1cap) / 2);
   height: var(--sidebar-row-height);
   padding-inline: var(--sidebar-row-inset);
-  font-size: 0.8125rem;
-  @media (width < 640px) {
-    --sidebar-row-height: 2.5rem;
-    font-size: var(--font-mobile-body);
-  }
+  font-size: var(--text-ui-md);
 }
 
 

@@ -27,8 +27,8 @@ const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode; detail: strin
   return { id, label: metadata.plural, icon: <Icon size={13} />, detail: metadata.detail }
 })
 const emptyCatalog: CapabilityCatalog = { mcps: [], skills: [], commands: [], hooks: [], rules: [], tools: [] }
-const inputClass = 'ui-border-control w-full resize-none rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-3 py-2 text-[12px] text-white/80 placeholder:text-[var(--color-text-disabled)] outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1'
-const statusClass = 'mb-4 flex min-h-[var(--control-height-field)] flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-control)] bg-[var(--color-surface-recessed)] px-3 py-2 text-[11px] text-white/42'
+const inputClass = 'ui-border-control w-full resize-none rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-3 py-2 text-ui-sm text-white/80 placeholder:text-[var(--color-text-disabled)] outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1'
+const statusClass = 'mb-4 flex min-h-[var(--control-height-field)] flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-control)] bg-[var(--color-surface-recessed)] px-3 py-2 text-ui-xs text-white/42'
 const surfaceShadow = { boxShadow: 'var(--shadow-surface-subtle)' }
 const capabilitySignature = (value: Record<string, unknown>) => JSON.stringify(value)
 const blankEditor = { name: '', description: '', content: '', transport: 'http', event: 'webhook', detail: '', envJson: '', headersJson: '', includeText: '', excludeText: '', excluded: false, hookDefault: false, filterJson: '', every: '', at: '', secret: '', telegramToken: '' }
@@ -319,7 +319,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
               className={cn(tab === 'commands' && 'font-mono')}
             />
           </DocumentSection>}
-          {(editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-[12px] text-[var(--color-status-danger)]">{feedback}</p></div>}
+          {(editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>}
         </DocumentLayout>
       </DocumentEditor>}
 
@@ -365,8 +365,8 @@ function CapabilityCard({ tab, item, index, onClick }: { tab: Tab; item: McpInfo
     animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
     transition={reduceMotion ? { duration: 0 } : { duration: 0.42, delay: Math.min(index, 8) * 0.045, ease: [0.22, 1, 0.36, 1] }}
     style={surfaceShadow} role="button" tabIndex={0} onClick={onClick} className="ui-border-surface min-h-[164px] cursor-pointer rounded-[var(--radius-surface)] bg-[var(--color-surface-panel)] p-4 transition-colors hover:bg-[var(--color-surface-raised)] focus-visible:[outline:var(--focus-ring-width-strong)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-2">
-    <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.07] text-white/55">{icon}</div><h2 className="truncate text-[14px] font-semibold text-white/85">{item.name}</h2></div><MetadataChip className="uppercase">{badge}</MetadataChip></div>
-    <p className="mt-4 line-clamp-3 min-h-[54px] text-[12px] leading-relaxed text-white/48">{description}</p>
-    <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] text-[var(--color-status-success)]"><span className="inline-flex items-center gap-1"><CheckCircle2 size={11} />{status}</span>{tab === 'mcps' && (item as McpInfo).tools !== undefined && <span className="text-white/35">{(item as McpInfo).tools} tools</span>}{tab === 'mcps' && (item as McpInfo).excluded_by_default && <span className="text-white/35">Excluded by default</span>}</div>
+    <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.07] text-white/55">{icon}</div><h2 className="truncate text-ui-lg font-semibold text-white/85">{item.name}</h2></div><MetadataChip className="uppercase">{badge}</MetadataChip></div>
+    <p className="mt-4 line-clamp-3 min-h-[54px] text-ui-sm leading-relaxed text-white/48">{description}</p>
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-ui-2xs text-[var(--color-status-success)]"><span className="inline-flex items-center gap-1"><CheckCircle2 size={11} />{status}</span>{tab === 'mcps' && (item as McpInfo).tools !== undefined && <span className="text-white/35">{(item as McpInfo).tools} tools</span>}{tab === 'mcps' && (item as McpInfo).excluded_by_default && <span className="text-white/35">Excluded by default</span>}</div>
   </motion.article>
 }

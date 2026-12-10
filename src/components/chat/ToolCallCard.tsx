@@ -156,7 +156,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
   if (toolCall.result !== undefined) rawPayload.result = toolCall.result
 
   const toolView = (
-    <div className="min-w-0 font-mono text-[11px] leading-5">
+    <div className="min-w-0 font-mono text-ui-xs leading-5">
       {command && (
         <div className="whitespace-pre-wrap break-all px-3 pb-2 text-[var(--color-text-primary)]">
           <span className="select-none text-[var(--color-text-subtle)]">$ </span>{command}
@@ -176,7 +176,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
           <button
             onClick={mutate}
             disabled={changing}
-            className="inline-flex h-7 items-center justify-center gap-1.5 rounded-lg bg-[var(--color-surface-recessed)] pl-1.5 pr-2.5 text-[11px] font-medium leading-none text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-40"
+            className="inline-flex h-(--control-height-xs) items-center justify-center gap-1.5 rounded-lg bg-[var(--color-surface-recessed)] pl-1.5 pr-2.5 text-ui-xs font-medium leading-none text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-40"
           >
             {changing
               ? <Loader2 size={10} className="animate-spin" />
@@ -184,10 +184,10 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
             {effectiveChange.status === 'reverted' ? 'Unrevert' : 'Revert'}
           </button>
           <span className={cn(
-            'text-[10px] font-semibold uppercase tracking-widest select-none',
+            'text-ui-2xs font-semibold uppercase tracking-widest select-none',
             effectiveChange.status === 'reverted' ? 'text-[var(--color-status-warning)]' : 'text-[var(--color-status-success)]',
           )}>{effectiveChange.status}</span>
-          {changeError && <span className="text-[10px] text-[var(--color-status-danger)]">{changeError}</span>}
+          {changeError && <span className="text-ui-2xs text-[var(--color-status-danger)]">{changeError}</span>}
           {display.kind === 'edit' && (
             <span className="ml-auto inline-flex shrink-0 items-center gap-2 font-mono text-xs">
               <span className="text-[var(--color-status-success)]">+{addedLines}</span>
@@ -197,13 +197,13 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
         </div>
   )
   const rawView = (
-    <pre className="w-max min-w-full bg-transparent px-3 pb-3 font-mono text-[11px] leading-5 text-[var(--color-text-muted)] whitespace-pre">
+    <pre className="w-max min-w-full bg-transparent px-3 pb-3 font-mono text-ui-xs leading-5 text-[var(--color-text-muted)] whitespace-pre">
       {JSON.stringify(rawPayload, null, 2)}
     </pre>
   )
 
   return (
-    <div className="my-1 w-full min-w-0 max-w-full text-sm max-sm:text-base leading-7">
+    <div className="my-1 w-full min-w-0 max-w-full text-ui-lg leading-7">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}
@@ -218,7 +218,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
             : 'text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]',
         )}>
           <ActivityText text={activity} swapKey={toolCall.id ?? toolCall.name}
-            className={cn(pending && 'tool-activity-running', toolGroupKind(toolCall.name) === 'command' && !described && 'font-mono text-[12.5px] max-sm:text-base')} />
+            className={cn(pending && 'tool-activity-running', toolGroupKind(toolCall.name) === 'command' && !described && 'font-mono text-ui-md')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -236,11 +236,11 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
             className="min-w-0 max-w-full overflow-hidden"
           >
             <div className="mt-1 min-w-0 max-w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)]">
-              <div className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
-                <span className="min-w-0 truncate font-mono text-[11px] leading-6 text-white/40 select-none">
+              <div className="flex min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1">
+                <span className="min-w-0 truncate font-mono text-ui-xs leading-6 text-white/40 select-none">
                   {display.label}
                 </span>
-                <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] leading-6 text-white/40">
+                <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-ui-xs leading-6 text-white/40">
                   <Switch
                     checked={view === 'raw'}
                     onCheckedChange={switchView}
@@ -324,10 +324,10 @@ function ToolOutput({
   const result = toolCall.result
   if (!result) return <EmptyToolOutput />
   if (isRulesDeferral(result)) {
-    return <div className="px-3 py-2 text-[12px] leading-5 text-[var(--color-text-muted)]">Execution was deferred so the agent could review updated project instructions before retrying.</div>
+    return <div className="px-3 py-2 text-ui-sm leading-5 text-[var(--color-text-muted)]">Execution was deferred so the agent could review updated project instructions before retrying.</div>
   }
   if (typeof result.error === 'string') {
-    return <div className="bg-[var(--color-status-danger-surface)] px-3 py-2 text-left font-mono text-[11px] leading-5 text-[var(--color-status-danger)] whitespace-pre-wrap">error: {result.error}</div>
+    return <div className="bg-[var(--color-status-danger-surface)] px-3 py-2 text-left font-mono text-ui-xs leading-5 text-[var(--color-status-danger)] whitespace-pre-wrap">error: {result.error}</div>
   }
   if ((toolCall.name === 'read_file' || toolCall.name === 'ReadFile') && typeof result.content === 'string') {
     return <ReadFileOutput result={result} />
@@ -366,7 +366,7 @@ function ToolOutput({
 
 function SkillOutput({ content }: { content: string }) {
   return (
-    <pre className="min-w-max bg-transparent px-3 pb-3 font-mono text-[11px] leading-5 text-[var(--color-text-muted)] whitespace-pre">
+    <pre className="min-w-max bg-transparent px-3 pb-3 font-mono text-ui-xs leading-5 text-[var(--color-text-muted)] whitespace-pre">
       {content}
     </pre>
   )
@@ -378,7 +378,7 @@ function ReadFileOutput({ result }: { result: Record<string, unknown> }) {
   if (lines.length > 1 && lines.at(-1) === '') lines.pop()
   const numberWidth = Math.max(1, String(start + Math.max(0, lines.length - 1)).length)
   return (
-    <div className="min-w-max bg-transparent pb-3 font-mono text-[11px] leading-5">
+    <div className="min-w-max bg-transparent pb-3 font-mono text-ui-xs leading-5">
       {lines.map((line, index) => (
         <div key={index} className="flex min-w-0 items-start">
           <span
@@ -403,12 +403,12 @@ function ReadFileOutput({ result }: { result: Record<string, unknown> }) {
 }
 
 function EmptyToolOutput() {
-  return <div className="px-3 pb-3 text-[11px] italic text-[var(--color-text-disabled)]">No output</div>
+  return <div className="px-3 pb-3 text-ui-xs italic text-[var(--color-text-disabled)]">No output</div>
 }
 
 function DiffOutput({ lines, path }: { lines: DiffLine[]; path: string }) {
   if (lines.length === 0) return <EmptyToolOutput />
-  return <DiffCodeContent lines={lines} path={path} style={{ fontSize: '11px' }} />
+  return <DiffCodeContent lines={lines} path={path} style={{ fontSize: 'var(--text-ui-xs)' }} />
 }
 
 function formatResult(result: Record<string, unknown>): string {
@@ -463,7 +463,7 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, 
   // Opened, a group shows its calls and the thinking between them, in order.
   const shown = entries ?? blocks
   return (
-    <div data-tool-group={kind} className="my-1 w-full min-w-0 max-w-full text-sm max-sm:text-base leading-7">
+    <div data-tool-group={kind} className="my-1 w-full min-w-0 max-w-full text-ui-lg leading-7">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}
@@ -472,7 +472,7 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, 
       >
         {createElement(Icon, { size: 13, 'aria-hidden': true, className: 'shrink-0 text-[var(--color-text-subtle)]' })}
         <span className="min-w-0 text-sm max-sm:text-base text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
-          <ActivityText text={label} className={cn(single && kind === 'command' && !commandDescription(last.name, last.args) && 'font-mono text-[12.5px] max-sm:text-base')} />
+          <ActivityText text={label} className={cn(single && kind === 'command' && !commandDescription(last.name, last.args) && 'font-mono text-ui-md')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -547,15 +547,15 @@ function EditedFileDiff({ path, lines }: { path: string; lines: DiffLine[] }) {
   const removed = lines.filter(line => line.kind === 'remove').length
   return (
     <div data-edited-file className="min-w-0 max-w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)]">
-      <div className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
-        <span className="min-w-0 truncate font-mono text-[11px] leading-6 text-white/40 select-none">{path}</span>
+      <div className="flex min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1">
+        <span className="min-w-0 truncate font-mono text-ui-xs leading-6 text-white/40 select-none">{path}</span>
         <span className="inline-flex shrink-0 items-center gap-2 font-mono text-xs">
           <span className="text-[var(--color-status-success)]">+{added}</span>
           <span className="text-[var(--color-status-danger)]">−{removed}</span>
         </span>
       </div>
       <div className="model-selector-scrollbar max-h-[24rem] min-w-0 max-w-full overflow-auto">
-        <DiffCodeContent lines={lines} path={path} style={{ fontSize: '11px' }} />
+        <DiffCodeContent lines={lines} path={path} style={{ fontSize: 'var(--text-ui-xs)' }} />
       </div>
     </div>
   )
@@ -565,7 +565,7 @@ function EditedFileDiff({ path, lines }: { path: string; lines: DiffLine[] }) {
 function EditedFileRow({ path, lines }: { path: string; lines: DiffLine[] }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="my-1 w-full min-w-0 max-w-full text-sm max-sm:text-base leading-7">
+    <div className="my-1 w-full min-w-0 max-w-full text-ui-lg leading-7">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}

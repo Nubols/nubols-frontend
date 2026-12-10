@@ -109,8 +109,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
         </div>
         {(data?.total ?? 0) > 0 && <LayoutGroup id="search-pagination">
         <nav aria-label="Search result pages" className="flex h-12 shrink-0 items-center justify-center gap-1 pt-2 sm:gap-2">
-          <div className="size-8">{currentPage > 1 && <IconButton variant="ghost" size="small" className="rounded-md" label="Previous page" onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16} /></IconButton>}</div>
-          {pageNumbers.map(number => <button key={number} type="button" aria-label={`Page ${number}`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => setPage(number)} className={`relative grid size-8 cursor-pointer place-items-center text-xs tabular-nums outline-none transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--color-border-focus)] ${number === currentPage ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'}`}>
+          <div className="size-(--control-height-sm)">{currentPage > 1 && <IconButton variant="ghost" size="small" className="rounded-md" label="Previous page" onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16} /></IconButton>}</div>
+          {pageNumbers.map(number => <button key={number} type="button" aria-label={`Page ${number}`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => setPage(number)} className={`relative grid size-(--control-height-sm) cursor-pointer place-items-center text-xs tabular-nums outline-none transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--color-border-focus)] ${number === currentPage ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'}`}>
             {number}
             {number === currentPage && <motion.span
               aria-hidden="true"
@@ -119,7 +119,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
               transition={{ duration: reducedMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
             />}
           </button>)}
-          <div className="size-8">{currentPage < pages && <IconButton variant="ghost" size="small" className="rounded-md" label="Next page" onClick={() => setPage(currentPage + 1)}><ChevronRight size={16} /></IconButton>}</div>
+          <div className="size-(--control-height-sm)">{currentPage < pages && <IconButton variant="ghost" size="small" className="rounded-md" label="Next page" onClick={() => setPage(currentPage + 1)}><ChevronRight size={16} /></IconButton>}</div>
         </nav>
         </LayoutGroup>}
       </ContentContainer>

@@ -46,9 +46,9 @@ export function SecurityModeSelect({
               disabled={disabled}
               aria-label={`Security mode: ${modeLabel(mode)}`}
               className={cn(
-                'mobile-control flex items-center gap-1.5 text-[12px] font-medium text-white/60 outline-none transition-colors duration-150 hover:text-white/90 disabled:opacity-40',
+                'mobile-control flex items-center gap-1.5 text-ui-sm font-medium text-white/60 outline-none transition-colors duration-150 hover:text-white/90 disabled:opacity-40',
                 appearance === 'composer'
-                  ? 'mobile-compact-control h-7 rounded-lg px-2 hover:bg-white/[0.06] sm:px-2.5'
+                  ? 'mobile-compact-control h-(--control-height-xs) rounded-lg px-2 hover:bg-white/[0.06] sm:px-2.5'
                   : appearance === 'field'
                     ? 'ui-border-control h-[var(--control-height-field)] w-full justify-between rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-3 hover:bg-[var(--color-surface-field-focus)]'
                     : 'ui-border-control h-[var(--control-height-field)] w-full justify-between rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 sm:w-52 hover:bg-[var(--color-surface-field-focus)]',
@@ -75,14 +75,14 @@ export function SecurityModeSelect({
             aria-selected={selectedMode === option.mode}
             onClick={() => chooseOption({ selected: selectedMode === option.mode, select: () => onChange(option.mode), close: () => setOpen(false) })}
             className={cn(
-              'type-scope callout mobile-menu-type w-full rounded-lg px-[var(--px)] py-[var(--py)] text-[12px] leading-[1.5] text-left transition-colors duration-100',
+              'type-scope callout mobile-menu-type w-full rounded-lg px-[var(--px)] py-[var(--py)] text-ui-sm leading-[1.5] text-left transition-colors duration-100',
               selectedMode === option.mode ? 'bg-white/[0.08]' : 'hover:bg-[var(--color-surface-menu-hover)]',
             )}
           >
             <span className="lead-icon"><SecurityModeIcon mode={option.mode} /></span>
             <span className="min-w-0">
-              <span className={cn('mobile-menu-label block text-[12px] font-medium', selectedMode === option.mode ? 'text-white/90' : 'text-white/65')}>{option.title}</span>
-              <span className="mobile-menu-description mt-0.5 block text-[11px] leading-4 text-white/35">{option.description}</span>
+              <span className={cn('mobile-menu-label block text-ui-sm font-medium', selectedMode === option.mode ? 'text-white/90' : 'text-white/65')}>{option.title}</span>
+              <span className="mobile-menu-description mt-0.5 block text-ui-xs leading-4 text-white/35">{option.description}</span>
             </span>
           </button>
         ))}</div>

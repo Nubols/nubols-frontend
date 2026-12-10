@@ -57,10 +57,10 @@ export interface IconButtonProps extends Omit<ButtonProps, 'aria-label' | 'child
 
 
 export const mobileSidebarToggleButtonClassName =
-  'h-9 w-9 border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)] backdrop-blur-md hover:bg-[var(--color-surface-hover)]'
+  'size-(--control-height-md) border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)] backdrop-blur-md hover:bg-[var(--color-surface-hover)]'
 
 export const desktopSidebarExpandButtonClassName =
-  'h-9 w-9 border-0 text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]'
+  'size-(--control-height-md) border-0 text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]'
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   { className, label, size = 'default', ...props },

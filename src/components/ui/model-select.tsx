@@ -14,7 +14,7 @@ export function ModelSearchField({ value, onChange, onSubmit }: {
 }
 
 export function ModelSearchEmpty() {
-  return <p className="px-2.5 py-2 text-[12px] text-[var(--color-text-disabled)]">No matching models</p>
+  return <p className="px-2.5 py-2 text-ui-sm text-[var(--color-text-disabled)]">No matching models</p>
 }
 
 export function ModelSelectionList({

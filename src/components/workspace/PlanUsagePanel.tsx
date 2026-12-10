@@ -21,11 +21,11 @@ export function PlanUsagePanel({ provider, name }: { provider: string; name: str
 
   return (
     <div className="w-72 max-w-full p-2">
-      <p className="px-1 pb-2 text-[12px] font-medium text-[var(--color-text-primary)]">{name} plan</p>
+      <p className="px-1 pb-2 text-ui-sm font-medium text-[var(--color-text-primary)]">{name} plan</p>
       {windows === 'failed' ? (
-        <p className="px-1 pb-1 text-[12px] text-[var(--color-text-muted)]">Could not load usage.</p>
+        <p className="px-1 pb-1 text-ui-sm text-[var(--color-text-muted)]">Could not load usage.</p>
       ) : windows.length === 0 ? (
-        <p className="px-1 pb-1 text-[12px] leading-5 text-[var(--color-text-muted)]">
+        <p className="px-1 pb-1 text-ui-sm leading-5 text-[var(--color-text-muted)]">
           No limits reported yet. {name} reports them while it answers.
         </p>
       ) : (
@@ -35,14 +35,14 @@ export function PlanUsagePanel({ provider, name }: { provider: string; name: str
             const label = planWindowLabel(window)
             return (
               <div key={window.id}>
-                <div className="flex items-baseline justify-between gap-3 text-[12px]">
+                <div className="flex items-baseline justify-between gap-3 text-ui-sm">
                   <span className="text-[var(--color-text-secondary)]">{label}</span>
                   <span className="tabular-nums text-[var(--color-text-muted)]">
                     {typeof window.usedPercent === 'number' ? `${Math.round(window.usedPercent)}% used` : 'Usage not reported'}
                   </span>
                 </div>
                 {typeof window.usedPercent === 'number' && <UsageMeter percent={window.usedPercent} label={`${name} ${label}`} className="mt-1.5 w-full" />}
-                <p className="mt-1 text-[11px] text-[var(--color-text-disabled)]">
+                <p className="mt-1 text-ui-xs text-[var(--color-text-disabled)]">
                   Resets {new Date(window.resetsAt * 1000).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
                 </p>
               </div>

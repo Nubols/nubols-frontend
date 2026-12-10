@@ -59,7 +59,7 @@ function ProviderActionSkeleton() {
 
 function ConnectedBadge() {
   return (
-    <span className="flex h-8 items-center gap-1.5 pr-1 mobile-secondary text-[12px] text-[var(--color-status-success)]">
+    <span className="flex h-(--control-height-sm) items-center gap-1.5 pr-1 mobile-secondary text-ui-sm text-[var(--color-status-success)]">
       <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--color-status-success)]" />
       Connected
     </span>
@@ -99,7 +99,7 @@ function ReauthConfirm({ message, confirmLabel, onKeep, onConfirm }: {
       }}
       className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-3"
     >
-      <p className="text-[11px] max-sm:text-xs leading-5 text-[var(--color-text-muted)]">{message}</p>
+      <p className="text-ui-xs leading-5 text-[var(--color-text-muted)]">{message}</p>
       <div className="flex items-center gap-2">
         <Button size="small" variant="secondary" autoFocus onClick={onKeep}>
           Keep current
@@ -248,11 +248,11 @@ function ApiKeyProviderCard({
     <ProviderFrame appearance={appearance}>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 mobile-body text-[13px] font-medium text-[var(--color-text-primary)]">
+          <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
             {icon}
             {title}
           </p>
-          <p className="mt-1 mobile-secondary text-[12px] leading-5 text-[var(--color-text-muted)]">
+          <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
             {description(setError)}
             {fromEnvironment ? <> Using <code>{environmentVariable}</code> from the environment.</> : null}
           </p>
@@ -304,14 +304,14 @@ function ApiKeyProviderCard({
             aria-label={keyLabel}
             spellCheck={false}
             autoComplete="off"
-            className={cn(appearance === 'setup' ? fieldControlVariants({ size: 'default' }) : settingsFieldClassName, 'h-8 min-w-24 flex-1 font-mono text-[11px]')}
+            className={cn(appearance === 'setup' ? fieldControlVariants({ size: 'default' }) : settingsFieldClassName, 'h-(--control-height-sm) min-w-24 flex-1 font-mono text-ui-xs')}
           />
           <button
             type="button"
             onClick={() => setShowKey(show => !show)}
             aria-label={showKey ? 'Hide API key' : 'Show API key'}
             className={cn(
-              'flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-surface-field)] text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)]',
+              'flex size-(--control-height-sm) shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-surface-field)] text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)]',
               key && 'text-[var(--color-text-primary)]',
             )}
           >
@@ -334,7 +334,7 @@ function ApiKeyProviderCard({
         </form>
       )}
       {error && (
-        <p className="mt-2 text-[10px] leading-4 text-[var(--color-status-danger)]">{error}</p>
+        <p className="mt-2 text-ui-2xs leading-4 text-[var(--color-status-danger)]">{error}</p>
       )}
     </ProviderFrame>
   )
@@ -398,11 +398,11 @@ function OllamaCard({ transport, appearance, onAvailableChange, onChanged }: {
     <ProviderFrame appearance={appearance}>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 mobile-body text-[13px] font-medium text-[var(--color-text-primary)]">
+          <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
             <ModelSourceIcon model="ollama" provider="ollama" />
             Ollama
           </p>
-          <p className="mt-1 mobile-secondary text-[12px] leading-5 text-[var(--color-text-muted)]">
+          <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
             {detail ?? (status === 'failed'
               ? 'Could not check Ollama.'
               : <>Local models, free to run. Start the server with <code>ollama serve</code> where Nubols runs.</>)}
@@ -656,11 +656,11 @@ export function ProviderSettings({
       <ProviderFrame appearance={appearance}>
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 mobile-body text-[13px] font-medium text-[var(--color-text-primary)]">
+            <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
               <ModelSourceIcon model="codex" provider="codex" />
               Codex
             </p>
-            <p className="mt-1 mobile-secondary text-[12px] leading-5 text-[var(--color-text-muted)]">
+            <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
               Use your ChatGPT plan to run OpenAI models in Nubols.
             </p>
           </div>
@@ -677,7 +677,7 @@ export function ProviderSettings({
               variant="secondary"
               disabled={chatGptState === 'starting'}
               onClick={() => { void startChatGptLogin() }}
-              className="h-8 shrink-0"
+              className="h-(--control-height-sm) shrink-0"
             >
               {chatGptState === 'starting' ? 'Starting…' : 'Connect'}
             </Button>
@@ -685,7 +685,7 @@ export function ProviderSettings({
         </div>
         {chatGptFlow && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-3">
-            <p role="status" className="text-[11px] max-sm:text-xs leading-5 text-[var(--color-text-muted)]">
+            <p role="status" className="text-ui-xs leading-5 text-[var(--color-text-muted)]">
               {environment === 'remote'
                 ? 'Open the sign-in link on your computer. If it ends at a localhost connection error, copy that full URL and paste it below.'
                 : 'Finish signing in in a browser on the same machine as Nubols.'}
@@ -699,7 +699,7 @@ export function ProviderSettings({
                 onClick={event => openExternalLink(event, setChatGptError)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--color-control-glass)] px-3 text-[11px] font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-control-glass-hover)]"
+                className="flex h-(--control-height-sm) items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--color-control-glass)] px-3 text-ui-xs font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-control-glass-hover)]"
               >
                 Open sign-in
                 <ExternalLink size={12} />
@@ -709,7 +709,7 @@ export function ProviderSettings({
         )}
         {chatGptFlow && environment === 'remote' && (
           <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void submitCallback() }}>
-            <label className="min-w-0 flex-1 text-[11px] text-[var(--color-text-muted)]">
+            <label className="min-w-0 flex-1 text-ui-xs text-[var(--color-text-muted)]">
               Callback URL
               <input aria-label="ChatGPT callback URL" type="password" autoComplete="off" spellCheck={false}
                 maxLength={8192} value={callbackUrl} onChange={event => setCallbackUrl(event.target.value)}
@@ -721,7 +721,7 @@ export function ProviderSettings({
           </form>
         )}
         {chatGptError && (
-          <p className="mt-2 text-[10px] leading-4 text-[var(--color-status-danger)]">{chatGptError}</p>
+          <p className="mt-2 text-ui-2xs leading-4 text-[var(--color-status-danger)]">{chatGptError}</p>
         )}
       </ProviderFrame>
 
@@ -729,11 +729,11 @@ export function ProviderSettings({
         <ProviderFrame appearance={appearance}>
           <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 mobile-body text-[13px] font-medium text-[var(--color-text-primary)]">
+              <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
                 <ModelSourceIcon model="claude" provider="claude-agent" />
                 Claude Code
               </p>
-              <p className="mt-1 mobile-secondary text-[12px] leading-5 text-[var(--color-text-muted)]">
+              <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
                 {claudeAction && claudeSetupState === 'done' ? (claudeAction === 'install' ? 'Claude Code is installed.' : 'Claude Code is connected.')
                   : claudeAction && claudeError ? 'Setup stopped. Review the output below or retry.'
                   : claudeAction === 'install' ? 'Installing the official Claude Code CLI…'

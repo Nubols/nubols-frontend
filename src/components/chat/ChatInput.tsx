@@ -608,8 +608,8 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     index === commandIndex ? 'bg-white/[0.07]' : 'hover:bg-white/[0.045]',
                   )}
                 >
-                  <span className="shrink-0 font-mono text-[13px] font-medium text-white/85">/{command.name}</span>
-                  <span className="min-w-0 truncate text-[12px] text-white/40">{command.description}</span>
+                  <span className="shrink-0 font-mono text-ui-md font-medium text-white/85">/{command.name}</span>
+                  <span className="min-w-0 truncate text-ui-sm text-white/40">{command.description}</span>
                 </button>
               ))}
             </motion.div>
@@ -676,7 +676,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
             disabled={disabled}
             placeholder={busy ? 'Queue a message…' : placeholder ?? 'Send a message…'}
             className={cn(
-              'w-full resize-none bg-transparent text-[14px] text-white/90',
+              'w-full resize-none bg-transparent text-ui-lg text-white/90',
               'placeholder:text-white/40 focus:outline-none',
               'leading-relaxed min-h-[56px] max-h-[240px]',
               'px-4 pb-2',
@@ -699,7 +699,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     onClick={() => void chooseFiles()}
                     disabled={uploading}
                     aria-label="Attach a file"
-                    className="flex items-center justify-center composer-icon-control w-7 h-7 rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
+                    className="flex items-center justify-center composer-icon-control size-(--control-height-xs) rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
                   >
                     <Paperclip size={14} />
                   </button>
@@ -720,7 +720,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           disabled={streaming}
                           aria-label={`Session project directory: ${projectLabel(cwd, workspaceRoot)}`}
                           className={cn(
-                            'composer-icon-control flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium sm:max-w-36 sm:px-2.5',
+                            'composer-icon-control flex h-(--control-height-xs) items-center gap-1.5 rounded-lg px-2 text-ui-sm font-medium sm:max-w-36 sm:px-2.5',
                             'text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
                             projectOpen && 'bg-white/[0.06] text-white/90',
                           )}
@@ -744,15 +744,15 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                       className="space-y-3"
                     >
                       <div>
-                        <p className="mobile-menu-label text-[12px] font-semibold text-white/90">Session workspace</p>
-                        <p className="mobile-menu-description mt-1 text-[11px] leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
+                        <p className="mobile-menu-label text-ui-sm font-semibold text-white/90">Session workspace</p>
+                        <p className="mobile-menu-description mt-1 text-ui-xs leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
                       </div>
                       <div className="flex gap-1.5">
                         <input
                           value={projectPath}
                           onChange={event => setProjectPath(event.target.value)}
                           placeholder=". or path/to/project"
-                          className="ui-border-control h-8 min-w-0 flex-1 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 font-mono text-[11px] text-white/75 outline-none placeholder:text-white/25 focus:bg-[var(--color-surface-overlay-field-focus)]"
+                          className="ui-border-control h-(--control-height-sm) min-w-0 flex-1 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 font-mono text-ui-xs text-white/75 outline-none placeholder:text-white/25 focus:bg-[var(--color-surface-overlay-field-focus)]"
                         />
                         {getRuntimeHostServices().chooseDirectory && (
                           <button
@@ -772,23 +772,23 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                                 .finally(() => setProjectPicking(false))
                             }}
                             aria-label="Browse for project folder"
-                            className="mobile-menu-control flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80 disabled:opacity-40"
+                            className="mobile-menu-control flex h-(--control-height-sm) shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-ui-xs font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80 disabled:opacity-40"
                           >
                             <Folder size={13} />
                             Browse
                           </button>
                         )}
                       </div>
-                      {projectError && <p className="text-[11px] leading-4 text-[var(--color-status-danger)]">{projectError}</p>}
+                      {projectError && <p className="text-ui-xs leading-4 text-[var(--color-status-danger)]">{projectError}</p>}
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => { setProjectPath(cwd); setProjectError(''); setProjectOpen(false) }}
-                          className="mobile-menu-label flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
+                          className="mobile-menu-label flex h-(--control-height-sm) flex-1 items-center justify-center rounded-lg text-ui-xs font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
                         >
                           Cancel
                         </button>
-                        <button type="submit" className="mobile-menu-label flex h-8 flex-1 items-center justify-center rounded-lg bg-white text-[11px] font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
+                        <button type="submit" className="mobile-menu-label flex h-(--control-height-sm) flex-1 items-center justify-center rounded-lg bg-white text-ui-xs font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
                       </div>
                     </form>
                   </PopoverContent>
@@ -814,7 +814,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               {lockedAgent ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className="flex items-center gap-1.5 mobile-control mobile-compact-control h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium text-white/70 bg-white/[0.04] select-none">
+                    <div className="flex items-center gap-1.5 mobile-control mobile-compact-control h-(--control-height-xs) px-2 sm:px-2.5 rounded-lg text-ui-sm font-medium text-white/70 bg-white/[0.04] select-none">
                       <Bot size={15} className="shrink-0 text-white/45" />
                       <span className="hidden sm:inline">{formatAgentName(lockedAgent)}</span>
                     </div>
@@ -831,7 +831,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           disabled={streaming}
                           aria-label={`Agent: ${selectedAgent ? formatAgentName(selectedAgent) : 'Default'}`}
                           className={cn(
-                            'flex items-center gap-1.5 mobile-control mobile-compact-control h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium',
+                            'flex items-center gap-1.5 mobile-control mobile-compact-control h-(--control-height-xs) px-2 sm:px-2.5 rounded-lg text-ui-sm font-medium',
                             'text-white/60 hover:text-white/90 hover:bg-white/[0.06]',
                             'transition-colors duration-150 select-none disabled:pointer-events-none disabled:opacity-40',
                             agentOpen && 'bg-white/[0.06] text-white/90',
@@ -889,7 +889,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                 disabled={!stopping && !canSend}
                 aria-label={stopping ? 'Stop response' : busy ? 'Queue message' : 'Send message'}
                 className={cn(
-                  'flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 shrink-0',
+                  'flex items-center justify-center size-(--control-height-sm) rounded-lg transition-all duration-150 shrink-0',
                   stopping
                     ? 'bg-white/88 text-black hover:bg-white/95 shadow-md'
                     : canSend

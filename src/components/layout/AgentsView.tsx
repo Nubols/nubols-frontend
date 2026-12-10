@@ -392,14 +392,14 @@ function AgentCard({ agent, models, onClick, index, reduceMotion }: { agent: Age
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.07]">
             <Bot size={15} className="text-white/60" />
           </div>
-          <h2 className="text-[14px] font-semibold text-white/85 truncate">{formatName(agent.name)}</h2>
+          <h2 className="text-ui-lg font-semibold text-white/85 truncate">{formatName(agent.name)}</h2>
         </div>
-        {isDefault && <span className="rounded-[var(--radius-pill)] bg-white/[0.08] px-2 py-0.5 text-[10px] text-white/45">Default</span>}
+        {isDefault && <span className="rounded-[var(--radius-pill)] bg-white/[0.08] px-2 py-0.5 text-ui-2xs text-white/45">Default</span>}
       </div>
-      <p className="text-[12px] leading-relaxed text-white/48 mt-4 line-clamp-3 min-h-[54px]">
+      <p className="text-ui-sm leading-relaxed text-white/48 mt-4 line-clamp-3 min-h-[54px]">
         {agent.description || 'No description provided.'}
       </p>
-      <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-[11px] text-[var(--color-text-muted)]">
+      <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-ui-xs text-[var(--color-text-muted)]">
         {agent.model && (
           <ModelIdentity
             model={agent.model}
@@ -518,8 +518,8 @@ function AgentBuilder({
           className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-[var(--radius-control)] px-2 py-2 text-left outline-none transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
         >
           <span>
-            <span className="block text-[12px] font-medium text-[var(--color-text-primary)]">Runtime overrides</span>
-            <span className="mt-0.5 block text-[11px] text-[var(--color-text-subtle)]">{draft.temperature || draft.maxTokens || draft.contextLimit || draft.autoSummarize ? 'Customized' : 'Using defaults'}</span>
+            <span className="block text-ui-sm font-medium text-[var(--color-text-primary)]">Runtime overrides</span>
+            <span className="mt-0.5 block text-ui-xs text-[var(--color-text-subtle)]">{draft.temperature || draft.maxTokens || draft.contextLimit || draft.autoSummarize ? 'Customized' : 'Using defaults'}</span>
           </span>
           <ChevronDown size={13} className={cn('shrink-0 text-[var(--color-text-disabled)] transition-transform duration-[var(--motion-duration-deliberate)] ease-[var(--motion-ease-emphasized)]', advancedOpen && 'rotate-180')} />
         </button>
@@ -558,7 +558,7 @@ function AgentBuilder({
         <DocumentSection title="Instructions" className="flex flex-1 flex-col">
           <DocumentBody value={draft.prompt} onChange={event => onUpdate('prompt', event.target.value)} placeholder="Describe the agent's role, goals, and boundaries." />
         </DocumentSection>
-        {feedback && <p className="mt-5 text-[12px] text-[var(--color-status-danger)]">{feedback}</p>}
+        {feedback && <p className="mt-5 text-ui-sm text-[var(--color-status-danger)]">{feedback}</p>}
       </DocumentLayout>
     </DocumentEditor>
   )
@@ -568,12 +568,12 @@ function ToolPolicyPicker({ names, tools, onSetTool }: { names: string[]; tools:
   const [open, setOpen] = useState(false)
   const selected = Object.values(tools).filter(Boolean).length
   return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><button type="button" className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-[12px] font-medium text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 sm:w-52">
+    <PopoverTrigger asChild><button type="button" className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-ui-sm font-medium text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 sm:w-52">
       <span className="flex min-w-0 items-center gap-2"><Wrench size={14} className="shrink-0 text-[var(--color-text-muted)]" /><span className="truncate">{selected ? `${selected} tools configured` : 'Configure tool access'}</span></span><ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />
     </button></PopoverTrigger>
     <PopoverContent side="bottom" align="end" className="w-[360px] p-2">
-      <div className="mb-2 flex items-center justify-between px-1"><div><p className="text-[12px] font-medium text-white/80">Native tools</p><p className="text-[10px] text-white/35">Unavailable tools are hidden from the model.</p></div><button onClick={() => names.forEach(name => onSetTool(name, ''))} className="pr-1 text-[10px] text-white/40 hover:text-white/70">Clear</button></div>
-      <div className="model-selector-scrollbar max-h-72 space-y-1 overflow-y-auto pr-1">{names.map(name => <div key={name} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"><span className="min-w-0 truncate text-[11px] text-white/60">{formatName(name)}</span><PolicySelect value={tools[name] ?? ''} onChange={policy => onSetTool(name, policy)} /></div>)}</div>
+      <div className="mb-2 flex items-center justify-between px-1"><div><p className="text-ui-sm font-medium text-white/80">Native tools</p><p className="text-ui-2xs text-white/35">Unavailable tools are hidden from the model.</p></div><button onClick={() => names.forEach(name => onSetTool(name, ''))} className="pr-1 text-ui-2xs text-white/40 hover:text-white/70">Clear</button></div>
+      <div className="model-selector-scrollbar max-h-72 space-y-1 overflow-y-auto pr-1">{names.map(name => <div key={name} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"><span className="min-w-0 truncate text-ui-xs text-white/60">{formatName(name)}</span><PolicySelect value={tools[name] ?? ''} onChange={policy => onSetTool(name, policy)} /></div>)}</div>
     </PopoverContent>
   </Popover>
 }
@@ -594,7 +594,7 @@ function PolicySelect({ value, onChange }: { value: '' | 'allow' | 'ask'; onChan
           type="button"
           aria-haspopup="listbox"
           aria-expanded={open}
-          className="flex h-7 min-w-[104px] items-center justify-between gap-2 rounded-lg border border-transparent bg-[var(--color-surface-input)] px-2.5 text-[11px] text-white/65 outline-none transition-colors hover:bg-[var(--color-surface-raised)] hover:text-white/90 focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
+          className="flex h-(--control-height-xs) min-w-[104px] items-center justify-between gap-2 rounded-lg border border-transparent bg-[var(--color-surface-input)] px-2.5 text-ui-xs text-white/65 outline-none transition-colors hover:bg-[var(--color-surface-raised)] hover:text-white/90 focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
         >
           <span>{selected.label}</span>
           <ChevronDown size={12} className={cn('text-white/35 transition-transform', open && 'rotate-180')} />
@@ -609,7 +609,7 @@ function PolicySelect({ value, onChange }: { value: '' | 'allow' | 'ask'; onChan
               role="option"
               aria-selected={option.value === value}
               onClick={() => chooseOption({ selected: option.value === value, select: () => onChange(option.value), close: () => setOpen(false) })}
-              className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[11px] text-white/65 hover:bg-white/[0.08] hover:text-white/90 transition-colors"
+              className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-ui-xs text-white/65 hover:bg-white/[0.08] hover:text-white/90 transition-colors"
             >
               {option.label}
               <Check size={12} className={cn('text-white/80', option.value === value ? 'opacity-100' : 'opacity-0')} />
@@ -650,7 +650,7 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
         <button
           type="button"
           aria-label={`Model and reasoning: ${selected}, ${effortLabel(effort)}`}
-          className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-left text-[12px] text-white/80 outline-none transition-colors hover:bg-[var(--color-surface-field-focus)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
+          className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-left text-ui-sm text-white/80 outline-none transition-colors hover:bg-[var(--color-surface-field-focus)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
         >
           <ModelIdentity model={selected} name={selectedInfo?.display_name} provider={selectedInfo?.provider} effort={effectiveEffort} className="flex-1" />
           <ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />
@@ -692,7 +692,7 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
           </div>
         </div>
         <div className="px-3 pb-3 pt-3">
-          <p className="text-[12px] font-medium text-white/75">{effortLabel(effectiveEffort)}</p>
+          <p className="text-ui-sm font-medium text-white/75">{effortLabel(effectiveEffort)}</p>
           <EffortSlider
             options={effortOptions}
             value={effectiveEffort}
@@ -710,7 +710,7 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
 
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block"><span className="block text-[10px] uppercase tracking-widest font-semibold text-white/35 mb-1.5">{label}</span>{children}</label>
+  return <label className="block"><span className="block text-ui-2xs uppercase tracking-widest font-semibold text-white/35 mb-1.5">{label}</span>{children}</label>
 }
 
-const inputClass = 'ui-border-control h-[var(--control-height-field)] w-full rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-3 py-2 text-[12px] text-white/80 placeholder:text-[var(--color-text-disabled)] outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1'
+const inputClass = 'ui-border-control h-[var(--control-height-field)] w-full rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-3 py-2 text-ui-sm text-white/80 placeholder:text-[var(--color-text-disabled)] outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1'

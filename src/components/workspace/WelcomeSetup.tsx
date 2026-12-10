@@ -94,7 +94,7 @@ export function WelcomeSetup({
             <li
               key={label}
               aria-current={step === index ? 'step' : undefined}
-              className={`min-w-0 flex-1 pt-2.5 text-[11px] ${index <= step ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-disabled)]'}`}
+              className={`min-w-0 flex-1 pt-2.5 text-ui-xs ${index <= step ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-disabled)]'}`}
             >
               {label}
             </li>
