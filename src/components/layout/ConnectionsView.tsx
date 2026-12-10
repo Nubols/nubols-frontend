@@ -323,7 +323,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
         </DocumentLayout>
       </DocumentEditor>}
 
-      {!creating && <SkeletonWhen key={tab} loading={!catalogLoaded} label={`Loading ${tab}`}><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {!creating && <SkeletonWhen key={tab} loading={!catalogLoaded} delayMs={350} label={`Loading ${tab}`}><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(items as Array<McpInfo | CapabilityFileInfo | HookInfo>).map((item, index) => <CapabilityCard key={`${tab}:${item.name}`} tab={tab} item={item} index={index} onClick={() => { void editItem(item) }} />)}
         {catalogLoaded && items.length === 0 && <div className="col-span-full flex min-h-[164px] items-center justify-center rounded-[var(--radius-surface)] bg-[var(--color-surface-glass-subtle)] p-10 text-center text-xs text-white/40 backdrop-blur-[var(--blur-glass)]">No {tab} are configured yet.</div>}
       </div></SkeletonWhen>}

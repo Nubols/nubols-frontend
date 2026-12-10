@@ -17,6 +17,9 @@ const initialFiles: Record<string, string> = {
   'nubols-frontend/src/components/workspace/SettingsShell.tsx': 'export function SettingsShell() {\n  return <section aria-label="Settings">Workspace preferences</section>\n}\n',
   'nubols-frontend/src/theme/colors.css': ':root {\n  --color-surface-panel: #151515;\n  --color-text-primary: #f4f6f8;\n}\n',
   'nubols-frontend/tests/sidebar.test.ts': 'import { expect, test } from "bun:test"\n\ntest("sidebar has sessions", () => {\n  expect(["Design review", "Release notes"]).toHaveLength(2)\n})\n',
+  // Long names in a nested folder, as phone screenshots and uploads arrive.
+  'nubols-frontend/docs/screenshots/6663300542600011-IMG_1211.png': '',
+  'nubols-frontend/docs/screenshots/6682057174194523-IMG_1215-sidebar-cut-off.png': '',
   'nubols-frontend/docs/mobile-layout.md': '# Phone layout\n\n- Keep labels readable.\n- Use consistent form fields.\n- Preserve horizontal scrolling in code and tables.\n',
   'nubols-agent/README.md': '# Nubols Agent\n\nA local runtime for your files and workflows.\n',
   'nubols-agent/docs/terminals.md': '# Terminals\n\nUse `/terminal` to list sessions. Press Escape twice to return to the chat.\n',

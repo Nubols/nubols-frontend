@@ -18,6 +18,7 @@ import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '#nubols/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
+import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { Button, IconButton, desktopSidebarExpandButtonClassName, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import { type ChatSession } from '#nubols/lib/api'
@@ -148,6 +149,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   }, [identityMenuItems, onSettings])
   const sidebarRef = useRef<HTMLDivElement>(null)
   const resizeStart = useRef({ pointerX: 0, width: SIDEBAR_MIN_WIDTH })
+  const scrimTapClosesMenu = useRef(false)
   const liveResizeWidth = useRef(sidebarWidth)
   const desktopCollapsed = useRef(false)
 
@@ -281,7 +283,13 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
             'absolute inset-0 z-20 cursor-default bg-black/45 backdrop-blur-[1px] transition-opacity duration-300 ease-out motion-reduce:transition-none',
             collapsed ? 'pointer-events-none opacity-0' : 'opacity-100',
           )}
-          onClick={() => setCollapsed(true)}
+          // A tap outside an open menu (a session's options) only closes the
+          // menu: the menu goes on pointer-down, before this click lands.
+          onPointerDown={() => { scrimTapClosesMenu.current = Boolean(document.querySelector('[data-radix-popper-content-wrapper]')) }}
+          onClick={() => {
+            if (scrimTapClosesMenu.current) { scrimTapClosesMenu.current = false; return }
+            setCollapsed(true)
+          }}
         />
       )}
 
@@ -457,7 +465,9 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
 
         {/* ── Sessions list (expanded only) ── */}
         {!rail ? (
-          <ScrollArea className="flex-1 px-2 pb-2">
+          // The bottom spacing scrolls with the list (the end spacer below): on the
+          // clipping box it would cut rows off above the footer's line.
+          <ScrollArea className="flex-1 px-2">
               <div className="sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none">
               <p className="text-[10px] max-sm:text-xs font-semibold text-white/35 uppercase tracking-widest">Sessions</p>
               {reordering && (
@@ -680,6 +690,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
             </SortableList>
             </SidebarDnd>
             </SkeletonWhen>
+            <div aria-hidden="true" className="h-2" />
           </ScrollArea>
         ) : (
           <div className="flex-1" />
@@ -926,19 +937,6 @@ function HookIndicator({ chat, onToggleHooks }: {
       </Tooltip>
     </span>
   )
-}
-
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches === true)
-  useEffect(() => {
-    const media = window.matchMedia?.(query)
-    if (!media) return
-    const update = () => setMatches(media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [query])
-  return matches
 }
 
 /** The touch reorder handle. */

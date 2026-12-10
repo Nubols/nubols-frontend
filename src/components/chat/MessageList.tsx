@@ -435,7 +435,7 @@ function TurnDurationHeader({
   const seconds = totalSeconds % 60
 
   return (
-    <div className="mb-3 w-full select-none border-b border-[var(--color-border-subtle)] text-[11px] leading-5 text-white/35">
+    <div className="mobile-secondary mb-3 w-full select-none border-b border-[var(--color-border-subtle)] text-[11px] leading-5 text-white/35">
       <span className="whitespace-nowrap">
         {working ? 'Working' : 'Worked'} for {minutes}m {seconds}s
       </span>

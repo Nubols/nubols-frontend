@@ -28,6 +28,7 @@ import { fetchChat, forkChat } from '#nubols/lib/api'
 import { configureRuntimeTransport, fetchAgents, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
 import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
+import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
 import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runtime/transport'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
@@ -255,6 +256,9 @@ export default function WorkspaceApp({
         : agent))
     } catch { /* keep the last known catalog */ }
   }, [])
+
+  // Focusing a small field on iOS would zoom the page in and leave it there.
+  useEffect(() => preventIosInputZoom(), [])
 
   // While the workspace is shown its panes scroll, never the page (see index.css).
   useEffect(() => {

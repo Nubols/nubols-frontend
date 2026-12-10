@@ -5,6 +5,9 @@ import { cn } from '#nubols/lib/utils'
 /**
  * The app's search box (settings, model picker, changed files). Escape first
  * clears the query, then lets the surrounding popover or panel handle it.
+ * On phones it keeps the compact height (--control-height-sm) instead of the
+ * 44px touch target: it heads lists and menus, and its 16px text still keeps
+ * iOS from zooming in on focus.
  */
 export function SearchField({ value, onChange, onSubmit, placeholder = 'Search', label, className }: {
   value: string
@@ -16,7 +19,7 @@ export function SearchField({ value, onChange, onSubmit, placeholder = 'Search',
   className?: string
 }) {
   return (
-    <label className={cn('mobile-control ui-border-control flex h-8 shrink-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-2.5 text-[var(--color-text-muted)] focus-within:bg-[var(--color-surface-overlay-field-focus)]', className)}>
+    <label className={cn('mobile-control ui-border-control flex h-8 [--control-mobile-target:var(--control-height-sm)] shrink-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-2.5 text-[var(--color-text-muted)] focus-within:bg-[var(--color-surface-overlay-field-focus)]', className)}>
       <Search size={13} aria-hidden="true" className="shrink-0" />
       <input
         type="search"

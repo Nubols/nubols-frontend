@@ -1201,6 +1201,14 @@ html[data-theme='light'] .nubols-static-image {
   mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent 100%);
 }
 
+/* react-arborist (3.16+) gives each row min-width: max-content, so a long
+   name widens its row past the panel instead of fading and scrolling in it
+   (`OverflowText`). The file tree never scrolls sideways: rows keep the
+   panel's width. */
+.file-tree-row {
+  min-width: 0 !important;
+}
+
 .overflow-text-track {
   display: flex;
   width: max-content;
@@ -1765,6 +1773,13 @@ html[data-software-renderer] .modal-backdrop {
     min-height: var(--control-mobile-target);
     font-size: var(--font-mobile-body);
     line-height: 1.5;
+  }
+  /* A `control` reaches the touch height through its own padding: it lays
+     its label on the baseline from the top, so a min-height alone would put
+     all the extra space under the label. The radius and inline padding
+     follow --py. */
+  .control.mobile-control:not(.control-square) {
+    --py: max(calc(var(--pad, 0.5) * 1em), calc((var(--control-mobile-target) - 1lh) / 2 - var(--control-border, 0px)));
   }
   .composer-icon-control,
   .mobile-control.mobile-compact-control {

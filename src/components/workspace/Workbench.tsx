@@ -234,6 +234,10 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
 
   const openChange = (id: string) => {
     setOpenIds(current => current.includes(id) ? current : [...current, id])
+    // The list entry has no patch; the detail fetch fills it in. Clicking the
+    // open file again changes nothing, so keep the detail already loaded
+    // rather than replace it with the patch-less entry.
+    if (id === selectedId) return
     setSelectedId(id)
     setSelected(changes.find(change => change.id === id) ?? null)
   }
@@ -363,7 +367,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
           )}
         >
           <div className="flex h-full min-w-0 w-full flex-col">
-            <SearchField value={filter} onChange={setFilter} placeholder="Search changed files" className="m-2 [--control-mobile-target:var(--control-height-sm)]" />
+            <SearchField value={filter} onChange={setFilter} placeholder="Search changed files" className="m-2" />
             <div className="min-h-0 flex-1 px-2 pb-2">
               <ScrollArea className="h-full w-full min-w-0" viewportClassName="[&>div]:!block">
                 <SkeletonWhen loading={changesLoading} label="Loading changed files">
@@ -863,7 +867,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
           )}
         >
           <div className="flex h-full min-w-0 w-full flex-col">
-            <SearchField value={filter} onChange={setFilter} placeholder="Search files" label="Search workspace files" className="m-2 [--control-mobile-target:var(--control-height-sm)]" />
+            <SearchField value={filter} onChange={setFilter} placeholder="Search files" label="Search workspace files" className="m-2" />
             {pathError && <div role="alert" className="px-3 pb-2 text-[10px] text-[var(--color-status-danger)]">{pathError}</div>}
             {error && !file && <div className="px-3 pb-2 text-[10px] text-[var(--color-status-danger)]">{error}</div>}
             <div className="min-h-0 flex-1 px-2 pb-2">
@@ -872,6 +876,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
                   <SkeletonWhen loading={treeLoading} label="Loading files">
                   <Tree<FileTreeNode>
                     className="model-selector-scrollbar"
+                    rowClassName="file-tree-row"
                     openByDefault={false}
                     data={treeLoading ? PLACEHOLDER_TREE : nodes}
                     idAccessor="path"
