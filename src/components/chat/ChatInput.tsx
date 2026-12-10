@@ -629,7 +629,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           {sendError && <FormMessage role="alert" tone="danger" className="px-4 pt-3">{sendError}</FormMessage>}
           {attachmentError && <FormMessage role="alert" tone="danger" className="px-4 pt-3">{attachmentError}</FormMessage>}
           {files.length > 0 && (
-            <ImageStrip className="px-4 pb-1.5 pt-4">
+            <ImageStrip className="px-4 pb-1.5 pt-4 [--strip-inset:1rem]">
               {files.map((f, i) => (
                 <AttachmentPreview key={`${f.name}-${f.lastModified}-${i}`} file={f} disabled={uploading} onRemove={() => void removeFile(i)} />
               ))}

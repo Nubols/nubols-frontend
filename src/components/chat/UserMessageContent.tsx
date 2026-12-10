@@ -153,7 +153,7 @@ export function UserMessageEditor({ chat, content, cwd, allowed, onCancel, onSub
     }
   }
   return <div className="w-[min(42rem,100%)] min-w-0 rounded-2xl bg-[var(--color-surface-selected)] p-3 text-[var(--color-text-primary)]">
-    {entries.length > 0 && <ImageStrip className="-mx-1.5 -mt-1.5 mb-1.5 px-1.5 pb-1.5 pt-1.5">
+    {entries.length > 0 && <ImageStrip className="-mx-1.5 -mt-1.5 mb-1.5 px-1.5 pb-1.5 pt-1.5 [--strip-inset:0.375rem]">
       {entries.map((entry, index) => {
         const url = entry.url ?? originalImages.find(image => image.label === (entry.label ?? `Image attachment: ${entry.name}`))?.url
         return <div key={`${entry.path}-${index}`} className="group relative size-20 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-recessed)]">
