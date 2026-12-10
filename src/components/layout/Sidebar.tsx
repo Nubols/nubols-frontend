@@ -5,7 +5,7 @@ import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, typ
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
@@ -83,6 +83,25 @@ function clampSidebarWidth(width: number): number {
 }
 
 
+/**
+ * A session row that fades in once, when it first appears. The entrance comes
+ * off when it ends: a row React moves within its list (as rows do while a
+ * session is dragged) would otherwise replay it, dipping and fading again.
+ */
+function EnterOnce({ skip, delay, style, children }: { skip: boolean; delay: number; style: CSSProperties; children: ReactNode }) {
+  const [enter, setEnter] = useState(!skip)
+  return (
+    <div
+      className={enter ? 'session-enter' : undefined}
+      style={{ ...style, animationDelay: enter ? `${delay}ms` : undefined }}
+      onAnimationEnd={event => { if (event.target === event.currentTarget) setEnter(false) }}
+    >{children}</div>
+  )
+}
+
+/** The folders and sessions in their shown order, to compare two orders. */
+const groupsKey = (groups: ProjectGroup[]) => groups.map(group => `${group.key}:${group.chats.map(chat => chat.name).join(',')}`).join('|')
+
 export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   const [mobile, setMobile] = useState(isMobileSidebar)
   const [collapsed, setCollapsed] = useState(isMobileSidebar)
@@ -115,42 +134,93 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
   // A session held over another folder shows there, opening a gap, until it drops.
   const [dragPreview, setDragPreview] = useState<{ name: string; to: string; before: string | null } | null>(null)
+  // After a drop, the new order shows until the saved order (and, across
+  // folders, the moved session) comes back, instead of the old one flashing.
+  const [dropped, setDropped] = useState<ProjectGroup[] | null>(null)
+  const droppedArrived = dropped !== null && groupsKey(groupedChats) === groupsKey(dropped)
+  useEffect(() => {
+    if (!dropped) return
+    const timer = window.setTimeout(() => setDropped(null), droppedArrived ? 0 : 5000)
+    return () => window.clearTimeout(timer)
+  }, [dropped, droppedArrived])
+  // The order on screen before any drag: a drag starts from it, not from an
+  // order still being saved.
+  const placedGroups = dropped && !droppedArrived ? dropped : groupedChats
   const shownGroups = useMemo(
-    () => dragPreview ? previewMove(groupedChats, dragPreview.name, dragPreview.to, dragPreview.before) : groupedChats,
-    [groupedChats, dragPreview])
-  const handleOver = (active: DragItem | null, over: DragItem | null, lowerHalf = false) => {
-    if (!active) { setDragPreview(null); return }
+    () => dragPreview ? previewMove(placedGroups, dragPreview.name, dragPreview.to, dragPreview.before) : placedGroups,
+    [placedGroups, dragPreview])
+  // Rows that change list (into another folder, or as a drop lands) are new
+  // elements, which dnd-kit cannot slide; they slide from where they were.
+  const slideFrom = useRef<Map<string, number> | null>(null)
+  const rememberRows = () => {
+    if (slideFrom.current || reduceMotion) return
+    const tops = new Map<string, number>()
+    // Where each row shows now, partway through any slide still running.
+    for (const node of sidebarRef.current?.querySelectorAll<HTMLElement>('[data-sortable-key]') ?? []) {
+      const body = node.firstElementChild
+      if (body) tops.set(node.dataset.sortableKey!, body.getBoundingClientRect().top)
+    }
+    slideFrom.current = tops
+  }
+  useLayoutEffect(() => {
+    const tops = slideFrom.current
+    if (!tops) return
+    slideFrom.current = null
+    for (const node of sidebarRef.current?.querySelectorAll<HTMLElement>('[data-sortable-key]') ?? []) {
+      const before = tops.get(node.dataset.sortableKey!)
+      const body = node.firstElementChild as HTMLElement | null
+      if (before === undefined || !body) continue
+      for (const slide of body.getAnimations()) slide.cancel()
+      const by = before - body.getBoundingClientRect().top
+      if (Math.abs(by) < 1) continue
+      const slide = body.animate([{ transform: `translateY(${by}px)` }, { transform: 'translateY(0)' }], { duration: 200, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' })
+      // Applied now, not from the next frame, so a second change in the same
+      // frame (a fast pointer) measures the row where it shows.
+      slide.currentTime = 0
+    }
+  })
+  const handleOver = (active: DragItem | null, over: DragItem | null, lowerHalf = false, pointerY?: number) => {
+    if (!active) { if (dragPreview) rememberRows(); setDragPreview(null); return }
     if (active.type !== 'chat' || !over) return
     const target = over.type === 'chat' ? over.group : over.key
-    const heads = chatFamilies(groupedChats.find(group => group.key === target)?.chats ?? [])
+    const heads = chatFamilies(placedGroups.find(group => group.key === target)?.chats ?? [])
       .map(family => family[0].name).filter(name => name !== active.name)
-    // Over a folder's header, its own included: first in that folder.
+    // Over a folder, its own included: first over its header, last below
+    // the header (past its last session, or in the space after the folder).
     if (over.type === 'project') {
-      const before = heads[0] ?? null
-      if (dragPreview?.to !== target || dragPreview.before !== before) setDragPreview({ name: active.name, to: target, before })
+      const header = sidebarRef.current?.querySelector(`[data-sortable-key="${CSS.escape(projectDragId(target))}"] [aria-expanded]`)
+      const below = pointerY !== undefined && header !== null && header !== undefined && pointerY > header.getBoundingClientRect().bottom
+      const before = below ? null : heads[0] ?? null
+      if (dragPreview?.to !== target || dragPreview.before !== before) { rememberRows(); setDragPreview({ name: active.name, to: target, before }) }
       return
     }
     // Within the list it shows in, the list itself reorders.
     if (target === (dragPreview?.to ?? active.group)) return
-    if (target === active.group) { setDragPreview(null); return }
+    if (target === active.group) { rememberRows(); setDragPreview(null); return }
     // Entering another folder over a session: above it, or below it (and its
     // subagents) from its lower half.
+    rememberRows()
     setDragPreview({ name: active.name, to: target, before: lowerHalf ? heads[heads.indexOf(over.name) + 1] ?? null : over.name })
   }
 
   const projectPath = (key: string) => {
-    const group = groupedChats.find(item => item.key === key)
+    const group = placedGroups.find(item => item.key === key)
     return !group || group.key === '__workspace__' ? '.' : group.path
+  }
+  const settle = (groups: ProjectGroup[]) => {
+    rememberRows()
+    setDropped(groupsKey(groups) === groupsKey(groupedChats) ? null : groups)
   }
   const handleDrop = ({ active, over, sameList }: DropResult) => {
     if (!onReorder) return
     let next: SidebarOrder
     if (active.type === 'project') {
       if (over.type === 'project' && over.key === active.key) return
-      const keys = groupedChats.map(group => group.key)
+      const keys = placedGroups.map(group => group.key)
       const overKey = over.type === 'project' ? over.key : over.group
       const moved = arrayMove(keys, keys.indexOf(active.key), keys.indexOf(overKey))
-      next = moveProject(groupedChats, active.key, moved[moved.indexOf(active.key) + 1] ?? null)
+      next = moveProject(placedGroups, active.key, moved[moved.indexOf(active.key) + 1] ?? null)
+      settle(moved.map(key => placedGroups.find(group => group.key === key)!))
     } else {
       // Over itself: it stays where it shows, in a folder it was held over or its own.
       const self = over.type === 'chat' && over.name === active.name
@@ -167,10 +237,11 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
         const moved = arrayMove(zone, sameList.from, sameList.to)
         before = moved[moved.indexOf(active.name) + 1] ?? null
       } else before = over.name
-      next = moveChat(groupedChats, active.name, toGroup, before)
-      if (toGroup !== active.group && onMove) void onMove(active.name, projectPath(toGroup)).catch(() => {})
+      next = moveChat(placedGroups, active.name, toGroup, before)
+      settle(previewMove(placedGroups, active.name, toGroup, before))
+      if (toGroup !== active.group && onMove) void onMove(active.name, projectPath(toGroup)).catch(() => setDropped(null))
     }
-    void onReorder(next).catch(() => {})
+    void onReorder(next).catch(() => setDropped(null))
   }
   const footerIdentityMenuItems = useMemo<RuntimeIdentityMenuItem[]>(() => {
     if (identityMenuItems.some(item => item.label.toLowerCase() === 'settings')) {
@@ -529,7 +600,6 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
               {shownGroups.map((group, groupIndex) => {
                 const closed = closedProjects.has(group.key)
                 const families = chatFamilies(group.chats)
-                // A closed folder still shows its pinned sessions, in their place.
                 // A closed folder still shows its pinned sessions, in their place,
                 // and one being dragged into it.
                 const shown = (family: ChatSession[]) => !closed || isPinned(family[0]) || family[0].name === dragPreview?.name
@@ -548,7 +618,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                       >
                         {/* It clips only while collapsed or sliding: a drag moves the
                             whole family, and clipping would hide the rows it moves. */}
-                        {handle => <motion.div
+                        {(handle, held) => <motion.div
                           initial={false}
                           animate={shown(family)
                             ? { height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }
@@ -557,11 +627,12 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                           aria-hidden={!shown(family) || undefined}
                           inert={!shown(family) || undefined}
                         >{family.map((chat, index) => (
-                          <motion.div
+                          <EnterOnce
                             key={chat.name}
-                            initial={reduceMotion ? false : { opacity: 0, y: -5 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={reduceMotion ? { duration: 0 } : { duration: 0.2, delay: familyIndex * 0.02 }}
+                            // A held session moving between folders is the same
+                            // session, so it shows at once.
+                            skip={held}
+                            delay={familyIndex * 20}
                             // Subagent connectors reach into the gap so their lines stay continuous.
                             // Padding, not margin, so the row's gap hit area stays inside the clip.
                             style={{ overflow: (chat.depth ?? 0) > 0 ? 'visible' : 'hidden', paddingBottom: 2 }}
@@ -583,7 +654,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
                               onMove={onMove && (path => onMove(chat.name, path))}
                               onReorderMode={touch && onReorder && !chatsLoading ? () => setReordering(true) : undefined}
                             />
-                          </motion.div>
+                          </EnterOnce>
                         ))}</motion.div>}
                       </Sortable>
                     ))}

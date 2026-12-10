@@ -1902,3 +1902,14 @@ html[data-software-renderer] .modal-backdrop {
     line-height: 1.5;
   }
 }
+
+/* A sidebar session fades in when it first appears (EnterOnce in Sidebar). */
+@keyframes session-enter {
+  from { opacity: 0; transform: translateY(-5px); }
+}
+.session-enter {
+  animation: session-enter 200ms ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-enter { animation: none; }
+}
