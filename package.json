@@ -74,6 +74,8 @@
     "build": "tsc -b && vite build && tsc -p tsconfig.library.json && bun scripts/build-types.ts",
     "lint": "eslint .",
     "test": "bun test",
+    "playground": "bun tests/e2e/playground.ts",
+    "test:e2e": "bun test --timeout 120000 tests/e2e",
     "package:local": "bun scripts/package-local.ts"
   },
   "dependencies": {

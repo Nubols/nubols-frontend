@@ -82,8 +82,25 @@ test('the run-end refresh keeps a finished live reply whose tools are a separate
   const refreshed = reconcileChatHistory(ended, saved, ended.findLast(message => message.role === 'assistant')?.id)
   expect(refreshed.map(message => message.id)).toEqual(['user', 'live'])
   expect(refreshed[1].blocks).toBe(ended[1].blocks)
-  // Without it, the tool calls come back as a new message: a remount.
-  expect(reconcileChatHistory(ended, saved).some(message => !['user', 'live'].includes(message.id))).toBe(true)
+  // Without it too: the saved steps are one reply, like the live one.
+  expect(reconcileChatHistory(ended, saved).some(message => !['user', 'live'].includes(message.id))).toBe(false)
+})
+
+test('a run saved as several steps loads as one reply, like the live stream', () => {
+  const saved: Message[] = [
+    { role: 'event', event: 'hook', hook: 'play', content: 'Webhook fired: hi', history_start_index: 0 },
+    { role: 'assistant', content: 'A webhook fired. Let me check.', history_start_index: 1, history_end_index: 4, created_at_ms: 2,
+      tool_calls: [{ id: 'r', name: 'read_file', args: { path: 'README.md' }, result: {} }] },
+    { role: 'assistant', content: '', history_start_index: 5, history_end_index: 6, created_at_ms: 3,
+      tool_calls: [{ id: 'b', name: 'bash', args: { cmd: 'true' }, result: {} }] },
+    { role: 'assistant', content: 'All checked.', history_start_index: 7, history_end_index: 7, created_at_ms: 4, completed_at_ms: 5 },
+    { role: 'user', content: 'Thanks', history_start_index: 8 },
+    { role: 'assistant', content: 'You are welcome.', history_start_index: 9, history_end_index: 9 },
+  ]
+  const rows = chatMessagesFromHistory(saved)
+  expect(rows.map(row => row.role)).toEqual(['event', 'assistant', 'user', 'assistant'])
+  expect(rows[1].blocks.map(block => block.type === 'text' ? block.content : block.type)).toEqual(['A webhook fired. Let me check.', 'tool_call', 'tool_call', 'All checked.'])
+  expect([rows[1].historyStartIndex, rows[1].historyEndIndex, rows[1].completedAtMs]).toEqual([1, 7, 5])
 })
 
 test('a latest-page refresh keeps older rows loaded by scrolling up', () => {

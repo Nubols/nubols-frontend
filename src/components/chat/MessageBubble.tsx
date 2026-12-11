@@ -107,7 +107,10 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
                     transition={{ duration: reduceMotion ? 0 : TOOL_ENTRANCE.duration, ease: 'easeOut' }}
                     // Text after a tool row sits on the line a next row would use and
                     // is at least a row tall, so replacing that row never shifts the chat.
-                    className={cn('min-w-0 max-w-full', afterTool && (tool ? '-mt-2' : '-mt-1 min-h-[34px]'))}
+                    className={cn('min-w-0 max-w-full', afterTool && (tool ? '-mt-2' : '-mt-1 min-h-[34px]'),
+                      // A reply's first "Thinking" line is a text line tall: the first
+                      // words replace it without the reply (and the chat) shrinking.
+                      silentThinking && !afterTool && '[&_[data-thinking-line]]:py-0')}
                   >
                     {silentThinking || replacesThinking
                       ? <div className="grid min-w-0 max-w-full">
@@ -362,7 +365,8 @@ function HookRow({ icon, title, failed = false, status, children }: {
   const [open, setOpen] = useState(false)
   const expandable = Boolean(children)
   return (
-    <div data-hook-row className="w-full min-w-0 max-w-full text-sm leading-7">
+    // The same size as a tool row (ToolCallCard), on phones too.
+    <div data-hook-row className="w-full min-w-0 max-w-full text-ui-lg leading-7">
       <button
         type="button"
         onClick={() => expandable && setOpen(current => !current)}
@@ -373,12 +377,12 @@ function HookRow({ icon, title, failed = false, status, children }: {
         )}
       >
         {createElement(icon, {
-          size: 14,
+          size: 13,
           'aria-hidden': true,
           className: cn('shrink-0', failed ? 'text-[var(--color-status-danger)]' : 'text-[var(--color-text-subtle)]'),
         })}
         <span className={cn(
-          'min-w-0 truncate text-sm transition-colors',
+          'min-w-0 truncate text-sm max-sm:text-base transition-colors',
           failed ? 'text-[var(--color-status-danger)]' : 'text-[var(--color-text-muted)] group-hover/hook:text-[var(--color-text-primary)]',
         )}>
           {title}
@@ -410,9 +414,11 @@ function HookRow({ icon, title, failed = false, status, children }: {
 
 function EventBubble({ message }: { message: ChatMessage }) {
   const title = message.hook || 'Hook'
+  // No spinner while its run goes: the reply below shows that, as it does
+  // after a notice row.
   const status = message.queued
     ? <span className="text-xs text-[var(--color-text-subtle)]">Queued</span>
-    : message.streaming ? <Loader2 size={11} className="animate-spin text-[var(--color-text-subtle)]" /> : null
+    : null
   const body = message.blocks.length > 0 || message.stopped
     ? <>
         {message.trigger && <span className="text-xs text-[var(--color-text-subtle)]">{message.trigger}</span>}
@@ -656,7 +662,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
   const [open, setOpen] = useState(false)
   const { header, details } = splitThinkingContent(content)
   if (!details) {
-    return <div className={cn('py-0.5 text-sm leading-7 max-sm:text-base text-white/45', streaming && 'tool-activity-running')}>{header}</div>
+    return <div data-thinking-line className={cn('py-0.5 text-sm leading-7 max-sm:text-base text-white/45', streaming && 'tool-activity-running')}>{header}</div>
   }
   return (
     <div>
@@ -721,10 +727,12 @@ const CodeBlock = memo(function CodeBlock({ language, code }: { language: string
 
 // ── Utilities ─────────────────────────────────────────────────────────────────
 
-/** Before the first word or tool call: the same sheen as a running tool row. */
+/** Before the first word or tool call: the same sheen as a running tool row.
+ *  A text line tall, so the first words replace it without the reply (and the
+ *  chat scrolled to its bottom) shrinking; a tool row only grows it. */
 function ThinkingIndicator({ label = 'Thinking' }: { label?: string }) {
   return (
-    <div role="status" aria-label={label} className="py-0.5 text-sm leading-7">
+    <div role="status" aria-label={label} className="text-sm leading-7">
       <span className="tool-activity-running">{label}</span>
     </div>
   )

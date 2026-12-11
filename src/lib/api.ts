@@ -736,6 +736,14 @@ export async function cancelChat(chatName: string): Promise<void> {
   if (!response.ok) await successJson(response)
 }
 
+/** Stops one run by its id (any run that has a cancel switch). */
+export async function cancelRun(runId: string): Promise<void> {
+  const response = await runtimeRequest(`/runs/${encodeURIComponent(runId)}/cancel`, {
+    method: 'POST',
+  })
+  if (!response.ok) await successJson(response)
+}
+
 /** Sets the title lists show; the chat keeps its name. Returns the stored title. */
 export async function setChatTitle(chatName: string, title: string): Promise<string> {
   const res = await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/title`, {

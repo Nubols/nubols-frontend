@@ -170,11 +170,22 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
       onPriorityPanelHeightChange?.(0)
       return
     }
-    const measure = () => onPriorityPanelHeightChange?.(Math.ceil(panel.getBoundingClientRect().height))
+    // The height the panel is heading for, not its animated height: the
+    // chat moves once when a row comes or goes, instead of re-rendering and
+    // scrolling on every frame of the panel's resize (and against a message
+    // just added to it).
+    const measure = () => {
+      const swap = panel.querySelector<HTMLElement>('[data-panel-swap]')
+      const content = swap?.firstElementChild as HTMLElement | null | undefined
+      const height = swap && content ? panel.offsetHeight - swap.offsetHeight + content.offsetHeight : panel.offsetHeight
+      onPriorityPanelHeightChange?.(Math.ceil(height))
+    }
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(panel)
+    const content = panel.querySelector('[data-panel-swap]')?.firstElementChild
+    if (content) observer.observe(content)
     return () => observer.disconnect()
   }, [reservedPanel, onPriorityPanelHeightChange])
   const [value, setValue]     = useState('')
@@ -539,8 +550,9 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
   // Attachment operations hold uploading until every retained file has a path.
   // The submit handler also verifies the paths before sending.
   const canSend = value.trim().length > 0 && !disabled && !uploading
-  // While a reply streams the button stops it; once there is text, it queues.
-  const stopping = streaming && !canSend
+  // While a turn runs (the user's send, a queued message, a hook) the button
+  // stops it; once there is text, it queues.
+  const stopping = busy && !canSend
   const panel = priorityPanel ? 'priority' : commandOpen ? 'commands' : queue.length || heldCommand || terminals.length ? 'queue' : null
   const takeBack = (id: string) => {
     void onTakeBackQueued?.(id).then(text => {

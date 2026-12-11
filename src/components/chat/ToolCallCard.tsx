@@ -448,10 +448,26 @@ function ActivityText({ text, swapKey, className }: { text: string; swapKey?: st
   )
 }
 
+/**
+ * Groups the user opened, by their first call. A live group's summary row is
+ * rebuilt as calls join it and as the run settles, so its open state lives
+ * here instead of in the row, and a call moving into an open group keeps it open.
+ */
+const openGroups = new Set<string>()
+
 export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, renderNote }: {
   kind: ToolGroupKind; blocks: ToolCallBlockType[]; entries?: ContentBlock[]; renderNote?: GroupNoteRenderer
 }) {
-  const [open, setOpen] = useState(false)
+  const groupId = blocks[0]?.id
+  const [open, setOpenState] = useState(() => groupId !== undefined && openGroups.has(groupId))
+  const setOpen = (update: (current: boolean) => boolean) => setOpenState(current => {
+    const next = update(current)
+    if (groupId !== undefined) {
+      if (next) openGroups.add(groupId)
+      else openGroups.delete(groupId)
+    }
+    return next
+  })
   const files = useMemo(() => kind === 'edit' ? editsByFile(blocks) : [], [kind, blocks])
   const lines = useEditedFileLines(files)
   // The same call repeated reads as that call; anything else, as a summary.
@@ -636,10 +652,17 @@ export const LiveToolGroup = memo(function LiveToolGroup({ kind, blocks, entries
   // summary covers only the earlier calls.
   const first = call ? <ToolCallCard toolCall={call} />
     : <ToolGroupRow kind={kind} blocks={live ? earlier : blocks} entries={live ? undefined : entries} renderNote={renderNote} />
-  const firstKey = call ? `call:${call.id ?? call.name}` : 'summary'
+  // Each summary state is its own line, so a call joining it ("Read 2 files"
+  // to "Read 2 files, searched 1 pattern") crossfades in place like the step
+  // from a single call to the summary, instead of the text snapping.
+  // A call without an id (some providers send an empty one) is keyed by its
+  // place in the run: a shared key would make each new call the same line
+  // with new text, skipping the crossfade.
+  const callKey = (block: ToolCallBlockType) => `call:${block.id || `at${blocks.indexOf(block)}`}`
+  const firstKey = call ? callKey(call) : `summary:${live ? earlier.length : blocks.length}`
   const second = !live || earlier.length === 0 ? null
     : thinking ? { key: 'thinking', node: activity }
-    : current ? { key: `call:${current.id ?? current.name}`, node: <ToolCallCard toolCall={current} /> } : null
+    : current ? { key: callKey(current), node: <ToolCallCard toolCall={current} /> } : null
   // popLayout: the leaving line is lifted out of the flow at its place while
   // the arriving one takes it, so the two overlap instead of blinking.
   return (

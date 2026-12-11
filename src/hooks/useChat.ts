@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useCallback, useRef, useEffect } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
 import { REPLAY_WINDOW_MS } from '#nubols/lib/streamReveal'
-import { fetchChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
+import { fetchChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
 
 // ── Content block types ───────────────────────────────────────────────────────
 
@@ -80,6 +80,17 @@ export interface ChatMessage {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** The chat's event log, for the e2e playground's "Copy log" button: every
+ *  chat event and every change of the row a run writes to, with timestamps.
+ *  It records only when a host switched it on (window.__chatLog = []). */
+/** How long the run catalog must show no run before a run counts as ended. */
+const RUN_END_SETTLE_MS = 1500
+
+const hm = (...entry: unknown[]) => {
+  if (typeof window === 'undefined') return
+  ;(window as unknown as { __chatLog?: unknown[][] }).__chatLog?.push([...entry, Math.round(performance.now())])
+}
+
 export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[]): ChatMessage[] {
   // Merge standalone {role:"thinking"} entries into the following assistant message.
   const merged: typeof msgs = []
@@ -91,7 +102,7 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
       merged.push(msgs[i])
     }
   }
-  return merged.map(m => {
+  return joinRunSteps(merged.map(m => {
     const blocks: ContentBlock[] = []
     if (m.role === 'event') {
       if (m.event === 'compaction') {
@@ -128,7 +139,31 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
       createdAtMs: m.created_at_ms,
       completedAtMs: m.completed_at_ms,
     }
-  })
+  }))
+}
+
+/** History keeps each model step of a run as its own reply; the live stream
+ *  shows them as one. A reply that ends in tool calls is joined with the one
+ *  that continues it, so a reload (or the saved copy replacing the live one)
+ *  shows the same rows, spaced the same way. */
+function joinRunSteps(messages: ChatMessage[]): ChatMessage[] {
+  const out: ChatMessage[] = []
+  for (const message of messages) {
+    const previous = out[out.length - 1]
+    if (message.role === 'assistant' && previous?.role === 'assistant' && !previous.stopped &&
+        previous.blocks[previous.blocks.length - 1]?.type === 'tool_call') {
+      out[out.length - 1] = {
+        ...previous,
+        blocks: [...previous.blocks, ...message.blocks],
+        historyEndIndex: message.historyEndIndex ?? previous.historyEndIndex,
+        completedAtMs: message.completedAtMs ?? previous.completedAtMs,
+        stopped: message.stopped,
+      }
+      continue
+    }
+    out.push(message)
+  }
+  return out
 }
 
 /** Refresh durable metadata without remounting rows already shown by a live stream. */
@@ -396,6 +431,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const hookMsgRef      = useRef<string | null>(null)
   const hookEventRef    = useRef<string | null>(null)
   const streamingForRef = useRef<string | null>(null)
+  // Stop was pressed for a turn this client did not send; its end marks it stopped.
+  const stopRequestedRef = useRef(false)
   const [streamingOwner, setStreamingOwner] = useState<string | null>(null)
   // Long chats load in pages: the latest first, older ones as the user
   // scrolls up. `before` is the history index the next older page ends at.
@@ -477,33 +514,45 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const lastRunRef = useRef<{ chat: string | null; id?: string }>({ chat: chatName, id: activeRun?.id })
   useEffect(() => {
     const previous = lastRunRef.current
+    if (previous.id !== activeRun?.id) hm('run', 'from=' + previous.id, 'to=' + activeRun?.id, 'status=' + activeRun?.status)
     lastRunRef.current = { chat: chatName, id: activeRun?.id }
     if (!chatName || previous.chat !== chatName || !previous.id || activeRun || streamingForRef.current === chatName) return
+    // Only a run that stays ended: between two runs (a queued message
+    // starting) the catalog shows none for a moment. Acting on that ended the
+    // new run's reply, and its text opened a second reply under an empty one.
+    // A run showing again within the wait cancels this.
     let stale = false
-    setBusyChat(current => current === chatName ? null : current)
-    hookMsgRef.current = null
-    hookEventRef.current = null
-    // A reply still marked streaming means the end event was missed: take the
-    // saved transcript. Otherwise the stream ended normally and its reply is
-    // complete on screen; keep its rows, or rebuilding them from history
-    // remounts the tool group and replays its entrance.
-    let missedEnd = false
-    setMessages(messages => {
-      missedEnd = messages.some(message => message.streaming)
-      return missedEnd ? messages.map(message => message.streaming ? { ...message, streaming: false } : message) : messages
-    })
-    fetchChatPage(chatName).then(page => {
-      if (!stale && chatNameRef.current === chatName && !streamingForRef.current)
-        applyLatestPage(chatName, page, messages => missedEnd ? undefined : messages.findLast(message => message.role === 'assistant')?.id)
-    }).catch(() => {})
-    return () => { stale = true }
+    const timer = window.setTimeout(() => {
+      if (stale) return
+      hm('runEnded', 'prev=' + previous.id, 'msg=' + hookMsgRef.current, 'evt=' + hookEventRef.current)
+      setBusyChat(current => current === chatName ? null : current)
+      hm('clear1', String(hookMsgRef.current)); hookMsgRef.current = null
+      hookEventRef.current = null
+      // A reply still marked streaming means the end event was missed: take the
+      // saved transcript. Otherwise the stream ended normally and its reply is
+      // complete on screen; keep its rows, or rebuilding them from history
+      // remounts the tool group and replays its entrance.
+      let missedEnd = false
+      setMessages(messages => {
+        missedEnd = messages.some(message => message.streaming)
+        return missedEnd ? messages.map(message => message.streaming ? { ...message, streaming: false } : message) : messages
+      })
+      fetchChatPage(chatName).then(page => {
+        if (!stale && chatNameRef.current === chatName && !streamingForRef.current)
+          applyLatestPage(chatName, page, messages => missedEnd ? undefined : messages.findLast(message => message.role === 'assistant')?.id)
+      }).catch(() => {})
+    }, RUN_END_SETTLE_MS)
+    return () => { stale = true; window.clearTimeout(timer) }
   }, [chatName, activeRun, applyLatestPage])
 
   const [historyChat, setHistoryChat] = useState(chatName)
   if (historyChat !== chatName) {
     setHistoryChat(chatName)
     setOlder({ chat: chatName, hasMore: false })
-    setMessages(previous => streamingOwner === chatName && previous.some(message => message.streaming) ? previous : [])
+    // Keep the rows only for this chat's own send that is still streaming. With no
+    // chat open (New Session) there is no owner to match: a null owner would
+    // keep the previous chat's rows, and they showed above the new chat's.
+    setMessages(previous => chatName && streamingOwner === chatName && previous.some(message => message.streaming) ? previous : [])
     setLoading(Boolean(chatName))
   }
 
@@ -538,6 +587,14 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   // app without reporting it), do what switching away and back does: drop the
   // readers, reload the chat and reattach to a turn that is still running.
   // The runtime replays that turn from its start, so nothing is lost.
+  // Messages the user steered leave the queue at once. The runtime's next
+  // queue updates still list them (as next) until the turn takes them;
+  // showing them again would slide the queue back in and out.
+  const steeredRef = useRef(new Set<string>())
+  const withoutSteered = useCallback((items: QueueItem[]) => {
+    for (const id of steeredRef.current) if (!items.some(item => item.id === id)) steeredRef.current.delete(id)
+    return items.filter(item => !steeredRef.current.has(item.id))
+  }, [])
   const [resumeCount, setResumeCount] = useState(0)
   useEffect(() => onAppResume(() => {
     pendingEditRef.current?.()
@@ -549,7 +606,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     // The event stream reattaches below and replays a turn still running,
     // which marks the chat busy again; a turn that ended while away does not.
     setBusyChat(null)
-    hookMsgRef.current = null
+    hm('clear2', String(hookMsgRef.current)); hookMsgRef.current = null
     hookEventRef.current = null
     setMessages(previous => previous.map(message => message.streaming ? { ...message, streaming: false } : message))
     setResumeCount(count => count + 1)
@@ -678,17 +735,18 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   useEffect(() => {
     if (!chatName) return
     void fetchQueue(chatName).then(items => {
-      if (chatNameRef.current === chatName) setQueueState({ chat: chatName, items })
+      if (chatNameRef.current === chatName) setQueueState({ chat: chatName, items: withoutSteered(items) })
     }).catch(() => {})
     void fetchTerminals(chatName).then(items => {
       if (chatNameRef.current === chatName) setTerminalState({ chat: chatName, items: items.filter(item => item.running) })
     }).catch(() => {})
-    hookMsgRef.current = null
+    hm('clear3', String(hookMsgRef.current)); hookMsgRef.current = null
     hookEventRef.current = null
     const abort = streamHookEvents(chatName, (event) => {
+      if (event.type !== 'text') hm('event', event.type, String(hookMsgRef.current))
       if (chatNameRef.current !== chatName) return
       if (event.type === 'queue') {
-        setQueueState({ chat: chatName, items: event.items })
+        setQueueState({ chat: chatName, items: withoutSteered(event.items) })
         return
       }
       if (event.type === 'terminals') {
@@ -699,13 +757,19 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         // One of the user's queued messages starts: their bubble, then the reply.
         const message = event.message as Message & { display_content?: string }
         const startedAtMs = message.created_at_ms ?? Date.now()
-        hookMsgRef.current = null
+        // The reply row starts with it, as for a message sent directly, so
+        // "Working for" and the thinking line show at once, not at the
+        // reply's first output.
+        const replyId = uid()
+        hm('queuedStart', replyId)
+        hookMsgRef.current = replyId
         hookEventRef.current = null
+        stopRequestedRef.current = false
         setBusyChat(chatName)
         setMessages(prev => [...dropPendingSteer(prev, message.display_content ?? message.content), {
           id: uid(), role: 'user', createdAtMs: startedAtMs,
           blocks: [{ type: 'text', content: message.display_content ?? message.content }],
-        }])
+        }, { id: replyId, role: 'assistant', blocks: [], streaming: true, createdAtMs: startedAtMs }])
         return
       }
       if (event.type === 'hook_start' || event.type === 'background_start') {
@@ -730,6 +794,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         return
       }
       if (event.type === 'hook_running') {
+        stopRequestedRef.current = false
         const id = hookEventRef.current
         if (id) setMessages(prev => prev.map(m => m.id === id ? { ...m, queued: false } : m))
         return
@@ -738,11 +803,19 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         if (event.type !== 'background_end') setBusyChat(null)
         const id = hookMsgRef.current
         const eventId = hookEventRef.current
-        hookMsgRef.current = null
+        hm('clear4', String(hookMsgRef.current)); hookMsgRef.current = null
         hookEventRef.current = null
+        // The user pressed Stop: the reply ends stopped, as a stopped send does.
+        const stopped = stopRequestedRef.current || (event.type === 'status' && event.status === 'stopped')
+        stopRequestedRef.current = false
         setMessages(prev => prev.flatMap(m => m.id !== id && m.id !== eventId ? [m]
           : event.type === 'hook_end' && event.discarded ? []
-          : [{ ...m, queued: false, streaming: false, completedAtMs: Date.now() }]))
+          : [{ ...m, queued: false, streaming: false, completedAtMs: Date.now(),
+              ...(stopped && m.id === id ? {
+                stopped: true,
+                blocks: m.blocks.map(block => block.type === 'tool_call' && block.result === undefined
+                  ? { ...block, result: { error: 'Stopped by user' } } : block),
+              } : {}) }]))
         return
       }
       if (event.type === 'user_input') {
@@ -761,6 +834,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       if (!['text', 'thinking', 'tool_call', 'tool_result', 'compaction', 'notice'].includes(event.type)) return
       const opening = !hookMsgRef.current
       if (opening) {
+        hm('opening', event.type)
         const id = uid()
         hookMsgRef.current = id
         setMessages(prev => [...prev, { id, role: 'assistant', blocks: [], streaming: true }])
@@ -775,7 +849,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     }, () => {
       const id = hookMsgRef.current
       const eventId = hookEventRef.current
-      hookMsgRef.current = null
+      hm('clear5', String(hookMsgRef.current)); hookMsgRef.current = null
       hookEventRef.current = null
       setMessages(prev => prev.map(m => m.id === id || m.id === eventId ? { ...m, queued: false, streaming: false, completedAtMs: Date.now() } : m))
       if (chatName) void fetchChatPage(chatName).then(page => {
@@ -783,7 +857,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       }).catch(() => {})
     })
     return () => { hookMsgRef.current = null; hookEventRef.current = null; abort() }
-  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage])
+  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage, withoutSteered])
 
   const send = useCallback(async (text: string, targetName?: string, targetAgent?: string, securityMode?: SecurityMode, reasoningEffort?: ReasoningEffort, model?: string, replaceLastUser?: string, editIdentity?: { index: number; createdAtMs?: number; requestId?: string }) => {
     const name = targetName ?? chatName
@@ -939,6 +1013,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const steerQueued = useCallback(async (id: string) => {
     const name = chatNameRef.current
     if (!name) return
+    steeredRef.current.add(id)
     const item = queue.find(entry => entry.id === id && entry.kind === 'message')
     const pendingId = uid()
     if (item) {
@@ -948,6 +1023,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     try {
       await steerQueuedMessage(name, id)
     } catch (error) {
+      steeredRef.current.delete(id)
       setMessages(prev => prev.filter(message => message.id !== pendingId))
       void fetchQueue(name).then(items => {
         if (chatNameRef.current === name) setQueueState({ chat: name, items })
@@ -973,7 +1049,18 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
 
   const abort = useCallback(() => {
     const name = chatNameRef.current
-    if (!name || !streamingForRef.current) return
+    if (!name) return
+    // A turn this client did not send (a queued message, a hook, a notice)
+    // streams on the chat's events: stop it on the runtime, and its end event
+    // marks the reply stopped. A runtime whose chat cancel stops only sends
+    // (404) stops it by its run id.
+    if (!streamingForRef.current) {
+      if (!backgroundBusy) return
+      stopRequestedRef.current = true
+      const run = activeRunRef.current
+      void cancelChat(name).catch(() => run && run.chat === name ? cancelRun(run.id) : undefined).catch(() => {})
+      return
+    }
     pendingEditRef.current?.()
     pendingEditRef.current = null
     void cancelChat(name).catch(() => {})
@@ -998,7 +1085,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
           }
         : m))
     }
-  }, [setStreamOwner])
+  }, [setStreamOwner, backgroundBusy])
 
   // respond(choice) — 0-based option index, -1 to cancel.
   const respond = useCallback(async (choice: number) => {
