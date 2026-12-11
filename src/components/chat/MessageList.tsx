@@ -365,7 +365,11 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
           const followsHook = hookRow(previous) && (hookRow(msg) || msg.role === 'assistant')
           // A notice after a reply in the same turn sits like a tool row after
           // text in one reply.
-          const hookInTurn = hookRow(msg) && previous?.role === 'assistant' && !followsToolOnlyAssistant
+          // Not under a reply that keeps its footer (copy, feedback, time):
+          // that happens when the notice's own run wrote no reply, and the
+          // row would sit on the footer.
+          const previousKeepsFooter = previous?.role === 'assistant' && turns.lastReply.get(turns.keyOf.get(previous.id) ?? '') === previous.id
+          const hookInTurn = hookRow(msg) && previous?.role === 'assistant' && !followsToolOnlyAssistant && !previousKeepsFooter
           const turnLastReply = msg.role === 'assistant' && turns.lastReply.get(turns.keyOf.get(msg.id) ?? '') === msg.id
           const visibleOrder = revealOrder?.[msg.id]
           const revealReady = revealOrder !== null
