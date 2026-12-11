@@ -390,17 +390,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
     const media = window.matchMedia(MOBILE_SIDEBAR_QUERY)
     const handleMobileChange = (event: MediaQueryListEvent | MediaQueryList) => {
       const nextMobile = event.matches
-      setMobile(previousMobile => {
-        if (nextMobile && !previousMobile) {
-          setCollapsed(current => {
-            desktopCollapsed.current = current
-            return true
-          })
-        } else if (!nextMobile && previousMobile) {
-          setCollapsed(desktopCollapsed.current)
-        }
-        return nextMobile
-      })
+      setMobile(nextMobile)
+      setCollapsed(nextMobile ? true : desktopCollapsed.current)
     }
     handleMobileChange(media)
     media.addEventListener('change', handleMobileChange)
@@ -1237,12 +1228,6 @@ function SessionItem({
 
   return (
     <div
-      onClick={() => {
-        if (renaming || reordering) return
-        // The touch that opened the menu by holding doesn't also open the session.
-        if (press.current?.opened) { press.current = null; return }
-        onSelect()
-      }}
       onContextMenu={event => {
         if (renaming || reordering) return
         event.preventDefault()
@@ -1251,6 +1236,7 @@ function SessionItem({
       }}
       onPointerDown={event => {
         if (!touch || renaming || reordering || event.pointerType === 'mouse') return
+        if (!(event.target as HTMLElement).closest('[data-session-select]')) return
         cancelPress()
         press.current = {
           x: event.clientX,
@@ -1280,7 +1266,7 @@ function SessionItem({
           : 'text-white/55 hover:text-white/90 hover:bg-white/[0.06]',
       )}
     >
-      <span className="flex min-w-0 flex-1 items-center text-left">
+      <span className="flex min-w-0 flex-1 items-center self-stretch text-left">
         {(chat.depth ?? 0) > 0 && (
           <TreeConnector depth={chat.depth ?? 0} last={Boolean(chat.last_child)} guides={treeGuides} />
         )}
@@ -1293,16 +1279,31 @@ function SessionItem({
               }}
               onCancel={() => setRenaming(false)}
             />
-          : <SessionName name={displayName} isSubagent={isSubagent} />}
+          : <button
+              type="button"
+              data-session-select
+              aria-label={displayChatTitle(displayName)}
+              aria-current={active ? 'page' : undefined}
+              disabled={reordering}
+              onClick={event => {
+                event.stopPropagation()
+                // The touch that opened the menu doesn't also select the session.
+                if (press.current?.opened) { press.current = null; return }
+                onSelect()
+              }}
+              className="flex min-w-0 flex-1 items-center self-stretch rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-status-info)]"
+            >
+              <SessionName name={displayName} isSubagent={isSubagent} />
+              {label && (
+                <span className={cn(
+                  'text-ui-xs max-sm:text-sm text-white/30 ml-2 flex-shrink-0 group-hover:hidden',
+                  open && 'hidden',
+                )}>
+                  {formatChatName(label)}
+                </span>
+              )}
+            </button>}
       </span>
-      {label && !renaming && (
-        <span className={cn(
-          'text-ui-xs max-sm:text-sm text-white/30 ml-2 flex-shrink-0 group-hover:hidden',
-          open && 'hidden',
-        )}>
-          {formatChatName(label)}
-        </span>
-      )}
       {chat.run
         ? <RunIndicator chat={chat} onSelect={onSelect} />
         : chat.has_hooks
