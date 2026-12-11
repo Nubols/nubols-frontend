@@ -1228,6 +1228,13 @@ function SessionItem({
 
   return (
     <div
+      // The whole row opens the session for the pointer; the name's button
+      // is its keyboard and screen-reader control (it stops its own click).
+      onClick={() => {
+        if (renaming || reordering) return
+        if (press.current?.opened) { press.current = null; return }
+        onSelect()
+      }}
       onContextMenu={event => {
         if (renaming || reordering) return
         event.preventDefault()
@@ -1236,7 +1243,6 @@ function SessionItem({
       }}
       onPointerDown={event => {
         if (!touch || renaming || reordering || event.pointerType === 'mouse') return
-        if (!(event.target as HTMLElement).closest('[data-session-select]')) return
         cancelPress()
         press.current = {
           x: event.clientX,
