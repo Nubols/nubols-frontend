@@ -49,6 +49,7 @@ export function Skeleton({ children, label = 'Loading', className, style }: {
     if (nested) return
     const root = rootRef.current
     if (!root) return
+    const releaseScroller = layerRef.current ? holdScroller(root, layerRef.current) : () => {}
     measure()
     let frame = window.requestAnimationFrame(measure)
     const schedule = () => { window.cancelAnimationFrame(frame); frame = window.requestAnimationFrame(measure) }
@@ -68,6 +69,7 @@ export function Skeleton({ children, label = 'Loading', className, style }: {
       window.removeEventListener('scroll', schedule, { capture: true })
       settles.forEach(window.clearTimeout)
       leaveShine()
+      releaseScroller()
     }
   }, [measure, nested])
 
@@ -108,6 +110,35 @@ export function SkeletonWhen({ loading, delayMs = 0, children, ...props }: Param
 }
 
 const InsideSkeleton = createContext(false)
+
+/**
+ * Bars are positioned in the nearest positioned ancestor. When a scroll area
+ * sits between that ancestor and the view, the browser scrolls the view but
+ * not the bars, and the bars catch up a frame later. While a skeleton is
+ * shown, its nearest scroll area becomes the bars' container
+ * (`data-skeleton-scroller` sets `position: relative`), so they scroll with
+ * the view.
+ */
+const heldScrollers = new Map<HTMLElement, number>()
+const SCROLLS = /(auto|scroll|overlay)/
+function holdScroller(root: HTMLElement, layer: HTMLElement) {
+  const container = layer.offsetParent
+  let scroller: HTMLElement | null = null
+  for (let element = root.parentElement; element && element !== container && element !== document.body; element = element.parentElement) {
+    const style = getComputedStyle(element)
+    if (SCROLLS.test(style.overflowY) || SCROLLS.test(style.overflowX)) { scroller = element; break }
+  }
+  if (!scroller || getComputedStyle(scroller).position !== 'static' && !heldScrollers.has(scroller)) return () => {}
+  const held = scroller
+  heldScrollers.set(held, (heldScrollers.get(held) ?? 0) + 1)
+  held.setAttribute('data-skeleton-scroller', '')
+  return () => {
+    const count = (heldScrollers.get(held) ?? 1) - 1
+    if (count > 0) { heldScrollers.set(held, count); return }
+    heldScrollers.delete(held)
+    held.removeAttribute('data-skeleton-scroller')
+  }
+}
 
 interface Bone { x: number; y: number; width: number; height: number; radius: number }
 

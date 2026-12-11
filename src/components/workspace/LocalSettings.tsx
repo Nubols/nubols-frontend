@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Button } from '../ui/button'
+import { Switch } from '../ui/switch'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { SettingsPage, SettingsRow, SettingsSection } from '../ui/settings-layout'
 import { settingsFieldClassName } from '../ui/settings-field'
 import type { LocalProfile } from '../../lib/localProfile'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
+
+export const SUBAGENTS_DESCRIPTION = 'Let the agent delegate work to subagents that run in parallel. Each one uses its own tokens, so turn this on for large tasks only.'
 
 /**
  * General, Models and Workspace settings. Every change applies at once:
@@ -20,6 +23,8 @@ export function LocalSettings({
   onWelcome,
   runtimeModel,
   runtimeEffort,
+  subagents,
+  onSubagentsChange,
 }: {
   section: string
   environment?: 'local' | 'remote'
@@ -30,6 +35,9 @@ export function LocalSettings({
   workspace: string
   onSave: (profile: LocalProfile) => void
   onWelcome?: () => void
+  /** The runtime's subagents setting; null until it is known. */
+  subagents?: boolean | null
+  onSubagentsChange?: (enabled: boolean) => void
 }) {
   const [draft, setDraft] = useState(profile)
   const [error, setError] = useState('')
@@ -79,6 +87,11 @@ export function LocalSettings({
               />
             </div>
           </SettingsRow>
+          {onSubagentsChange && (
+            <SettingsRow label="Subagents" description={SUBAGENTS_DESCRIPTION}>
+              <Switch aria-label="Subagents" checked={subagents ?? false} disabled={subagents == null} onCheckedChange={onSubagentsChange} />
+            </SettingsRow>
+          )}
         </SettingsSection>
         {status}
       </SettingsPage>

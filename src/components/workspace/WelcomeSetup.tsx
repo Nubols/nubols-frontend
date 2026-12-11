@@ -13,6 +13,8 @@ import type { RuntimeTransport } from '../../runtime/transport'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
 import type { LocalProfile } from '../../lib/localProfile'
 import { fieldControlVariants } from '../ui/form-variants'
+import { SUBAGENTS_DESCRIPTION } from './LocalSettings'
+import { Switch } from '../ui/switch'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { Surface } from '../ui/surface'
 
@@ -28,6 +30,7 @@ export function WelcomeSetup({
   onComplete,
   runtimeModel,
   runtimeEffort,
+  subagents = false,
 }: {
   profile: LocalProfile
   environment?: 'local' | 'remote'
@@ -37,12 +40,15 @@ export function WelcomeSetup({
   runtimeModel: string
   runtimeEffort: ReasoningEffort
   onRefreshModels: () => void
-  onComplete: (profile: LocalProfile) => void
+  onComplete: (profile: LocalProfile, options: { subagents: boolean }) => void
+  /** The runtime's current subagents setting. */
+  subagents?: boolean
 }) {
   const [step, setStep] = useState(0)
   const [name, setName] = useState(profile.name)
   const [model, setModel] = useState(profile.defaultModel)
   const [effort, setEffort] = useState(profile.defaultEffort)
+  const [useSubagents, setUseSubagents] = useState(subagents)
   const reducedMotion = useReducedMotion()
   const [providers, setProviders] = useState<string[]>([])
   const [error, setError] = useState('')
@@ -57,7 +63,7 @@ export function WelcomeSetup({
         defaultModel: model,
         defaultEffort: effort,
         welcomeComplete: true,
-      })
+      }, { subagents: useSubagents })
     } catch {
       setError('Could not save setup on this device. Please try again.')
     }
@@ -195,6 +201,13 @@ export function WelcomeSetup({
                   ? 'Change it anytime in chat.'
                   : 'Connect a provider later in Settings.'}
               </p>
+              <label className="flex items-start justify-between gap-4">
+                <span className="space-y-1">
+                  <span className="block text-sm text-[var(--color-text-primary)]">Subagents</span>
+                  <span className="block text-sm text-[var(--color-text-muted)]">{SUBAGENTS_DESCRIPTION}</span>
+                </span>
+                <Switch aria-label="Subagents" checked={useSubagents} onCheckedChange={setUseSubagents} className="mt-0.5" />
+              </label>
             </div>
           )}
         </div>
