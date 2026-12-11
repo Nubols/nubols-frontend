@@ -172,12 +172,14 @@ export function DocumentField({
   className,
   title,
   description,
+  htmlFor,
   children,
-}: HTMLAttributes<HTMLDivElement> & { title: ReactNode; description?: ReactNode }) {
+}: HTMLAttributes<HTMLDivElement> & { title: ReactNode; description?: ReactNode; htmlFor?: string }) {
+  const Label = htmlFor ? 'label' : 'p'
   return (
     <div className={cn('py-2', className)}>
-      <p className="text-ui-sm font-medium text-[var(--color-text-primary)]">{title}</p>
-      {description && <p className="mt-0.5 text-ui-xs leading-4 text-[var(--color-text-subtle)]">{description}</p>}
+      <Label htmlFor={htmlFor} className="text-ui-sm font-medium text-[var(--color-text-primary)]">{title}</Label>
+      {description && <p id={htmlFor ? `${htmlFor}-description` : undefined} className="mt-0.5 text-ui-xs leading-4 text-[var(--color-text-subtle)]">{description}</p>}
       <div className="mt-2 min-w-0 [&>*]:!w-full [&>[data-skeleton]>*]:!w-full">{children}</div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { CheckCircle2, Globe2, Plus, Save, Terminal, Trash2, X } from 'lucide-react'
 import { ContextSelect } from '#nubols/components/ui/context-select'
@@ -51,6 +51,7 @@ function parseCommandLine(value: string): string[] {
 }
 
 export function ConnectionsView({ mcps, onRefresh }: Props) {
+  const fieldId = useId()
   const reduceMotion = useReducedMotion()
   const [tab, setTab] = useState<Tab>('mcps')
   const [catalog, setCatalog] = useState<CapabilityCatalog>({ ...emptyCatalog, mcps })
@@ -267,8 +268,8 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
       {creating && <DocumentEditor className="mb-5">
         <DocumentLayout aside={tab === 'mcps' ? <DocumentPanel>
           <DocumentPanelGroup title="Tools">
-            <DocumentField title="Included tools" description="Allowlist, one tool per line."><textarea value={includeText} onChange={e => setIncludeText(e.target.value)} className={cn(inputClass, 'min-h-24 font-mono leading-5')} placeholder="All tools" /></DocumentField>
-            <DocumentField title="Excluded tools" description="Denylist, one tool per line."><textarea value={excludeText} onChange={e => setExcludeText(e.target.value)} className={cn(inputClass, 'min-h-24 font-mono leading-5')} placeholder="No tools" /></DocumentField>
+            <DocumentField htmlFor={`${fieldId}-include`} title="Included tools" description="Allowlist, one tool per line."><textarea id={`${fieldId}-include`} aria-describedby={`${fieldId}-include-description`} value={includeText} onChange={e => setIncludeText(e.target.value)} className={cn(inputClass, 'min-h-24 font-mono leading-5')} placeholder="All tools" /></DocumentField>
+            <DocumentField htmlFor={`${fieldId}-exclude`} title="Excluded tools" description="Denylist, one tool per line."><textarea id={`${fieldId}-exclude`} aria-describedby={`${fieldId}-exclude-description`} value={excludeText} onChange={e => setExcludeText(e.target.value)} className={cn(inputClass, 'min-h-24 font-mono leading-5')} placeholder="No tools" /></DocumentField>
           </DocumentPanelGroup>
           <DocumentPanelGroup title="Sessions">
             <DocumentField title="Default sessions" description="Whether new sessions load this MCP automatically."><Checkbox appearance="field" checked={excluded} onChange={e => setExcluded(e.target.checked)} label="Exclude by default" /></DocumentField>
@@ -276,14 +277,14 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
         </DocumentPanel> : tab === 'hooks' ? <DocumentPanel>
           <DocumentPanelGroup title="Trigger">
             <DocumentField title="Event" description="The event source that starts this hook."><ContextSelect appearance="row" value={event} onChange={setEvent} ariaLabel="Hook event" options={[{ value: 'webhook', label: 'Webhook' }, { value: 'cron', label: 'Cron' }, { value: 'telegram', label: 'Telegram' }, { value: 'file', label: 'File' }]} contentWidth="w-72" side="bottom" /></DocumentField>
-            {(event === 'webhook' || event === 'file') && <DocumentField title="Path" description={event === 'webhook' ? 'The incoming webhook route.' : 'The file path to watch.'}><input value={detail} onChange={e => setDetail(e.target.value)} className={inputClass} placeholder={event === 'webhook' ? '/webhook/github' : '/tmp/nubols-trigger'} /></DocumentField>}
-            {event === 'webhook' && <DocumentField title="HMAC secret" description="Secret or environment reference used to verify requests."><input value={secret} onChange={e => setSecret(e.target.value)} className={inputClass} placeholder="$GITHUB_WEBHOOK_SECRET" /></DocumentField>}
+            {(event === 'webhook' || event === 'file') && <DocumentField htmlFor={`${fieldId}-path`} title="Path" description={event === 'webhook' ? 'The incoming webhook route.' : 'The file path to watch.'}><input id={`${fieldId}-path`} aria-describedby={`${fieldId}-path-description`} value={detail} onChange={e => setDetail(e.target.value)} className={inputClass} placeholder={event === 'webhook' ? '/webhook/github' : '/tmp/nubols-trigger'} /></DocumentField>}
+            {event === 'webhook' && <DocumentField htmlFor={`${fieldId}-secret`} title="HMAC secret" description="Secret or environment reference used to verify requests."><input id={`${fieldId}-secret`} aria-describedby={`${fieldId}-secret-description`} value={secret} onChange={e => setSecret(e.target.value)} className={inputClass} placeholder="$GITHUB_WEBHOOK_SECRET" /></DocumentField>}
             {event === 'cron' && <div className="grid grid-cols-2 gap-3">
-              <DocumentField title="Interval"><input value={every} onChange={e => setEvery(e.target.value)} className={inputClass} placeholder="30m" /></DocumentField>
-              <DocumentField title="Time of day"><input value={at} onChange={e => setAt(e.target.value)} className={inputClass} placeholder="09:00" /></DocumentField>
+              <DocumentField htmlFor={`${fieldId}-interval`} title="Interval"><input id={`${fieldId}-interval`} value={every} onChange={e => setEvery(e.target.value)} className={inputClass} placeholder="30m" /></DocumentField>
+              <DocumentField htmlFor={`${fieldId}-time`} title="Time of day"><input id={`${fieldId}-time`} value={at} onChange={e => setAt(e.target.value)} className={inputClass} placeholder="09:00" /></DocumentField>
             </div>}
-            {event === 'telegram' && <DocumentField title="Telegram token" description="Bot token or environment reference."><input value={telegramToken} onChange={e => setTelegramToken(e.target.value)} className={inputClass} placeholder="$TELEGRAM_BOT_TOKEN" /></DocumentField>}
-            <DocumentField title="Payload filter" description="Optional JSON conditions for incoming events."><textarea value={filterJson} onChange={e => setFilterJson(e.target.value)} className={cn(inputClass, 'min-h-20 font-mono leading-5')} placeholder={'{\n  "ref": "refs/heads/main"\n}'} /></DocumentField>
+            {event === 'telegram' && <DocumentField htmlFor={`${fieldId}-telegram`} title="Telegram token" description="Bot token or environment reference."><input id={`${fieldId}-telegram`} aria-describedby={`${fieldId}-telegram-description`} value={telegramToken} onChange={e => setTelegramToken(e.target.value)} className={inputClass} placeholder="$TELEGRAM_BOT_TOKEN" /></DocumentField>}
+            <DocumentField htmlFor={`${fieldId}-filter`} title="Payload filter" description="Optional JSON conditions for incoming events."><textarea id={`${fieldId}-filter`} aria-describedby={`${fieldId}-filter-description`} value={filterJson} onChange={e => setFilterJson(e.target.value)} className={cn(inputClass, 'min-h-20 font-mono leading-5')} placeholder={'{\n  "ref": "refs/heads/main"\n}'} /></DocumentField>
           </DocumentPanelGroup>
           <DocumentPanelGroup title="Sessions">
             <DocumentField title="Default session" description="Also fire this hook in the default session."><Checkbox appearance="field" checked={hookDefault} onChange={e => setHookDefault(e.target.checked)} label="Enabled" /></DocumentField>
@@ -304,12 +305,12 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
               <DocumentField title="Transport">
                 <ContextSelect appearance="row" value={transport} onChange={setTransport} ariaLabel="MCP transport" options={[{ value: 'http', label: 'HTTP', icon: <Globe2 size={14} /> }, { value: 'stdio', label: 'Local process', icon: <Terminal size={14} /> }]} contentWidth="w-52" side="bottom" />
               </DocumentField>
-              <DocumentField title={transport === 'http' ? 'Server URL' : 'Launch command'}>
-                <input value={detail} onChange={e => setDetail(e.target.value)} className={cn(inputClass, 'font-mono')} placeholder={transport === 'http' ? 'https://example.com/mcp' : 'python3 .nubols/servers/example.py'} />
+              <DocumentField htmlFor={`${fieldId}-connection`} title={transport === 'http' ? 'Server URL' : 'Launch command'}>
+                <input id={`${fieldId}-connection`} value={detail} onChange={e => setDetail(e.target.value)} className={cn(inputClass, 'font-mono')} placeholder={transport === 'http' ? 'https://example.com/mcp' : 'python3 .nubols/servers/example.py'} />
               </DocumentField>
             </div>
-            <DocumentField title={transport === 'http' ? 'HTTP headers' : 'Environment variables'} description="Optional JSON object passed to the connection.">
-              <textarea value={transport === 'http' ? headersJson : envJson} onChange={e => transport === 'http' ? setHeadersJson(e.target.value) : setEnvJson(e.target.value)} className={cn(inputClass, 'min-h-28 font-mono leading-5')} placeholder={transport === 'http' ? '{\n  "Authorization": "Bearer $TOKEN"\n}' : '{\n  "API_TOKEN": "$API_TOKEN"\n}'} />
+            <DocumentField htmlFor={`${fieldId}-options`} title={transport === 'http' ? 'HTTP headers' : 'Environment variables'} description="Optional JSON object passed to the connection.">
+              <textarea id={`${fieldId}-options`} aria-describedby={`${fieldId}-options-description`} value={transport === 'http' ? headersJson : envJson} onChange={e => transport === 'http' ? setHeadersJson(e.target.value) : setEnvJson(e.target.value)} className={cn(inputClass, 'min-h-28 font-mono leading-5')} placeholder={transport === 'http' ? '{\n  "Authorization": "Bearer $TOKEN"\n}' : '{\n  "API_TOKEN": "$API_TOKEN"\n}'} />
             </DocumentField>
           </DocumentSection> : <DocumentSection className="flex flex-1 flex-col" title={tab === 'hooks' || tab === 'commands' ? 'Prompt template' : tab === 'rules' ? 'Rule content' : 'Instructions'}>
             <DocumentBody
@@ -364,7 +365,12 @@ function CapabilityCard({ tab, item, index, onClick }: { tab: Tab; item: McpInfo
     initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.985, filter: 'blur(3px)' }}
     animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
     transition={reduceMotion ? { duration: 0 } : { duration: 0.42, delay: Math.min(index, 8) * 0.045, ease: [0.22, 1, 0.36, 1] }}
-    style={surfaceShadow} role="button" tabIndex={0} onClick={onClick} className="ui-border-surface min-h-[164px] cursor-pointer rounded-[var(--radius-surface)] bg-[var(--color-surface-panel)] p-4 transition-colors hover:bg-[var(--color-surface-raised)] focus-visible:[outline:var(--focus-ring-width-strong)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-2">
+    style={surfaceShadow} role="button" tabIndex={0} onClick={onClick} onKeyDown={event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        onClick()
+      }
+    }} className="ui-border-surface min-h-[164px] cursor-pointer rounded-[var(--radius-surface)] bg-[var(--color-surface-panel)] p-4 transition-colors hover:bg-[var(--color-surface-raised)] focus-visible:[outline:var(--focus-ring-width-strong)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-2">
     <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.07] text-white/55">{icon}</div><h2 className="truncate text-ui-lg font-semibold text-white/85">{item.name}</h2></div><MetadataChip className="uppercase">{badge}</MetadataChip></div>
     <p className="mt-4 line-clamp-3 min-h-[54px] text-ui-sm leading-relaxed text-white/48">{description}</p>
     <div className="mt-3 flex flex-wrap items-center gap-2 text-ui-2xs text-[var(--color-status-success)]"><span className="inline-flex items-center gap-1"><CheckCircle2 size={11} />{status}</span>{tab === 'mcps' && (item as McpInfo).tools !== undefined && <span className="text-white/35">{(item as McpInfo).tools} tools</span>}{tab === 'mcps' && (item as McpInfo).excluded_by_default && <span className="text-white/35">Excluded by default</span>}</div>

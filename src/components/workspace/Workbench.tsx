@@ -3,7 +3,7 @@ import { Skeleton, SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_CHANGES, PLACEHOLDER_CODE, PLACEHOLDER_FILES } from '#nubols/lib/placeholders'
 import { useLayoutEffect, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Tree, type NodeRendererProps } from 'react-arborist'
+import { Tree, type NodeRendererProps, type TreeApi } from 'react-arborist'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -478,22 +478,15 @@ function updateDirectory(nodes: FileTreeNode[], path: string, children: FileTree
 function FileTreeRow({
   node,
   style,
-  onOpenDirectory,
-  onSelectFile,
   loading,
 }: NodeRendererProps<FileTreeNode> & {
-  onOpenDirectory: (path: string) => void
-  onSelectFile: (path: string) => void
   loading: boolean
 }) {
   const directory = node.data.type === 'directory'
   const select = (event: MouseEvent<HTMLDivElement>) => {
     event.stopPropagation()
     node.handleClick(event)
-    if (directory) {
-      if (!node.isOpen && !node.data.children?.length) onOpenDirectory(node.data.path)
-      node.toggle()
-    } else onSelectFile(node.data.path)
+    if (directory) node.toggle()
   }
   return (
     <div
@@ -545,6 +538,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
   const [fileLoading, setFileLoading] = useState(false)
   const [error, setError] = useState('')
   const treeContainer = useRef<HTMLDivElement>(null)
+  const tree = useRef<TreeApi<FileTreeNode>>(null)
   const rootRequest = useRef(0)
   const refreshSeen = useRef(`${refreshRevision}:${manualRevision}`)
   const latestFiles = useRef({ rootDirectory, loaded, openPaths, fileCache, drafts, selectedPath })
@@ -877,6 +871,13 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
                 {treeSize.height > 100 && (
                   <SkeletonWhen loading={treeLoading} label="Loading files">
                   <Tree<FileTreeNode>
+                    ref={tree}
+                    onActivate={node => {
+                      if (node.data.type === 'file') void selectFile(node.data.path)
+                    }}
+                    onToggle={path => {
+                      if (tree.current?.isOpen(path)) void loadDirectory(path)
+                    }}
                     rowClassName="file-tree-row"
                     openByDefault={false}
                     data={treeLoading ? PLACEHOLDER_TREE : nodes}
@@ -896,8 +897,6 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
                     {props => <FileTreeRow
                       {...props}
                       loading={loadingPaths.has(props.node.data.path)}
-                      onOpenDirectory={path => { void loadDirectory(path) }}
-                      onSelectFile={path => { void selectFile(path) }}
                     />}
                   </Tree>
                   </SkeletonWhen>
