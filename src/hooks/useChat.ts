@@ -104,7 +104,11 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
   }
   return joinRunSteps(merged.map(m => {
     const blocks: ContentBlock[] = []
-    if (m.role === 'event') {
+    if (m.role === 'event' && m.event === 'run_error') {
+      // Why a run stopped (a provider's quota error, a budget): shown as the
+      // run's reply, like the live error.
+      blocks.push({ type: 'text', content: `**Error:** ${m.content ?? ''}` })
+    } else if (m.role === 'event') {
       if (m.event === 'compaction') {
         blocks.push({ type: 'compaction', content: m.content || 'Text compacted' })
       } else if (m.event === 'terminal' || m.event === 'subagent') {
@@ -128,7 +132,7 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
       result: tc.result,
       display: tc.display,
     }))
-    const role = m.role === 'assistant' ? 'assistant' : m.role === 'event' ? 'event' : m.role === 'command' ? 'command' : 'user'
+    const role = m.role === 'assistant' || m.event === 'run_error' ? 'assistant' : m.role === 'event' ? 'event' : m.role === 'command' ? 'command' : 'user'
     return {
       id: uid(), role, hook: m.hook, trigger: m.source, event: m.event,
       historyStartIndex: m.history_start_index, historyEndIndex: m.history_end_index, historyRevision: m.history_revision,
