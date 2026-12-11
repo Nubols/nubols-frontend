@@ -550,8 +550,9 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
   // Attachment operations hold uploading until every retained file has a path.
   // The submit handler also verifies the paths before sending.
   const canSend = value.trim().length > 0 && !disabled && !uploading
-  // While a reply streams the button stops it; once there is text, it queues.
-  const stopping = streaming && !canSend
+  // While a turn runs (the user's send, a queued message, a hook) the button
+  // stops it; once there is text, it queues.
+  const stopping = busy && !canSend
   const panel = priorityPanel ? 'priority' : commandOpen ? 'commands' : queue.length || heldCommand || terminals.length ? 'queue' : null
   const takeBack = (id: string) => {
     void onTakeBackQueued?.(id).then(text => {

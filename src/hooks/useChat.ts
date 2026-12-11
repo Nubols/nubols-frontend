@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useCallback, useRef, useEffect } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
 import { REPLAY_WINDOW_MS } from '#nubols/lib/streamReveal'
-import { fetchChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
+import { fetchChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
 
 // ── Content block types ───────────────────────────────────────────────────────
 
@@ -431,6 +431,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const hookMsgRef      = useRef<string | null>(null)
   const hookEventRef    = useRef<string | null>(null)
   const streamingForRef = useRef<string | null>(null)
+  // Stop was pressed for a turn this client did not send; its end marks it stopped.
+  const stopRequestedRef = useRef(false)
   const [streamingOwner, setStreamingOwner] = useState<string | null>(null)
   // Long chats load in pages: the latest first, older ones as the user
   // scrolls up. `before` is the history index the next older page ends at.
@@ -762,6 +764,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         hm('queuedStart', replyId)
         hookMsgRef.current = replyId
         hookEventRef.current = null
+        stopRequestedRef.current = false
         setBusyChat(chatName)
         setMessages(prev => [...dropPendingSteer(prev, message.display_content ?? message.content), {
           id: uid(), role: 'user', createdAtMs: startedAtMs,
@@ -791,6 +794,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         return
       }
       if (event.type === 'hook_running') {
+        stopRequestedRef.current = false
         const id = hookEventRef.current
         if (id) setMessages(prev => prev.map(m => m.id === id ? { ...m, queued: false } : m))
         return
@@ -801,9 +805,17 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         const eventId = hookEventRef.current
         hm('clear4', String(hookMsgRef.current)); hookMsgRef.current = null
         hookEventRef.current = null
+        // The user pressed Stop: the reply ends stopped, as a stopped send does.
+        const stopped = stopRequestedRef.current || (event.type === 'status' && event.status === 'stopped')
+        stopRequestedRef.current = false
         setMessages(prev => prev.flatMap(m => m.id !== id && m.id !== eventId ? [m]
           : event.type === 'hook_end' && event.discarded ? []
-          : [{ ...m, queued: false, streaming: false, completedAtMs: Date.now() }]))
+          : [{ ...m, queued: false, streaming: false, completedAtMs: Date.now(),
+              ...(stopped && m.id === id ? {
+                stopped: true,
+                blocks: m.blocks.map(block => block.type === 'tool_call' && block.result === undefined
+                  ? { ...block, result: { error: 'Stopped by user' } } : block),
+              } : {}) }]))
         return
       }
       if (event.type === 'user_input') {
@@ -1037,7 +1049,18 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
 
   const abort = useCallback(() => {
     const name = chatNameRef.current
-    if (!name || !streamingForRef.current) return
+    if (!name) return
+    // A turn this client did not send (a queued message, a hook, a notice)
+    // streams on the chat's events: stop it on the runtime, and its end event
+    // marks the reply stopped. A runtime whose chat cancel stops only sends
+    // (404) stops it by its run id.
+    if (!streamingForRef.current) {
+      if (!backgroundBusy) return
+      stopRequestedRef.current = true
+      const run = activeRunRef.current
+      void cancelChat(name).catch(() => run && run.chat === name ? cancelRun(run.id) : undefined).catch(() => {})
+      return
+    }
     pendingEditRef.current?.()
     pendingEditRef.current = null
     void cancelChat(name).catch(() => {})
@@ -1062,7 +1085,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
           }
         : m))
     }
-  }, [setStreamOwner])
+  }, [setStreamOwner, backgroundBusy])
 
   // respond(choice) — 0-based option index, -1 to cancel.
   const respond = useCallback(async (choice: number) => {
