@@ -67,10 +67,19 @@ if (typeof window !== 'undefined' && new URLSearchParams(window.location.search)
 
 function PlaygroundPanel({ token }: { token: string }) {
   const [open, setOpen] = useState(true)
+  // The runtime sends a webhook to its chat named "default" (the first chat
+  // made), not the open one: the playground opens that chat to show it.
   const fireHook = () => void fetch('/api/webhook/play', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ note: `fired at ${new Date().toLocaleTimeString()}` }),
+  }).then(async () => {
+    // The chat may only appear in the sidebar once the hook made it.
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const row = document.querySelector<HTMLElement>('[data-chat-name="default"]')
+      if (row) { row.click(); return }
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
   })
   const actions: [string, () => void][] = [
     ['Many tools', () => sendThroughComposer('Run the tools tour')],

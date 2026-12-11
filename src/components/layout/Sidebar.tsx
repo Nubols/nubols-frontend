@@ -1237,6 +1237,7 @@ function SessionItem({
 
   return (
     <div
+      data-chat-name={chat.name}
       onClick={() => {
         if (renaming || reordering) return
         // The touch that opened the menu by holding doesn't also open the session.
