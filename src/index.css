@@ -1753,6 +1753,7 @@ html[data-software-renderer] .modal-backdrop {
 }
 [data-skeleton] ::placeholder { color: transparent !important; }
 [data-skeleton] :is(svg, img, video, canvas, [role=meter], [role=progressbar], [data-skeleton-block]) { opacity: 0 !important; }
+[data-skeleton-scroller] { position: relative; }
 .skeleton-bone {
   position: absolute;
   background-color: var(--color-skeleton);

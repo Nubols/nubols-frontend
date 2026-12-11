@@ -116,6 +116,7 @@ const chats: ChatSession[] = [
 ]
 
 let sidebarOrder = { chats: [] as string[], projects: [] as string[] }
+let previewSubagents = false
 
 const agents: AgentInfo[] = [
   {
@@ -557,6 +558,13 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       }))
       const found = all.filter(chat => query.split(/\s+/).every(term => `${chat.name} ${chat.display_name ?? ''} ${chat.project} ${chat.snippet}`.toLowerCase().includes(term)))
       return json({ chats: found.slice(offset, offset + limit), total: found.length, total_chats: all.length, limit, offset })
+    }
+    if (route === '/configuration/defaults') {
+      if (method === 'PATCH') {
+        const changes = JSON.parse(String(init?.body ?? '{}')) as { subagents?: boolean }
+        if (typeof changes.subagents === 'boolean') previewSubagents = changes.subagents
+      }
+      return json({ model: models.default_model, reasoning_effort: 'medium', security_mode: 'default', hide_thinking: false, subagents: previewSubagents })
     }
     if (route === '/agents') return json({
       default: {

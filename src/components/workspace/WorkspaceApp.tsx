@@ -25,7 +25,7 @@ import { useChats } from '#nubols/hooks/useChats'
 import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { useChat, type ChatMessage } from '#nubols/hooks/useChat'
 import { fetchChat, forkChat } from '#nubols/lib/api'
-import { configureRuntimeTransport, fetchAgents, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
+import { configureRuntimeTransport, fetchAgents, fetchRuntimeDefaults, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
 import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
 import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
@@ -200,6 +200,8 @@ export default function WorkspaceApp({
   const [connectedProviders, setConnectedProviders] = useState<string[]>([])
   const [agents, setAgents]               = useState<AgentInfo[]>([])
   const [agentsLoaded, setAgentsLoaded]   = useState(false)
+  // The runtime's subagents setting (off by default); null until loaded.
+  const [subagents, setSubagents] = useState<boolean | null>(null)
   const [mcps, setMcps]                   = useState<McpInfo[]>([])
   const [activeView, setActiveView]       = useState<RuntimeWorkspaceView>(initialView)
   const [activeExternalView, setActiveExternalView] = useState<string | null>(null)
@@ -271,6 +273,7 @@ export default function WorkspaceApp({
     let active = true
     void fetchAgents().then(next => { if (active) setAgents(next) }).catch(() => {}).finally(() => { if (active) setAgentsLoaded(true) })
     void fetchMcps().then(next => { if (active) setMcps(next) }).catch(() => {})
+    void fetchRuntimeDefaults().then(defaults => { if (active) setSubagents(defaults.subagents ?? false) }).catch(() => {})
     void fetchModels().then(catalog => {
       if (!active) return
       const configured = catalog.providers
@@ -558,6 +561,14 @@ export default function WorkspaceApp({
     const hostItems = identityMenuItems.filter(item => item.label.toLowerCase() !== 'settings')
     return [...builtIn, ...hostItems.map((item, index) => index === 0 ? { ...item, separated: true } : item)]
   }, [connectedProviders, handleConfigureProvider, handleShowSettings, identityMenuItems])
+
+  const updateSubagents = useCallback((enabled: boolean) => {
+    const previous = subagents
+    setSubagents(enabled)
+    void saveRuntimeDefaults({ subagents: enabled })
+      .then(saved => setSubagents(saved.subagents ?? enabled))
+      .catch(() => setSubagents(previous))
+  }, [subagents])
 
   const updateProfile = useCallback((next: LocalProfile) => {
     const local = { ...next, defaultModel: '', defaultEffort: null }
@@ -914,6 +925,7 @@ export default function WorkspaceApp({
                   <LocalSettings key={settingsSection} environment={environment} section={settingsSection} profile={profile} models={models}
                     runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
                     workspace={sessionInfo?.cwd ?? pendingCwd} onSave={updateProfile}
+                    subagents={subagents} onSubagentsChange={updateSubagents}
                     onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined} />
                 )}
               </SettingsShell>
@@ -924,7 +936,12 @@ export default function WorkspaceApp({
 
       {welcomeOpen && <WelcomeSetup environment={environment} providerHostServices={providerHostServices} profile={profile} transport={activeTransport} models={models}
         runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
-        onRefreshModels={refreshModels} onComplete={next => { updateProfile(next); setWelcomeOpen(false) }} />}
+        subagents={subagents ?? false}
+        onRefreshModels={refreshModels} onComplete={(next, options) => {
+          updateProfile(next)
+          if (options.subagents !== (subagents ?? false)) updateSubagents(options.subagents)
+          setWelcomeOpen(false)
+        }} />}
 
     </div>
     </ModelCatalogContext.Provider>

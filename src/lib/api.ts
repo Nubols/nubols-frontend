@@ -382,6 +382,12 @@ export interface RuntimeDefaults {
   reasoning_effort?: ReasoningEffortChoice
   security_mode?: SecurityMode
   hide_thinking?: boolean
+  /** Offer the subagent tools to chats without a configured agent (off by default). */
+  subagents?: boolean
+}
+
+export async function fetchRuntimeDefaults(): Promise<RuntimeDefaults> {
+  return await successJson(await runtimeRequest('/configuration/defaults')) as RuntimeDefaults
 }
 
 /** The runtime's global defaults, shared with the TUI's /config and the Default agent. */
