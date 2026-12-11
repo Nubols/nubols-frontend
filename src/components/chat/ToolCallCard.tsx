@@ -1,6 +1,6 @@
 import { createElement, memo, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bot, ChevronDown, ChevronRight, FileDiff, FilePenLine, FileSearch, FileText, Globe2, List, Loader2, Redo2, Search, Terminal, Undo2, Wrench, type LucideIcon } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { cn } from '#nubols/lib/utils'
 import { DiffCodeContent } from '../ui/DiffCodeContent'
 import { Switch } from '#nubols/components/ui/switch'
@@ -459,7 +459,6 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, 
   kind: ToolGroupKind; blocks: ToolCallBlockType[]; entries?: ContentBlock[]; renderNote?: GroupNoteRenderer
 }) {
   const groupId = blocks[0]?.id
-  const reduceMotion = useReducedMotion()
   const [open, setOpenState] = useState(() => groupId !== undefined && openGroups.has(groupId))
   const setOpen = (update: (current: boolean) => boolean) => setOpenState(current => {
     const next = update(current)
@@ -507,22 +506,11 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, 
             {kind === 'edit'
               ? <EditGroupContent files={files} lines={lines} />
               : <div className="ml-[6px] flex min-w-0 max-w-full flex-col border-l border-[var(--color-border-subtle)] pl-4">
-                  {/* A call joining an open group comes in like a tool row in the
-                      reply: the group grows to fit it while it fades in. */}
-                  <AnimatePresence initial={false}>
-                    {shown.map((block, index) => (
-                      <motion.div key={(block.type === 'tool_call' && block.id) || index} className="min-w-0 max-w-full"
-                        initial={reduceMotion ? false : { height: 0, opacity: 0, filter: `blur(${TOOL_ENTRANCE.blur}px)` }}
-                        animate={{ height: 'auto', opacity: 1, filter: 'blur(0px)' }}
-                        transition={reduceMotion ? { duration: 0 } : {
-                          height: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
-                          opacity: { duration: TOOL_ENTRANCE.duration, ease: 'easeOut' },
-                          filter: { duration: TOOL_ENTRANCE.duration, ease: 'easeOut' },
-                        }}>
-                        {block.type === 'tool_call' ? <ToolCallCard toolCall={block} /> : renderNote?.(block)}
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
+                  {shown.map((block, index) => (
+                    <div key={(block.type === 'tool_call' && block.id) || index} className="min-w-0 max-w-full">
+                      {block.type === 'tool_call' ? <ToolCallCard toolCall={block} /> : renderNote?.(block)}
+                    </div>
+                  ))}
                 </div>}
           </motion.div>
         )}
