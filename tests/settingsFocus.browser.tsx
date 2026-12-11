@@ -23,6 +23,13 @@ export function App() {
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 const pause = () => new Promise(resolve => setTimeout(resolve, 350))
 const assert = (value: unknown, label: string) => { if (!value) throw new Error(label) }
+const waitFor = async (condition: () => unknown, label: string) => {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (condition()) return
+    await pause()
+  }
+  assert(condition(), label)
+}
 const dialog = () => document.querySelector('[role="dialog"][aria-modal="true"]')
 const escape = () => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
 async function run() {
@@ -40,11 +47,18 @@ async function run() {
   escape(); await pause()
   assert(!document.getElementById('nested-option') && dialog(), 'Escape closes the nested selector before settings')
   escape(); await pause()
-  assert(!dialog() && document.activeElement === opener, 'Escape closes settings and restores opener focus')
+  await waitFor(() => !dialog() && document.activeElement === opener, 'Escape closes settings and restores opener focus')
   await open()
   document.querySelector<HTMLButtonElement>('[aria-label="Close settings"]')!.click()
   await pause()
-  assert(!dialog() && document.activeElement === opener, 'close button restores opener focus')
+  await waitFor(() => !dialog() && document.activeElement === opener, 'close button restores opener focus')
+  const identity = [...document.querySelectorAll('button')].find(button => button.textContent?.includes('Local workspace'))!
+  identity.focus(); identity.click(); await pause()
+  const settingsItem = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === 'Settings')!
+  settingsItem.focus(); settingsItem.click(); await pause()
+  assert(dialog()?.contains(document.activeElement), 'opening from the account popover moves focus into settings')
+  escape(); await pause()
+  await waitFor(() => !dialog() && document.activeElement === identity, 'closing returns focus to the persistent account trigger, not its removed menu item')
   document.getElementById('results')!.textContent = 'PASS: settings focus containment, nested Escape, dismissal and focus restoration under Strict Mode'
 }
 void run().catch(error => { document.getElementById('results')!.textContent = `FAIL: ${error.stack}` })

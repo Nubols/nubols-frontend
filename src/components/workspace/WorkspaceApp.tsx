@@ -36,6 +36,13 @@ const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workb
   .then(module => ({ default: module.WorkspaceWorkbench })))
 const EMPTY_NAVIGATION: RuntimeNavigationItem[] = []
 
+function settingsFocusTarget(): HTMLElement | null {
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const popover = active?.closest('[role="dialog"]')
+  // A settings menu item disappears with its popover; return to its trigger instead.
+  return (popover?.id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(popover.id)}"]`) : null) ?? active
+}
+
 function generateChatName() {
   const suffix = typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID().slice(0, 8)
@@ -532,10 +539,12 @@ export default function WorkspaceApp({
   }, [])
 
   const handleShowSettings = useCallback(() => {
+    settingsOpener.current = settingsFocusTarget()
     setSettingsSection('general')
     setSettingsOpen(true)
   }, [])
   const handleConfigureProvider = useCallback(() => {
+    settingsOpener.current = settingsFocusTarget()
     setWelcomeOpen(false)
     setSettingsSection('providers')
     setSettingsOpen(true)
@@ -887,7 +896,7 @@ export default function WorkspaceApp({
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
           >
             <DialogPrimitive.Content forceMount asChild aria-modal="true" aria-describedby={undefined}
-              onOpenAutoFocus={() => { settingsOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null }}
+              onOpenAutoFocus={() => { settingsOpener.current ??= settingsFocusTarget() }}
               onCloseAutoFocus={event => {
                 event.preventDefault()
                 if (settingsOpener.current?.isConnected) settingsOpener.current.focus()
