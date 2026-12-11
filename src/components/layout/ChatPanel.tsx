@@ -80,6 +80,16 @@ export function ChatPanel({ chatName, messages, older, loading, streaming, busy 
   const viewportRef = useRef<HTMLDivElement>(null)
   const [composerHeight, setComposerHeight] = useState(0)
   const [approvalHeight, setApprovalHeight] = useState(0)
+  // The room kept under the chat for the panel above the composer (queue,
+  // terminals, approvals). While a turn runs it only grows: a queued message
+  // leaving the panel turns into a chat row of about the same height, so
+  // shrinking the room as well moved the chat down while that row and the
+  // stream moved it up. It shrinks once, smoothly, when the turn is over.
+  const [heldPanelHeight, setHeldPanelHeight] = useState(0)
+  // Queued messages count too: between two of them the turn is briefly not busy.
+  const holdPanel = busy || queue.length > 0
+  const panelReserve = holdPanel ? Math.max(heldPanelHeight, approvalHeight) : approvalHeight
+  if (heldPanelHeight !== panelReserve) setHeldPanelHeight(panelReserve)
 
   useEffect(() => {
     const composer = composerRef.current
@@ -128,7 +138,7 @@ export function ChatPanel({ chatName, messages, older, loading, streaming, busy 
           <div ref={viewportRef} data-scroll-viewport className="caption-scroll-viewport h-full overflow-y-auto overflow-x-hidden">
             <div
               className="relative"
-              style={{ minHeight: 'calc(100% - var(--caption-scroll-inset, 0px))', paddingBottom: overlapComposer ? composerHeight + approvalHeight : 0 }}
+              style={{ minHeight: 'calc(100% - var(--caption-scroll-inset, 0px))', paddingBottom: overlapComposer ? composerHeight : 0 }}
             >
               {visibleLoading && (
                 <Skeleton label="Loading conversation" className="absolute inset-x-0 top-0 z-0">
@@ -141,6 +151,16 @@ export function ChatPanel({ chatName, messages, older, loading, streaming, busy 
                     <MessageList messages={visibleMessages} older={chatName ? older : undefined} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
                   </ToolPermissionContext.Provider>
                 </div>
+              )}
+              {overlapComposer && (
+                <div
+                  aria-hidden
+                  data-panel-reserve
+                  style={{
+                    height: panelReserve,
+                    transition: holdPanel || reduceMotion ? 'none' : 'height 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                />
               )}
             </div>
           </div>
