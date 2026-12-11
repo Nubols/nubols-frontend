@@ -83,6 +83,9 @@ export interface ChatMessage {
 /** The chat's event log, for the e2e playground's "Copy log" button: every
  *  chat event and every change of the row a run writes to, with timestamps.
  *  It records only when a host switched it on (window.__chatLog = []). */
+/** How long the run catalog must show no run before a run counts as ended. */
+const RUN_END_SETTLE_MS = 1500
+
 const hm = (...entry: unknown[]) => {
   if (typeof window === 'undefined') return
   ;(window as unknown as { __chatLog?: unknown[][] }).__chatLog?.push([...entry, Math.round(performance.now())])
@@ -507,36 +510,37 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   // the "working" state is stale: clear it and take the saved transcript,
   // which has the real tool calls and finish times.
   const lastRunRef = useRef<{ chat: string | null; id?: string }>({ chat: chatName, id: activeRun?.id })
-  // The catalog run that was current when the event stream started its own
-  // run (a queued message, a hook, a notice). The catalog can report that
-  // older run ended only after the new one started; its cleanup must not end
-  // the new run's reply (its text would open a second reply under an empty one).
-  const eventRunAfterRef = useRef<string | undefined>(undefined)
   useEffect(() => {
     const previous = lastRunRef.current
     if (previous.id !== activeRun?.id) hm('run', 'from=' + previous.id, 'to=' + activeRun?.id, 'status=' + activeRun?.status)
     lastRunRef.current = { chat: chatName, id: activeRun?.id }
     if (!chatName || previous.chat !== chatName || !previous.id || activeRun || streamingForRef.current === chatName) return
-    hm('runEnded', 'prev=' + previous.id, 'after=' + eventRunAfterRef.current, 'msg=' + hookMsgRef.current, 'evt=' + hookEventRef.current)
-    if ((hookMsgRef.current || hookEventRef.current) && eventRunAfterRef.current === previous.id) return
+    // Only a run that stays ended: between two runs (a queued message
+    // starting) the catalog shows none for a moment. Acting on that ended the
+    // new run's reply, and its text opened a second reply under an empty one.
+    // A run showing again within the wait cancels this.
     let stale = false
-    setBusyChat(current => current === chatName ? null : current)
-    hm('clear1', String(hookMsgRef.current)); hookMsgRef.current = null
-    hookEventRef.current = null
-    // A reply still marked streaming means the end event was missed: take the
-    // saved transcript. Otherwise the stream ended normally and its reply is
-    // complete on screen; keep its rows, or rebuilding them from history
-    // remounts the tool group and replays its entrance.
-    let missedEnd = false
-    setMessages(messages => {
-      missedEnd = messages.some(message => message.streaming)
-      return missedEnd ? messages.map(message => message.streaming ? { ...message, streaming: false } : message) : messages
-    })
-    fetchChatPage(chatName).then(page => {
-      if (!stale && chatNameRef.current === chatName && !streamingForRef.current)
-        applyLatestPage(chatName, page, messages => missedEnd ? undefined : messages.findLast(message => message.role === 'assistant')?.id)
-    }).catch(() => {})
-    return () => { stale = true }
+    const timer = window.setTimeout(() => {
+      if (stale) return
+      hm('runEnded', 'prev=' + previous.id, 'msg=' + hookMsgRef.current, 'evt=' + hookEventRef.current)
+      setBusyChat(current => current === chatName ? null : current)
+      hm('clear1', String(hookMsgRef.current)); hookMsgRef.current = null
+      hookEventRef.current = null
+      // A reply still marked streaming means the end event was missed: take the
+      // saved transcript. Otherwise the stream ended normally and its reply is
+      // complete on screen; keep its rows, or rebuilding them from history
+      // remounts the tool group and replays its entrance.
+      let missedEnd = false
+      setMessages(messages => {
+        missedEnd = messages.some(message => message.streaming)
+        return missedEnd ? messages.map(message => message.streaming ? { ...message, streaming: false } : message) : messages
+      })
+      fetchChatPage(chatName).then(page => {
+        if (!stale && chatNameRef.current === chatName && !streamingForRef.current)
+          applyLatestPage(chatName, page, messages => missedEnd ? undefined : messages.findLast(message => message.role === 'assistant')?.id)
+      }).catch(() => {})
+    }, RUN_END_SETTLE_MS)
+    return () => { stale = true; window.clearTimeout(timer) }
   }, [chatName, activeRun, applyLatestPage])
 
   const [historyChat, setHistoryChat] = useState(chatName)
@@ -752,8 +756,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         // "Working for" and the thinking line show at once, not at the
         // reply's first output.
         const replyId = uid()
-        eventRunAfterRef.current = lastRunRef.current.id
-        hm('queuedStart', replyId, 'after=' + lastRunRef.current.id)
+        hm('queuedStart', replyId)
         hookMsgRef.current = replyId
         hookEventRef.current = null
         setBusyChat(chatName)
@@ -767,7 +770,6 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         if (event.type === 'hook_start') setBusyChat(chatName)
         if (event.type === 'background_start') return
         const id = hookEventRef.current ?? uid()
-        if (!hookEventRef.current) eventRunAfterRef.current = lastRunRef.current.id
         hookEventRef.current = id
         const content = event.content?.replace(/^\[Event:[^\]]*\]\s*/, '').trim()
         const hookMessage: ChatMessage = {
@@ -819,7 +821,6 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       if (opening) {
         hm('opening', event.type)
         const id = uid()
-        if (!hookEventRef.current) eventRunAfterRef.current = lastRunRef.current.id
         hookMsgRef.current = id
         setMessages(prev => [...prev, { id, role: 'assistant', blocks: [], streaming: true }])
       }
