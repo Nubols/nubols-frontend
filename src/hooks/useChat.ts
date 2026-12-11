@@ -547,7 +547,10 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   if (historyChat !== chatName) {
     setHistoryChat(chatName)
     setOlder({ chat: chatName, hasMore: false })
-    setMessages(previous => streamingOwner === chatName && previous.some(message => message.streaming) ? previous : [])
+    // Keep the rows only for this chat's own send that is still streaming. With no
+    // chat open (New Session) there is no owner to match: a null owner would
+    // keep the previous chat's rows, and they showed above the new chat's.
+    setMessages(previous => chatName && streamingOwner === chatName && previous.some(message => message.streaming) ? previous : [])
     setLoading(Boolean(chatName))
   }
 
