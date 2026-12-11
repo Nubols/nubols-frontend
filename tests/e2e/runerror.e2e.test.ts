@@ -4,26 +4,13 @@
  * only. Runs against a real runtime: `NUBOLS_BIN=… bun run test:e2e`.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { startHarness, sleep, waitFor, type Harness, type ModelRequest, type Page } from './harness'
-import { fakeModel } from './fakeModel'
+import { startHarness, sleep, waitFor, type Harness, type Page } from './harness'
+import { fakeModel, QUOTA_ERROR } from './fakeModel'
 
 const suite = process.env.NUBOLS_BIN ? describe : describe.skip
 const SHOTS = process.env.NUBOLS_E2E_SHOTS
-const QUOTA = 'You exceeded your current quota, please check your plan and billing details.'
-
-/** The playground model, except that "quota" messages, and the notice run
- *  after a "failing job", hit the provider's quota error. */
-function quotaModel() {
-  const base = fakeModel({ chunkMs: 40, toolMs: 300 })
-  const said = (request: ModelRequest) => request.messages.filter(message => message.role === 'user').map(message => String(message.content ?? ''))
-  return (request: ModelRequest) => {
-    const last = [...request.messages].reverse().find(message => message.role === 'user' || message.role === 'event')
-    const users = said(request)
-    const fails = (last?.role === 'user' && /\bquota\b/i.test(String(last.content ?? '')))
-      || (last?.role === 'event' && /finished/i.test(String(last.content ?? '')) && /failing job/i.test(users[users.length - 1] ?? ''))
-    return fails ? [{ event: { type: 'error', message: QUOTA } }] : base(request)
-  }
-}
+const QUOTA = QUOTA_ERROR
+const quotaModel = () => fakeModel({ chunkMs: 40, toolMs: 300 })
 
 suite('a failed run', () => {
   let harness: Harness
@@ -84,13 +71,13 @@ suite('a failed run', () => {
 
   test('a notice run the provider fails', async () => {
     await clickSidebar('New Session')
-    await send('Start a background failing job')
+    await send('Start a background job, quota later')
     await waitFor('the job to start', async () => (await count('Running in background')) >= 1, 30_000)
     await waitFor('the job\'s reply', async () => (await count('I will react when it finishes')) === 1, 30_000)
     expect(await count(QUOTA)).toBe(0)
     await waitFor('the notice run\'s error', async () => (await count(QUOTA)) === 1, 30_000)
     await shot('notice-error-live')
-    await switchAwayAndBack('Start a background failing job')
+    await switchAwayAndBack('Start a background job, quota later')
     await shot('notice-error-after-switch')
     expect(await count(QUOTA)).toBe(1)
   })

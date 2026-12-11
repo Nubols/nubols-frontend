@@ -7,6 +7,8 @@
  * - a message containing "tools": a long run of reads, searches and commands;
  * - "write": a long answer streamed slowly (time to steer or stop it);
  * - "background": starts a background job; its notice starts another run;
+ * - "quota": the provider's quota error ("background … quota": the job's
+ *   notice run hits it instead);
  * - any other message: a short streamed answer;
  * - a terminal notice or the `play` webhook hook: a short run of tools.
  * A message sent while it works (steering) becomes the new start: it answers it.
@@ -68,14 +70,23 @@ const SHORT_RUN = (reason: string): ((pace: Pace) => ModelStep)[] => [
   pace => words('All checked: nothing needs attention.', pace),
 ]
 
+export const QUOTA_ERROR = 'You exceeded your current quota, please check your plan and billing details.'
+const quotaError: ModelStep = [{ event: { type: 'error', message: QUOTA_ERROR } }]
+
 export function fakeModel(pace: Pace = PLAYGROUND_PACE) {
   return (request: ModelRequest): ModelStep => {
     const { message, steps } = trigger(request.messages)
     // Only what the user or hook said: the runtime's notes (a steered message
     // arrives inside one that mentions "background") are not part of it.
     const said = text(message).replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim()
+    const lastUser = [...request.messages].reverse().find(entry => entry.role === 'user')
+    const userSaid = lastUser ? text(lastUser).replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '') : ''
     let run: ((pace: Pace) => ModelStep)[]
-    if (message.role === 'event') {
+    if (message.role === 'event' && /\bquota\b/i.test(userSaid) && !(message as { hook?: string }).hook) {
+      return quotaError
+    } else if (message.role !== 'event' && /\bquota\b/i.test(said) && !/\bbackground\b/i.test(said)) {
+      return quotaError
+    } else if (message.role === 'event') {
       run = (message as { hook?: string }).hook ? SHORT_RUN('A webhook fired.') : SHORT_RUN('A background job finished.')
     } else if (/\btools\b/i.test(said)) {
       run = LONG_RUN
