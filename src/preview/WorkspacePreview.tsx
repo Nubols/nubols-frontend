@@ -59,6 +59,12 @@ function sendThroughComposer(text: string) {
  * runtime. Messages go through the composer into the open chat; while the
  * agent works they queue, and Steer in the queue sends them into the run.
  */
+// The playground records the chat's event log from page load (Copy log).
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('runtime')) {
+  const w = window as unknown as { __chatLog?: unknown[][] }
+  w.__chatLog ??= []
+}
+
 function PlaygroundPanel({ token }: { token: string }) {
   const [open, setOpen] = useState(true)
   const fireHook = () => void fetch('/api/webhook/play', {
@@ -72,6 +78,8 @@ function PlaygroundPanel({ token }: { token: string }) {
     ['Background job', () => sendThroughComposer('Start a background job')],
     ['Short reply', () => sendThroughComposer('Hello there')],
     ['Fire hook', fireHook],
+    // The chat's event log (useChat), for reporting what happened in a run.
+    ['Copy log', () => void navigator.clipboard.writeText(JSON.stringify((window as unknown as { __chatLog?: unknown[] }).__chatLog ?? []))],
   ]
   return (
     <div className="fixed right-16 top-3 z-[200] flex flex-col items-end gap-1 text-xs">
