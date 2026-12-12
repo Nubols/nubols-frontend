@@ -68,8 +68,6 @@ export function SettingsShell({
   return (
     <TooltipProvider delayDuration={250}>
       <section
-      role="dialog"
-      aria-modal="true"
       aria-label={title}
       className="settings-shell ui-border-surface relative flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[var(--radius-large)] bg-[var(--color-surface-overlay)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)] sm:h-[min(720px,calc(100vh-2rem))] sm:flex-row"
     >

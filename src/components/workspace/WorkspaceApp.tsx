@@ -1,3 +1,4 @@
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { SettingsPage } from '#nubols/components/ui/settings-layout'
 import { PlanUsagePanel } from './PlanUsagePanel'
 import { PLAN_PROVIDERS } from './planUsage'
@@ -34,6 +35,13 @@ import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runti
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
   .then(module => ({ default: module.WorkspaceWorkbench })))
 const EMPTY_NAVIGATION: RuntimeNavigationItem[] = []
+
+function settingsFocusTarget(): HTMLElement | null {
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const popover = active?.closest('[role="dialog"]')
+  // A settings menu item disappears with its popover; return to its trigger instead.
+  return (popover?.id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(popover.id)}"]`) : null) ?? active
+}
 
 function generateChatName() {
   const suffix = typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -213,6 +221,7 @@ export default function WorkspaceApp({
     () => new Set(),
   )
   const [settingsOpen, setSettingsOpen] = useState(Boolean(initialSettingsSection))
+  const settingsOpener = useRef<HTMLElement | null>(null)
   const [settingsSection, setSettingsSection] = useState(initialSettingsSection ?? 'providers')
   const [workspaceEntered, setWorkspaceEntered] = useState(false)
   const newChatRef = useRef<string | null>(null)
@@ -533,10 +542,12 @@ export default function WorkspaceApp({
   }, [])
 
   const handleShowSettings = useCallback(() => {
+    settingsOpener.current = settingsFocusTarget()
     setSettingsSection('general')
     setSettingsOpen(true)
   }, [])
   const handleConfigureProvider = useCallback(() => {
+    settingsOpener.current = settingsFocusTarget()
     setWelcomeOpen(false)
     setSettingsSection('providers')
     setSettingsOpen(true)
@@ -883,18 +894,25 @@ export default function WorkspaceApp({
         </LayoutGroup>
       </div>
 
+      <DialogPrimitive.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
+      <DialogPrimitive.Portal forceMount>
       <AnimatePresence>
         {settingsOpen && (
+          <DialogPrimitive.Overlay forceMount asChild>
           <motion.div
             className={`fixed inset-0 z-[80] flex items-center justify-center p-0 sm:p-5 ${MODAL_BACKDROP}`}
             initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
-            onMouseDown={event => {
-              if (event.target === event.currentTarget) setSettingsOpen(false)
-            }}
           >
+            <DialogPrimitive.Content forceMount asChild aria-modal="true" aria-describedby={undefined}
+              onOpenAutoFocus={() => { settingsOpener.current ??= settingsFocusTarget() }}
+              onCloseAutoFocus={event => {
+                event.preventDefault()
+                if (settingsOpener.current?.isConnected) settingsOpener.current.focus()
+              }}
+            >
             <motion.div
               initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -902,6 +920,7 @@ export default function WorkspaceApp({
               transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
               className="w-full max-w-5xl"
             >
+              <DialogPrimitive.Title className="sr-only">Settings</DialogPrimitive.Title>
               <SettingsShell
                 sections={settingsSections}
                 activeSection={settingsSection}
@@ -930,9 +949,13 @@ export default function WorkspaceApp({
                 )}
               </SettingsShell>
             </motion.div>
+            </DialogPrimitive.Content>
           </motion.div>
+          </DialogPrimitive.Overlay>
         )}
       </AnimatePresence>
+      </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       {welcomeOpen && <WelcomeSetup environment={environment} providerHostServices={providerHostServices} profile={profile} transport={activeTransport} models={models}
         runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
