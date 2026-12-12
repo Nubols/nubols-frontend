@@ -532,11 +532,10 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       // saved transcript. Otherwise the stream ended normally and its reply is
       // complete on screen; keep its rows, or rebuilding them from history
       // remounts the tool group and replays its entrance.
-      let missedEnd = false
-      setMessages(messages => {
-        missedEnd = messages.some(message => message.streaming)
-        return missedEnd ? messages.map(message => message.streaming ? { ...message, streaming: false } : message) : messages
-      })
+      const missedEnd = messagesRef.current.some(message => message.streaming)
+      setMessages(messages => messages.some(message => message.streaming)
+        ? messages.map(message => message.streaming ? { ...message, streaming: false } : message)
+        : messages)
       fetchChatPage(chatName).then(page => {
         if (!stale && chatNameRef.current === chatName && !streamingForRef.current)
           applyLatestPage(chatName, page, messages => missedEnd ? undefined : messages.findLast(message => message.role === 'assistant')?.id)
