@@ -448,6 +448,7 @@ export function ProviderSettings({
     const controller = new AbortController()
     void transport.request('/auth/chatgpt', { signal: controller.signal })
       .then(async response => {
+        if (controller.signal.aborted) return
         if (response.status === 404) {
           setChatGptError('Update the Nubols runtime to connect with ChatGPT.')
           setChatGptState('unavailable')

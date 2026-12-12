@@ -22,6 +22,12 @@ let history: Message[] = [
   { role: 'assistant', content: 'Original reply', history_start_index: 1, history_end_index: 1, created_at_ms: 2 },
 ]
 const deleted: string[] = []
+const created: string[] = []
+const revoked: string[] = []
+const createObjectURL = URL.createObjectURL.bind(URL)
+const revokeObjectURL = URL.revokeObjectURL.bind(URL)
+URL.createObjectURL = blob => { const url = createObjectURL(blob); created.push(url); return url }
+URL.revokeObjectURL = url => { revoked.push(url); revokeObjectURL(url) }
 const bodies: Record<string, unknown>[] = []
 let reject = false
 let upload = 0
@@ -36,7 +42,7 @@ const transport: RuntimeTransport = {
     }
     if (path.startsWith('/files/upload')) return Response.json({ path: `/workspace/pasted-${++upload}.png` })
     if (init?.method === 'DELETE') { deleted.push(path); return Response.json({}) }
-    if (path === '/chat/review') return Response.json({ messages: history })
+    if (path === '/chat/review' || path.startsWith('/chat/review?')) return Response.json({ messages: history })
     return Response.json({})
   },
   stream<T>(path: string, options: RuntimeStreamOptions<T>) {
@@ -128,16 +134,22 @@ async function run() {
   assert(input.clientHeight === initialHeight, 'editor shrinks after removing text')
   const add = button('Add images').getBoundingClientRect()
   assert(add.width === add.height, 'add-image button remains square')
+  const revokedBeforeEditing = revoked.length
   button('Remove original.png').click(); await pause()
+  assert(revoked.length === revokedBeforeEditing, 'removing original image does not revoke an externally owned URL')
   await paste()
+  const submittedPreview = created.at(-1)!
+  assert(!revoked.includes(submittedPreview), 'new image retains its preview while editing')
   clickText('Send'); await pause(); await pause()
   assert(bodies[0].replace_last_user === original && bodies[0].replace_last_user_index === 0 && bodies[0].replace_last_user_request_id === 'old', 'edit has exact original identity')
   assert(String(bodies[0].message).includes('[Image 2]\t/workspace/pasted-1.png'), 'pasted replacement image sent')
   assert(!String(bodies[0].message).includes('original.png'), 'removed image excluded')
   assert(deleted.length === 0, 'successful submission and removal of original do not delete saved files')
   assert(!document.querySelector('textarea') && document.body.textContent?.includes('Replacement reply'), 'ACK closes editor and replaces assistant')
+  assert(revoked.filter(url => url === submittedPreview).length === 1, 'successful submission revokes editor preview exactly once without deleting saved file')
   // Rejection after a tool starts must preserve the draft and its owned file.
   button('Edit message').click(); await pause(); await paste()
+  const cancelledPreview = created.at(-1)!
   reject = true
   clickText('Send'); await pause(); await pause()
   assert(document.querySelector('textarea'), 'rejected edit stays mounted')
@@ -145,7 +157,10 @@ async function run() {
   const send = [...document.querySelectorAll('button')].find(button => button.textContent === 'Send')!
   assert(send.disabled, 'tool call disables further editing')
   assert(deleted.length === 0, 'rejection retains new draft image')
+  assert(!revoked.includes(cancelledPreview), 'rejection retains live draft preview')
   clickText('Cancel'); await pause()
+  assert(revoked.filter(url => url === cancelledPreview).length === 1, 'cancel revokes owned draft preview exactly once')
+  assert(!revoked.includes(imageUrl), 'editor never revokes runtime-owned original images')
   assert(deleted.length === 1 && deleted[0].includes('pasted-2.png'), 'cancel cleans only newly uploaded draft image')
   assert(!button('Edit message'), 'tool-started user is not editable')
   document.getElementById('results')!.textContent = 'PASS: image viewers in chat/composer/editor; growing editor; square image button; assistant fork; edit ACK ownership; tool race rejection; draft cleanup'

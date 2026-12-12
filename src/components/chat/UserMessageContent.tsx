@@ -98,6 +98,7 @@ export function UserMessageEditor({ chat, content, cwd, allowed, onCancel, onSub
   const remove = (entry: EditAttachment) => {
     setEntries(current => current.filter(item => item !== entry))
     if (entry.label) setText(current => current.replaceAll(entry.label!, ''))
+    if (entry.url && urls.current.delete(entry.url)) URL.revokeObjectURL(entry.url)
     if (owned.current.delete(entry.path)) void deleteAttachment(entry.path).catch(() => {})
   }
   const addImages = async (files: { file: File; path?: string }[]) => {
