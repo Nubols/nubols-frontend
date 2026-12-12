@@ -32,7 +32,8 @@ export function completedTurnWorkspaceChanges(messages: ChatMessage[]): Map<stri
   }
 
   messages.forEach((message, index) => {
-    if (message.role !== 'user') return
+    // A steered message redirects the running turn; it never starts one.
+    if (message.role !== 'user' || message.steered) return
     if (turnStart >= 0) collectTurn(turnStart, index)
     turnStart = index
   })
