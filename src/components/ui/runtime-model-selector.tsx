@@ -145,7 +145,7 @@ export function RuntimeModelSelector({
                 className={cn(
                   appearance === 'field'
                     ? 'mobile-control flex h-(--control-height-sm) w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-control)] px-2.5 text-left text-ui-sm text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-surface-control-hover)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:opacity-40'
-                    : 'mobile-control mobile-compact-control flex h-(--control-height-xs) max-w-52 items-center gap-1.5 rounded-lg px-2 text-ui-sm font-medium sm:px-2.5 text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
+                    : 'mobile-control mobile-compact-control flex h-(--control-height-xs) max-w-60 items-center gap-1.5 rounded-lg px-2 text-ui-sm font-medium sm:px-2.5 text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
                   runtimeOpen && appearance === 'compact' && 'bg-white/[0.06] text-white/90',
                 )}
               >
@@ -154,7 +154,7 @@ export function RuntimeModelSelector({
                   name={activeModel?.display_name}
                   provider={selectedProvider}
                   effort={effectiveEffort}
-                  className={appearance === 'field' ? 'min-w-0 flex-1' : '[&>span:not(:first-child)]:hidden sm:[&>span:not(:first-child)]:inline'}
+                  className={appearance === 'field' ? 'min-w-0 flex-1' : 'max-sm:[&>span:not(:first-child)]:hidden'}
                 />
                 <ChevronDown
                   size={11}
