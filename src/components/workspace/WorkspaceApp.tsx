@@ -111,6 +111,7 @@ export interface RuntimeSettingsSection extends SettingsSection {
 }
 
 export interface RuntimeWorkspaceProps {
+  runtimeDirectory?: import('../layout/RuntimeSessions').RuntimeDirectory
   providerHostServices?: ProviderSettingsProps['providerHostServices']
   /** Runtime storage location; does not change authentication or permissions. */
   environment?: 'local' | 'remote'
@@ -166,6 +167,7 @@ export default function WorkspaceApp({
   externalNavigation = EMPTY_NAVIGATION,
   initialView = 'sessions',
   initialChat = null,
+  runtimeDirectory,
   initialAgentBuilder = false,
   initialDeleteChat = null,
   initialWorkbenchView = null,
@@ -181,6 +183,13 @@ export default function WorkspaceApp({
     [transport, runtimeBaseUrl],
   )
   configureRuntimeTransport(activeTransport)
+  // Desktop remounts this workspace when switching runtimes. An old request
+  // may finish after the next workspace has installed its transport.
+  const owner = useRef<RuntimeTransport | null>(null)
+  useLayoutEffect(() => {
+    owner.current = activeTransport
+    return () => { owner.current = null }
+  }, [activeTransport])
   const preferences = profileStorage ?? getRuntimeHostServices().preferences
   // The default model and effort live in the runtime (shared with /config and
   // the Default agent); this device keeps only its name and workspace.
@@ -372,15 +381,17 @@ export default function WorkspaceApp({
   const handleForkMessage = useCallback(async (message: ChatMessage) => {
     if (!activeChat) return
     const history = await fetchChat(activeChat)
+    if (owner.current !== activeTransport) return
     const content = message.forkContent ?? message.blocks.filter(block => block.type === 'text').map(block => block.content).join('\n\n')
     const selected = message.historyEndIndex !== undefined
       ? history.find(entry => entry.history_end_index === message.historyEndIndex && entry.role === 'assistant' && entry.content === content && entry.created_at_ms === (message.forkCreatedAtMs ?? message.createdAtMs))
       : [...history].reverse().find(entry => entry.role === 'assistant' && entry.content === content)
     if (!selected || selected.history_end_index === undefined) throw new Error('This reply is not saved yet. Try again when the turn finishes.')
     const name = await forkChat(activeChat, selected.history_end_index, selected.history_revision)
+    if (owner.current !== activeTransport) return
     await refreshChats()
     handleSelect(name)
-  }, [activeChat, refreshChats, handleSelect])
+  }, [activeChat, refreshChats, handleSelect, activeTransport])
 
   const handleEditMessage = useCallback(async (message: ChatMessage, content: string) => {
     const original = message.blocks.filter(block => block.type === 'text').map(block => block.content).join('\n\n')
@@ -617,11 +628,13 @@ export default function WorkspaceApp({
   // ── Send ──────────────────────────────────────────────────────────────────────
 
   const handleSend = useCallback(async (text: string) => {
+    if (owner.current !== activeTransport) return
     if (!activeChat) {
       const name = generateChatName()
       let initialSession: SessionInfo | undefined
       if (pendingCwd !== '.') {
         initialSession = await setSessionCwd(name, pendingCwd)
+        if (owner.current !== activeTransport) return
         setSessionInfo(initialSession)
       }
       newChatRef.current = name
@@ -635,7 +648,7 @@ export default function WorkspaceApp({
         reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
     }
     return send(text)
-  }, [activeChat, add, send, selectedAgent, securityModeOverride, reasoningEffortOverride, modelOverride, pendingCwd])
+  }, [activeChat, add, send, selectedAgent, securityModeOverride, reasoningEffortOverride, modelOverride, pendingCwd, activeTransport])
 
   const handleConfigurerSend = useCallback((text: string, files?: File[]) => {
     if (!activeChat) {
@@ -733,6 +746,7 @@ export default function WorkspaceApp({
     <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
         <Sidebar
+          directory={runtimeDirectory}
           chats={chats}
           chatsLoading={chatsLoading}
           activeChat={activeExternalView === null ? activeChat : null}
@@ -813,6 +827,7 @@ export default function WorkspaceApp({
             <ConnectionsView mcps={mcps} onRefresh={refreshMcps} />
           ) : (
             <ChatPanel
+              directory={runtimeDirectory}
               onFork={handleForkMessage}
               onEdit={handleEditMessage}
               chatName={activeChat}

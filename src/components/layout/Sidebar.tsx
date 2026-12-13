@@ -1,3 +1,4 @@
+import { RuntimeSessions, type RuntimeDirectory } from './RuntimeSessions'
 import { OverflowText } from '../ui/overflow-text'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { chatFamilies, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
@@ -23,6 +24,7 @@ import { type ChatSession } from '#nubols/lib/api'
 import { type RuntimeIdentityMenuItem, type RuntimeNavigationItem } from '#nubols/components/workspace/WorkspaceApp'
 
 interface Props {
+  directory?: RuntimeDirectory
   chats: ChatSession[]
   /** The sessions are still loading: the list shows as a skeleton. */
   chatsLoading?: boolean
@@ -121,7 +123,7 @@ function RowSideTooltip({ label, children }: { label: ReactNode; children: React
 /** The folders and sessions in their shown order, to compare two orders. */
 const groupsKey = (groups: ProjectGroup[]) => groups.map(group => `${group.key}:${group.chats.map(chat => chat.name).join(',')}`).join('|')
 
-export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
+export function Sidebar({ directory, chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   const [mobile, setMobile] = useState(isMobileSidebar)
   const [collapsed, setCollapsed] = useState(isMobileSidebar)
   // The icon rail is a desktop layout; a phone drawer always shows its full content.
@@ -620,7 +622,7 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
           // clipping box it would cut rows off above the footer's line.
           <ScrollArea className="flex-1 px-2">
               <div className="sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none">
-              <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest">Sessions</p>
+              <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions{directory?.peers.length ? ' · ' + directory.label : ''}</p>
               {reordering && (
                 <button
                   type="button"
@@ -869,6 +871,8 @@ export function Sidebar({ chats, chatsLoading = false, activeChat, onSelect, onN
             </SortableList>
             </SidebarDnd>
             </SkeletonWhen>
+            {directory?.peers.map(peer => <RuntimeSessions key={peer.id} peer={peer}
+              open={(id, chat) => selectFromSidebar(() => directory.open(id, chat))} />)}
             <div aria-hidden="true" className="h-2" />
           </ScrollArea>
         ) : (

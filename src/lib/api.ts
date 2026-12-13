@@ -584,8 +584,8 @@ export async function setSessionModel(
   return res.json() as Promise<SessionInfo>
 }
 
-export async function fetchChats(): Promise<ChatSession[]> {
-  const res = await runtimeRequest('/chats')
+export async function fetchChats(owner: RuntimeTransport = transport, signal?: AbortSignal): Promise<ChatSession[]> {
+  const res = await owner.request('/chats', signal ? { signal } : undefined)
   if (!res.ok) throw new Error(`Failed to fetch chats (${res.status})`)
   const data = await res.json()
   if (!Array.isArray(data.chats)) throw new Error('Invalid chats response')

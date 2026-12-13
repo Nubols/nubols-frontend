@@ -470,3 +470,15 @@ test('session loading rejects non-object success responses', async () => {
     await expect(fetchSession('chat')).rejects.toThrow('HTTP 200')
   }
 })
+
+test('peer sessions with the same name do not replace the active transport', async () => {
+  const owner = (label: string) => ({
+    request: async (path: string) => {
+      expect(path).toBe('/chats')
+      return Response.json({ chats: [{ name: 'same', display_name: label }] })
+    },
+  }) as RuntimeTransport
+  configureRuntimeTransport(owner('local'))
+  const [office, cloud, local] = await Promise.all([fetchChats(owner('office')), fetchChats(owner('cloud')), fetchChats()])
+  expect([office, cloud, local].map(list => list[0].display_name)).toEqual(['office', 'cloud', 'local'])
+})
