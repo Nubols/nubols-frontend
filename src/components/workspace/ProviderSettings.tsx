@@ -48,6 +48,16 @@ async function readClaudeState(transport: RuntimeTransport, signal?: AbortSignal
   return 'error'
 }
 
+async function readAntigravityState(transport: RuntimeTransport, signal?: AbortSignal): Promise<ClaudeState> {
+  const response = await transport.request('/auth/antigravity?refresh=1', { signal })
+  if (response.status === 404) return 'unavailable'
+  if (!response.ok) throw new Error('Could not check Antigravity')
+  const { status } = await response.json() as { status?: string }
+  if (status === 'unavailable' || status === 'missing' || status === 'signed_out' || status === 'connected')
+    return status
+  return 'error'
+}
+
 /** A provider's status still loading: its usual action (Connect) as a skeleton. */
 function ProviderActionSkeleton() {
   return (
@@ -636,6 +646,32 @@ export function ProviderSettings({
     } finally { setSubmittingCallback(false) }
   }
 
+  const [antigravityState, setAntigravityState] = useState<ClaudeState>('checking')
+  useEffect(() => {
+    const controller = new AbortController()
+    void readAntigravityState(transport, controller.signal)
+      .then(state => {
+        if (!controller.signal.aborted) setAntigravityState(state)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAntigravityState('error')
+      })
+    return () => controller.abort()
+  }, [transport])
+
+  const checkAntigravity = useCallback(async () => {
+    setAntigravityState('checking')
+    try {
+      const state = await readAntigravityState(transport, AbortSignal.timeout(15000))
+      setAntigravityState(state)
+      if (state === 'connected') onProviderConnected?.()
+      return state
+    } catch {
+      setAntigravityState('error')
+      return 'error' as const
+    }
+  }, [transport, onProviderConnected])
+
   // API-key providers report their own state; only model providers feed onConnectionsChange.
   const [opencodeConnected, setOpenCodeConnected] = useState(false)
   const [openrouterConnected, setOpenRouterConnected] = useState(false)
@@ -645,11 +681,12 @@ export function ProviderSettings({
     onConnectionsChange?.([
       ...(chatGptState === 'connected' ? ['openai-chatgpt'] : []),
       ...(claudeState === 'connected' ? ['claude-agent'] : []),
+      ...(antigravityState === 'connected' ? ['antigravity'] : []),
       ...(opencodeConnected ? ['opencode-go'] : []),
       ...(openrouterConnected ? ['openrouter'] : []),
       ...(ollamaConnected ? ['ollama'] : []),
     ])
-  }, [chatGptState, claudeState, opencodeConnected, openrouterConnected, ollamaConnected, onConnectionsChange])
+  }, [chatGptState, claudeState, antigravityState, opencodeConnected, openrouterConnected, ollamaConnected, onConnectionsChange])
 
   return (
     <TooltipProvider delayDuration={250}><div className={appearance === 'setup' ? 'space-y-3' : 'divide-y divide-[var(--color-border-subtle)]'}>
@@ -779,6 +816,33 @@ export function ProviderSettings({
             <ClaudeSetup key={`${claudeAction}-${claudeAttempt}`} action={claudeAction} onExit={finishClaudeSetup} />
           </Surface>}
           {claudeError && <p role="alert" className="mt-2 text-xs text-[var(--color-status-danger)]">{claudeError}</p>}
+        </ProviderFrame>
+      )}
+
+      {antigravityState !== 'unavailable' && (
+        <ProviderFrame appearance={appearance}>
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
+                <ModelSourceIcon model="antigravity" provider="antigravity" />
+                Antigravity
+              </p>
+              <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
+                {antigravityState === 'missing' ? `Install the Antigravity CLI (agy) in ${claudeEnvironment} to use it with Nubols.`
+                  : antigravityState === 'signed_out' ? `Antigravity CLI is installed in ${claudeEnvironment}. Run agy acp --login (or /auth antigravity) to connect.`
+                  : antigravityState === 'error' ? 'Could not check Antigravity. Retry or check your agy CLI installation.'
+                  : `Use the Antigravity CLI (agy acp) in ${claudeEnvironment}.`}
+              </p>
+            </div>
+            {antigravityState === 'checking' ? <ProviderActionSkeleton /> : (
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {antigravityState === 'connected' && <ConnectedBadge />}
+                <Button size="small" type="button" variant="secondary" onClick={() => { void checkAntigravity() }}>
+                  {antigravityState === 'error' ? 'Retry' : 'Check connection'}
+                </Button>
+              </div>
+            )}
+          </div>
         </ProviderFrame>
       )}
 
