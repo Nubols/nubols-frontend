@@ -1056,11 +1056,12 @@ function needsInput(chat: ChatSession): boolean {
 }
 
 function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => void }) {
-  if (!chat.run) return null
+  if (!chat.run && !chat.background_terminals) return null
 
   const waitingForInput = needsInput(chat)
   const label = waitingForInput
     ? 'Needs input'
+    : !chat.run ? 'Running a command'
     : chat.run.status === 'cancelling' ? 'Stopping' : 'Thinking'
 
   return (
@@ -1072,8 +1073,10 @@ function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => v
             variant="ghost"
             size="compact"
             className={cn(
-              'absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 p-0 text-ui-2xs leading-none hover:bg-amber-400/10 hover:text-amber-200',
-              waitingForInput ? 'text-amber-300/90' : 'text-sky-300/85',
+              'absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 p-0 text-ui-2xs leading-none',
+              waitingForInput
+                ? 'text-amber-300/90 hover:bg-amber-400/10 hover:text-amber-200'
+                : 'text-sky-300/85 hover:bg-sky-400/10 hover:text-sky-200',
             )}
             onClick={e => {
               e.stopPropagation()
@@ -1314,7 +1317,7 @@ function SessionItem({
               )}
             </button>}
       </span>
-      {chat.run
+      {chat.run || chat.background_terminals
         ? <RunIndicator chat={chat} onSelect={onSelect} />
         : chat.has_hooks
           ? <HookIndicator chat={chat} onToggleHooks={onToggleHooks} />

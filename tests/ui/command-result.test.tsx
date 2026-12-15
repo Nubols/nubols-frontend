@@ -92,6 +92,23 @@ test('compaction divider shows progress and completion separately', () => {
   expect(pending).toContain('tool-activity-running')
   expect(complete).toContain('Context compacted')
   expect(complete).not.toContain('tool-activity-running')
+  // The compaction icon appears once it has compacted, not while it works.
+  expect(pending).not.toContain('lucide-minimize2')
+  expect(complete).toContain('lucide-minimize2')
+})
+
+test('compaction between two steps of a reply splits it around the divider', () => {
+  const messages: ChatMessage[] = [{ id: 'assistant', role: 'assistant', streaming: true,
+    blocks: [{ type: 'text', content: 'Reading the files first.' }] }]
+  const pending = applyUtilityEvent(messages, 'assistant', { type: 'compaction_start' })!
+  expect(pending.map(message => message.role)).toEqual(['assistant', 'event', 'assistant'])
+  expect(pending[0].blocks).toEqual(messages[0].blocks)
+  expect(pending[0].streaming).toBe(false)
+  expect(pending[2].id).toBe('assistant')
+  expect(pending[2].blocks).toEqual([])
+  const complete = applyUtilityEvent(pending, 'assistant', { type: 'compaction', content: 'Context compacted' })!
+  expect(complete[1].streaming).toBe(false)
+  expect(complete[2].id).toBe('assistant')
 })
 
 test('command and compaction stream events update one utility result', () => {

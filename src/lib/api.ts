@@ -343,6 +343,8 @@ export interface ChatSession {
   last_child?: boolean
   has_next_sibling?: boolean
   run?: RunInfo | null
+  /** Set by the app, not the runtime: a command still runs after the reply ended. */
+  background_terminals?: boolean
   cwd?: string
   cwd_updated_at_ms?: number
   workspace_root?: string
@@ -385,8 +387,9 @@ export async function fetchAgents(): Promise<AgentInfo[]> {
 /** The folder the runtime works in, when it reports one (managed workspaces do). */
 export async function fetchWorkspaceRoot(): Promise<string | undefined> {
   const data = await successJson(await runtimeRequest('/runtime/capabilities')) as
-    { runtime_metadata?: { paths?: { workspace?: unknown } } }
-  const root = data.runtime_metadata?.paths?.workspace
+    { runtime_metadata?: { paths?: { workspace?: unknown } }; workspace_root?: unknown }
+  // The host's metadata (Cloud) first; a desktop runtime reports its own folder.
+  const root = data.runtime_metadata?.paths?.workspace ?? data.workspace_root
   return typeof root === 'string' && root ? root : undefined
 }
 
@@ -723,6 +726,46 @@ export async function fetchQueue(chatName: string): Promise<QueueItem[]> {
 export async function fetchTerminals(chatName: string): Promise<TerminalItem[]> {
   const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals`))
   return Array.isArray(data.items) ? data.items as TerminalItem[] : []
+}
+
+/** What a terminal's output stream sends: its bytes from the start, then its exit. */
+export type TerminalStreamEvent =
+  | { type: 'terminal_start'; terminal: string; interactive: boolean; size: number }
+  | { type: 'terminal_output'; offset: number; data: string }
+  | { type: 'terminal_exit'; exit_code: number }
+
+/** Follows a terminal's output, from its first byte, until it exits. */
+export function streamTerminal(
+  chatName: string,
+  terminal: string,
+  callbacks: { onEvent: (event: TerminalStreamEvent) => void; onDone: () => void; onError: (error: Error) => void },
+): () => void {
+  const subscription = transport.stream<TerminalStreamEvent>(
+    `/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/stream?offset=0`,
+    callbacks,
+  )
+  return () => subscription.cancel()
+}
+
+/** Types into an interactive terminal (a REPL or shell). */
+export async function sendTerminalInput(chatName: string, terminal: string, data: string): Promise<void> {
+  const bytes = new TextEncoder().encode(data)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/input`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: btoa(binary) }),
+  }))
+}
+
+/** Sizes an interactive terminal to the view showing it. */
+export async function resizeTerminal(chatName: string, terminal: string, rows: number, columns: number): Promise<void> {
+  await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/size`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rows, columns }),
+  }))
 }
 
 /** Stops one of the chat's terminals; the agent is not sent a notice for it. */

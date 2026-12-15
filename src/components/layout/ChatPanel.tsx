@@ -39,6 +39,7 @@ interface Props {
   /** The chat's running terminals, shown above the composer. */
   terminals?: TerminalItem[]
   onStopTerminal?: (name: string) => Promise<void>
+  onOpenTerminal?: (item: TerminalItem) => void
   onRespond: (choice: number) => void
   onSwitchAgent: (name: string | null) => void
   lockedAgent?: string
@@ -64,7 +65,7 @@ interface Props {
   onOpenReviewChange?: (changeId: string) => void
 }
 
-export function ChatPanel({ directory, chatName, messages, older, loading, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
+export function ChatPanel({ directory, chatName, messages, older, loading, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
   // chat synchronously so it cannot flash inside the empty-session layout.
   const visibleMessages = chatName ? messages : []
@@ -247,6 +248,7 @@ export function ChatPanel({ directory, chatName, messages, older, loading, strea
             onTakeBackQueued={onTakeBackQueued}
             terminals={terminals}
             onStopTerminal={onStopTerminal}
+            onOpenTerminal={onOpenTerminal}
             placeholder={inputPlaceholder ?? (showEmptyState ? 'Start a new session...' : 'Send a message…')}
             session={session}
             agents={agents}

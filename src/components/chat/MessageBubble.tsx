@@ -468,7 +468,7 @@ function CompactionDivider({ loading = false }: { loading?: boolean }) {
     <div className="flex w-full items-center gap-3 py-2" role="separator" aria-label={loading ? 'Compacting context' : 'Context compacted'}>
       <div className="h-px flex-1 bg-white/[0.07]" />
       <div className="flex shrink-0 items-center gap-1.5 text-ui-lg leading-7 text-white/45">
-        <Minimize2 size={14} aria-hidden="true" />
+        {!loading && <Minimize2 size={14} aria-hidden="true" />}
         <span className={cn(loading && 'tool-activity-running')}>{loading ? 'Compacting context...' : 'Context compacted'}</span>
       </div>
       <div className="h-px flex-1 bg-white/[0.07]" />

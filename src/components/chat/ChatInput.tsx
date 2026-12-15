@@ -1,6 +1,6 @@
 import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil } from 'lucide-react'
+import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
@@ -17,7 +17,7 @@ import { PanelHeading, PanelIconButton, PanelRow, PanelScroll, PanelSwap, PanelT
 import { hookIcon } from '../../lib/hookPresentation'
 import { runningTerminalsSummary, runningTime, terminalLabel } from '../../lib/runningTerminals'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
-import { projectDirectoryLabel as projectLabel } from '../../lib/workspacePath'
+import { displayWorkspaceFolder, projectDirectoryLabel as projectLabel } from '../../lib/workspacePath'
 import { FormMessage } from '#nubols/components/ui/form'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
 import { type AgentInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
@@ -69,10 +69,12 @@ interface Props {
   /** The chat's running terminals (background commands, REPLs). */
   terminals?: TerminalItem[]
   onStopTerminal?: (name: string) => Promise<void>
+  /** Shows a running terminal's output (and takes input when it is a REPL). */
+  onOpenTerminal?: (item: TerminalItem) => void
 }
 
 /** The chat's running terminals, one row each: name, what it does, running time and Stop. */
-function RunningTerminals({ items, onStop }: { items: TerminalItem[]; onStop?: (name: string) => Promise<void> }) {
+function RunningTerminals({ items, onStop, onOpen }: { items: TerminalItem[]; onStop?: (name: string) => Promise<void>; onOpen?: (item: TerminalItem) => void }) {
   const [stopping, setStopping] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -90,9 +92,16 @@ function RunningTerminals({ items, onStop }: { items: TerminalItem[]; onStop?: (
         <PanelRow key={item.name} icon={<SquareTerminal />}
           meta={runningTime(item.started_at_ms, now)}
           actions={(
-            <PanelIconButton label="Stop" onClick={() => stop(item.name)} disabled={stopping === item.name}>
-              {stopping === item.name ? <LoaderCircle className="animate-spin" /> : <Pause fill="currentColor" strokeWidth={0} />}
-            </PanelIconButton>
+            <>
+              {onOpen && (
+                <PanelIconButton label="Open terminal" onClick={() => onOpen(item)}>
+                  <Maximize2 />
+                </PanelIconButton>
+              )}
+              <PanelIconButton label="Stop" onClick={() => stop(item.name)} disabled={stopping === item.name}>
+                {stopping === item.name ? <LoaderCircle className="animate-spin" /> : <Pause fill="currentColor" strokeWidth={0} />}
+              </PanelIconButton>
+            </>
           )}>
           <PanelText mono muted>{item.name}</PanelText>
           <PanelText title={item.command}>{terminalLabel(item)}</PanelText>
@@ -159,7 +168,7 @@ async function pickProjectDirectory(): Promise<string | null> {
   return getRuntimeHostServices().chooseDirectory?.() ?? null
 }
 
-export function ChatInput({ directory, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal }: Props) {
+export function ChatInput({ directory, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const priorityPanelRef = useRef<HTMLDivElement>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
@@ -216,7 +225,8 @@ export function ChatInput({ directory, onSend, onAbort, streaming, disabled, pla
   const [agentOpen, setAgentOpen] = useState(false)
   const [agentDetailsOpen, setAgentDetailsOpen] = useState(false)
   const [projectOpen, setProjectOpen] = useState(false)
-  const [projectPath, setProjectPath] = useState(cwd)
+  const shownCwd = displayWorkspaceFolder(cwd, workspaceRoot)
+  const [projectPath, setProjectPath] = useState(shownCwd)
   const [projectError, setProjectError] = useState('')
   const [projectPicking, setProjectPicking] = useState(false)
   const [commands, setCommands] = useState<RuntimeCommand[]>([])
@@ -229,9 +239,9 @@ export function ChatInput({ directory, onSend, onAbort, streaming, disabled, pla
   }, [])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setProjectPath(cwd), 0)
+    const timer = window.setTimeout(() => setProjectPath(shownCwd), 0)
     return () => window.clearTimeout(timer)
-  }, [cwd])
+  }, [shownCwd])
   useEffect(() => {
     if (!streaming) return
     const timer = window.setTimeout(() => {
@@ -598,7 +608,7 @@ export function ChatInput({ directory, onSend, onAbort, streaming, disabled, pla
                       <TooltipProvider delayDuration={250}>
                         <PanelScroll className={panelMaxHeight}>
                           <div className="flex flex-col gap-[0.6em] pb-[0.45em] pt-[0.6em]">
-                            {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} />}
+                            {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} onOpen={onOpenTerminal} />}
                             {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
                           </div>
                         </PanelScroll>
@@ -768,7 +778,7 @@ export function ChatInput({ directory, onSend, onAbort, streaming, disabled, pla
                         <input
                           value={projectPath}
                           onChange={event => setProjectPath(event.target.value)}
-                          placeholder=". or path/to/project"
+                          placeholder="path/to/project"
                           className="ui-border-control h-(--control-height-sm) min-w-0 flex-1 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 font-mono text-ui-xs text-white/75 outline-none placeholder:text-white/25 focus:bg-[var(--color-surface-overlay-field-focus)]"
                         />
                         {getRuntimeHostServices().chooseDirectory && (
@@ -800,7 +810,7 @@ export function ChatInput({ directory, onSend, onAbort, streaming, disabled, pla
                       <div className="flex gap-2">
                         <button
                           type="button"
-                          onClick={() => { setProjectPath(cwd); setProjectError(''); setProjectOpen(false) }}
+                          onClick={() => { setProjectPath(shownCwd); setProjectError(''); setProjectOpen(false) }}
                           className="mobile-menu-label flex h-(--control-height-sm) flex-1 items-center justify-center rounded-lg text-ui-xs font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
                         >
                           Cancel

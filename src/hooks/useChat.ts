@@ -383,7 +383,15 @@ export function applyUtilityEvent(messages: ChatMessage[], assistantId: string, 
     const index = messages.findIndex(message => message.id === assistantId)
     const divider: ChatMessage = { id: uid(), role: 'event', event: 'compaction',
       blocks: [{ type: 'compaction', content: 'Compacting context...' }], streaming: true }
-    return index < 0 ? [...messages, divider] : [...messages.slice(0, index), divider, ...messages.slice(index)]
+    if (index < 0) return [...messages, divider]
+    const live = messages[index]
+    if (live.blocks.length === 0) return [...messages.slice(0, index), divider, ...messages.slice(index)]
+    // Compaction between two steps of a reply: what came before stays above
+    // the divider, and the reply goes on below it, as the transcript saves it.
+    const now = Date.now()
+    const before: ChatMessage = { ...live, id: uid(), streaming: false, pendingCommand: undefined, completedAtMs: now }
+    const continued: ChatMessage = { ...live, blocks: [], createdAtMs: now, completedAtMs: undefined }
+    return [...messages.slice(0, index), before, divider, continued, ...messages.slice(index + 1)]
   }
   if (event.type !== 'compaction' && event.type !== 'compaction_end') return null
   const index = messages.findLastIndex(message => message.event === 'compaction' && message.streaming)
@@ -1100,5 +1108,5 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   }, [pendingInput])
 
   const hasOlderMessages = older.chat === chatName && older.hasMore
-  return { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
+  return { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
 }

@@ -138,11 +138,19 @@ export function PanelText({ children, title, mono = false, muted = false }: {
   mono?: boolean
   muted?: boolean
 }) {
-  return (
-    <span title={title} className={cn('min-w-0 truncate', mono && 'font-mono text-ui-sm',
+  const text = (
+    <span className={cn('min-w-0 truncate', mono && 'font-mono text-ui-sm',
       muted ? 'shrink-0 text-[var(--color-text-muted)]' : 'flex-1')}>
       {children}
     </span>
+  )
+  // The full text (a long command) in the app's tooltip, not the browser's.
+  if (!title) return text
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{text}</TooltipTrigger>
+      <TooltipContent className="max-w-[min(36rem,calc(100vw-2rem))] whitespace-pre-wrap break-all font-mono">{title}</TooltipContent>
+    </Tooltip>
   )
 }
 

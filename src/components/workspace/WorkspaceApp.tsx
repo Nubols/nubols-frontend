@@ -29,7 +29,9 @@ import { fetchChat, forkChat } from '#nubols/lib/api'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { persistRemembered } from '#nubols/lib/remembered'
 import { preloadProviders } from '#nubols/lib/providerStatus'
-import { configureRuntimeTransport, fetchAgents, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
+import { configureRuntimeTransport, fetchAgents, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo, type TerminalItem } from '#nubols/lib/api'
+import type { AgentTerminalRequest } from '#nubols/lib/agentTerminal'
+import { terminalLabel } from '#nubols/lib/runningTerminals'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
 import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
 import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
@@ -98,7 +100,14 @@ export interface RuntimeNavigationItem {
    * Optional host-owned view rendered inside the shared runtime shell.
    * Runtime navigation and sessions remain owned by RuntimeWorkspace.
    */
-  content?: ReactNode | ((controls: { close: () => void; active: boolean; openChat: (name: string) => void; newChat: () => void }) => ReactNode)
+  content?: ReactNode | ((controls: {
+    close: () => void
+    active: boolean
+    openChat: (name: string) => void
+    newChat: () => void
+    /** The terminal panel only: the agent terminal last asked for (see connectAgentTerminal). */
+    agentTerminal?: AgentTerminalRequest | null
+  }) => ReactNode)
 }
 
 /**
@@ -211,7 +220,7 @@ export default function WorkspaceApp({
   })
   const [welcomeOpen, setWelcomeOpen] = useState(() => enableWelcome && !profile.welcomeComplete)
 
-  const { chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat } = useChats()
+  const { chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats()
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null)
   const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>('default')
@@ -279,7 +288,15 @@ export default function WorkspaceApp({
 
   const activeRun = chats.find(chat => chat.name === activeChat)?.run ?? null
   const activeChatSession = chats.find(chat => chat.name === activeChat) ?? null
-  const { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy, queue, terminals, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult)
+  const { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy, queue, terminals, terminalsKnown, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult)
+  // An agent terminal the user asked to see; the host's terminal panel opens it as a tab.
+  const [agentTerminal, setAgentTerminal] = useState<AgentTerminalRequest | null>(null)
+  const agentTerminalIdRef = useRef(0)
+  // The open chat's terminals arrive live; the sidebar keeps its spinner while one runs.
+  const runningTerminals = terminals.length > 0
+  useEffect(() => {
+    if (activeChat && terminalsKnown) noteTerminals(activeChat, runningTerminals)
+  }, [activeChat, terminalsKnown, runningTerminals, noteTerminals])
   const reviewRevision = workspaceRefreshRevision(messages)
 
   const refreshAgents = useCallback(async () => {
@@ -751,6 +768,11 @@ export default function WorkspaceApp({
     const item = rightPanelItems.find(candidate => candidate.id === view)
     item?.onSelect()
   }, [rightPanelItems])
+  const openAgentTerminal = useCallback((item: TerminalItem) => {
+    if (!activeChat) return
+    setAgentTerminal({ id: ++agentTerminalIdRef.current, chat: activeChat, name: item.name, label: terminalLabel(item) })
+    selectWorkbench('terminal')
+  }, [activeChat, selectWorkbench])
   const openReviewChange = useCallback((changeId: string) => {
     if (!activeChat) return
     setReviewSelectionRequest({
@@ -881,6 +903,7 @@ export default function WorkspaceApp({
               onSteerQueued={steerQueued}
               onTakeBackQueued={takeBackQueued}
               terminals={terminals}
+              onOpenTerminal={terminalItem ? openAgentTerminal : undefined}
               onStopTerminal={stopTerminal}
               pendingInput={pendingInput}
               session={sessionInfo}
@@ -894,7 +917,7 @@ export default function WorkspaceApp({
               securityModeOverride={securityModeOverride}
               onSwitchSecurityMode={handleSwitchSecurityMode}
               cwd={pendingCwd}
-              workspaceRoot={sessionInfo?.workspace_root ?? activeChatSession?.workspace_root}
+              workspaceRoot={sessionInfo?.workspace_root ?? activeChatSession?.workspace_root ?? runtimeFolder}
               onSwitchCwd={handleSwitchCwd}
               reasoningEffort={reasoningEffort}
               reasoningEffortOverride={reasoningEffortOverride}
@@ -937,7 +960,7 @@ export default function WorkspaceApp({
                       onReviewSelectionHandled={acknowledgeReviewSelection}
                       terminalContent={terminalItem && view === 'terminal'
                         ? typeof terminalItem.content === 'function'
-                          ? controls => (terminalItem.content as Exclude<typeof terminalItem.content, ReactNode>)({ ...controls, openChat: handleSelect, newChat: handleNew })
+                          ? controls => (terminalItem.content as Exclude<typeof terminalItem.content, ReactNode>)({ ...controls, openChat: handleSelect, newChat: handleNew, agentTerminal })
                           : terminalItem.content
                         : undefined}
                       onClose={closeWorkbench}
