@@ -14,10 +14,11 @@ import { Checkbox } from '../ui/form'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_CAPABILITIES } from '#nubols/lib/placeholders'
 import {
-  deleteCapability, fetchConfigurationEntry, fetchConfigurationDocument, fetchCapabilities, saveFileCapability, saveHook, saveMcp,
+  deleteCapability, fetchConfigurationEntry, fetchConfigurationDocument, fetchCapabilities, isCapabilityCatalog, runtimeTransport, saveFileCapability, saveHook, saveMcp,
   type CapabilityCatalog, type CapabilityFileInfo, type HookInfo, type McpInfo,
 } from '#nubols/lib/api'
 import { cn } from '#nubols/lib/utils'
+import { useRemembered } from '#nubols/hooks/useRemembered'
 
 interface Props { mcps: McpInfo[]; onRefresh: () => Promise<void> }
 type Tab = CapabilityKind
@@ -54,8 +55,11 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
   const fieldId = useId()
   const reduceMotion = useReducedMotion()
   const [tab, setTab] = useState<Tab>('mcps')
-  const [catalog, setCatalog] = useState<CapabilityCatalog>({ ...emptyCatalog, mcps })
-  const [catalogLoaded, setCatalogLoaded] = useState(false)
+  // Null until loaded. Kept between visits: reopening shows the last catalog while it refreshes.
+  const [loadedCatalog, setCatalog] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(runtimeTransport(), 'capabilities', null, isCapabilityCatalog)
+  const [catalogFailed, setCatalogFailed] = useState(false)
+  const catalogLoaded = loadedCatalog !== null || catalogFailed
+  const catalog = useMemo(() => loadedCatalog ?? { ...emptyCatalog, mcps }, [loadedCatalog, mcps])
   const [sharedRevision, setSharedRevision] = useState('')
   const [documentRevision, setDocumentRevision] = useState('missing')
   const editorRequest = useRef(0)
@@ -88,14 +92,13 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
   const refresh = useCallback(async () => {
     const next = await fetchCapabilities()
     setCatalog(next)
-  }, [])
+  }, [setCatalog])
   useEffect(() => {
     let active = true
     void fetchCapabilities().then(next => { if (active) setCatalog(next) })
-      .catch(() => { if (active) setCatalog(current => ({ ...current, mcps })) })
-      .finally(() => { if (active) setCatalogLoaded(true) })
+      .catch(() => { if (active) setCatalogFailed(true) })
     return () => { active = false }
-  }, [mcps])
+  }, [mcps, setCatalog])
 
   const resetExtended = () => { setEnvJson(''); setHeadersJson(''); setIncludeText(''); setExcludeText(''); setExcluded(false); setHookDefault(false); setFilterJson(''); setEvery(''); setAt(''); setSecret(''); setTelegramToken('') }
   const resetEditor = () => { editorRequest.current++; setDocumentRevision('missing'); setSharedRevision(''); setCreating(false); setEditing(null); setName(''); setDescription(''); setContent(''); setTransport('http'); setEvent('webhook'); setDetail(''); resetExtended(); setFeedback(null); setConfirmDelete(false); setOriginalSignature(emptySignature) }

@@ -26,7 +26,10 @@ import { useChats } from '#nubols/hooks/useChats'
 import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { useChat, type ChatMessage } from '#nubols/hooks/useChat'
 import { fetchChat, forkChat } from '#nubols/lib/api'
-import { configureRuntimeTransport, fetchAgents, fetchRuntimeDefaults, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
+import { useRemembered } from '#nubols/hooks/useRemembered'
+import { persistRemembered } from '#nubols/lib/remembered'
+import { preloadProviders } from '#nubols/lib/providerStatus'
+import { configureRuntimeTransport, fetchAgents, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
 import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
 import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
@@ -34,6 +37,7 @@ import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runti
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
   .then(module => ({ default: module.WorkspaceWorkbench })))
+const isText = (value: unknown): value is string => typeof value === 'string'
 const EMPTY_NAVIGATION: RuntimeNavigationItem[] = []
 
 function settingsFocusTarget(): HTMLElement | null {
@@ -108,6 +112,10 @@ export type RuntimeWorkspaceView = 'sessions' | 'agents' | 'connections' | 'sear
 
 export interface RuntimeSettingsSection extends SettingsSection {
   content: ReactNode
+  /** Adds an account menu entry with this label, below Settings, that opens the section. */
+  accountMenuLabel?: string
+  /** Loads what the section shows, before it is opened. With `onlyMissing`, only what was never loaded. */
+  preload?: (onlyMissing: boolean) => void
 }
 
 export interface RuntimeWorkspaceProps {
@@ -121,6 +129,8 @@ export interface RuntimeWorkspaceProps {
   additionalSettingsSections?: RuntimeSettingsSection[]
   /** Initial settings surface for controlled hosts and previews. */
   initialSettingsSection?: string
+  /** Opens Settings at this section. Pass a new object to open it again. */
+  settingsRequest?: { section: string } | null
   enableWelcome?: boolean
   transport?: RuntimeTransport
   /** @deprecated Prefer an explicit transport. Kept for standalone embedders. */
@@ -156,6 +166,7 @@ export default function WorkspaceApp({
   profileStorage,
   additionalSettingsSections = [],
   initialSettingsSection,
+  settingsRequest = null,
   transport,
   runtimeBaseUrl,
   catalogRevision = 0,
@@ -183,6 +194,8 @@ export default function WorkspaceApp({
     [transport, runtimeBaseUrl],
   )
   configureRuntimeTransport(activeTransport)
+  // A host that supplies storage scopes it to this user and workspace.
+  if (profileStorage) persistRemembered(activeTransport, profileStorage)
   // Desktop remounts this workspace when switching runtimes. An old request
   // may finish after the next workspace has installed its transport.
   const owner = useRef<RuntimeTransport | null>(null)
@@ -232,6 +245,22 @@ export default function WorkspaceApp({
   const [settingsOpen, setSettingsOpen] = useState(Boolean(initialSettingsSection))
   const settingsOpener = useRef<HTMLElement | null>(null)
   const [settingsSection, setSettingsSection] = useState(initialSettingsSection ?? 'providers')
+  // Settings pages load before they are shown: whatever is still missing when
+  // the workspace starts, and everything again when Settings opens.
+  const settingsSectionsRef = useRef(additionalSettingsSections)
+  useLayoutEffect(() => { settingsSectionsRef.current = additionalSettingsSections })
+  useEffect(() => {
+    void preloadProviders(activeTransport, !settingsOpen)
+    for (const section of settingsSectionsRef.current) section.preload?.(!settingsOpen)
+  }, [activeTransport, settingsOpen])
+  const [runtimeFolder, setRuntimeFolder] = useRemembered<string | undefined, string>(activeTransport, 'workspace-folder', undefined, isText, true)
+  useEffect(() => {
+    if (!settingsOpen && runtimeFolder) return
+    let current = true
+    void fetchWorkspaceRoot().then(root => { if (current) setRuntimeFolder(root) })
+      .catch(() => { /* older or offline runtimes: the setting shows what is known */ })
+    return () => { current = false }
+  }, [settingsOpen, runtimeFolder, activeTransport, setRuntimeFolder])
   const [workspaceEntered, setWorkspaceEntered] = useState(false)
   const newChatRef = useRef<string | null>(null)
   const reviewSelectionRequestIdRef = useRef(0)
@@ -557,12 +586,22 @@ export default function WorkspaceApp({
     setSettingsSection('general')
     setSettingsOpen(true)
   }, [])
-  const handleConfigureProvider = useCallback(() => {
+  const openSettingsSection = useCallback((section: string) => {
     settingsOpener.current = settingsFocusTarget()
     setWelcomeOpen(false)
-    setSettingsSection('providers')
+    setSettingsSection(section)
     setSettingsOpen(true)
   }, [])
+  const handleConfigureProvider = useCallback(() => openSettingsSection('providers'), [openSettingsSection])
+  const [handledRequest, setHandledRequest] = useState<typeof settingsRequest>(null)
+  if (settingsRequest !== handledRequest) {
+    setHandledRequest(settingsRequest)
+    if (settingsRequest) {
+      setWelcomeOpen(false)
+      setSettingsSection(settingsRequest.section)
+      setSettingsOpen(true)
+    }
+  }
 
   // The account menu: usage per subscription, providers and settings, then the host's own entries.
   const accountMenuItems = useMemo<RuntimeIdentityMenuItem[]>(() => {
@@ -579,10 +618,12 @@ export default function WorkspaceApp({
       }] : []),
       { label: 'Providers', icon: <PlugZap size={14} />, onSelect: handleConfigureProvider },
       { label: 'Settings', icon: <Settings size={14} />, onSelect: handleShowSettings },
+      ...additionalSettingsSections.flatMap(({ id, accountMenuLabel, icon }) => accountMenuLabel
+        ? [{ label: accountMenuLabel, icon, onSelect: () => openSettingsSection(id) }] : []),
     ]
     const hostItems = identityMenuItems.filter(item => item.label.toLowerCase() !== 'settings')
     return [...builtIn, ...hostItems.map((item, index) => index === 0 ? { ...item, separated: true } : item)]
-  }, [connectedProviders, handleConfigureProvider, handleShowSettings, identityMenuItems])
+  }, [connectedProviders, handleConfigureProvider, handleShowSettings, openSettingsSection, additionalSettingsSections, identityMenuItems])
 
   const updateSubagents = useCallback((enabled: boolean) => {
     const previous = subagents
@@ -958,7 +999,7 @@ export default function WorkspaceApp({
                 ) : (
                   <LocalSettings key={settingsSection} environment={environment} section={settingsSection} profile={profile} models={models}
                     runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
-                    workspace={sessionInfo?.cwd ?? pendingCwd} onSave={updateProfile}
+                    workspaceRoot={runtimeFolder ?? sessionInfo?.workspace_root} chatFolder={activeChat ? sessionInfo?.cwd : undefined} onSave={updateProfile}
                     subagents={subagents} onSubagentsChange={updateSubagents}
                     onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined} />
                 )}

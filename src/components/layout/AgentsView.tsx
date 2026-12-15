@@ -22,7 +22,8 @@ import { Checkbox } from '../ui/form'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_AGENTS } from '#nubols/lib/placeholders'
-import { fetchConfigurationDocument, fetchCapabilities, type AgentInfo, type CapabilityCatalog, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, saveAgent } from '#nubols/lib/api'
+import { useRemembered } from '#nubols/hooks/useRemembered'
+import { fetchConfigurationDocument, fetchCapabilities, isCapabilityCatalog, runtimeTransport, type AgentInfo, type CapabilityCatalog, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, saveAgent } from '#nubols/lib/api'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { cn } from '#nubols/lib/utils'
 
@@ -168,8 +169,8 @@ export function AgentsView({
   const scrollRef = useRef<HTMLDivElement>(null)
   const catalogScrollTop = useRef(0)
   const reduceMotion = useReducedMotion()
-  const [capabilities, setCapabilities] = useState<CapabilityCatalog | null>(null)
-  useEffect(() => { void fetchCapabilities().then(setCapabilities).catch(() => {}) }, [])
+  const [capabilities, setCapabilities] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(runtimeTransport(), 'capabilities', null, isCapabilityCatalog)
+  useEffect(() => { void fetchCapabilities().then(setCapabilities).catch(() => {}) }, [setCapabilities])
 
   const hasChanges = editingName !== null && originalDraft !== null
     ? JSON.stringify(draft) !== JSON.stringify(originalDraft)

@@ -1,5 +1,5 @@
 import { settingsFieldClassName } from '../ui/settings-field'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { ExternalLink, Eye, EyeOff, LogOut } from 'lucide-react'
 import { Button } from '#nubols/components/ui/button'
 import { Skeleton } from '#nubols/components/ui/skeleton'
@@ -7,15 +7,21 @@ import { Surface } from '#nubols/components/ui/surface'
 import { ModelSourceIcon } from '#nubols/components/ui/model-icon'
 import { fieldControlVariants } from '../ui/form-variants'
 import { cn } from '#nubols/lib/utils'
+import { useRemembered } from '#nubols/hooks/useRemembered'
+import { recall } from '#nubols/lib/remembered'
+import {
+  isKnownChatGptState, isKnownCliState, isKnownKeyState, isKnownOllamaStatus, savedKeyState,
+  type ApiKeyStatus, type KnownChatGptState, type KnownCliState, type OllamaStatus, type SavedKeyState,
+} from '#nubols/lib/providerStatus'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 import { openExternalLink, openExternalUrl } from '#nubols/lib/externalLink'
-import { getRuntimeHostServices, type RuntimeHostServices } from '#nubols/runtime/hostServices'
+import { getRuntimeHostServices, type ClaudeSetupProps as CliSetupProps, type RuntimeHostServices } from '#nubols/runtime/hostServices'
 import { TooltipProvider } from '../ui/tooltip'
 
 export interface ProviderSettingsProps {
   transport: RuntimeTransport
   environment?: 'local' | 'remote'
-  providerHostServices?: Pick<RuntimeHostServices, 'claudeSetup' | 'claudeEnvironmentLabel'>
+  providerHostServices?: Pick<RuntimeHostServices, 'claudeSetup' | 'antigravitySetup' | 'claudeEnvironmentLabel'>
   appearance?: 'settings' | 'setup'
   /** Called after a provider transitions to connected (e.g. to refresh models). */
   onProviderConnected?: () => void
@@ -36,26 +42,14 @@ type ChatGptState =
   | 'connected'
   | 'error'
 
-type ClaudeState = 'checking' | 'unavailable' | 'missing' | 'signed_out' | 'connected' | 'error'
+type CliState = 'checking' | 'unavailable' | 'missing' | 'signed_out' | 'connected' | 'error'
 
-async function readClaudeState(transport: RuntimeTransport, signal?: AbortSignal): Promise<ClaudeState> {
-  const response = await transport.request('/auth/claude?refresh=1', { signal })
+async function readCliState(transport: RuntimeTransport, route: string, signal?: AbortSignal): Promise<CliState> {
+  const response = await transport.request(`${route}?refresh=1`, { signal })
   if (response.status === 404) return 'unavailable'
-  if (!response.ok) throw new Error('Could not check Claude Code')
+  if (!response.ok) throw new Error('Could not check this provider')
   const { status } = await response.json() as { status?: string }
-  if (status === 'unavailable' || status === 'missing' || status === 'signed_out' || status === 'connected')
-    return status
-  return 'error'
-}
-
-async function readAntigravityState(transport: RuntimeTransport, signal?: AbortSignal): Promise<ClaudeState> {
-  const response = await transport.request('/auth/antigravity?refresh=1', { signal })
-  if (response.status === 404) return 'unavailable'
-  if (!response.ok) throw new Error('Could not check Antigravity')
-  const { status } = await response.json() as { status?: string }
-  if (status === 'unavailable' || status === 'missing' || status === 'signed_out' || status === 'connected')
-    return status
-  return 'error'
+  return isKnownCliState(status) ? status : 'error'
 }
 
 /** A provider's status still loading: its usual action (Connect) as a skeleton. */
@@ -122,10 +116,136 @@ function ReauthConfirm({ message, confirmLabel, onKeep, onConfirm }: {
   )
 }
 
-interface ApiKeyStatus {
-  authenticated?: boolean
-  /** Saved through the runtime. Absent on routes that cannot tell, such as OpenCode Go. */
-  stored?: boolean
+/**
+ * A provider used through its own command-line tool (Claude Code,
+ * Antigravity). The text says what is missing and the button does it: Install,
+ * Connect, or Check connection when this host cannot run the step itself.
+ */
+function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl, Setup, cliEnvironment, appearance, onChanged, onConnectedChange }: {
+  transport: RuntimeTransport
+  route: string
+  title: string
+  icon: ReactNode
+  /** Shown when this host cannot run the sign-in itself. */
+  loginCommand: string
+  helpUrl: string
+  /** Runs the tool's installer and sign-in where the runtime runs. */
+  Setup?: ComponentType<CliSetupProps>
+  cliEnvironment: string
+  appearance: 'settings' | 'setup'
+  onChanged?: () => void
+  onConnectedChange: (connected: boolean) => void
+}) {
+  const [state, setState] = useRemembered<CliState, KnownCliState>(transport, route, 'checking', isKnownCliState, true)
+  const statusCheck = useRef<AbortController | null>(null)
+  const [action, setAction] = useState<'install' | 'login' | null>(null)
+  const [setupState, setSetupState] = useState<'running' | 'checking' | 'done' | 'failed'>('running')
+  const [attempt, setAttempt] = useState(0)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    onConnectedChange(state === 'connected')
+  }, [state, onConnectedChange])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    statusCheck.current = controller
+    void readCliState(transport, route, controller.signal)
+      .then(next => { if (!controller.signal.aborted) setState(next) })
+      .catch(() => { if (!controller.signal.aborted) setState('error') })
+    return () => controller.abort()
+  }, [transport, route, setState])
+
+  const check = useCallback(async () => {
+    statusCheck.current?.abort()
+    setError('')
+    setState('checking')
+    try {
+      const next = await readCliState(transport, route, AbortSignal.timeout(15000))
+      setState(next)
+      if (next === 'connected') onChanged?.()
+      return next
+    } catch {
+      setState('error')
+      return 'error' as const
+    }
+  }, [transport, route, setState, onChanged])
+
+  const start = (next: 'install' | 'login') => {
+    statusCheck.current?.abort()
+    setError('')
+    setSetupState('running')
+    setAction(next)
+  }
+
+  const finishSetup = useCallback(async (result: { code?: number | null; reason?: string | null; error?: string }) => {
+    setSetupState('checking')
+    const next = await check()
+    const successful = next === 'connected' || (action === 'install' && next === 'signed_out')
+    if (successful && !result.error && result.reason !== 'timed_out' && !result.code) { setSetupState('done'); return }
+    setSetupState('failed')
+    setError(result.reason === 'timed_out' ? `${title} setup timed out. You can retry.`
+      : result.error ?? (result.code
+        ? `${title} setup exited with code ${result.code}. Review the output below and retry.`
+        : action === 'install' ? `Installation finished, but ${title} could not be detected. Review the output below.`
+        : 'Sign-in did not complete. Review the output below and retry.'))
+  }, [check, action, title])
+
+  if (state === 'unavailable') return null
+  const step = !Setup ? null : state === 'missing' ? 'install' as const : state === 'signed_out' ? 'login' as const : null
+  return (
+    <ProviderFrame appearance={appearance}>
+      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
+            {icon}
+            {title}
+          </p>
+          <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
+            {action && setupState === 'done' ? `${title} is ${action === 'install' ? 'installed' : 'connected'}.`
+              : action && error ? 'Setup stopped. Review the output below or retry.'
+              : action === 'install' ? `Installing ${title} with its official installer…`
+              : action === 'login' ? `Complete the sign-in below. Your credentials stay with ${title}.`
+              : state === 'missing' ? `Install ${title} in ${cliEnvironment} to use it with Nubols.`
+              : state === 'signed_out' ? (step
+                ? `${title} is already installed. Connect your account to use it with Nubols.`
+                : <>{title} is already installed. Run <code>{loginCommand}</code> in {cliEnvironment}, then check the connection.</>)
+              : state === 'error' ? `Could not check ${title}. Check the connection to try again.`
+              : `Use your ${title} sign-in from ${cliEnvironment}.`}
+            {' '}<a href={helpUrl} target="_blank" rel="noreferrer"
+              onClick={event => openExternalLink(event, setError)} className="underline underline-offset-2">Help</a>
+          </p>
+        </div>
+        {state === 'checking' && !action ? <ProviderActionSkeleton /> : (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>button]:flex-1">
+            {state === 'connected' && <ConnectedBadge />}
+            {!action && (
+              <Button size="small" variant="secondary" onClick={() => { if (step) start(step); else void check() }}>
+                {step === 'install' ? 'Install' : step === 'login' ? 'Connect' : 'Check connection'}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      {action && Setup && <Surface bordered variant="settings" density="compact" className="mt-3 overflow-hidden">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-3 py-2">
+          <p role="status" className="text-xs text-[var(--color-text-secondary)]">
+            {setupState === 'done' ? `${title} ${action === 'install' ? 'installed' : 'connected'}`
+              : setupState === 'checking' ? 'Checking connection…'
+              : action === 'install' ? `Installing ${title}` : `Connecting ${title}`}
+          </p>
+          <div className="flex items-center gap-2">
+            {error && <Button size="small" variant="secondary" onClick={() => { start(action); setAttempt(value => value + 1) }}>Retry</Button>}
+            <Button size="small" variant="secondary" disabled={setupState === 'checking'} onClick={() => { setAction(null); if (setupState !== 'done') void check() }}>
+              {setupState === 'done' ? 'Done' : setupState === 'checking' ? 'Checking…' : error ? 'Close' : 'Cancel'}
+            </Button>
+          </div>
+        </div>
+        <Setup key={`${action}-${attempt}`} action={action} onExit={finishSetup} />
+      </Surface>}
+      {error && <p role="alert" className="mt-2 text-xs text-[var(--color-status-danger)]">{error}</p>}
+    </ProviderFrame>
+  )
 }
 
 /**
@@ -161,9 +281,11 @@ function ApiKeyProviderCard({
   onChanged?: () => void
   onConnectedChange?: (connected: boolean) => void
 }) {
-  const [status, setStatus] = useState<'checking' | 'ready' | 'unsupported'>('checking')
-  const [connected, setConnected] = useState(false)
-  const [stored, setStored] = useState(false)
+  const [status, setStatus] = useRemembered<SavedKeyState | 'checking' | 'failed' | 'unsupported', SavedKeyState | 'unsupported'>(
+    transport, route, 'checking', isKnownKeyState, true)
+  const connected = typeof status === 'object' && status.connected
+  const stored = typeof status === 'object' && status.stored
+  const statusCheck = useRef<AbortController | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -184,24 +306,19 @@ function ApiKeyProviderCard({
 
   useEffect(() => {
     const controller = new AbortController()
+    statusCheck.current = controller
     void read(controller.signal)
       .then(payload => {
         if (controller.signal.aborted) return
-        if (!payload) {
-          setStatus('unsupported')
-          return
-        }
-        setConnected(Boolean(payload.authenticated))
-        setStored(payload.stored ?? Boolean(payload.authenticated))
-        setStatus('ready')
+        setStatus(savedKeyState(payload))
       })
       .catch(reason => {
         if (controller.signal.aborted) return
         setError(reason instanceof Error ? reason.message : `${title} status failed`)
-        setStatus('ready')
+        if (!recall(transport, route, isKnownKeyState)) setStatus('failed')
       })
     return () => controller.abort()
-  }, [read, title])
+  }, [read, title, transport, route, setStatus])
 
   const closeForm = () => {
     setEditing(false)
@@ -212,6 +329,8 @@ function ApiKeyProviderCard({
   const save = async () => {
     const apiKey = key.trim()
     if (!apiKey) return
+    // Its answer would describe the key from before this change.
+    statusCheck.current?.abort()
     setError('')
     setSaving(true)
     try {
@@ -224,8 +343,7 @@ function ApiKeyProviderCard({
         const payload = await response.json().catch(() => null) as { error?: string } | null
         throw new Error(payload?.error || `${title} save failed (${response.status})`)
       }
-      setConnected(true)
-      setStored(true)
+      setStatus({ connected: true, stored: true })
       closeForm()
       onChanged?.()
     } catch (reason) {
@@ -237,14 +355,14 @@ function ApiKeyProviderCard({
   }
 
   const disconnect = async () => {
+    statusCheck.current?.abort()
     setError('')
     try {
       const response = await transport.request(route, { method: 'DELETE' })
       if (!response.ok) throw new Error(`Could not disconnect ${title}`)
       // An environment key can remain active after the saved key is removed.
       const payload = await read()
-      setConnected(Boolean(payload?.authenticated))
-      setStored(false)
+      setStatus({ connected: Boolean(payload?.authenticated), stored: false })
       closeForm()
       onChanged?.()
     } catch (reason) {
@@ -268,7 +386,7 @@ function ApiKeyProviderCard({
           </p>
         </div>
         {status === 'checking' ? <ProviderActionSkeleton /> : connected ? (
-          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap max-sm:[&>button]:flex-1">
             <ConnectedBadge />
             {/* A saved key is changed by disconnecting and connecting again; a key
                 from the environment cannot be removed here, only overridden. */}
@@ -350,24 +468,20 @@ function ApiKeyProviderCard({
   )
 }
 
-interface OllamaStatus {
-  available?: boolean
-  base_url?: string
-  models?: number
-  error?: string
-}
-
 /**
  * Ollama has no sign-in: the runtime reports whether its server answers and
  * how many models it serves. Hidden on runtimes without /auth/ollama.
  */
-function OllamaCard({ transport, appearance, onAvailableChange, onChanged }: {
+function OllamaCard({ transport, cliEnvironment, appearance, onAvailableChange, onChanged }: {
   transport: RuntimeTransport
+  cliEnvironment: string
   appearance: 'settings' | 'setup'
   onAvailableChange?: (available: boolean) => void
   onChanged?: () => void
 }) {
-  const [status, setStatus] = useState<OllamaStatus | 'checking' | 'unsupported' | 'failed'>('checking')
+  const [status, setStatus] = useRemembered<OllamaStatus | 'checking' | 'unsupported' | 'failed', OllamaStatus | 'unsupported'>(
+    transport, '/auth/ollama', 'checking', isKnownOllamaStatus, true)
+  const statusCheck = useRef<AbortController | null>(null)
 
   const check = useCallback(async (signal?: AbortSignal) => {
     const response = await transport.request('/auth/ollama', { signal })
@@ -378,11 +492,12 @@ function OllamaCard({ transport, appearance, onAvailableChange, onChanged }: {
 
   useEffect(() => {
     const controller = new AbortController()
+    statusCheck.current = controller
     void check(controller.signal)
       .then(next => { if (!controller.signal.aborted) setStatus(next) })
       .catch(() => { if (!controller.signal.aborted) setStatus('failed') })
     return () => controller.abort()
-  }, [check])
+  }, [check, setStatus])
 
   const available = typeof status === 'object' && Boolean(status.available)
   useEffect(() => {
@@ -391,6 +506,7 @@ function OllamaCard({ transport, appearance, onAvailableChange, onChanged }: {
 
   if (status === 'unsupported') return null
   const recheck = async () => {
+    statusCheck.current?.abort()
     setStatus('checking')
     try {
       setStatus(await check(AbortSignal.timeout(10000)))
@@ -414,15 +530,15 @@ function OllamaCard({ transport, appearance, onAvailableChange, onChanged }: {
           </p>
           <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
             {detail ?? (status === 'failed'
-              ? 'Could not check Ollama.'
-              : <>Local models, free to run. Start the server with <code>ollama serve</code> where Nubols runs.</>)}
+              ? 'Could not check Ollama. Check the connection to try again.'
+              : <>Run local models for free. Start it with <code>ollama serve</code> in {cliEnvironment}.</>)}
           </p>
         </div>
         {status === 'checking' ? <ProviderActionSkeleton /> : (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>button]:flex-1">
             {available && <ConnectedBadge />}
             <Button size="small" variant="secondary" onClick={() => { void recheck() }}>
-              {available ? 'Check connection' : 'Verify connection'}
+              Check connection
             </Button>
           </div>
         )}
@@ -450,12 +566,17 @@ export function ProviderSettings({
 }: ProviderSettingsProps) {
   const [callbackUrl, setCallbackUrl] = useState('')
   const [submittingCallback, setSubmittingCallback] = useState(false)
-  const [chatGptState, setChatGptState] = useState<ChatGptState>('checking')
+  const [chatGptState, setChatGptState] = useRemembered<ChatGptState, KnownChatGptState>(
+    transport, '/auth/chatgpt', 'checking', isKnownChatGptState, true)
+  // A remembered state can be acted on while its check still runs; the action
+  // stops that check, whose answer would be out of date.
+  const chatGptCheck = useRef<AbortController | null>(null)
   const [chatGptError, setChatGptError] = useState('')
   const [chatGptFlow, setChatGptFlow] = useState<ChatGptFlow | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
+    chatGptCheck.current = controller
     void transport.request('/auth/chatgpt', { signal: controller.signal })
       .then(async response => {
         if (controller.signal.aborted) return
@@ -480,7 +601,7 @@ export function ProviderSettings({
         setChatGptState('error')
       })
     return () => controller.abort()
-  }, [transport])
+  }, [transport, setChatGptState])
 
   useEffect(() => {
     if (!chatGptFlow) return
@@ -514,9 +635,10 @@ export function ProviderSettings({
       controller.abort()
       window.clearTimeout(timeout)
     }
-  }, [chatGptFlow, onProviderConnected, transport])
+  }, [chatGptFlow, onProviderConnected, transport, setChatGptState])
 
   const disconnectChatGpt = useCallback(async () => {
+    chatGptCheck.current?.abort()
     setChatGptError('')
     try {
       const response = await transport.request('/auth/chatgpt', { method: 'DELETE' })
@@ -527,9 +649,10 @@ export function ProviderSettings({
     } catch (reason) {
       setChatGptError(reason instanceof Error ? reason.message : 'Could not disconnect ChatGPT')
     }
-  }, [transport, onProviderConnected])
+  }, [transport, onProviderConnected, setChatGptState])
 
   const startChatGptLogin = useCallback(async () => {
+    chatGptCheck.current?.abort()
     setChatGptError('')
     setChatGptState('starting')
     setCallbackUrl('')
@@ -561,7 +684,7 @@ export function ProviderSettings({
       setChatGptError(error instanceof Error ? error.message : 'ChatGPT sign-in failed')
       setChatGptState('error')
     }
-  }, [transport, environment])
+  }, [transport, environment, setChatGptState])
 
   const cancelChatGptLogin = useCallback(async () => {
     if (!chatGptFlow) return
@@ -577,54 +700,11 @@ export function ProviderSettings({
     } catch (error) {
       setChatGptError(error instanceof Error ? error.message : 'Could not cancel ChatGPT sign-in')
     }
-  }, [chatGptFlow, transport])
+  }, [chatGptFlow, transport, setChatGptState])
 
-  const [claudeState, setClaudeState] = useState<ClaudeState>('checking')
-  const [claudeAction, setClaudeAction] = useState<'install' | 'login' | null>(null)
-  const [claudeError, setClaudeError] = useState('')
-  const [claudeAttempt, setClaudeAttempt] = useState(0)
-  const [claudeSetupState, setClaudeSetupState] = useState<'running' | 'checking' | 'done' | 'failed'>('running')
-  const ClaudeSetup = providerHostServices?.claudeSetup ?? getRuntimeHostServices().claudeSetup
-  const claudeEnvironment = providerHostServices?.claudeEnvironmentLabel ?? getRuntimeHostServices().claudeEnvironmentLabel ?? 'the environment where Nubols runs'
-  useEffect(() => {
-    const controller = new AbortController()
-    void readClaudeState(transport, controller.signal)
-      .then(state => {
-        if (!controller.signal.aborted) setClaudeState(state)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setClaudeState('error')
-      })
-    return () => controller.abort()
-  }, [transport])
-
-  const checkClaude = useCallback(async () => {
-    setClaudeError('')
-    setClaudeState('checking')
-    try {
-      const state = await readClaudeState(transport, AbortSignal.timeout(10000))
-      setClaudeState(state)
-      if (state === 'connected') onProviderConnected?.()
-      return state
-    } catch {
-      setClaudeState('error')
-      return 'error' as const
-    }
-  }, [transport, onProviderConnected])
-
-  const finishClaudeSetup = useCallback(async (result: { code?: number | null; reason?: string | null; error?: string }) => {
-    setClaudeSetupState('checking')
-    const state = await checkClaude()
-    const successful = claudeAction === 'install' ? state === 'signed_out' || state === 'connected' : state === 'connected'
-    if (successful && !result.error && result.reason !== 'timed_out' && (result.code == null || result.code === 0)) { setClaudeSetupState('done'); return }
-    setClaudeSetupState('failed')
-    const error = result.reason === 'timed_out' ? 'Claude setup timed out. You can retry.'
-      : result.error ?? (result.code != null && result.code !== 0
-        ? `Claude setup exited with code ${result.code}. Review the output below and retry.`
-        : claudeAction === 'install' ? 'Installation finished, but Claude Code could not be detected. Review the output below.'
-        : 'Sign-in did not complete. Review the output below and retry.')
-    setClaudeError(error)
-  }, [checkClaude, claudeAction])
+  const [claudeConnected, setClaudeConnected] = useState(false)
+  const [antigravityConnected, setAntigravityConnected] = useState(false)
+  const cliEnvironment = providerHostServices?.claudeEnvironmentLabel ?? getRuntimeHostServices().claudeEnvironmentLabel ?? 'the environment where Nubols runs'
 
   const submitCallback = async () => {
     if (!chatGptFlow || !callbackUrl.trim() || submittingCallback) return
@@ -646,32 +726,6 @@ export function ProviderSettings({
     } finally { setSubmittingCallback(false) }
   }
 
-  const [antigravityState, setAntigravityState] = useState<ClaudeState>('checking')
-  useEffect(() => {
-    const controller = new AbortController()
-    void readAntigravityState(transport, controller.signal)
-      .then(state => {
-        if (!controller.signal.aborted) setAntigravityState(state)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setAntigravityState('error')
-      })
-    return () => controller.abort()
-  }, [transport])
-
-  const checkAntigravity = useCallback(async () => {
-    setAntigravityState('checking')
-    try {
-      const state = await readAntigravityState(transport, AbortSignal.timeout(15000))
-      setAntigravityState(state)
-      if (state === 'connected') onProviderConnected?.()
-      return state
-    } catch {
-      setAntigravityState('error')
-      return 'error' as const
-    }
-  }, [transport, onProviderConnected])
-
   // API-key providers report their own state; only model providers feed onConnectionsChange.
   const [opencodeConnected, setOpenCodeConnected] = useState(false)
   const [openrouterConnected, setOpenRouterConnected] = useState(false)
@@ -680,13 +734,13 @@ export function ProviderSettings({
   useEffect(() => {
     onConnectionsChange?.([
       ...(chatGptState === 'connected' ? ['openai-chatgpt'] : []),
-      ...(claudeState === 'connected' ? ['claude-agent'] : []),
-      ...(antigravityState === 'connected' ? ['antigravity'] : []),
+      ...(claudeConnected ? ['claude-agent'] : []),
+      ...(antigravityConnected ? ['antigravity'] : []),
       ...(opencodeConnected ? ['opencode-go'] : []),
       ...(openrouterConnected ? ['openrouter'] : []),
       ...(ollamaConnected ? ['ollama'] : []),
     ])
-  }, [chatGptState, claudeState, antigravityState, opencodeConnected, openrouterConnected, ollamaConnected, onConnectionsChange])
+  }, [chatGptState, claudeConnected, antigravityConnected, opencodeConnected, openrouterConnected, ollamaConnected, onConnectionsChange])
 
   return (
     <TooltipProvider delayDuration={250}><div className={appearance === 'setup' ? 'space-y-3' : 'divide-y divide-[var(--color-border-subtle)]'}>
@@ -703,7 +757,7 @@ export function ProviderSettings({
             </p>
           </div>
           {chatGptState === 'checking' ? <ProviderActionSkeleton /> : chatGptState === 'connected' ? (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap max-sm:[&>button]:flex-1">
               <ConnectedBadge />
               <Button size="small" variant="secondary" onClick={() => { void disconnectChatGpt() }}>
                 <LogOut size={13} />
@@ -712,10 +766,10 @@ export function ProviderSettings({
             </div>
           ) : chatGptState !== 'pending' && chatGptState !== 'unavailable' ? (
             <Button
+              size="small"
               variant="secondary"
               disabled={chatGptState === 'starting'}
               onClick={() => { void startChatGptLogin() }}
-              className="h-(--control-height-sm) shrink-0"
             >
               {chatGptState === 'starting' ? 'Starting…' : 'Connect'}
             </Button>
@@ -763,88 +817,33 @@ export function ProviderSettings({
         )}
       </ProviderFrame>
 
-      {claudeState !== 'unavailable' && (
-        <ProviderFrame appearance={appearance}>
-          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
-                <ModelSourceIcon model="claude" provider="claude-agent" />
-                Claude Code
-              </p>
-              <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
-                {claudeAction && claudeSetupState === 'done' ? (claudeAction === 'install' ? 'Claude Code is installed.' : 'Claude Code is connected.')
-                  : claudeAction && claudeError ? 'Setup stopped. Review the output below or retry.'
-                  : claudeAction === 'install' ? 'Installing the official Claude Code CLI…'
-                  : claudeAction === 'login' ? 'Complete Claude’s sign-in below. Your credentials stay with Claude Code.'
-                  : claudeState === 'missing' ? `Install Claude Code in ${claudeEnvironment} to use it with Nubols.`
-                  : claudeState === 'signed_out' ? `Claude Code is installed in ${claudeEnvironment}. Sign in to connect it.`
-                  : claudeState === 'error' ? 'Could not check Claude Code. Retry or open setup help.'
-                  : `Use the Claude Code sign-in in ${claudeEnvironment}.`}
-                {' '}<a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noreferrer"
-                  onClick={event => openExternalLink(event, setClaudeError)} className="underline underline-offset-2">Help</a>
-              </p>
-            </div>
-            {claudeState === 'checking' && !claudeAction ? <ProviderActionSkeleton /> : (
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {claudeState === 'connected' && <ConnectedBadge />}
-                {!claudeAction && <Button size="small" type="button" variant="secondary" onClick={() => {
-                  setClaudeError('')
-                  setClaudeSetupState('running')
-                  if (ClaudeSetup && claudeState === 'missing') setClaudeAction('install')
-                  else if (ClaudeSetup && claudeState === 'signed_out') setClaudeAction('login')
-                  else void checkClaude()
-                }}>
-                  {ClaudeSetup && claudeState === 'missing' ? 'Install Claude Code'
-                    : ClaudeSetup && claudeState === 'signed_out' ? 'Sign in'
-                    : claudeState === 'error' ? 'Retry' : 'Check connection'}
-                </Button>}
-              </div>
-            )}
-          </div>
-          {claudeAction && ClaudeSetup && <Surface bordered variant="settings" density="compact" className="mt-3 overflow-hidden">
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-3 py-2">
-              <p role="status" className="text-xs text-[var(--color-text-secondary)]">
-                {claudeSetupState === 'done' ? (claudeAction === 'install' ? 'Claude Code installed' : 'Signed in to Claude')
-                  : claudeSetupState === 'checking' ? 'Checking connection…'
-                  : claudeAction === 'install' ? 'Installing Claude Code' : 'Sign in to Claude'}
-              </p>
-              <div className="flex items-center gap-2">
-                {claudeError && <Button size="small" type="button" variant="secondary" onClick={() => { setClaudeError(''); setClaudeSetupState('running'); setClaudeAttempt(value => value + 1) }}>Retry</Button>}
-                <Button size="small" type="button" variant="secondary" disabled={claudeSetupState === 'checking'} onClick={() => { setClaudeAction(null); if (claudeSetupState !== 'done') void checkClaude() }}>{claudeSetupState === 'done' ? 'Done' : claudeSetupState === 'checking' ? 'Checking…' : claudeError ? 'Close' : 'Cancel'}</Button>
-              </div>
-            </div>
-            <ClaudeSetup key={`${claudeAction}-${claudeAttempt}`} action={claudeAction} onExit={finishClaudeSetup} />
-          </Surface>}
-          {claudeError && <p role="alert" className="mt-2 text-xs text-[var(--color-status-danger)]">{claudeError}</p>}
-        </ProviderFrame>
-      )}
+      <CliProviderCard
+        transport={transport}
+        route="/auth/claude"
+        title="Claude Code"
+        icon={<ModelSourceIcon model="claude" provider="claude-agent" />}
+        loginCommand="claude auth login"
+        helpUrl="https://code.claude.com/docs/en/setup"
+        Setup={providerHostServices?.claudeSetup ?? getRuntimeHostServices().claudeSetup}
+        cliEnvironment={cliEnvironment}
+        appearance={appearance}
+        onChanged={onProviderConnected}
+        onConnectedChange={setClaudeConnected}
+      />
 
-      {antigravityState !== 'unavailable' && (
-        <ProviderFrame appearance={appearance}>
-          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
-                <ModelSourceIcon model="antigravity" provider="antigravity" />
-                Antigravity
-              </p>
-              <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
-                {antigravityState === 'missing' ? `Install the Antigravity CLI (agy) in ${claudeEnvironment} to use it with Nubols.`
-                  : antigravityState === 'signed_out' ? `Antigravity CLI is installed in ${claudeEnvironment}. Run agy acp --login (or /auth antigravity) to connect.`
-                  : antigravityState === 'error' ? 'Could not check Antigravity. Retry or check your agy CLI installation.'
-                  : `Use the Antigravity CLI (agy acp) in ${claudeEnvironment}.`}
-              </p>
-            </div>
-            {antigravityState === 'checking' ? <ProviderActionSkeleton /> : (
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {antigravityState === 'connected' && <ConnectedBadge />}
-                <Button size="small" type="button" variant="secondary" onClick={() => { void checkAntigravity() }}>
-                  {antigravityState === 'error' ? 'Retry' : 'Check connection'}
-                </Button>
-              </div>
-            )}
-          </div>
-        </ProviderFrame>
-      )}
+      <CliProviderCard
+        transport={transport}
+        route="/auth/antigravity"
+        title="Antigravity"
+        icon={<ModelSourceIcon model="antigravity" provider="antigravity" />}
+        loginCommand="agy acp --login"
+        helpUrl="https://antigravity.google/docs/getting-started"
+        Setup={providerHostServices?.antigravitySetup ?? getRuntimeHostServices().antigravitySetup}
+        cliEnvironment={cliEnvironment}
+        appearance={appearance}
+        onChanged={onProviderConnected}
+        onConnectedChange={setAntigravityConnected}
+      />
 
       <ApiKeyProviderCard
         transport={transport}
@@ -853,7 +852,7 @@ export function ProviderSettings({
         icon={<ModelSourceIcon model="opencode" provider="opencode" />}
         description={setError => (
           <>
-            Connect with an API key from{' '}
+            Use OpenCode Go models with an API key from{' '}
             <a
               href="https://opencode.ai/auth"
               onClick={event => openExternalLink(event, setError)}
@@ -880,7 +879,7 @@ export function ProviderSettings({
         icon={<ModelSourceIcon model="openrouter" provider="openrouter" />}
         description={setError => (
           <>
-            One key for hundreds of models. Create one at{' '}
+            Use hundreds of models with one API key from{' '}
             <a
               href="https://openrouter.ai/settings/keys"
               onClick={event => openExternalLink(event, setError)}
@@ -904,6 +903,7 @@ export function ProviderSettings({
 
       <OllamaCard
         transport={transport}
+        cliEnvironment={cliEnvironment}
         appearance={appearance}
         onAvailableChange={setOllamaConnected}
         onChanged={onProviderConnected}
@@ -917,7 +917,7 @@ export function ProviderSettings({
         icon={<ModelSourceIcon model="firecrawl" provider="firecrawl" />}
         description={setError => (
           <>
-            Web search and fetch. Works without a key at low limits; get a free key from{' '}
+            Search and read the web. Raise its limits with a free API key from{' '}
             <a
               href="https://firecrawl.dev"
               onClick={event => openExternalLink(event, setError)}

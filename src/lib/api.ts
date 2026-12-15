@@ -19,6 +19,11 @@ export function configureRuntimeTransport(nextTransport: RuntimeTransport): void
   commandsRequest = null
 }
 
+/** The runtime these requests go to. */
+export function runtimeTransport(): RuntimeTransport {
+  return transport
+}
+
 function runtimeRequest(path: string, init?: RequestInit): Promise<Response> {
   return transport.request(path, init)
 }
@@ -377,6 +382,14 @@ export async function fetchAgents(): Promise<AgentInfo[]> {
   return defaultAgent ? [{ ...defaultAgent, name: 'Default' }, ...agents] : agents
 }
 
+/** The folder the runtime works in, when it reports one (managed workspaces do). */
+export async function fetchWorkspaceRoot(): Promise<string | undefined> {
+  const data = await successJson(await runtimeRequest('/runtime/capabilities')) as
+    { runtime_metadata?: { paths?: { workspace?: unknown } } }
+  const root = data.runtime_metadata?.paths?.workspace
+  return typeof root === 'string' && root ? root : undefined
+}
+
 export interface RuntimeDefaults {
   model?: string
   reasoning_effort?: ReasoningEffortChoice
@@ -453,6 +466,8 @@ export async function fetchMcps(): Promise<McpInfo[]> {
   const data = await res.json() as { mcps: McpInfo[] }
   return data.mcps
 }
+
+export const isCapabilityCatalog = (value: unknown): value is CapabilityCatalog => typeof value === 'object' && value !== null
 
 export async function fetchCapabilities(): Promise<CapabilityCatalog> {
   const res = await runtimeRequest('/capabilities')

@@ -9,6 +9,20 @@ export function projectDirectoryLabel(cwd: string, workspaceRoot?: string): stri
   return label.toLowerCase() === 'workspace' ? 'Workspace' : label
 }
 
+const trimTrailingSlash = (path: string) => path.length > 1 ? path.replace(/[\\/]+$/, '') : path
+
+/** A saved folder as shown to people: "." means the runtime's own folder. */
+export function displayWorkspaceFolder(folder: string, workspaceRoot?: string): string {
+  return folder === '.' && workspaceRoot ? workspaceRoot : folder
+}
+
+/** The reverse, so the preference keeps following a runtime that moves. */
+export function savedWorkspaceFolder(folder: string, workspaceRoot?: string): string {
+  const path = folder.trim()
+  if (!path || (workspaceRoot && trimTrailingSlash(path) === trimTrailingSlash(workspaceRoot))) return '.'
+  return path
+}
+
 export interface ResolvedWorkspaceDirectory {
   absolutePath: string
   relativePath: string

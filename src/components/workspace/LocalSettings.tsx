@@ -4,6 +4,7 @@ import { Switch } from '../ui/switch'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { SettingsPage, SettingsRow, SettingsSection } from '../ui/settings-layout'
 import { settingsFieldClassName } from '../ui/settings-field'
+import { displayWorkspaceFolder, savedWorkspaceFolder } from '../../lib/workspacePath'
 import type { LocalProfile } from '../../lib/localProfile'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
 
@@ -18,7 +19,8 @@ export function LocalSettings({
   environment = 'local',
   profile,
   models,
-  workspace,
+  workspaceRoot,
+  chatFolder,
   onSave,
   onWelcome,
   runtimeModel,
@@ -32,7 +34,10 @@ export function LocalSettings({
   models: ModelInfo[]
   runtimeModel: string
   runtimeEffort: ReasoningEffort
-  workspace: string
+  /** The runtime's own folder; undefined when it does not report it. */
+  workspaceRoot?: string
+  /** The open chat's folder. */
+  chatFolder?: string
   onSave: (profile: LocalProfile) => void
   onWelcome?: () => void
   /** The runtime's subagents setting; null until it is known. */
@@ -44,7 +49,7 @@ export function LocalSettings({
   const commit = (next: LocalProfile) => {
     setDraft(next)
     try {
-      onSave({ ...next, name: next.name.trim(), workspace: next.workspace.trim() || '.' })
+      onSave({ ...next, name: next.name.trim(), workspace: savedWorkspaceFolder(next.workspace, workspaceRoot) })
       setError('')
     } catch {
       setError('Could not save this preference on this device.')
@@ -54,7 +59,7 @@ export function LocalSettings({
     <input
       id={props.id}
       placeholder={props.placeholder}
-      value={draft[field]}
+      value={field === 'workspace' ? displayWorkspaceFolder(draft.workspace, workspaceRoot) : draft[field]}
       maxLength={props.maxLength}
       autoComplete={props.autoComplete}
       spellCheck={false}
@@ -99,13 +104,18 @@ export function LocalSettings({
   }
 
   if (section === 'workspace') {
+    const currentFolder = chatFolder && displayWorkspaceFolder(chatFolder, workspaceRoot)
     return (
       <SettingsPage title="Workspace">
         <SettingsSection>
           <SettingsRow
             label="Folder for new chats"
             htmlFor="settings-workspace-folder"
-            description={<>A folder on the machine running Nubols; “.” is the folder it started in. This chat uses <code className="break-all">{workspace}</code>.</>}
+            description={<>
+              A folder on the machine running Nubols.
+              {!workspaceRoot && ' “.” is the folder it started in.'}
+              {currentFolder && <> This chat uses <code className="break-all">{currentFolder}</code>.</>}
+            </>}
           >
             {textField('workspace', { id: 'settings-workspace-folder', mono: true })}
           </SettingsRow>
