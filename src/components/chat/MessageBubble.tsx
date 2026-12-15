@@ -1,4 +1,5 @@
 import { CommandOutput } from './CommandOutput'
+import { FileLinkContext } from '#nubols/lib/fileLinks'
 import { ConfigurationSnapshot, UsageSnapshot } from './RuntimeCommandSnapshot'
 import { cn } from '#nubols/lib/utils'
 import { type ChatMessage, type ContentBlock } from '#nubols/hooks/useChat'
@@ -9,11 +10,11 @@ import { TurnChangeSummary } from '#nubols/components/chat/TurnChangeSummary'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import type { WorkspaceChange } from '#nubols/lib/api'
 import { Loader2, Copy, Check, ChevronDown, ChevronRight, ThumbsUp, ThumbsDown, Minimize2, type LucideIcon } from 'lucide-react'
-import { Children, createElement, isValidElement, memo, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import { Children, createElement, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
 import { CHUNK_SPREAD_MS, createFadeTimeline, rehypeWordFade, startWordFade, WORD_FADE_MS, type FadeTimeline } from '#nubols/lib/streamReveal'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
@@ -545,6 +546,25 @@ function CommandBubble({ message }: { message: ChatMessage }) {
 
 // ── Text block ────────────────────────────────────────────────────────────────
 
+/** A reply link: a workspace file opens in the Files panel, anything else in the browser. */
+function MarkdownLink({ href, children }: { href?: string; children?: React.ReactNode }) {
+  const openFile = useContext(FileLinkContext)
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={event => {
+        if (href && openFile?.(href)) { event.preventDefault(); return }
+        openExternalLink(event, message => console.error(message))
+      }}
+      className="text-white/75 underline underline-offset-2 hover:text-white/95 transition-colors"
+    >
+      {children}
+    </a>
+  )
+}
+
 // Table cells wrap at these widths and the table scrolls sideways beyond
 // them. The cap sits on a block inside the cell: browsers disagree on
 // max-width on table cells themselves.
@@ -586,11 +606,7 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
     return <pre className="max-w-full overflow-x-auto">{children}</pre>
   },
   hr:  () => <hr className="border-white/[0.08] my-4" />,
-  a:   ({ href, children }) => (
-    <a href={href} target="_blank" rel="noreferrer" onClick={event => openExternalLink(event, message => console.error(message))} className="text-white/75 underline underline-offset-2 hover:text-white/95 transition-colors">
-      {children}
-    </a>
-  ),
+  a: MarkdownLink,
   table: ({ children }) => (
     <div className="my-3 w-full min-w-0 max-w-full overflow-x-auto overscroll-x-none rounded-xl border border-white/[0.08] bg-white/[0.015]">
       <table className="ui-type-desktop w-max min-w-full border-separate border-spacing-0 text-ui-md [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
@@ -627,6 +643,10 @@ function TextBlock({ content, streaming, replayUntil = 0 }: { content: string; s
   return <MarkdownContent content={content} timeline={timeline} epoch={settled} />
 }
 
+// "src/app.ts:42" reads to the default check as an unknown "src/app.ts:" scheme
+// and loses its link; a path with a line number is kept so it can open the file.
+const keepFileLinks = (url: string) => /^[\w.~/-]+(:\d+){1,2}$/.test(url) ? url : defaultUrlTransform(url)
+
 // Single-dollar math stays off so prices read as text; see normalizeMathDelimiters.
 const remarkPlugins = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]] as React.ComponentProps<typeof ReactMarkdown>['remarkPlugins']
 
@@ -646,7 +666,7 @@ const MarkdownContent = memo(function MarkdownContent({ content, timeline, epoch
   }, [timeline, content, epoch])
   return (
     <div ref={containerRef} className="min-w-0 max-w-full overflow-x-hidden text-ui-lg">
-      <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={mdComponents}>
+      <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={mdComponents} urlTransform={keepFileLinks}>
         {normalizeMathDelimiters(content)}
       </ReactMarkdown>
     </div>

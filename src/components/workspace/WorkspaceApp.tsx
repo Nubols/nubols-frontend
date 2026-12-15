@@ -36,6 +36,8 @@ import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChan
 import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
 import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
 import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runtime/transport'
+import { FileLinkContext } from '#nubols/lib/fileLinks'
+import { workspaceFileLink } from '#nubols/lib/workspacePath'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
   .then(module => ({ default: module.WorkspaceWorkbench })))
@@ -773,6 +775,17 @@ export default function WorkspaceApp({
     setAgentTerminal({ id: ++agentTerminalIdRef.current, chat: activeChat, name: item.name, label: terminalLabel(item) })
     selectWorkbench('terminal')
   }, [activeChat, selectWorkbench])
+  const [fileOpenRequest, setFileOpenRequest] = useState<{ id: number; path: string } | null>(null)
+  const fileOpenIdRef = useRef(0)
+  const chatFolder = sessionInfo?.cwd ?? activeChatSession?.cwd ?? pendingCwd
+  const chatWorkspaceRoot = sessionInfo?.workspace_root ?? activeChatSession?.workspace_root ?? runtimeFolder
+  const openFileLink = useCallback((href: string) => {
+    const path = workspaceFileLink(href, chatFolder, chatWorkspaceRoot)
+    if (!path) return false
+    setFileOpenRequest({ id: ++fileOpenIdRef.current, path })
+    selectWorkbench('files')
+    return true
+  }, [chatFolder, chatWorkspaceRoot, selectWorkbench])
   const openReviewChange = useCallback((changeId: string) => {
     if (!activeChat) return
     setReviewSelectionRequest({
@@ -889,6 +902,7 @@ export default function WorkspaceApp({
           ) : activeView === 'connections' ? (
             <ConnectionsView mcps={mcps} onRefresh={refreshMcps} />
           ) : (
+            <FileLinkContext.Provider value={openFileLink}>
             <ChatPanel
               directory={runtimeDirectory}
               onFork={handleForkMessage}
@@ -932,6 +946,7 @@ export default function WorkspaceApp({
               onEntranceComplete={() => setWorkspaceEntered(true)}
               onOpenReviewChange={openReviewChange}
             />
+            </FileLinkContext.Provider>
           ))}
           </div>
           {activeView === 'sessions' && !selectedExternalView && (
@@ -958,6 +973,7 @@ export default function WorkspaceApp({
                       workspaceRoot={sessionInfo?.workspace_root ?? activeChatSession?.workspace_root}
                       reviewSelectionRequest={reviewSelectionRequest}
                       onReviewSelectionHandled={acknowledgeReviewSelection}
+                      fileOpenRequest={fileOpenRequest}
                       terminalContent={terminalItem && view === 'terminal'
                         ? typeof terminalItem.content === 'function'
                           ? controls => (terminalItem.content as Exclude<typeof terminalItem.content, ReactNode>)({ ...controls, openChat: handleSelect, newChat: handleNew, agentTerminal })

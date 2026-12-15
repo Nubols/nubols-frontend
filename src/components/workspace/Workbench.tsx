@@ -64,6 +64,7 @@ export const WorkspaceWorkbench = memo(function WorkspaceWorkbench({
   terminalContent,
   reviewSelectionRequest,
   onReviewSelectionHandled,
+  fileOpenRequest,
   onClose,
 }: {
   view: WorkbenchView
@@ -75,13 +76,15 @@ export const WorkspaceWorkbench = memo(function WorkspaceWorkbench({
   terminalContent?: ReactNode | ((controls: { close: () => void; active: boolean }) => ReactNode)
   reviewSelectionRequest?: ReviewChangeSelectionRequest | null
   onReviewSelectionHandled?: (requestId: number) => void
+  /** A workspace file to open, such as one linked in a reply; a new id opens it again. */
+  fileOpenRequest?: { id: number; path: string } | null
   onClose: () => void
 }) {
   return (
     <div className="relative flex h-full min-w-0 flex-1 overflow-hidden bg-[var(--color-surface-sidebar)] text-[var(--color-text-primary)]">
         {view === 'system-prompt' && <SystemPromptView key={chatName} chatName={chatName} />}
         {view === 'review' && <ReviewView key={chatName} chatName={chatName} workspaceRoot={workspaceRoot} active={active} reviewRevision={reviewRevision} selectionRequest={reviewSelectionRequest} onSelectionHandled={onReviewSelectionHandled} />}
-        {view === 'files' && <FilesView key={workspaceRoot || DEFAULT_WORKSPACE_ROOT} cwd={cwd} workspaceRoot={workspaceRoot} active={active} refreshRevision={reviewRevision} />}
+        {view === 'files' && <FilesView key={workspaceRoot || DEFAULT_WORKSPACE_ROOT} cwd={cwd} workspaceRoot={workspaceRoot} active={active} refreshRevision={reviewRevision} openRequest={fileOpenRequest} />}
         {terminalContent && (
           <div className={cn('absolute inset-0 min-h-0 min-w-0', view === 'terminal' ? 'flex' : 'hidden')}>
             <div className="flex h-full min-h-0 min-w-0 flex-1">
@@ -568,7 +571,7 @@ function FileTreeRow({
   )
 }
 
-function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: string; workspaceRoot?: string; active: boolean; refreshRevision?: string }) {
+function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }: { cwd?: string; workspaceRoot?: string; active: boolean; refreshRevision?: string; openRequest?: { id: number; path: string } | null }) {
   const reduceMotion = useReducedMotion()
   const [rootDirectory, setRootDirectory] = useState(() => initialWorkspaceDirectory(cwd, workspaceRoot))
   const [pathDraft, setPathDraft] = useState(rootDirectory.absolutePath)
@@ -754,6 +757,15 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
     }
     finally { if (selectedFileRef.current === path) setFileLoading(false) }
   }
+
+  // A file linked from a reply opens here, once per request.
+  const handledOpenRequest = useRef(0)
+  useEffect(() => {
+    if (!openRequest || openRequest.id <= handledOpenRequest.current) return
+    handledOpenRequest.current = openRequest.id
+    void selectFile(openRequest.path)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest])
 
   const closeFile = (path: string) => {
     if (drafts[path] !== undefined && drafts[path] !== fileCache[path]?.content &&

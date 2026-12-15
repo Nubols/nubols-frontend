@@ -61,3 +61,29 @@ export function initialWorkspaceDirectory(cwd: string | undefined, workspaceRoot
     return resolveWorkspaceDirectory(root, root)
   }
 }
+
+/**
+ * The workspace file a link in a reply points at, as a path inside the
+ * workspace ("src/app.ts"), or null for a Web link. Models link files as
+ * "src/app.ts", "./src/app.ts:42", "/abs/path/src/app.ts#L42" or
+ * "file:///abs/path": relative paths are read from the chat's folder.
+ */
+export function workspaceFileLink(href: string, cwd: string | undefined, workspaceRoot: string | undefined): string | null {
+  let target = href.trim()
+  if (!target || target.startsWith('#') || target.startsWith('//')) return null
+  // Drop a line or column suffix first, so "README.md:3" is not read as a scheme.
+  target = target.replace(/(:\d+){1,2}$/, '')
+  if (/^file:/i.test(target)) target = target.replace(/^file:(\/\/)?/i, '')
+  else if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return null
+  try { target = decodeURIComponent(target) } catch { /* keep it as written */ }
+  target = target.replace(/[?#].*$/, '')
+  if (!target || target.endsWith('/')) return null
+  const root = normalizeAbsolutePath(workspaceRoot || DEFAULT_WORKSPACE_ROOT)
+  const folder = initialWorkspaceDirectory(cwd, root).absolutePath
+  try {
+    const file = resolveWorkspaceDirectory(target.startsWith('/') ? target : `${folder}/${target}`, root)
+    return file.relativePath === '.' ? null : file.relativePath
+  } catch {
+    return null
+  }
+}
