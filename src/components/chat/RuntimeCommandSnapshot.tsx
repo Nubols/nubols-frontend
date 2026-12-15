@@ -14,11 +14,20 @@ export function ConfigurationSnapshot({ data }: Props) {
     ['token_budget_enabled', 'Token budget', 'token_budget_tokens'],
     ['scroll_chat_on_turn_end', 'Scroll chat on turn end'],
     ['conversation_screen', 'Full conversation screen'],
+    ['hide_thinking', 'Hide thinking'],
+    ['subagents', 'Subagents'],
   ]
+  const named = [
+    ['reasoning_effort', 'Default effort'],
+    ['security_mode', 'Default security'],
+  ].filter(([key]) => typeof data[key] === 'string' && data[key])
   return <dl className="space-y-1 px-3 pb-3 text-[var(--color-text-secondary)]">
     {flags.map(([key, label, amount]) => <div key={key} className="flex justify-between gap-4">
       <dt>{label}</dt><dd>{data[key] ? 'Enabled' : 'Disabled'}
         {data[key] && amount ? ` · ${n(data[amount]).toLocaleString()} tokens` : ''}</dd>
+    </div>)}
+    {named.map(([key, label]) => <div key={key} className="flex justify-between gap-4">
+      <dt>{label}</dt><dd className="capitalize">{String(data[key])}</dd>
     </div>)}
   </dl>
 }

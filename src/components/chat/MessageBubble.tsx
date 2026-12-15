@@ -1,3 +1,4 @@
+import { CommandOutput } from './CommandOutput'
 import { ConfigurationSnapshot, UsageSnapshot } from './RuntimeCommandSnapshot'
 import { cn } from '#nubols/lib/utils'
 import { type ChatMessage, type ContentBlock } from '#nubols/hooks/useChat'
@@ -536,8 +537,8 @@ function CommandBubble({ message }: { message: ChatMessage }) {
       ) : result.format === 'usage' ? <UsageSnapshot data={data} />
       : result.format === 'config' ? <ConfigurationSnapshot data={data} />
       : result.format === 'help' ? (
-        <div className="px-3 pb-2">{commands.map(command => <div key={command.name} className="flex min-w-0 gap-3 py-1 leading-5 text-[var(--color-text-secondary)]"><code className="w-20 shrink-0 text-[var(--color-text-primary)]">/{command.name}</code><span className="min-w-0">{command.description}</span></div>)}</div>
-      ) : <div className="whitespace-pre-wrap break-words px-3 pb-3 leading-5 text-[var(--color-text-secondary)]">{result.content.trim()}</div>}
+        <div className="px-3 pb-2">{commands.map(command => <div key={command.name} className="flex min-w-0 gap-3 py-1 leading-5 text-[var(--color-text-secondary)]"><code className="w-24 shrink-0 text-[var(--color-text-primary)]">/{command.name}</code><span className="min-w-0">{command.description}</span></div>)}</div>
+      ) : <CommandOutput output={result.output} data={data} content={result.content} />}
     </section>
   )
 }

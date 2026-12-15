@@ -29,6 +29,7 @@ import { BsAnthropic, BsOpenai } from 'react-icons/bs'
 import { SiX } from 'react-icons/si'
 import { FcGoogle } from 'react-icons/fc'
 import type { IconType } from 'react-icons'
+import { usageSegments } from '#nubols/lib/usageSegments'
 
 export interface UsageDashboardProps {
   dataSource: UsageDataSource
@@ -694,14 +695,14 @@ function buildModelSeries({
         value,
       }
     })
-    const linePath = smoothLinePath(points)
+    const segments = usageSegments(points)
     return {
       ...source,
       points,
-      linePath,
-      areaPath: linePath
-        ? `${linePath} L ${points.at(-1)?.x ?? chartWidth} ${chartBottom} L ${points[0]?.x ?? 0} ${chartBottom} Z`
-        : '',
+      linePath: segments.map(smoothLinePath).join(' '),
+      areaPath: segments
+        .map(segment => `${smoothLinePath(segment)} L ${segment.at(-1)!.x} ${chartBottom} L ${segment[0].x} ${chartBottom} Z`)
+        .join(' '),
     }
   })
 }

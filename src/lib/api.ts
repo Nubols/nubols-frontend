@@ -119,6 +119,7 @@ export interface Message {
   command_input?: boolean
   format?: 'text' | 'help' | 'context' | 'usage' | 'config'
   data?: Record<string, unknown>
+  output?: CommandOutputItem[]
   thinking?: string
   hook?: string
   source?: string
@@ -153,7 +154,14 @@ export type SSEEvent =
   | { type: 'steered';      message: Message }
   | { type: 'compaction_start' }
   | { type: 'compaction_end' }
-  | { type: 'command_result'; command: string; format: 'text' | 'help' | 'context' | 'usage' | 'config'; content: string; data: Record<string, unknown> }
+  | { type: 'command_result'; command: string; format: 'text' | 'help' | 'context' | 'usage' | 'config'; content: string; data: Record<string, unknown>; output?: CommandOutputItem[] }
+
+/** One piece of a command's result: a labelled field, a heading, a listed command, or text. */
+export interface CommandOutputItem {
+  kind: string
+  label: string
+  values: string[]
+}
 
 export interface RuntimeCommand {
   name: string
