@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { DEFAULT_WORKSPACE_ROOT, initialWorkspaceDirectory, resolveWorkspaceDirectory, projectDirectoryLabel } from '../src/lib/workspacePath'
+import { DEFAULT_WORKSPACE_ROOT, displayWorkspaceFolder, savedWorkspaceFolder, initialWorkspaceDirectory, resolveWorkspaceDirectory, projectDirectoryLabel } from '../src/lib/workspacePath'
 
 test('cached workspace metadata keeps the root label stable before session details arrive', () => {
   const cwd = '/mnt/c/Users/Jorge/NebulaWorkspace'
@@ -56,4 +56,15 @@ test('workspace confinement rejects sibling prefixes and parent traversal', () =
   expect(resolveWorkspaceDirectory('/workspace/nested/../project', '/workspace')).toEqual({
     absolutePath: '/workspace/project', relativePath: 'project',
   })
+})
+
+test('the folder for new chats shows the real path and still saves "."', () => {
+  const root = '/home/nebula/workspace'
+  expect(displayWorkspaceFolder('.', root)).toBe(root)
+  expect(displayWorkspaceFolder('.', undefined)).toBe('.')
+  expect(displayWorkspaceFolder('site', root)).toBe('site')
+  for (const same of ['', ' ', '.', root, root + '/']) expect(savedWorkspaceFolder(same, root)).toBe('.')
+  expect(savedWorkspaceFolder(root + '/site', root)).toBe(root + '/site')
+  expect(savedWorkspaceFolder('C:\\work\\', 'C:\\work')).toBe('.')
+  expect(savedWorkspaceFolder('/', '/')).toBe('.')
 })

@@ -36,6 +36,7 @@ import { DiffCodeContent } from '../ui/DiffCodeContent'
 import { WorkspaceCodeEditor } from './WorkspaceCodeEditor'
 import { ALL_REVIEW_TURNS, LATEST_REVIEW_TURN, changesForReviewTurn, groupReviewChangesByTurn, reviewTurnOptions, reviewTurnSelectionForChange, type ReviewTurnOption } from '#nubols/lib/reviewTurns'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
+import { changeTree, type ChangeFolder } from '#nubols/lib/changeTree'
 
 const FileIcon = lazy(() => import('@react-symbols/icons/utils').then(module => ({ default: module.FileIcon })))
 const explorerLayoutStyle = { '--workbench-explorer-width': 'min(18rem, max(0px, calc(100% - var(--workbench-content-reserve, 7rem))))' } as CSSProperties
@@ -63,6 +64,7 @@ export const WorkspaceWorkbench = memo(function WorkspaceWorkbench({
   terminalContent,
   reviewSelectionRequest,
   onReviewSelectionHandled,
+  fileOpenRequest,
   onClose,
 }: {
   view: WorkbenchView
@@ -74,13 +76,15 @@ export const WorkspaceWorkbench = memo(function WorkspaceWorkbench({
   terminalContent?: ReactNode | ((controls: { close: () => void; active: boolean }) => ReactNode)
   reviewSelectionRequest?: ReviewChangeSelectionRequest | null
   onReviewSelectionHandled?: (requestId: number) => void
+  /** A workspace file to open, such as one linked in a reply; a new id opens it again. */
+  fileOpenRequest?: { id: number; path: string } | null
   onClose: () => void
 }) {
   return (
     <div className="relative flex h-full min-w-0 flex-1 overflow-hidden bg-[var(--color-surface-sidebar)] text-[var(--color-text-primary)]">
         {view === 'system-prompt' && <SystemPromptView key={chatName} chatName={chatName} />}
         {view === 'review' && <ReviewView key={chatName} chatName={chatName} workspaceRoot={workspaceRoot} active={active} reviewRevision={reviewRevision} selectionRequest={reviewSelectionRequest} onSelectionHandled={onReviewSelectionHandled} />}
-        {view === 'files' && <FilesView key={workspaceRoot || DEFAULT_WORKSPACE_ROOT} cwd={cwd} workspaceRoot={workspaceRoot} active={active} refreshRevision={reviewRevision} />}
+        {view === 'files' && <FilesView key={workspaceRoot || DEFAULT_WORKSPACE_ROOT} cwd={cwd} workspaceRoot={workspaceRoot} active={active} refreshRevision={reviewRevision} openRequest={fileOpenRequest} />}
         {terminalContent && (
           <div className={cn('absolute inset-0 min-h-0 min-w-0', view === 'terminal' ? 'flex' : 'hidden')}>
             <div className="flex h-full min-h-0 min-w-0 flex-1">
@@ -140,6 +144,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
   const [openIds, setOpenIds] = useState<string[]>([])
   const [filter, setFilter] = useState('')
   const [explorerOpen, setExplorerOpen] = useState(true)
+  const [collapsedFolders, setCollapsedFolders] = useState<ReadonlySet<string>>(() => new Set())
   const [loading, setLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
   const [changing, setChanging] = useState(false)
@@ -371,27 +376,19 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
             <div className="min-h-0 flex-1 px-2 pb-2">
               <ScrollArea className="h-full w-full min-w-0" viewportClassName="[&>div]:!block">
                 <SkeletonWhen loading={changesLoading} label="Loading changed files">
-                {visibleChanges.length > 0 ? visibleChanges.map(change => (
-                  <div key={change.id} className="mb-0.5 h-(--control-height-md) w-full">
-                    <button
-                      type="button"
-                      onClick={() => openChange(change.id)}
-                      className={cn(
-                        'overflow-text-row hit-gap flex h-full w-full min-w-0 items-center gap-1.5 rounded-xl px-2 text-left text-xs transition-colors [--gap:0.125rem]',
-                        selectedId === change.id
-                          ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
-                          : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
-                      )}
-                    >
-                      <Suspense fallback={<FileCode2 size={14} className="shrink-0 text-[var(--color-text-subtle)]" />}>
-                        <FileIcon fileName={baseName(change.path)} autoAssign width={14} height={14} aria-hidden="true" className="size-3.5 shrink-0" />
-                      </Suspense>
-                      <OverflowText text={change.path} />
-                      {/* Right inset matches the dot's vertical spacing in the row. */}
-                      <span className={cn('mr-[7px] size-1.5 shrink-0 rounded-full', change.status === 'reverted' ? 'bg-[var(--color-status-warning)]' : 'bg-[var(--color-status-success)]')} />
-                    </button>
-                  </div>
-                )) : (
+                {visibleChanges.length > 0 ? (
+                  <ChangedFileTree
+                    folder={changeTree(visibleChanges, change => change.path)}
+                    selectedId={selectedId}
+                    collapsed={collapsedFolders}
+                    onToggle={path => setCollapsedFolders(current => {
+                      const next = new Set(current)
+                      if (!next.delete(path)) next.add(path)
+                      return next
+                    })}
+                    onOpen={openChange}
+                  />
+                ) : (
                   <div className="px-2 py-3 text-xs text-[var(--color-text-muted)]">
                     {filter ? 'No matching files.' : 'No changed files.'}
                   </div>
@@ -458,6 +455,67 @@ function ReviewTurnSelector({
   )
 }
 
+/** The changed files by folder, drawn like the file explorer's rows. */
+function ChangedFileTree({ folder, selectedId, collapsed, onToggle, onOpen, depth = 0 }: {
+  folder: ChangeFolder<WorkspaceChange>
+  selectedId: string
+  collapsed: ReadonlySet<string>
+  onToggle: (path: string) => void
+  onOpen: (id: string) => void
+  depth?: number
+}) {
+  const indent = { paddingLeft: `calc(0.5rem + ${depth * 15}px)` }
+  return (
+    <>
+      {folder.folders.map(child => {
+        const open = !collapsed.has(child.path)
+        return (
+          <div key={child.path} role="group" aria-label={child.path}>
+            <div className="mb-0.5 h-(--control-height-md) w-full">
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => onToggle(child.path)}
+                style={indent}
+                className="overflow-text-row hit-gap flex h-full w-full min-w-0 items-center gap-1.5 rounded-xl pr-2 text-left text-xs text-[var(--color-text-secondary)] transition-colors [--gap:0.125rem] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+              >
+                <span className="grid size-3.5 shrink-0 place-items-center text-[var(--color-text-muted)]">
+                  {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </span>
+                <OverflowText text={child.name} />
+              </button>
+            </div>
+            {open && <ChangedFileTree folder={child} selectedId={selectedId} collapsed={collapsed} onToggle={onToggle} onOpen={onOpen} depth={depth + 1} />}
+          </div>
+        )
+      })}
+      {folder.files.map(({ name, item: change }) => (
+        <div key={change.id} className="mb-0.5 h-(--control-height-md) w-full">
+          <button
+            type="button"
+            aria-label={change.path}
+            onClick={() => onOpen(change.id)}
+            style={indent}
+            className={cn(
+              'overflow-text-row hit-gap flex h-full w-full min-w-0 items-center gap-1.5 rounded-xl pr-2 text-left text-xs transition-colors [--gap:0.125rem]',
+              selectedId === change.id
+                ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
+                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
+            )}
+          >
+            <Suspense fallback={<FileCode2 size={14} className="shrink-0 text-[var(--color-text-subtle)]" />}>
+              <FileIcon fileName={name} autoAssign width={14} height={14} aria-hidden="true" className="size-3.5 shrink-0" />
+            </Suspense>
+            <OverflowText text={name} />
+            {/* Right inset matches the dot's vertical spacing in the row. */}
+            <span className={cn('ml-auto mr-[7px] size-1.5 shrink-0 rounded-full', change.status === 'reverted' ? 'bg-[var(--color-status-warning)]' : 'bg-[var(--color-status-success)]')} />
+          </button>
+        </div>
+      ))}
+    </>
+  )
+}
+
 interface FileTreeNode extends WorkspaceFileEntry {
   children?: FileTreeNode[]
 }
@@ -513,7 +571,7 @@ function FileTreeRow({
   )
 }
 
-function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: string; workspaceRoot?: string; active: boolean; refreshRevision?: string }) {
+function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }: { cwd?: string; workspaceRoot?: string; active: boolean; refreshRevision?: string; openRequest?: { id: number; path: string } | null }) {
   const reduceMotion = useReducedMotion()
   const [rootDirectory, setRootDirectory] = useState(() => initialWorkspaceDirectory(cwd, workspaceRoot))
   const [pathDraft, setPathDraft] = useState(rootDirectory.absolutePath)
@@ -699,6 +757,15 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
     }
     finally { if (selectedFileRef.current === path) setFileLoading(false) }
   }
+
+  // A file linked from a reply opens here, once per request.
+  const handledOpenRequest = useRef(0)
+  useEffect(() => {
+    if (!openRequest || openRequest.id <= handledOpenRequest.current) return
+    handledOpenRequest.current = openRequest.id
+    void selectFile(openRequest.path)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest])
 
   const closeFile = (path: string) => {
     if (drafts[path] !== undefined && drafts[path] !== fileCache[path]?.content &&

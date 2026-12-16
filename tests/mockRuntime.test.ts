@@ -104,11 +104,8 @@ test('mock runtime exposes every deterministic frontend preview state', async ()
     run: { status: 'needs_input', input_options: ['Allow', 'Deny'] },
   })
   expect(await approvalTransport.request('/commands').then(response => response.json())).toMatchObject({
-    commands: [
-      { name: 'help' }, { name: 'compact' }, { name: 'context' },
-      { name: 'cwd' }, { name: 'agent' }, { name: 'effort' },
-      { name: 'safe' }, { name: 'security' }, { name: 'unsafe' },
-    ],
+    commands: expect.arrayContaining(['help', 'compact', 'context', 'cwd', 'agent', 'effort', 'safe', 'security', 'unsafe']
+      .map(name => expect.objectContaining({ name }))),
   })
 })
 

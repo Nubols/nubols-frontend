@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useCallback, useRef, useEffect } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
 import { REPLAY_WINDOW_MS } from '#nubols/lib/streamReveal'
-import { fetchChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
+import { fetchChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type CommandOutputItem, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
 
 // ── Content block types ───────────────────────────────────────────────────────
 
@@ -64,7 +64,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'event' | 'command'
   commandInput?: boolean
   command?: string
-  commandResult?: { format: 'text' | 'help' | 'context' | 'usage' | 'config'; content: string; data: Record<string, unknown> }
+  commandResult?: { format: 'text' | 'help' | 'context' | 'usage' | 'config'; content: string; data: Record<string, unknown>; output?: CommandOutputItem[] }
   hook?: string
   trigger?: string
   event?: string
@@ -138,7 +138,7 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
       historyStartIndex: m.history_start_index, historyEndIndex: m.history_end_index, historyRevision: m.history_revision,
       requestId: m.request_id,
       commandInput: m.command_input, command: m.command,
-      commandResult: m.role === 'command' ? { format: m.format ?? 'text', content: m.content, data: m.data ?? {} } : undefined,
+      commandResult: m.role === 'command' ? { format: m.format ?? 'text', content: m.content, data: m.data ?? {}, output: m.output } : undefined,
       stopped: m.stopped, steered: m.steered || undefined, blocks,
       createdAtMs: m.created_at_ms,
       completedAtMs: m.completed_at_ms,
@@ -377,13 +377,21 @@ function splitLiveReply(messages: ChatMessage[], assistantId: string, user: Chat
 export function applyUtilityEvent(messages: ChatMessage[], assistantId: string, event: SSEEvent): ChatMessage[] | null {
   if (event.type === 'command_result') return messages.map(message => message.id === assistantId
     ? { ...message, role: 'command', command: event.command,
-        commandResult: { format: event.format, content: event.content, data: event.data }, blocks: [] }
+        commandResult: { format: event.format, content: event.content, data: event.data, output: event.output }, blocks: [] }
     : message)
   if (event.type === 'compaction_start') {
     const index = messages.findIndex(message => message.id === assistantId)
     const divider: ChatMessage = { id: uid(), role: 'event', event: 'compaction',
       blocks: [{ type: 'compaction', content: 'Compacting context...' }], streaming: true }
-    return index < 0 ? [...messages, divider] : [...messages.slice(0, index), divider, ...messages.slice(index)]
+    if (index < 0) return [...messages, divider]
+    const live = messages[index]
+    if (live.blocks.length === 0) return [...messages.slice(0, index), divider, ...messages.slice(index)]
+    // Compaction between two steps of a reply: what came before stays above
+    // the divider, and the reply goes on below it, as the transcript saves it.
+    const now = Date.now()
+    const before: ChatMessage = { ...live, id: uid(), streaming: false, pendingCommand: undefined, completedAtMs: now }
+    const continued: ChatMessage = { ...live, blocks: [], createdAtMs: now, completedAtMs: undefined }
+    return [...messages.slice(0, index), before, divider, continued, ...messages.slice(index + 1)]
   }
   if (event.type !== 'compaction' && event.type !== 'compaction_end') return null
   const index = messages.findLastIndex(message => message.event === 'compaction' && message.streaming)
@@ -1100,5 +1108,5 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   }, [pendingInput])
 
   const hasOlderMessages = older.chat === chatName && older.hasMore
-  return { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
+  return { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
 }

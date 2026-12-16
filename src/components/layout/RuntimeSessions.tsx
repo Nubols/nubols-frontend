@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+import { useRemembered } from '#nubols/hooks/useRemembered'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
 import { displayChatTitle } from '#nubols/lib/chatTitle'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
@@ -12,11 +13,13 @@ export interface RuntimeDirectory {
 
 // Inactive runtimes contribute read-only rows. Editing, dragging, and sending
 // are enabled only after mounting their own workspace and transport.
+const isChatList = (value: unknown): value is ChatSession[] => Array.isArray(value)
+
 export function RuntimeSessions({ peer, open }: {
   peer: RuntimeDirectory['peers'][number]
   open: RuntimeDirectory['open']
 }) {
-  const [chats, setChats] = useState<ChatSession[] | null>()
+  const [chats, setChats] = useRemembered<ChatSession[] | null | undefined, ChatSession[]>(peer.transport, 'chats', undefined, isChatList)
   useEffect(() => {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
@@ -31,7 +34,7 @@ export function RuntimeSessions({ peer, open }: {
     }
     void refresh()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [peer.transport])
+  }, [peer.transport, setChats])
 
   return <section aria-label={peer.label} className="mt-2 border-t border-white/10 pt-2">
     <h3 className="truncate px-3 py-1 text-ui-xs font-medium text-white/65">{peer.label}</h3>

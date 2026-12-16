@@ -15,25 +15,26 @@ test('command results are distinct from assistant prose and render structured co
           cached_tokens: 5000, completion_tokens: 6000 } } },
   }} />)
   expect(markup).toContain('>Context</span>')
-  expect(markup).toContain('Using 12,000 of 500,000 tokens')
-  expect(markup.indexOf('Using 12,000')).toBeLessThan(markup.indexOf('aria-label="Context usage"'))
+  expect(markup).toContain('12K')
+  expect(markup).toContain('of 500K tokens')
+  expect(markup.indexOf('of 500K tokens')).toBeLessThan(markup.indexOf('aria-label="Context usage"'))
   expect(markup).toContain('min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1')
   expect(markup).toContain('text-ui-xs leading-6 font-mono text-white/40')
-  expect(markup).toContain('space-y-2 px-3 pb-3')
   expect(markup).toContain('aria-label="Context usage"')
-  expect(markup).toContain('Auto-compact at 225,000 tokens')
+  expect(markup).toContain('aria-valuetext="12,000 of 500,000 tokens; auto-compact at 225,000 tokens"')
+  expect(markup).toContain('225,000 tokens')
   expect(markup).toContain('left:45%')
-  expect(markup).toContain('bg-[var(--color-status-warning)]')
+  expect(markup).toContain('bg-[var(--color-meter-fill)]')
   expect(markup).toContain('w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)]')
   expect(markup).not.toContain('max-w-2xl')
   expect(markup).not.toContain('uppercase')
-  expect(markup).toContain('42 messages')
-  expect(markup).toContain('Memory covers 31 messages')
-  expect(markup).toContain('Compacted messages 0–11')
-  expect(markup).toContain('20,000 tokens across 3 requests')
-  expect(markup).toContain('Input 14,000')
-  expect(markup).toContain('Cached 5,000 (included in input)')
-  expect(markup).toContain('Output 6,000')
+  expect(markup).toContain('>42<')
+  expect(markup).toContain('31 in memory')
+  expect(markup).toContain('messages 0–11 compacted')
+  expect(markup).toContain('>Requests<')
+  expect(markup).toContain('20K tokens')
+  expect(markup).toContain('>36%<')
+  expect(markup).toContain('5K of 14K · 6K out')
   expect(markup).not.toContain('test-model')
   expect(markup).not.toContain('high effort')
   expect(markup).not.toContain('raw terminal text')
@@ -52,8 +53,8 @@ test('help lists one command per row under the shared header without an outer bo
   expect(markup).toContain('w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)]')
   expect(markup).not.toContain('border border-')
   expect(markup).toContain('>Commands</span>')
-  expect(markup).toContain('px-3 pb-2')
-  expect(markup).toContain('gap-3 py-1 leading-5')
+  expect(markup).toContain('grid-cols-[max-content_minmax(0,1fr)]')
+  expect(markup).not.toContain('truncate')
   expect(markup).not.toContain('min-h-10')
   expect(markup).not.toContain('sm:grid-cols-2')
   expect(markup).toContain('/help')
@@ -92,6 +93,23 @@ test('compaction divider shows progress and completion separately', () => {
   expect(pending).toContain('tool-activity-running')
   expect(complete).toContain('Context compacted')
   expect(complete).not.toContain('tool-activity-running')
+  // The compaction icon appears once it has compacted, not while it works.
+  expect(pending).not.toContain('lucide-minimize2')
+  expect(complete).toContain('lucide-minimize2')
+})
+
+test('compaction between two steps of a reply splits it around the divider', () => {
+  const messages: ChatMessage[] = [{ id: 'assistant', role: 'assistant', streaming: true,
+    blocks: [{ type: 'text', content: 'Reading the files first.' }] }]
+  const pending = applyUtilityEvent(messages, 'assistant', { type: 'compaction_start' })!
+  expect(pending.map(message => message.role)).toEqual(['assistant', 'event', 'assistant'])
+  expect(pending[0].blocks).toEqual(messages[0].blocks)
+  expect(pending[0].streaming).toBe(false)
+  expect(pending[2].id).toBe('assistant')
+  expect(pending[2].blocks).toEqual([])
+  const complete = applyUtilityEvent(pending, 'assistant', { type: 'compaction', content: 'Context compacted' })!
+  expect(complete[1].streaming).toBe(false)
+  expect(complete[2].id).toBe('assistant')
 })
 
 test('command and compaction stream events update one utility result', () => {
@@ -183,8 +201,21 @@ test('configuration command snapshots retain effective booleans and limits', () 
       conversation_screen: false, scroll_chat_on_turn_end: false,
     } },
   }} />)
-  expect(markup).toContain('250,000 tokens')
-  expect(markup).not.toContain('1,000,000 tokens')
+  expect(markup).toContain('At 250K tokens')
+  expect(markup).not.toContain('1M')
   expect(markup).toContain('Token budget')
-  expect(markup).toContain('Disabled')
+  expect(markup).toContain('No limit per run')
+  expect(markup).toContain('>Off<')
+})
+
+test('help leaves out commands the app has buttons for', () => {
+  const markup = renderToStaticMarkup(<MessageBubble message={{
+    id: 'help-fork', role: 'command', command: 'help', blocks: [],
+    commandResult: { format: 'help', content: 'Command catalog', data: { commands: [
+      { name: 'fork', description: 'Fork through the latest reply' },
+      { name: 'release-notes', description: 'Draft release notes' },
+    ] } },
+  }} />)
+  expect(markup).not.toContain('/fork')
+  expect(markup).toContain('/release-notes')
 })

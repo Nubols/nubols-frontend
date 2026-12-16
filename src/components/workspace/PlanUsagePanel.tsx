@@ -1,23 +1,27 @@
-import { useEffect, useState } from 'react'
-import { fetchPlanLimits, type PlanWindow } from '#nubols/lib/api'
+import { useEffect } from 'react'
+import { fetchPlanLimits, runtimeTransport, type PlanWindow } from '#nubols/lib/api'
+import { useRemembered } from '#nubols/hooks/useRemembered'
 import { UsageMeter } from '#nubols/components/ui/usage-meter'
 import { planWindowLabel } from './planUsage'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_PLAN_WINDOWS } from '#nubols/lib/placeholders'
+
+const isPlanWindows = (value: unknown): value is PlanWindow[] => Array.isArray(value)
 
 /**
  * One provider's plan windows (five-hour, weekly…) for the account menu.
  * Loads when shown; providers report their windows during a turn.
  */
 export function PlanUsagePanel({ provider, name }: { provider: string; name: string }) {
-  const [windows, setWindows] = useState<PlanWindow[] | 'loading' | 'failed'>('loading')
+  const [windows, setWindows] = useRemembered<PlanWindow[] | 'loading' | 'failed', PlanWindow[]>(
+    runtimeTransport(), `plan-limits:${provider}`, 'loading', isPlanWindows, true)
   useEffect(() => {
     let active = true
     void fetchPlanLimits()
       .then(all => { if (active) setWindows(all.filter(window => window.provider === provider)) })
       .catch(() => { if (active) setWindows('failed') })
     return () => { active = false }
-  }, [provider])
+  }, [provider, setWindows])
 
   return (
     <div className="w-72 max-w-full p-2">

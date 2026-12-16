@@ -29,6 +29,7 @@ import { BsAnthropic, BsOpenai } from 'react-icons/bs'
 import { SiX } from 'react-icons/si'
 import { FcGoogle } from 'react-icons/fc'
 import type { IconType } from 'react-icons'
+import { usageSegments } from '#nubols/lib/usageSegments'
 
 export interface UsageDashboardProps {
   dataSource: UsageDataSource
@@ -272,19 +273,19 @@ function UsageOverview({
             {personal.claudeUsageWindows.map(window => {
               const label = window.id === 'five_hour' ? 'Five-hour window' : 'Weekly window'
               return (
-                <div key={window.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <dt>{label}</dt>
-                  <dd className="flex flex-wrap items-center gap-2 tabular-nums text-[var(--color-text-muted)]">
-                    {typeof window.usedPercent === 'number' && (
-                      <>
-                        <UsageMeter percent={window.usedPercent} label={label} />
-                        <span>{Math.round(window.usedPercent)}% used</span>
-                      </>
-                    )}
-                    <span>Resets {new Date(window.resetsAt * 1000).toLocaleString(undefined, {
-                      weekday: 'short', hour: 'numeric', minute: '2-digit',
-                    })}</span>
-                  </dd>
+                <div key={window.id} className="py-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <dt>{label}</dt>
+                    <dd className="flex flex-wrap items-center gap-2 tabular-nums text-[var(--color-text-muted)]">
+                      {typeof window.usedPercent === 'number' && <span>{Math.round(window.usedPercent)}% used</span>}
+                      <span>Resets {new Date(window.resetsAt * 1000).toLocaleString(undefined, {
+                        weekday: 'short', hour: 'numeric', minute: '2-digit',
+                      })}</span>
+                    </dd>
+                  </div>
+                  {typeof window.usedPercent === 'number' && (
+                    <dd className="mt-2.5"><UsageMeter percent={window.usedPercent} label={label} className="block w-full" /></dd>
+                  )}
                 </div>
               )
             })}
@@ -694,14 +695,14 @@ function buildModelSeries({
         value,
       }
     })
-    const linePath = smoothLinePath(points)
+    const segments = usageSegments(points)
     return {
       ...source,
       points,
-      linePath,
-      areaPath: linePath
-        ? `${linePath} L ${points.at(-1)?.x ?? chartWidth} ${chartBottom} L ${points[0]?.x ?? 0} ${chartBottom} Z`
-        : '',
+      linePath: segments.map(smoothLinePath).join(' '),
+      areaPath: segments
+        .map(segment => `${smoothLinePath(segment)} L ${segment.at(-1)!.x} ${chartBottom} L ${segment[0].x} ${chartBottom} Z`)
+        .join(' '),
     }
   })
 }

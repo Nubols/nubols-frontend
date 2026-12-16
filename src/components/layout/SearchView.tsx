@@ -6,13 +6,18 @@ import { Search, Folder, MessageSquare, LoaderCircle, X } from 'lucide-react'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { Pagination } from '#nubols/components/ui/pagination'
 import { Button, IconButton } from '#nubols/components/ui/button'
-import { searchChats, type ChatSearchPage } from '#nubols/lib/api'
+import { useRemembered } from '#nubols/hooks/useRemembered'
+import { runtimeTransport, searchChats, type ChatSearchPage } from '#nubols/lib/api'
 import { displayChatTitle } from '#nubols/lib/chatTitle'
+
+const isSearchPage = (value: unknown): value is ChatSearchPage => typeof value === 'object' && value !== null
 
 export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelectChat: (name: string) => void; onNewChat: () => void; revision?: string }) {
   const [query, setQuery] = useState('')
   const [completedRequest, setCompletedRequest] = useState<string | null>(null)
-  const [data, setData] = useState<ChatSearchPage | null>(null)
+  const [found, setData] = useState<ChatSearchPage | null>(null)
+  // The latest conversations, shown when Search opens again while they refresh.
+  const [latest, setLatest] = useRemembered<ChatSearchPage | null, ChatSearchPage>(runtimeTransport(), 'search', null, isSearchPage)
   const [lastError, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
   const [page, setPage] = useState(1)
@@ -39,6 +44,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
   const requestKey = JSON.stringify([query.trim(), pageSize, page, retry, revision])
   const busy = completedRequest !== requestKey
   const error = busy ? null : lastError
+  const data = found ?? (busy && !lastError && !query.trim() ? latest : null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -47,6 +53,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
         .then(result => {
           if (controller.signal.aborted) return
           setData(result)
+          if (!query.trim() && page === 1) setLatest(result)
           setError(null)
           setPage(current => Math.min(current, Math.max(1, Math.ceil(result.total / pageSize))))
         })
@@ -59,7 +66,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
         .finally(() => { if (!controller.signal.aborted) setCompletedRequest(requestKey) })
     }, query.trim() ? 200 : 0)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [query, pageSize, page, retry, revision, requestKey])
+  }, [query, pageSize, page, retry, revision, requestKey, setLatest])
 
   const results = data?.chats ?? []
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize))

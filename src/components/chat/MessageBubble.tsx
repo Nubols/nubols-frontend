@@ -1,4 +1,8 @@
-import { ConfigurationSnapshot, UsageSnapshot } from './RuntimeCommandSnapshot'
+import { CommandList, CommandOutput } from './CommandOutput'
+import { hiddenAppCommands } from '#nubols/lib/commandPalette'
+import { FileLinkContext } from '#nubols/lib/fileLinks'
+import { ConfigurationSnapshot, ContextSnapshot, UsageSnapshot } from './RuntimeCommandSnapshot'
+import { noticeHeadline } from '../../lib/noticeHeadline'
 import { cn } from '#nubols/lib/utils'
 import { type ChatMessage, type ContentBlock } from '#nubols/hooks/useChat'
 import { LiveToolGroup, ToolCallCard } from '#nubols/components/chat/ToolCallCard'
@@ -8,11 +12,11 @@ import { TurnChangeSummary } from '#nubols/components/chat/TurnChangeSummary'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import type { WorkspaceChange } from '#nubols/lib/api'
 import { Loader2, Copy, Check, ChevronDown, ChevronRight, ThumbsUp, ThumbsDown, Minimize2, type LucideIcon } from 'lucide-react'
-import { Children, createElement, isValidElement, memo, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import { Children, createElement, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
 import { CHUNK_SPREAD_MS, createFadeTimeline, rehypeWordFade, startWordFade, WORD_FADE_MS, type FadeTimeline } from '#nubols/lib/streamReveal'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
@@ -53,12 +57,19 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
   if (message.role === 'event') return <EventBubble message={message} />
   const isUser = message.role === 'user'
   // A text block that has not received any text yet takes no row (and no gap).
-  const renderItems = isUser ? [] : groupToolBlocks(message.blocks, isLatestAssistant || Boolean(message.streaming), Boolean(message.streaming))
+  // Models that think without streaming it (GPT) send nothing between a
+  // finished call and the next: show "Thinking" there, as other models do.
+  const lastBlock = message.blocks.at(-1)
+  const blocks = message.streaming && lastBlock?.type === 'tool_call' && lastBlock.result !== undefined
+    && !message.blocks.some(block => block.type === 'tool_call' && block.result === undefined)
+    ? [...message.blocks, { type: 'thinking' as const, content: '' }]
+    : message.blocks
+  const renderItems = isUser ? [] : groupToolBlocks(blocks, isLatestAssistant || Boolean(message.streaming), Boolean(message.streaming))
     .filter(item => item.type === 'group' || (item.block.type !== 'text' && item.block.type !== 'thinking') ||
       item.block.content.trim() ||
       // A thinking block without text (models that think silently) is only a
       // live "Thinking" indicator: shown while it is the reply's last block.
-      (item.block.type === 'thinking' && message.streaming && item.index === message.blocks.length - 1))
+      (item.block.type === 'thinking' && message.streaming && item.index === blocks.length - 1))
   const actions = showActions || isUser
   const copyContent = message.blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
@@ -89,12 +100,12 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
                 const afterTool = previous && (previous.type === 'group' || previous.block.type === 'tool_call' || previous.block.type === 'notice')
                 // A silent "Thinking" line that a call replaces keeps its row:
                 // the call takes the thinking line's key and crossfades in place.
-                const before = message.blocks[item.index - 1]
+                const before = blocks[item.index - 1]
                 const replacesThinking = tool && before?.type === 'thinking' && !before.content.trim()
                 const content = item.type === 'group'
                   ? <LiveToolGroup kind={item.kind} blocks={item.blocks} entries={item.entries} live={item.live} renderNote={renderGroupNote}
                       activity={item.thinking && <Block block={item.thinking} streaming />} />
-                  : <Block block={item.block} streaming={message.streaming && item.index === message.blocks.length - 1} replayUntil={message.replayUntilMs} />
+                  : <Block block={item.block} streaming={message.streaming && item.index === blocks.length - 1} replayUntil={message.replayUntilMs} />
                 const silentThinking = item.type === 'block' && item.block.type === 'thinking' && !item.block.content.trim()
                 return (
                   <motion.div
@@ -275,7 +286,7 @@ function MessageTimestamp({ createdAtMs, revealed = false }: { createdAtMs?: num
   return (
     <time
       dateTime={new Date(createdAtMs).toISOString()}
-      className={cn('ml-1 mr-1 whitespace-nowrap text-ui-md leading-none text-white/30 transition-opacity duration-150 ease-out', revealed ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100')}
+      className={cn('mobile-secondary ml-1 mr-1 whitespace-nowrap text-ui-md leading-none text-white/30 transition-opacity duration-150 ease-out', revealed ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100')}
     >
       {label}
     </time>
@@ -452,7 +463,7 @@ function Block({ block, streaming = false, replayUntil }: { block: ContentBlock;
  */
 function NoticeRow({ notice, event }: { notice: Extract<ContentBlock, { type: 'notice' }>; event?: string }) {
   const newline = notice.content.indexOf('\n')
-  const headline = newline < 0 ? notice.content : notice.content.slice(0, newline)
+  const headline = noticeHeadline(newline < 0 ? notice.content : notice.content.slice(0, newline))
   const input = newline < 0 ? '' : notice.content.slice(newline).trim()
   return (
     <div role="status" className="w-full min-w-0">
@@ -468,7 +479,7 @@ function CompactionDivider({ loading = false }: { loading?: boolean }) {
     <div className="flex w-full items-center gap-3 py-2" role="separator" aria-label={loading ? 'Compacting context' : 'Context compacted'}>
       <div className="h-px flex-1 bg-white/[0.07]" />
       <div className="flex shrink-0 items-center gap-1.5 text-ui-lg leading-7 text-white/45">
-        <Minimize2 size={14} aria-hidden="true" />
+        {!loading && <Minimize2 size={14} aria-hidden="true" />}
         <span className={cn(loading && 'tool-activity-running')}>{loading ? 'Compacting context...' : 'Context compacted'}</span>
       </div>
       <div className="h-px flex-1 bg-white/[0.07]" />
@@ -495,19 +506,9 @@ function CommandBubble({ message }: { message: ChatMessage }) {
   const result = message.commandResult
   if (!result) return null
   const data = result.data
-  const value = (key: string) => String(data[key] ?? '')
-  const count = (key: string) => typeof data[key] === 'number' ? data[key] as number : 0
-  const commands = Array.isArray(data.commands) ? data.commands as { name: string; description: string }[] : []
-  const usage = data.cumulative_usage && typeof data.cumulative_usage === 'object'
-    ? data.cumulative_usage as Record<string, unknown> : {}
-  const compact = data.compaction && typeof data.compaction === 'object'
-    ? data.compaction as Record<string, unknown> : {}
-  const tokenCount = (key: string) => typeof usage[key] === 'number' ? (usage[key] as number).toLocaleString() : '0'
-  const percent = count('limit') > 0 ? Math.min(100, Math.round(count('used') / count('limit') * 100)) : 0
-  const autoCompactThreshold = data.auto_summarize && count('auto_compact_threshold') > 0
-    ? count('auto_compact_threshold') : null
-  const thresholdPercent = autoCompactThreshold !== null && count('limit') > 0
-    ? Math.min(100, autoCompactThreshold / count('limit') * 100) : null
+  // Fork has its own button under each reply, so the app leaves it out.
+  const commands = (Array.isArray(data.commands) ? data.commands as { name: string; description: string }[] : [])
+    .filter(command => !hiddenAppCommands.has(command.name))
   return (
     <section className="relative mt-1 mb-1 w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)] text-xs" aria-label={`/${message.command ?? 'command'} result`}>
       <header className="flex min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1">
@@ -515,34 +516,35 @@ function CommandBubble({ message }: { message: ChatMessage }) {
           {result.format === 'context' ? 'Context' : result.format === 'help' ? 'Commands' : commandHeading(message.command)}
         </span>
       </header>
-      {result.format === 'context' ? (
-        <div className="space-y-2 px-3 pb-3 text-[var(--color-text-secondary)]">
-          <div className="flex items-center justify-between gap-3"><span>Using {count('used').toLocaleString()} of {count('limit').toLocaleString()} {value('unit')}</span><span className="shrink-0 text-[var(--color-text-subtle)]">{percent}%{data.estimated ? ' estimated' : ''}</span></div>
-          <div role="meter" aria-label="Context usage" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${count('used').toLocaleString()} of ${count('limit').toLocaleString()} tokens${autoCompactThreshold !== null ? `; auto-compact at ${autoCompactThreshold.toLocaleString()} tokens` : ''}`} className="relative h-1.5 rounded-full bg-[var(--color-surface-hover)]">
-            <div className="h-full rounded-full bg-[var(--color-text-secondary)]" style={{ width: `${percent}%` }} />
-            {thresholdPercent !== null && <span aria-hidden="true" className="absolute -top-0.5 h-2.5 w-0.5 -translate-x-1/2 rounded-full bg-[var(--color-status-warning)]" style={{ left: `${thresholdPercent}%` }} />}
-          </div>
-          {autoCompactThreshold !== null && <div className="text-[var(--color-status-warning)]">Auto-compact at {autoCompactThreshold.toLocaleString()} tokens</div>}
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--color-text-subtle)]"><span>{count('messages')} messages</span><span>{count('tool_calls')} tool calls</span><span>Auto-compact {data.auto_summarize ? 'on' : 'off'}</span></div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--color-text-subtle)]">
-            <span>Memory covers {typeof data.sent_messages === 'number' ? data.sent_messages.toLocaleString() : count('messages').toLocaleString()} messages</span>
-            {typeof compact.start === 'number' && <span>Compacted messages {compact.start}–{String(compact.end ?? '')}</span>}
-          </div>
-          {typeof usage.requests === 'number' && usage.requests > 0 && <div className="space-y-1 text-[var(--color-text-subtle)]">
-            <div>{tokenCount('total_tokens')} tokens across {usage.requests.toLocaleString()} requests</div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1"><span>Input {tokenCount('prompt_tokens')}</span><span>Cached {tokenCount('cached_tokens')} (included in input)</span><span>Output {tokenCount('completion_tokens')}</span></div>
-          </div>}
-        </div>
-      ) : result.format === 'usage' ? <UsageSnapshot data={data} />
+      {result.format === 'context' ? <ContextSnapshot data={data} />
+      : result.format === 'usage' ? <UsageSnapshot data={data} />
       : result.format === 'config' ? <ConfigurationSnapshot data={data} />
-      : result.format === 'help' ? (
-        <div className="px-3 pb-2">{commands.map(command => <div key={command.name} className="flex min-w-0 gap-3 py-1 leading-5 text-[var(--color-text-secondary)]"><code className="w-20 shrink-0 text-[var(--color-text-primary)]">/{command.name}</code><span className="min-w-0">{command.description}</span></div>)}</div>
-      ) : <div className="whitespace-pre-wrap break-words px-3 pb-3 leading-5 text-[var(--color-text-secondary)]">{result.content.trim()}</div>}
+      : result.format === 'help' ? <CommandList commands={commands} />
+      : <CommandOutput command={message.command} output={result.output} data={data} content={result.content} />}
     </section>
   )
 }
 
 // ── Text block ────────────────────────────────────────────────────────────────
+
+/** A reply link: a workspace file opens in the Files panel, anything else in the browser. */
+function MarkdownLink({ href, children }: { href?: string; children?: React.ReactNode }) {
+  const openFile = useContext(FileLinkContext)
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={event => {
+        if (href && openFile?.(href)) { event.preventDefault(); return }
+        openExternalLink(event, message => console.error(message))
+      }}
+      className="text-white/75 underline underline-offset-2 hover:text-white/95 transition-colors"
+    >
+      {children}
+    </a>
+  )
+}
 
 // Table cells wrap at these widths and the table scrolls sideways beyond
 // them. The cap sits on a block inside the cell: browsers disagree on
@@ -585,11 +587,7 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
     return <pre className="max-w-full overflow-x-auto">{children}</pre>
   },
   hr:  () => <hr className="border-white/[0.08] my-4" />,
-  a:   ({ href, children }) => (
-    <a href={href} target="_blank" rel="noreferrer" onClick={event => openExternalLink(event, message => console.error(message))} className="text-white/75 underline underline-offset-2 hover:text-white/95 transition-colors">
-      {children}
-    </a>
-  ),
+  a: MarkdownLink,
   table: ({ children }) => (
     <div className="my-3 w-full min-w-0 max-w-full overflow-x-auto overscroll-x-none rounded-xl border border-white/[0.08] bg-white/[0.015]">
       <table className="ui-type-desktop w-max min-w-full border-separate border-spacing-0 text-ui-md [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
@@ -626,6 +624,10 @@ function TextBlock({ content, streaming, replayUntil = 0 }: { content: string; s
   return <MarkdownContent content={content} timeline={timeline} epoch={settled} />
 }
 
+// "src/app.ts:42" reads to the default check as an unknown "src/app.ts:" scheme
+// and loses its link; a path with a line number is kept so it can open the file.
+const keepFileLinks = (url: string) => /^[\w.~/-]+(:\d+){1,2}$/.test(url) ? url : defaultUrlTransform(url)
+
 // Single-dollar math stays off so prices read as text; see normalizeMathDelimiters.
 const remarkPlugins = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]] as React.ComponentProps<typeof ReactMarkdown>['remarkPlugins']
 
@@ -645,7 +647,7 @@ const MarkdownContent = memo(function MarkdownContent({ content, timeline, epoch
   }, [timeline, content, epoch])
   return (
     <div ref={containerRef} className="min-w-0 max-w-full overflow-x-hidden text-ui-lg">
-      <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={mdComponents}>
+      <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={mdComponents} urlTransform={keepFileLinks}>
         {normalizeMathDelimiters(content)}
       </ReactMarkdown>
     </div>

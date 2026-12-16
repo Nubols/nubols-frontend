@@ -31,7 +31,7 @@ test('a finished subagent is the same kind of notice', () => {
 test('a notice is a collapsed hook row: its headline only, the full text once opened', () => {
   const [message] = chatMessagesFromHistory([notice])
   const html = renderToStaticMarkup(<MessageBubble message={message} chatName="chat" />)
-  expect(html).toContain("Terminal &#x27;make&#x27; finished: exit 1 after 41m 12s")
+  expect(html).toContain("Terminal &#x27;make&#x27; failed with exit 1 after 41m 12s")
   expect(html).toContain('aria-expanded="false"')
   expect(html).not.toContain('Command: make regress')  // only when expanded, never as a tooltip
   expect(html).not.toContain('title=')

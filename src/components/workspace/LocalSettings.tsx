@@ -4,8 +4,11 @@ import { Switch } from '../ui/switch'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { SettingsPage, SettingsRow, SettingsSection } from '../ui/settings-layout'
 import { settingsFieldClassName } from '../ui/settings-field'
+import { displayWorkspaceFolder, savedWorkspaceFolder } from '../../lib/workspacePath'
 import type { LocalProfile } from '../../lib/localProfile'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
+
+export const SEND_MESSAGES_DESCRIPTION = 'Let a session list other sessions and send one a message, which can reply the same way. The message starts a turn there.'
 
 export const SUBAGENTS_DESCRIPTION = 'Let the agent delegate work to subagents that run in parallel. Each one uses its own tokens, so turn this on for large tasks only.'
 
@@ -18,13 +21,16 @@ export function LocalSettings({
   environment = 'local',
   profile,
   models,
-  workspace,
+  workspaceRoot,
+  chatFolder,
   onSave,
   onWelcome,
   runtimeModel,
   runtimeEffort,
   subagents,
   onSubagentsChange,
+  sendMessages,
+  onSendMessagesChange,
 }: {
   section: string
   environment?: 'local' | 'remote'
@@ -32,19 +38,25 @@ export function LocalSettings({
   models: ModelInfo[]
   runtimeModel: string
   runtimeEffort: ReasoningEffort
-  workspace: string
+  /** The runtime's own folder; undefined when it does not report it. */
+  workspaceRoot?: string
+  /** The open chat's folder. */
+  chatFolder?: string
   onSave: (profile: LocalProfile) => void
   onWelcome?: () => void
   /** The runtime's subagents setting; null until it is known. */
   subagents?: boolean | null
   onSubagentsChange?: (enabled: boolean) => void
+  /** The runtime's send_message setting; null until it is known. */
+  sendMessages?: boolean | null
+  onSendMessagesChange?: (enabled: boolean) => void
 }) {
   const [draft, setDraft] = useState(profile)
   const [error, setError] = useState('')
   const commit = (next: LocalProfile) => {
     setDraft(next)
     try {
-      onSave({ ...next, name: next.name.trim(), workspace: next.workspace.trim() || '.' })
+      onSave({ ...next, name: next.name.trim(), workspace: savedWorkspaceFolder(next.workspace, workspaceRoot) })
       setError('')
     } catch {
       setError('Could not save this preference on this device.')
@@ -54,7 +66,7 @@ export function LocalSettings({
     <input
       id={props.id}
       placeholder={props.placeholder}
-      value={draft[field]}
+      value={field === 'workspace' ? displayWorkspaceFolder(draft.workspace, workspaceRoot) : draft[field]}
       maxLength={props.maxLength}
       autoComplete={props.autoComplete}
       spellCheck={false}
@@ -92,6 +104,11 @@ export function LocalSettings({
               <Switch aria-label="Subagents" checked={subagents ?? false} disabled={subagents == null} onCheckedChange={onSubagentsChange} />
             </SettingsRow>
           )}
+          {onSendMessagesChange && (
+            <SettingsRow label="Send messages between sessions" description={SEND_MESSAGES_DESCRIPTION}>
+              <Switch aria-label="Send messages between sessions" checked={sendMessages ?? false} disabled={sendMessages == null} onCheckedChange={onSendMessagesChange} />
+            </SettingsRow>
+          )}
         </SettingsSection>
         {status}
       </SettingsPage>
@@ -99,13 +116,18 @@ export function LocalSettings({
   }
 
   if (section === 'workspace') {
+    const currentFolder = chatFolder && displayWorkspaceFolder(chatFolder, workspaceRoot)
     return (
       <SettingsPage title="Workspace">
         <SettingsSection>
           <SettingsRow
             label="Folder for new chats"
             htmlFor="settings-workspace-folder"
-            description={<>A folder on the machine running Nubols; “.” is the folder it started in. This chat uses <code className="break-all">{workspace}</code>.</>}
+            description={<>
+              A folder on the machine running Nubols.
+              {!workspaceRoot && ' “.” is the folder it started in.'}
+              {currentFolder && <> This chat uses <code className="break-all">{currentFolder}</code>.</>}
+            </>}
           >
             {textField('workspace', { id: 'settings-workspace-folder', mono: true })}
           </SettingsRow>
