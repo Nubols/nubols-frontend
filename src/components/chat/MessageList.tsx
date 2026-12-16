@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { type ChatMessage } from '#nubols/hooks/useChat'
+import { hookRow, startsHookTurn, turnReplies } from '#nubols/lib/turns'
 import { MessageBubble } from './MessageBubble'
 import { cn } from '#nubols/lib/utils'
 import { completedTurnWorkspaceChanges } from '#nubols/lib/turnWorkspaceChanges'
 import { FOLLOW_BOTTOM_EVENT } from './ScrollToBottomButton'
 
+/** Older messages of a long chat, loaded a page at a time as the user scrolls up. */
+export interface OlderMessages {
+  hasMore: boolean
+  loading: boolean
+  load: () => void | Promise<void>
+}
+
 interface Props {
+  older?: OlderMessages
   chatName?: string
   cwd?: string
   onFork?: (message: ChatMessage) => Promise<void>
@@ -19,7 +28,7 @@ interface Props {
 const FOLLOW_STIFFNESS = 256
 const FOLLOW_DAMPING = 32
 
-export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
+export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<number | null>(null)
@@ -30,8 +39,17 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
   const lastUserIdRef = useRef<string | undefined>(undefined)
   const pinnedToBottomRef = useRef(true)
   const userDetachedRef = useRef(false)
+  // A finger is on the chat. Phones stretch the view past its end while one is
+  // (and spring it back after): writing scrollTop then cuts the stretch short.
+  const touchingRef = useRef(false)
   const lastScrollTopRef = useRef(0)
   const revealFrameRef = useRef<number | null>(null)
+  // Older pages are prepended above the rows on screen: the row that was
+  // first stays where it was, wherever the browser's own scroll anchoring
+  // already put it.
+  const anchorRef = useRef<{ id: string; top: number } | null>(null)
+  const olderRef = useRef(older)
+  useLayoutEffect(() => { olderRef.current = older })
   const [revealOrder, setRevealOrder] = useState<Record<string, number> | null>(null)
   const reduceMotion = useReducedMotion()
   const latestAssistantId = [...messages].reverse().find(message => message.role === 'assistant')?.id
@@ -42,6 +60,11 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
     ? messages[lastUserIndex].id : undefined
   const messageIds = messages.map(message => message.id).join('\u0000')
   const turnChangesByMessageId = useMemo(() => completedTurnWorkspaceChanges(messages), [messages])
+  // Only a turn's last reply has the actions and the time: a turn runs until
+  // the user's next message, notice replies included. Its copy takes every
+  // reply's text, and hovering any reply in the turn shows them.
+  const turns = useMemo(() => turnReplies(messages), [messages])
+  const [hoveredTurn, setHoveredTurn] = useState<string | null>(null)
 
   const viewport = useCallback(() =>
     bottomRef.current?.closest<HTMLElement>('[data-scroll-viewport]') ?? null,
@@ -63,6 +86,7 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
     if (!element) return
 
     if (immediate) {
+      if (touchingRef.current) return
       element.scrollTop = element.scrollHeight - element.clientHeight
       velocityRef.current = 0
       return
@@ -78,6 +102,14 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
       }
 
       const destination = Math.max(0, current.scrollHeight - current.clientHeight)
+      // Held, or springing back from a stretch past the end: let the phone
+      // finish, then follow from wherever it settles.
+      if (touchingRef.current || current.scrollTop > destination + 0.5) {
+        lastFrameRef.current = null
+        velocityRef.current = 0
+        frameRef.current = window.requestAnimationFrame(step)
+        return
+      }
       const distance = destination - current.scrollTop
       // A slow frame (a large Markdown render) advances at most 20 ms, so it
       // briefly slows the glide instead of making it leap.
@@ -113,6 +145,41 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
     frameRef.current = window.requestAnimationFrame(step)
   }, [viewport])
 
+  const rowTop = useCallback((id: string) =>
+    listRef.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`)?.getBoundingClientRect().top,
+  [])
+  const noteAnchor = useCallback(() => {
+    const id = listRef.current?.querySelector<HTMLElement>('[data-message-id]')?.dataset.messageId
+    const top = id ? rowTop(id) : undefined
+    anchorRef.current = id && top !== undefined ? { id, top } : null
+  }, [rowTop])
+  // Near the top, the previous page loads; a first page shorter than the
+  // view loads more until it scrolls.
+  const loadOlderNearTop = useCallback(() => {
+    const element = viewport()
+    const current = olderRef.current
+    if (!element || !current?.hasMore || current.loading) return
+    if (element.scrollTop < Math.max(600, element.clientHeight)) void current.load()
+  }, [viewport])
+
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current
+    const element = viewport()
+    if (anchor && element && messages[0]?.id !== anchor.id) {
+      const top = rowTop(anchor.id)
+      if (top !== undefined && top !== anchor.top) {
+        element.scrollTop += top - anchor.top
+        positionRef.current = element.scrollTop
+        lastScrollTopRef.current = element.scrollTop
+      }
+    }
+    noteAnchor()
+  }, [messages, noteAnchor, rowTop, viewport])
+
+  useEffect(() => {
+    if (older?.hasMore && !older.loading) loadOlderNearTop()
+  }, [older?.hasMore, older?.loading, messages.length, loadOlderNearTop])
+
   useLayoutEffect(() => {
     const userId = [...messages].reverse().find(message => message.role === 'user')?.id
     const newUserMessage = mountedRef.current && userId !== undefined && userId !== lastUserIdRef.current
@@ -133,10 +200,14 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
     lastScrollTopRef.current = element.scrollTop
 
     const updatePinnedState = () => {
+      noteAnchor()
+      loadOlderNearTop()
       const distanceFromBottom = element.scrollHeight - element.clientHeight - element.scrollTop
       lastScrollTopRef.current = element.scrollTop
 
       if (userDetachedRef.current) {
+        // Still held: the finger decides, even at (or past) the end.
+        if (touchingRef.current) return
         if (distanceFromBottom <= 2) {
           userDetachedRef.current = false
           pinnedToBottomRef.current = true
@@ -148,6 +219,15 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
       pinnedToBottomRef.current = distanceFromBottom <= 48
     }
     const takeScrollControl = () => stopFollowing()
+    const startTouch = () => {
+      touchingRef.current = true
+      stopFollowing()
+    }
+    const endTouch = () => {
+      touchingRef.current = false
+      updatePinnedState()
+      if (pinnedToBottomRef.current) followBottom()
+    }
     const takeUpwardWheelControl = (event: WheelEvent) => {
       if (event.deltaY < 0) stopFollowing()
     }
@@ -186,7 +266,9 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
     element.addEventListener(FOLLOW_BOTTOM_EVENT, resumeFollowing)
     element.addEventListener('scroll', updatePinnedState, { passive: true })
     element.addEventListener('wheel', takeUpwardWheelControl, { passive: true })
-    element.addEventListener('touchstart', takeScrollControl, { passive: true })
+    element.addEventListener('touchstart', startTouch, { passive: true })
+    element.addEventListener('touchend', endTouch, { passive: true })
+    element.addEventListener('touchcancel', endTouch, { passive: true })
     element.addEventListener('pointerdown', takeScrollControl, { passive: true })
     element.addEventListener('keydown', takeKeyboardControl)
     return () => {
@@ -197,11 +279,14 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
       element.removeEventListener(FOLLOW_BOTTOM_EVENT, resumeFollowing)
       element.removeEventListener('scroll', updatePinnedState)
       element.removeEventListener('wheel', takeUpwardWheelControl)
-      element.removeEventListener('touchstart', takeScrollControl)
+      element.removeEventListener('touchstart', startTouch)
+      element.removeEventListener('touchend', endTouch)
+      element.removeEventListener('touchcancel', endTouch)
+      touchingRef.current = false
       element.removeEventListener('pointerdown', takeScrollControl)
       element.removeEventListener('keydown', takeKeyboardControl)
     }
-  }, [followBottom, stopFollowing, viewport])
+  }, [followBottom, stopFollowing, viewport, noteAnchor, loadOlderNearTop])
 
   useLayoutEffect(() => {
     if (reduceMotion) {
@@ -261,7 +346,12 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
   }, [])
 
   return (
-    <div ref={listRef} className="mx-auto flex w-full min-w-0 max-w-[var(--content-width-reading)] flex-col gap-8 overflow-x-hidden overflow-y-hidden px-4 py-8 sm:px-6">
+    <div ref={listRef} onMouseLeave={() => setHoveredTurn(null)} className="mx-auto flex w-full min-w-0 max-w-[var(--content-width-reading)] flex-col gap-8 overflow-x-hidden overflow-y-hidden px-4 py-8 sm:px-6">
+      {older?.hasMore && (
+        <div aria-live="polite" className="flex h-6 items-center justify-center text-xs text-muted-foreground">
+          {older.loading ? 'Loading earlier messages…' : ''}
+        </div>
+      )}
       <AnimatePresence>
         {messages.map((msg, index) => {
           const previous = messages[index - 1]
@@ -269,19 +359,27 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
           // A steered message joins the running turn: it never starts one.
           const startsTurn = msg.role === 'assistant' && previous?.role === 'user' && !previous.steered &&
             (!previous.commandInput || msg.blocks.length > 0)
-          let turnCompletedAtMs: number | undefined
+          // Everything until the user's next message is one turn under one
+          // "Worked for", including replies to notices that arrived after the
+          // agent had answered. Its time is the agent's active stretches
+          // added up, not the idle wait between them.
+          const turnStartedAtMs = previous?.createdAtMs ?? msg.createdAtMs
+          const turnSpans: { startedAtMs: number; endedAtMs?: number }[] = []
           let turnWorking = false
-          if (startsTurn) {
-            const candidates: number[] = []
+          if (startsTurn && turnStartedAtMs) {
+            let span = { startedAtMs: turnStartedAtMs, endedAtMs: undefined as number | undefined }
+            turnSpans.push(span)
             for (let cursor = index; cursor < messages.length; cursor++) {
               const candidate = messages[cursor]
               if (cursor > index && candidate.role === 'user' && !candidate.steered) break
+              if (cursor > index && startsHookTurn(messages, cursor) && candidate.createdAtMs) {
+                span = { startedAtMs: candidate.createdAtMs, endedAtMs: undefined }
+                turnSpans.push(span)
+              }
               if (candidate.streaming) turnWorking = true
-              if (candidate.completedAtMs) candidates.push(candidate.completedAtMs)
-              else if (candidate.createdAtMs) candidates.push(candidate.createdAtMs)
+              const at = candidate.completedAtMs ?? candidate.createdAtMs
+              if (at) span.endedAtMs = Math.max(span.endedAtMs ?? at, at)
             }
-            if (candidates.length > 0)
-              turnCompletedAtMs = Math.max(...candidates)
           }
           const followsToolOnlyAssistant =
             msg.role === 'assistant' &&
@@ -289,16 +387,27 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
             previous?.role === 'assistant' &&
             previous.blocks.some(block => block.type === 'tool_call') &&
             !previous.blocks.some(block => block.type === 'text')
-          // Hooks in a row stack like tool rows instead of message gaps.
-          const hookRow = (message?: ChatMessage) => message?.role === 'event' && message.event !== 'compaction'
-          const followsHook = hookRow(msg) && hookRow(previous)
+          // Hooks in a row stack like tool rows instead of message gaps, and
+          // the reply right after a hook row (text or a tool row) keeps the
+          // tool rows' spacing too.
+          const followsHook = hookRow(previous) && (hookRow(msg) || msg.role === 'assistant')
+          // A notice after a reply in the same turn sits like a tool row after
+          // text in one reply.
+          // Not under a reply that keeps its footer (copy, feedback, time):
+          // that happens when the notice's own run wrote no reply, and the
+          // row would sit on the footer.
+          const previousKeepsFooter = previous?.role === 'assistant' && turns.lastReply.get(turns.keyOf.get(previous.id) ?? '') === previous.id
+          const hookInTurn = hookRow(msg) && previous?.role === 'assistant' && !followsToolOnlyAssistant && !previousKeepsFooter
+          const turnLastReply = msg.role === 'assistant' && turns.lastReply.get(turns.keyOf.get(msg.id) ?? '') === msg.id
           const visibleOrder = revealOrder?.[msg.id]
           const revealReady = revealOrder !== null
+
 
           return (
             <motion.div
               key={msg.id}
               data-message-id={msg.id}
+              onMouseEnter={() => setHoveredTurn(msg.role === 'user' ? null : turns.keyOf.get(msg.id) ?? null)}
               // A turn rejoined after a reload was already on screen: no entrance.
               initial={reduceMotion || msg.replayUntilMs ? false : { opacity: 0, y: 3, filter: 'blur(2px)' }}
               animate={revealReady
@@ -309,19 +418,18 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
                 delay: reduceMotion || visibleOrder === undefined ? 0 : Math.min(visibleOrder, 7) * 0.075,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className={cn('min-w-0 max-w-full', followsToolOnlyAssistant && '-mt-6', followsHook && '-mt-7')}
+              className={cn('min-w-0 max-w-full', followsToolOnlyAssistant && '-mt-6', followsHook && '-mt-7', hookInTurn && '-mt-6')}
             >
-              {startsTurn && (previous.createdAtMs ?? msg.createdAtMs) && (
-                <TurnDurationHeader
-                  startedAtMs={(previous.createdAtMs ?? msg.createdAtMs)!}
-                  completedAtMs={turnCompletedAtMs}
-                  working={turnWorking}
-                />
+              {startsTurn && turnSpans.length > 0 && (
+                <TurnDurationHeader spans={turnSpans} working={turnWorking} />
               )}
               <MessageBubble
                 chatName={chatName} cwd={cwd} onFork={onFork} onEdit={onEdit} canEdit={msg.id === editableUserId}
                 message={msg}
                 isLatestAssistant={msg.id === latestAssistantId}
+                showActions={msg.role !== 'assistant' || turnLastReply}
+                revealActions={turnLastReply && hoveredTurn === turns.keyOf.get(msg.id)}
+                copyText={turnLastReply ? turns.copyText.get(msg.id) : undefined}
                 turnChanges={turnChangesByMessageId.get(msg.id)}
                 onOpenReviewChange={onOpenReviewChange}
               />
@@ -335,12 +443,10 @@ export function MessageList({ messages, chatName, cwd, onFork, onEdit, onOpenRev
 }
 
 function TurnDurationHeader({
-  startedAtMs,
-  completedAtMs,
+  spans,
   working,
 }: {
-  startedAtMs: number
-  completedAtMs?: number
+  spans: { startedAtMs: number; endedAtMs?: number }[]
   working: boolean
 }) {
   const [now, setNow] = useState(() => Date.now())
@@ -351,13 +457,17 @@ function TurnDurationHeader({
     return () => window.clearInterval(timer)
   }, [working])
 
-  const end = working ? now : (completedAtMs ?? startedAtMs)
-  const totalSeconds = Math.max(0, Math.floor((end - startedAtMs) / 1000))
+  // The last stretch runs until now while the agent works.
+  const totalMs = spans.reduce((sum, span, i) => {
+    const end = working && i === spans.length - 1 ? now : (span.endedAtMs ?? span.startedAtMs)
+    return sum + Math.max(0, end - span.startedAtMs)
+  }, 0)
+  const totalSeconds = Math.floor(totalMs / 1000)
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
 
   return (
-    <div className="mb-3 w-full select-none border-b border-[var(--color-border-subtle)] text-[11px] leading-5 text-white/35">
+    <div className="mobile-secondary mb-3 w-full select-none border-b border-[var(--color-border-subtle)] text-ui-xs leading-5 text-white/35">
       <span className="whitespace-nowrap">
         {working ? 'Working' : 'Worked'} for {minutes}m {seconds}s
       </span>

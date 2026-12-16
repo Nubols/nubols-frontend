@@ -1,8 +1,9 @@
-import { useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
+import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Activity, ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle } from 'lucide-react'
-import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand } from '#nubols/lib/api'
+import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil } from 'lucide-react'
+import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
+import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
 import { cn } from '#nubols/lib/utils'
 import { composerEnterSubmits, touchComposerInput } from '#nubols/lib/composerKeyboard'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
@@ -12,13 +13,26 @@ import { HoverMenu } from '#nubols/components/ui/hover-menu'
 import { AgentDetailPanel } from './AgentDetailPanel'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { AttachmentPreview } from './AttachmentPreview'
+import { PanelHeading, PanelIconButton, PanelRow, PanelScroll, PanelSwap, PanelText, panelMaxHeight, panelType } from './ComposerPanel'
+import { hookIcon } from '../../lib/hookPresentation'
+import { runningTerminalsSummary, runningTime, terminalLabel } from '../../lib/runningTerminals'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
-import { projectDirectoryLabel as projectLabel } from '../../lib/workspacePath'
+import { displayWorkspaceFolder, projectDirectoryLabel as projectLabel } from '../../lib/workspacePath'
 import { FormMessage } from '#nubols/components/ui/form'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
 import { type AgentInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 
+// A stable key per attached file, so removing one keeps the others mounted.
+const fileKeys = new WeakMap<File, string>()
+let nextFileKey = 0
+function fileKey(file: File) {
+  let key = fileKeys.get(file)
+  if (!key) fileKeys.set(file, key = `file-${++nextFileKey}`)
+  return key
+}
+
 interface Props {
+  directory?: import('../layout/RuntimeSessions').RuntimeDirectory
   onSend: (text: string, files?: File[]) => void | Promise<void>
   onAbort: () => void
   streaming: boolean
@@ -52,43 +66,96 @@ interface Props {
   queue?: QueueItem[]
   onSteerQueued?: (id: string) => Promise<void>
   onTakeBackQueued?: (id: string) => Promise<string>
+  /** The chat's running terminals (background commands, REPLs). */
+  terminals?: TerminalItem[]
+  onStopTerminal?: (name: string) => Promise<void>
+  /** Shows a running terminal's output (and takes input when it is a REPL). */
+  onOpenTerminal?: (item: TerminalItem) => void
 }
 
-/** The chat's queue above the composer, like the TUI's: your messages and hooks, in run order. */
-function QueueList({ items, onSteer, onTakeBack }: {
-  items: QueueItem[]
-  onSteer?: (id: string) => void
-  onTakeBack?: (id: string) => void
-}) {
+/** The chat's running terminals, one row each: name, what it does, running time and Stop. */
+function RunningTerminals({ items, onStop, onOpen }: { items: TerminalItem[]; onStop?: (name: string) => Promise<void>; onOpen?: (item: TerminalItem) => void }) {
+  const [stopping, setStopping] = useState<string | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const stop = (name: string) => {
+    setStopping(name)
+    void onStop?.(name).catch(() => {}).finally(() => setStopping(current => current === name ? null : current))
+  }
   return (
-    <div className="flex flex-col" aria-label="Queued">
-      <p className="px-4 pb-1 text-[11px] text-[var(--color-text-muted)]">Queued · runs after the current reply</p>
-      {items.map(item => item.kind === 'hook' ? (
-        <div key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[12px] text-[var(--color-text-muted)]">
-          <Activity size={12} className="shrink-0" aria-hidden="true" />
-          <span className="min-w-0 truncate">{item.label}</span>
-        </div>
-      ) : (
-        <div key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-1.5 text-[13px]">
-          <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]">{item.label}</span>
-          {item.steer
-            ? <span className="shrink-0 text-[11px] text-[var(--color-text-muted)]">Next</span>
-            : (
-              <>
-                <button type="button" onClick={() => onSteer?.(item.id)} title="Send this into the current reply now, without stopping it"
-                  className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]">
-                  Steer
-                </button>
-                <button type="button" onClick={() => onTakeBack?.(item.id)} title="Take it back to edit"
-                  className="shrink-0 rounded-md px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-white/[0.07] hover:text-[var(--color-text-primary)]">
-                  Edit
-                </button>
-              </>
-            )}
-        </div>
+    <div className="flex flex-col" role="group" aria-label={runningTerminalsSummary(items)}>
+      <PanelHeading>Running</PanelHeading>
+      {items.map(item => (
+        <PanelRow key={item.name} icon={<SquareTerminal />}
+          meta={runningTime(item.started_at_ms, now)}
+          actions={(
+            <>
+              {onOpen && (
+                <PanelIconButton label="Open terminal" onClick={() => onOpen(item)}>
+                  <Maximize2 />
+                </PanelIconButton>
+              )}
+              <PanelIconButton label="Stop" onClick={() => stop(item.name)} disabled={stopping === item.name}>
+                {stopping === item.name ? <LoaderCircle className="animate-spin" /> : <Pause fill="currentColor" strokeWidth={0} />}
+              </PanelIconButton>
+            </>
+          )}>
+          <PanelText mono muted>{item.name}</PanelText>
+          <PanelText title={item.command}>{terminalLabel(item)}</PanelText>
+        </PanelRow>
       ))}
     </div>
   )
+}
+
+/** The chat's queue above the composer, like the TUI's: your messages and hooks, in run order. */
+function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
+  items: QueueItem[]
+  onSteer?: (id: string) => void
+  onTakeBack?: (id: string) => void
+  /** A slash command typed during a reply; the composer sends it when the reply ends. */
+  heldCommand?: string | null
+  onCancelHeld?: () => void
+}) {
+  return (
+    <div className="flex flex-col" aria-label="Queued">
+      <PanelHeading>Queued · runs after the current reply</PanelHeading>
+      {heldCommand && (
+        <PanelRow icon={<SquareSlash />}
+          actions={<PanelIconButton label="Edit" onClick={() => onCancelHeld?.()}><Pencil /></PanelIconButton>}>
+          <PanelText mono>{heldCommand}</PanelText>
+        </PanelRow>
+      )}
+      {items.map(item => item.kind === 'hook' ? (
+        <PanelRow key={item.id} icon={<QueuedHookIcon source={item.source} hook={item.label} />}>
+          <PanelText>{item.label}</PanelText>
+        </PanelRow>
+      ) : (
+        <PanelRow key={item.id} icon={<MessageSquare />}
+          meta={item.steer ? 'Next' : undefined}
+          actions={item.steer ? undefined : (
+            <>
+              <PanelIconButton label="Steer: send it into the current reply now" onClick={() => onSteer?.(item.id)}><Send /></PanelIconButton>
+              <PanelIconButton label="Edit" onClick={() => onTakeBack?.(item.id)}><Pencil /></PanelIconButton>
+            </>
+          )}>
+          <PanelText>{item.label}</PanelText>
+        </PanelRow>
+      ))}
+    </div>
+  )
+}
+
+/** The same icon the chat shows for this hook once it runs. */
+function QueuedHookIcon({ source, hook }: { source?: string; hook: string }) {
+  return createElement(hookIcon({ source, hook }))
+}
+
+function isImageFile(file: File) {
+  return file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i.test(file.name)
 }
 
 function formatAgentName(agentName: string): string {
@@ -101,23 +168,34 @@ async function pickProjectDirectory(): Promise<string | null> {
   return getRuntimeHostServices().chooseDirectory?.() ?? null
 }
 
-export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued }: Props) {
+export function ChatInput({ directory, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const priorityPanelRef = useRef<HTMLDivElement>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
   // room under the last message; the slash-command list is a passing popup.
-  const reservedPanel = priorityPanel ? 'priority' : queue.length ? 'queue' : null
+  const reservedPanel = priorityPanel ? 'priority' : queue.length || terminals.length ? 'queue' : null
   useEffect(() => {
     const panel = priorityPanelRef.current
     if (!reservedPanel || !panel) {
       onPriorityPanelHeightChange?.(0)
       return
     }
-    const measure = () => onPriorityPanelHeightChange?.(Math.ceil(panel.getBoundingClientRect().height))
+    // The height the panel is heading for, not its animated height: the
+    // chat moves once when a row comes or goes, instead of re-rendering and
+    // scrolling on every frame of the panel's resize (and against a message
+    // just added to it).
+    const measure = () => {
+      const swap = panel.querySelector<HTMLElement>('[data-panel-swap]')
+      const content = swap?.firstElementChild as HTMLElement | null | undefined
+      const height = swap && content ? panel.offsetHeight - swap.offsetHeight + content.offsetHeight : panel.offsetHeight
+      onPriorityPanelHeightChange?.(Math.ceil(height))
+    }
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(panel)
+    const content = panel.querySelector('[data-panel-swap]')?.firstElementChild
+    if (content) observer.observe(content)
     return () => observer.disconnect()
   }, [reservedPanel, onPriorityPanelHeightChange])
   const [value, setValue]     = useState('')
@@ -145,8 +223,10 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
   const clipboardFiles = useRef(new Set<File>())
   const nextImage = useRef(1)
   const [agentOpen, setAgentOpen] = useState(false)
+  const [agentDetailsOpen, setAgentDetailsOpen] = useState(false)
   const [projectOpen, setProjectOpen] = useState(false)
-  const [projectPath, setProjectPath] = useState(cwd)
+  const shownCwd = displayWorkspaceFolder(cwd, workspaceRoot)
+  const [projectPath, setProjectPath] = useState(shownCwd)
   const [projectError, setProjectError] = useState('')
   const [projectPicking, setProjectPicking] = useState(false)
   const [commands, setCommands] = useState<RuntimeCommand[]>([])
@@ -159,9 +239,9 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
   }, [])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setProjectPath(cwd), 0)
+    const timer = window.setTimeout(() => setProjectPath(shownCwd), 0)
     return () => window.clearTimeout(timer)
-  }, [cwd])
+  }, [shownCwd])
   useEffect(() => {
     if (!streaming) return
     const timer = window.setTimeout(() => {
@@ -181,27 +261,24 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const activeAgentRef = useRef<HTMLButtonElement>(null)
-  const attachmentStripRef = useCallback((row: HTMLDivElement | null) => {
-    if (!row) return
-    const scroll = (event: WheelEvent) => {
-      if (!event.shiftKey || row.scrollWidth <= row.clientWidth) return
-      event.preventDefault()
-      const delta = event.deltaX || event.deltaY
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? row.clientWidth : 1
-      row.scrollLeft += delta * unit
-    }
-    row.addEventListener('wheel', scroll, { passive: false })
-    return () => row.removeEventListener('wheel', scroll)
-  }, [])
 
   useEffect(() => {
     if (agentOpen) requestAnimationFrame(() => activeAgentRef.current?.focus())
   }, [agentOpen])
 
+  const [heldCommand, setHeldCommand] = useState<string | null>(null)
   const submit = useCallback(() => {
     const text = value.trim()
-    // While a turn runs, text queues; attachments wait for an idle chat.
-    if (!text || uploading || files.some(file => !uploadedPaths.current.has(file)) || (busy && files.length)) return
+    // While a turn runs, the message queues; attachment paths travel in its text.
+    if (!text || uploading || files.some(file => !uploadedPaths.current.has(file))) return
+    // The runtime runs slash commands only as a direct send, not from its queue:
+    // hold a command typed during a reply and send it when the reply ends.
+    if (busy && text.startsWith('/') && !files.length) {
+      setHeldCommand(text)
+      setValue('')
+      if (textareaRef.current) textareaRef.current.style.height = 'auto'
+      return
+    }
     setSendError('')
     setValue('')
     if (textareaRef.current) textareaRef.current.style.height = 'auto'
@@ -223,10 +300,30 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
     })
   }, [value, busy, uploading, files, onSend])
 
+  useEffect(() => {
+    if (busy || !heldCommand) return
+    const command = heldCommand
+    let cancelled = false
+    // Sent from a microtask so a re-run effect (Strict Mode) cancels the first.
+    void Promise.resolve().then(() => {
+      if (cancelled) return
+      setHeldCommand(null)
+      return onSend(command)
+    }).catch(error => {
+      setValue(current => current || command)
+      setSendError(error instanceof Error ? error.message : String(error))
+    })
+    return () => { cancelled = true }
+  }, [busy, heldCommand, onSend])
+  const cancelHeld = () => {
+    if (heldCommand) setValue(current => current || heldCommand)
+    setHeldCommand(null)
+  }
+
   const commandToken = slashCommandToken(value, cursor)
   const commandMatches = commandToken ? matchingCommands(commands, commandToken.query) : []
   const commandKey = commandToken ? `${commandToken.start}:${commandToken.query}` : null
-  const commandOpen = Boolean(!priorityPanel && commandToken && commandMatches.length && dismissedCommand !== commandKey && !streaming && !disabled)
+  const commandOpen = Boolean(!priorityPanel && commandToken && commandMatches.length && dismissedCommand !== commandKey && !disabled)
 
   const [previousCommandKey, setPreviousCommandKey] = useState(commandKey)
   if (previousCommandKey !== commandKey) {
@@ -300,7 +397,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
       setFiles(current => current.filter(entry => entry !== file))
       const path = uploadedPaths.current.get(file)
       uploadedPaths.current.delete(file)
-      if (path) { clipboardFiles.current.delete(file); void deleteAttachment(path).catch(() => {}) }
+      if (path && !localFiles.current.delete(file)) { clipboardFiles.current.delete(file); void deleteAttachment(path).catch(() => {}) }
     }
     setValue(next); setCursor(position)
     requestAnimationFrame(() => textareaRef.current?.setSelectionRange(position, position))
@@ -333,6 +430,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
       for (const file of picked) {
         try {
           const path = await uploadAttachment(file, cwd, operation.signal)
+          if (operation.signal.aborted || attachmentOperation.current !== operation) return
           if (clipboardFiles.current.has(file) && !pastedImages.current.has(file)) { await deleteAttachment(path); clipboardFiles.current.delete(file) }
           else if (attachmentOperation.current === operation) uploadedPaths.current.set(file, path)
         }
@@ -356,27 +454,41 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
     })
     return true
   }
-  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    addFiles(Array.from(e.target.files ?? [])); e.target.value = ''
-  }
-  const pasteImages = (images: File[], textarea: HTMLTextAreaElement) => {
-    // Each paste owns a separate reference, even if the clipboard reuses a File.
-    images = images.map(file => new File([file], file.name, { type: file.type, lastModified: file.lastModified }))
-    if (attachmentOperation.current) { setAttachmentError('Wait for the current attachment update before pasting another image.'); return }
+  /** Give images their [Image N] label and insert the labels at the cursor, so the prompt can refer to them. */
+  const labelImages = (images: File[], owned: boolean) => {
     const labels = images.map((file, index) => {
       const label = `[Image ${nextImage.current + index}]`
-      pastedImages.current.set(file, label); clipboardFiles.current.add(file)
+      pastedImages.current.set(file, label); if (owned) clipboardFiles.current.add(file)
       return label
     })
-    if (!addFiles(images)) {
-      for (const file of images) { pastedImages.current.delete(file); clipboardFiles.current.delete(file) }
-      return
+    return {
+      undo: () => { for (const file of images) { pastedImages.current.delete(file); clipboardFiles.current.delete(file) } },
+      insert: () => {
+        if (!labels.length) return
+        nextImage.current += labels.length
+        const textarea = textareaRef.current
+        const current = textarea?.value ?? value
+        const start = textarea?.selectionStart ?? current.length, end = textarea?.selectionEnd ?? start
+        const inserted = labels.join(' ')
+        updateDraft(current.slice(0, start) + inserted + current.slice(end), start + inserted.length)
+      },
     }
-    nextImage.current += images.length
-    const start = textarea.selectionStart, end = textarea.selectionEnd
-    const inserted = labels.join(' ')
-    const text = textarea.value.slice(0, start) + inserted + textarea.value.slice(end)
-    updateDraft(text, start + inserted.length)
+  }
+  /** Pasted or picked files: images get labels in the text, other files are attached as they are. */
+  const attachWithLabels = (picked: File[]) => {
+    if (attachmentOperation.current) { setAttachmentError('Wait for the current attachment update before adding another file.'); return }
+    // Each image owns a separate reference, even if the clipboard or picker reuses a File.
+    const images = picked.filter(isImageFile).map(file => new File([file], file.name, { type: file.type, lastModified: file.lastModified }))
+    const labelled = labelImages(images, true)
+    if (!addFiles([...picked.filter(file => !isImageFile(file)), ...images])) { labelled.undo(); return }
+    labelled.insert()
+  }
+  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    attachWithLabels(Array.from(e.target.files ?? [])); e.target.value = ''
+  }
+  const pasteImages = (images: File[], textarea: HTMLTextAreaElement) => {
+    if (textareaRef.current !== textarea) return
+    attachWithLabels(images)
   }
   const onPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const images = Array.from(event.clipboardData.items).filter(item => item.type.startsWith('image/')).map(item => item.getAsFile()).filter((file): file is File => Boolean(file))
@@ -408,6 +520,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
         uploadedPaths.current.set(file, path)
       }
       setFiles(current => [...current, ...picked.map(entry => entry.file)])
+      labelImages(picked.map(entry => entry.file).filter(isImageFile), false).insert()
     } catch (error) {
       if (attachmentOperation.current === operation) setAttachmentError(error instanceof Error ? error.message : String(error))
     } finally {
@@ -448,10 +561,11 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
 
   // Attachment operations hold uploading until every retained file has a path.
   // The submit handler also verifies the paths before sending.
-  const canSend = value.trim().length > 0 && !disabled && !uploading && !(busy && files.length)
-  // While a reply streams the button stops it; once there is text, it queues.
-  const stopping = streaming && !canSend
-  const panel = priorityPanel ? 'priority' : commandOpen ? 'commands' : queue.length ? 'queue' : null
+  const canSend = value.trim().length > 0 && !disabled && !uploading
+  // While a turn runs (the user's send, a queued message, a hook) the button
+  // stops it; once there is text, it queues.
+  const stopping = busy && !canSend
+  const panel = priorityPanel ? 'priority' : commandOpen ? 'commands' : queue.length || heldCommand || terminals.length ? 'queue' : null
   const takeBack = (id: string) => {
     void onTakeBackQueued?.(id).then(text => {
       if (!text) return
@@ -467,7 +581,10 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           {panel && (
             <motion.div
               ref={panel === reservedPanel ? priorityPanelRef : undefined}
-              key={panel}
+              // Terminals/queue and an approval share one surface: swapping
+              // between them resizes it in place (PanelSwap) instead of
+              // sliding one panel out over the other.
+              key={panel === 'commands' ? 'commands' : 'surface'}
               initial={reduceMotion ? false : { opacity: 0, y: 22 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
@@ -476,13 +593,29 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               aria-label={panel === 'commands' ? 'Available commands' : undefined}
               onMouseLeave={panel === 'commands' ? () => setCommandIndex(-1) : undefined}
               className={cn(
-                'ui-border-chat-input absolute inset-x-2 bottom-[calc(100%-0.5rem)] z-0 max-h-56 rounded-t-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface)] sm:inset-x-3 [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]',
-                priorityPanel ? 'overflow-hidden' : 'overflow-y-auto',
-                !priorityPanel && 'pb-3 pt-2',
+                'ui-border-chat-input absolute inset-x-2 bottom-[calc(100%-0.5rem)] z-0 rounded-t-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface)] sm:inset-x-3',
+                panel === 'commands'
+                  ? 'scrollbar-menu max-h-56 overflow-y-auto pb-3 pt-2'
+                  // pb-2 (not em): the panel's last 8px sit behind the
+                  // composer, a fixed overlap set by bottom-[calc(100%-0.5rem)].
+                  : cn('overflow-hidden pb-2', panelType),
               )}
             >
-              {priorityPanel ?? (panel === 'queue'
-                ? <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} />
+              {panel !== 'commands'
+                ? (
+                  <PanelSwap contentKey={priorityPanel ? 'priority' : 'queue'} reduceMotion={Boolean(reduceMotion)}>
+                    {priorityPanel ?? (
+                      <TooltipProvider delayDuration={250}>
+                        <PanelScroll className={panelMaxHeight}>
+                          <div className="flex flex-col gap-[0.6em] pb-[0.45em] pt-[0.6em]">
+                            {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} onOpen={onOpenTerminal} />}
+                            {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
+                          </div>
+                        </PanelScroll>
+                      </TooltipProvider>
+                    )}
+                  </PanelSwap>
+                )
                 : commandMatches.map((command, index) => (
                 <button
                   key={command.name}
@@ -497,10 +630,10 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     index === commandIndex ? 'bg-white/[0.07]' : 'hover:bg-white/[0.045]',
                   )}
                 >
-                  <span className="shrink-0 font-mono text-[13px] font-medium text-white/85">/{command.name}</span>
-                  <span className="min-w-0 truncate text-[12px] text-white/40">{command.description}</span>
+                  <span className="shrink-0 font-mono text-ui-md font-medium text-white/85">/{command.name}</span>
+                  <span className="min-w-0 truncate text-ui-sm text-white/40">{command.description}</span>
                 </button>
-              )))}
+              ))}
             </motion.div>
           )}
         </AnimatePresence>
@@ -513,6 +646,11 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
             boxShadow: 'var(--shadow-surface)',
           }}
         >
+          {directory && <button type="button" title="Runtime connections" onClick={directory.manage}
+            className="ml-3 mt-2.5 inline-flex self-start max-w-[90%] items-center gap-1.5 rounded-full border border-white/15 bg-[var(--color-surface-overlay)] px-2.5 py-1 text-ui-xs text-white/85 hover:border-white/35">
+            <span className="size-1.5 shrink-0 rounded-full bg-sky-400" />
+            <span className="truncate">{directory.label}</span>
+          </button>}
           {/* File chips */}
           <AnimatePresence initial={false}>
           {(showAttachmentStatus || sendError || attachmentError || files.length > 0) && <motion.div key="attachments"
@@ -529,11 +667,11 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           {sendError && <FormMessage role="alert" tone="danger" className="px-4 pt-3">{sendError}</FormMessage>}
           {attachmentError && <FormMessage role="alert" tone="danger" className="px-4 pt-3">{attachmentError}</FormMessage>}
           {files.length > 0 && (
-            <div ref={attachmentStripRef} className="flex items-start gap-2 overflow-x-auto px-4 pb-2 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <ImageStrip className="px-4 pb-1.5 pt-4 [--strip-inset:1rem]">
               {files.map((f, i) => (
-                <AttachmentPreview key={`${f.name}-${f.lastModified}-${i}`} file={f} disabled={uploading} onRemove={() => void removeFile(i)} />
+                <StripItem key={fileKey(f)}><AttachmentPreview file={f} disabled={uploading} onRemove={() => void removeFile(i)} /></StripItem>
               ))}
-            </div>
+            </ImageStrip>
           )}
           </motion.div>}
           </AnimatePresence>
@@ -565,7 +703,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
             disabled={disabled}
             placeholder={busy ? 'Queue a message…' : placeholder ?? 'Send a message…'}
             className={cn(
-              'w-full resize-none bg-transparent text-[14px] text-white/90',
+              'w-full resize-none bg-transparent text-ui-lg text-white/90',
               'placeholder:text-white/40 focus:outline-none',
               'leading-relaxed min-h-[56px] max-h-[240px]',
               'px-4 pb-2',
@@ -579,7 +717,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
           <TooltipProvider delayDuration={0} disableHoverableContent>
           <div className="flex min-w-0 items-center gap-1 px-2.5 pb-2.5 pt-1 sm:gap-2 sm:px-3 sm:pb-3">
 
-            <div className="flex w-0 min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&>*]:shrink-0 [&::-webkit-scrollbar]:hidden">
+            <div className="flex w-0 min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain scrollbar-none [&>*]:shrink-0">
 
               {/* Attach */}
               <Tooltip>
@@ -588,7 +726,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     onClick={() => void chooseFiles()}
                     disabled={uploading}
                     aria-label="Attach a file"
-                    className="flex items-center justify-center w-7 h-7 rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
+                    className="flex items-center justify-center composer-icon-control size-(--control-height-xs) rounded-lg text-white/60 hover:text-white/90 hover:bg-white/[0.06] transition-colors duration-150"
                   >
                     <Paperclip size={14} />
                   </button>
@@ -609,7 +747,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           disabled={streaming}
                           aria-label={`Session project directory: ${projectLabel(cwd, workspaceRoot)}`}
                           className={cn(
-                            'flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium sm:max-w-36 sm:px-2.5',
+                            'composer-icon-control flex h-(--control-height-xs) items-center gap-1.5 rounded-lg px-2 text-ui-sm font-medium sm:max-w-36 sm:px-2.5',
                             'text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
                             projectOpen && 'bg-white/[0.06] text-white/90',
                           )}
@@ -621,7 +759,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     </TooltipTrigger>
                     <TooltipContent side="top">Session project directory</TooltipContent>
                   </Tooltip>
-                  <PopoverContent side="top" align="start" sideOffset={8} className="w-72 max-w-[calc(100vw-1rem)] min-w-0" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+                  <PopoverContent side="top" align="start" sideOffset={8} className="w-72 max-w-[calc(100vw-1rem)] min-w-0 p-2" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
                     <form
                       onSubmit={event => {
                         event.preventDefault()
@@ -630,18 +768,18 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           .then(() => setProjectOpen(false))
                           .catch(error => setProjectError(error instanceof Error ? error.message : String(error)))
                       }}
-                      className="space-y-3 px-1 py-0.5"
+                      className="space-y-3"
                     >
                       <div>
-                        <p className="text-[12px] font-semibold text-white/90">Session workspace</p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
+                        <p className="mobile-menu-label text-ui-sm font-semibold text-white/90">Session workspace</p>
+                        <p className="mobile-menu-description mt-1 text-ui-xs leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
                       </div>
                       <div className="flex gap-1.5">
                         <input
                           value={projectPath}
                           onChange={event => setProjectPath(event.target.value)}
-                          placeholder=". or path/to/project"
-                          className="ui-border-control h-8 min-w-0 flex-1 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 font-mono text-[11px] text-white/75 outline-none placeholder:text-white/25 focus:bg-[var(--color-surface-overlay-field-focus)]"
+                          placeholder="path/to/project"
+                          className="ui-border-control h-(--control-height-sm) min-w-0 flex-1 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 font-mono text-ui-xs text-white/75 outline-none placeholder:text-white/25 focus:bg-[var(--color-surface-overlay-field-focus)]"
                         />
                         {getRuntimeHostServices().chooseDirectory && (
                           <button
@@ -661,23 +799,23 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                                 .finally(() => setProjectPicking(false))
                             }}
                             aria-label="Browse for project folder"
-                            className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80 disabled:opacity-40"
+                            className="mobile-menu-control flex h-(--control-height-sm) shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-ui-xs font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80 disabled:opacity-40"
                           >
                             <Folder size={13} />
                             Browse
                           </button>
                         )}
                       </div>
-                      {projectError && <p className="text-[11px] leading-4 text-[var(--color-status-danger)]">{projectError}</p>}
+                      {projectError && <p className="text-ui-xs leading-4 text-[var(--color-status-danger)]">{projectError}</p>}
                       <div className="flex gap-2">
                         <button
                           type="button"
-                          onClick={() => { setProjectPath(cwd); setProjectError(''); setProjectOpen(false) }}
-                          className="flex h-7 flex-1 items-center justify-center rounded-lg pt-0.5 text-[11px] font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
+                          onClick={() => { setProjectPath(shownCwd); setProjectError(''); setProjectOpen(false) }}
+                          className="mobile-menu-label flex h-(--control-height-sm) flex-1 items-center justify-center rounded-lg text-ui-xs font-medium text-white/50 transition-colors hover:bg-white/[0.06] hover:text-white/80"
                         >
                           Cancel
                         </button>
-                        <button type="submit" className="flex h-7 flex-1 items-center justify-center rounded-lg bg-white pt-0.5 text-[11px] font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
+                        <button type="submit" className="mobile-menu-label flex h-(--control-height-sm) flex-1 items-center justify-center rounded-lg bg-white text-ui-xs font-medium text-black transition-colors hover:bg-white/90">Use folder</button>
                       </div>
                     </form>
                   </PopoverContent>
@@ -703,7 +841,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
               {lockedAgent ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className="flex items-center gap-1.5 h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium text-white/70 bg-white/[0.04] select-none">
+                    <div className="flex items-center gap-1.5 mobile-control mobile-compact-control h-(--control-height-xs) px-2 sm:px-2.5 rounded-lg text-ui-sm font-medium text-white/70 bg-white/[0.04] select-none">
                       <Bot size={15} className="shrink-0 text-white/45" />
                       <span className="hidden sm:inline">{formatAgentName(lockedAgent)}</span>
                     </div>
@@ -711,7 +849,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                   <TooltipContent side="top">Configurer is selected for agent creation</TooltipContent>
                 </Tooltip>
               ) : (
-                <Popover open={agentOpen} onOpenChange={setAgentOpen}>
+                <Popover open={agentOpen} onOpenChange={open => { setAgentOpen(open); setAgentDetailsOpen(false) }}>
                   <Tooltip open={agentOpen ? false : undefined}>
                     <TooltipTrigger asChild>
                       <PopoverTrigger asChild>
@@ -720,7 +858,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                           disabled={streaming}
                           aria-label={`Agent: ${selectedAgent ? formatAgentName(selectedAgent) : 'Default'}`}
                           className={cn(
-                            'flex items-center gap-1.5 h-7 px-2 sm:px-2.5 rounded-lg text-[12px] font-medium',
+                            'flex items-center gap-1.5 mobile-control mobile-compact-control h-(--control-height-xs) px-2 sm:px-2.5 rounded-lg text-ui-sm font-medium',
                             'text-white/60 hover:text-white/90 hover:bg-white/[0.06]',
                             'transition-colors duration-150 select-none disabled:pointer-events-none disabled:opacity-40',
                             agentOpen && 'bg-white/[0.06] text-white/90',
@@ -735,12 +873,13 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                     <TooltipContent side="top">Agent selection</TooltipContent>
                   </Tooltip>
 
-                  <PopoverContent side="top" align="start" className="w-48 p-1.5" onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+                  <PopoverContent side="top" align="start" className={cn('max-w-[calc(100vw-1rem)] p-1.5', agentDetailsOpen ? 'w-72' : 'w-48')} onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
                     {/* Hovering an agent shows what it runs with beside it, like
                         the account menu's usage; clicking selects it. */}
                     <HoverMenu
                       flyoutAlign="bottom"
-                      onDone={() => setAgentOpen(false)}
+                      onDrill={setAgentDetailsOpen}
+                      onDone={() => { setAgentOpen(false); setAgentDetailsOpen(false) }}
                       items={[
                         {
                           label: 'Default',
@@ -777,7 +916,7 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                 disabled={!stopping && !canSend}
                 aria-label={stopping ? 'Stop response' : busy ? 'Queue message' : 'Send message'}
                 className={cn(
-                  'flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 shrink-0',
+                  'flex items-center justify-center size-(--control-height-sm) rounded-lg transition-all duration-150 shrink-0',
                   stopping
                     ? 'bg-white/88 text-black hover:bg-white/95 shadow-md'
                     : canSend

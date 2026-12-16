@@ -1,3 +1,4 @@
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { SettingsPage } from '#nubols/components/ui/settings-layout'
 import { PlanUsagePanel } from './PlanUsagePanel'
 import { PLAN_PROVIDERS } from './planUsage'
@@ -15,23 +16,40 @@ import { SearchView } from '#nubols/components/layout/SearchView'
 import { ProviderSettings, type ProviderSettingsProps } from '#nubols/components/workspace/ProviderSettings'
 import { AppearanceSettings } from '#nubols/components/workspace/AppearanceSettings'
 import { WelcomeSetup } from './WelcomeSetup'
-import { ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
+import { ModelCatalogContext, ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { LocalSettings } from './LocalSettings'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
 import { SettingsShell, type SettingsSection } from '#nubols/components/workspace/SettingsShell'
 import { useChats } from '#nubols/hooks/useChats'
+import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { useChat, type ChatMessage } from '#nubols/hooks/useChat'
 import { fetchChat, forkChat } from '#nubols/lib/api'
-import { configureRuntimeTransport, fetchAgents, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
+import { useRemembered } from '#nubols/hooks/useRemembered'
+import { persistRemembered } from '#nubols/lib/remembered'
+import { preloadProviders } from '#nubols/lib/providerStatus'
+import { configureRuntimeTransport, fetchAgents, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo, type TerminalItem } from '#nubols/lib/api'
+import type { AgentTerminalRequest } from '#nubols/lib/agentTerminal'
+import { terminalLabel } from '#nubols/lib/runningTerminals'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
 import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
+import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
 import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runtime/transport'
+import { FileLinkContext } from '#nubols/lib/fileLinks'
+import { workspaceFileLink } from '#nubols/lib/workspacePath'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
   .then(module => ({ default: module.WorkspaceWorkbench })))
+const isText = (value: unknown): value is string => typeof value === 'string'
 const EMPTY_NAVIGATION: RuntimeNavigationItem[] = []
+
+function settingsFocusTarget(): HTMLElement | null {
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const popover = active?.closest('[role="dialog"]')
+  // A settings menu item disappears with its popover; return to its trigger instead.
+  return (popover?.id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(popover.id)}"]`) : null) ?? active
+}
 
 function generateChatName() {
   const suffix = typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -84,7 +102,14 @@ export interface RuntimeNavigationItem {
    * Optional host-owned view rendered inside the shared runtime shell.
    * Runtime navigation and sessions remain owned by RuntimeWorkspace.
    */
-  content?: ReactNode | ((controls: { close: () => void; active: boolean; openChat: (name: string) => void; newChat: () => void }) => ReactNode)
+  content?: ReactNode | ((controls: {
+    close: () => void
+    active: boolean
+    openChat: (name: string) => void
+    newChat: () => void
+    /** The terminal panel only: the agent terminal last asked for (see connectAgentTerminal). */
+    agentTerminal?: AgentTerminalRequest | null
+  }) => ReactNode)
 }
 
 /**
@@ -98,9 +123,14 @@ export type RuntimeWorkspaceView = 'sessions' | 'agents' | 'connections' | 'sear
 
 export interface RuntimeSettingsSection extends SettingsSection {
   content: ReactNode
+  /** Adds an account menu entry with this label, below Settings, that opens the section. */
+  accountMenuLabel?: string
+  /** Loads what the section shows, before it is opened. With `onlyMissing`, only what was never loaded. */
+  preload?: (onlyMissing: boolean) => void
 }
 
 export interface RuntimeWorkspaceProps {
+  runtimeDirectory?: import('../layout/RuntimeSessions').RuntimeDirectory
   providerHostServices?: ProviderSettingsProps['providerHostServices']
   /** Runtime storage location; does not change authentication or permissions. */
   environment?: 'local' | 'remote'
@@ -110,6 +140,8 @@ export interface RuntimeWorkspaceProps {
   additionalSettingsSections?: RuntimeSettingsSection[]
   /** Initial settings surface for controlled hosts and previews. */
   initialSettingsSection?: string
+  /** Opens Settings at this section. Pass a new object to open it again. */
+  settingsRequest?: { section: string } | null
   enableWelcome?: boolean
   transport?: RuntimeTransport
   /** @deprecated Prefer an explicit transport. Kept for standalone embedders. */
@@ -145,6 +177,7 @@ export default function WorkspaceApp({
   profileStorage,
   additionalSettingsSections = [],
   initialSettingsSection,
+  settingsRequest = null,
   transport,
   runtimeBaseUrl,
   catalogRevision = 0,
@@ -156,6 +189,7 @@ export default function WorkspaceApp({
   externalNavigation = EMPTY_NAVIGATION,
   initialView = 'sessions',
   initialChat = null,
+  runtimeDirectory,
   initialAgentBuilder = false,
   initialDeleteChat = null,
   initialWorkbenchView = null,
@@ -171,6 +205,15 @@ export default function WorkspaceApp({
     [transport, runtimeBaseUrl],
   )
   configureRuntimeTransport(activeTransport)
+  // A host that supplies storage scopes it to this user and workspace.
+  if (profileStorage) persistRemembered(activeTransport, profileStorage)
+  // Desktop remounts this workspace when switching runtimes. An old request
+  // may finish after the next workspace has installed its transport.
+  const owner = useRef<RuntimeTransport | null>(null)
+  useLayoutEffect(() => {
+    owner.current = activeTransport
+    return () => { owner.current = null }
+  }, [activeTransport])
   const preferences = profileStorage ?? getRuntimeHostServices().preferences
   // The default model and effort live in the runtime (shared with /config and
   // the Default agent); this device keeps only its name and workspace.
@@ -179,7 +222,7 @@ export default function WorkspaceApp({
   })
   const [welcomeOpen, setWelcomeOpen] = useState(() => enableWelcome && !profile.welcomeComplete)
 
-  const { chats, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat } = useChats()
+  const { chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats()
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null)
   const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>('default')
@@ -197,6 +240,11 @@ export default function WorkspaceApp({
   const [catalogLoaded, setCatalogLoaded]   = useState(false)
   const [connectedProviders, setConnectedProviders] = useState<string[]>([])
   const [agents, setAgents]               = useState<AgentInfo[]>([])
+  const [agentsLoaded, setAgentsLoaded]   = useState(false)
+  // The runtime's subagents setting (off by default); null until loaded.
+  const [subagents, setSubagents] = useState<boolean | null>(null)
+  // The runtime's send_message setting (off by default); null until loaded.
+  const [sendMessages, setSendMessages] = useState<boolean | null>(null)
   const [mcps, setMcps]                   = useState<McpInfo[]>([])
   const [activeView, setActiveView]       = useState<RuntimeWorkspaceView>(initialView)
   const [activeExternalView, setActiveExternalView] = useState<string | null>(null)
@@ -208,7 +256,24 @@ export default function WorkspaceApp({
     () => new Set(),
   )
   const [settingsOpen, setSettingsOpen] = useState(Boolean(initialSettingsSection))
+  const settingsOpener = useRef<HTMLElement | null>(null)
   const [settingsSection, setSettingsSection] = useState(initialSettingsSection ?? 'providers')
+  // Settings pages load before they are shown: whatever is still missing when
+  // the workspace starts, and everything again when Settings opens.
+  const settingsSectionsRef = useRef(additionalSettingsSections)
+  useLayoutEffect(() => { settingsSectionsRef.current = additionalSettingsSections })
+  useEffect(() => {
+    void preloadProviders(activeTransport, !settingsOpen)
+    for (const section of settingsSectionsRef.current) section.preload?.(!settingsOpen)
+  }, [activeTransport, settingsOpen])
+  const [runtimeFolder, setRuntimeFolder] = useRemembered<string | undefined, string>(activeTransport, 'workspace-folder', undefined, isText, true)
+  useEffect(() => {
+    if (!settingsOpen && runtimeFolder) return
+    let current = true
+    void fetchWorkspaceRoot().then(root => { if (current) setRuntimeFolder(root) })
+      .catch(() => { /* older or offline runtimes: the setting shows what is known */ })
+    return () => { current = false }
+  }, [settingsOpen, runtimeFolder, activeTransport, setRuntimeFolder])
   const [workspaceEntered, setWorkspaceEntered] = useState(false)
   const newChatRef = useRef<string | null>(null)
   const reviewSelectionRequestIdRef = useRef(0)
@@ -227,7 +292,15 @@ export default function WorkspaceApp({
 
   const activeRun = chats.find(chat => chat.name === activeChat)?.run ?? null
   const activeChatSession = chats.find(chat => chat.name === activeChat) ?? null
-  const { messages, loading, streaming, busy, queue, pendingInput, send, abort, respond, steerQueued, takeBackQueued } = useChat(activeChat, activeRun, handleCommandResult)
+  const { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy, queue, terminals, terminalsKnown, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult)
+  // An agent terminal the user asked to see; the host's terminal panel opens it as a tab.
+  const [agentTerminal, setAgentTerminal] = useState<AgentTerminalRequest | null>(null)
+  const agentTerminalIdRef = useRef(0)
+  // The open chat's terminals arrive live; the sidebar keeps its spinner while one runs.
+  const runningTerminals = terminals.length > 0
+  useEffect(() => {
+    if (activeChat && terminalsKnown) noteTerminals(activeChat, runningTerminals)
+  }, [activeChat, terminalsKnown, runningTerminals, noteTerminals])
   const reviewRevision = workspaceRefreshRevision(messages)
 
   const refreshAgents = useCallback(async () => {
@@ -254,6 +327,9 @@ export default function WorkspaceApp({
     } catch { /* keep the last known catalog */ }
   }, [])
 
+  // Focusing a small field on iOS would zoom the page in and leave it there.
+  useEffect(() => preventIosInputZoom(), [])
+
   // While the workspace is shown its panes scroll, never the page (see index.css).
   useEffect(() => {
     const root = document.documentElement
@@ -263,8 +339,13 @@ export default function WorkspaceApp({
 
   useEffect(() => {
     let active = true
-    void fetchAgents().then(next => { if (active) setAgents(next) }).catch(() => {})
+    void fetchAgents().then(next => { if (active) setAgents(next) }).catch(() => {}).finally(() => { if (active) setAgentsLoaded(true) })
     void fetchMcps().then(next => { if (active) setMcps(next) }).catch(() => {})
+    void fetchRuntimeDefaults().then(defaults => {
+      if (!active) return
+      setSubagents(defaults.subagents ?? false)
+      setSendMessages(defaults.send_message ?? false)
+    }).catch(() => {})
     void fetchModels().then(catalog => {
       if (!active) return
       const configured = catalog.providers
@@ -354,15 +435,17 @@ export default function WorkspaceApp({
   const handleForkMessage = useCallback(async (message: ChatMessage) => {
     if (!activeChat) return
     const history = await fetchChat(activeChat)
+    if (owner.current !== activeTransport) return
     const content = message.forkContent ?? message.blocks.filter(block => block.type === 'text').map(block => block.content).join('\n\n')
     const selected = message.historyEndIndex !== undefined
       ? history.find(entry => entry.history_end_index === message.historyEndIndex && entry.role === 'assistant' && entry.content === content && entry.created_at_ms === (message.forkCreatedAtMs ?? message.createdAtMs))
       : [...history].reverse().find(entry => entry.role === 'assistant' && entry.content === content)
     if (!selected || selected.history_end_index === undefined) throw new Error('This reply is not saved yet. Try again when the turn finishes.')
     const name = await forkChat(activeChat, selected.history_end_index, selected.history_revision)
+    if (owner.current !== activeTransport) return
     await refreshChats()
     handleSelect(name)
-  }, [activeChat, refreshChats, handleSelect])
+  }, [activeChat, refreshChats, handleSelect, activeTransport])
 
   const handleEditMessage = useCallback(async (message: ChatMessage, content: string) => {
     const original = message.blocks.filter(block => block.type === 'text').map(block => block.content).join('\n\n')
@@ -446,6 +529,12 @@ export default function WorkspaceApp({
     await refreshChats()
   }, [activeChat, refreshChats])
 
+  // The open session moves like a folder switch in its composer, so its header follows.
+  const handleMoveChat = useCallback(async (name: string, path: string) => {
+    if (name === activeChat) await handleSwitchCwd(path)
+    else await moveChat(name, path)
+  }, [activeChat, handleSwitchCwd, moveChat])
+
   const handleSwitchReasoningEffort = useCallback((choice: ReasoningEffortChoice) => {
     const previousEffort = reasoningEffort
     const previousOverride = reasoningEffortOverride
@@ -518,14 +607,26 @@ export default function WorkspaceApp({
   }, [])
 
   const handleShowSettings = useCallback(() => {
+    settingsOpener.current = settingsFocusTarget()
     setSettingsSection('general')
     setSettingsOpen(true)
   }, [])
-  const handleConfigureProvider = useCallback(() => {
+  const openSettingsSection = useCallback((section: string) => {
+    settingsOpener.current = settingsFocusTarget()
     setWelcomeOpen(false)
-    setSettingsSection('providers')
+    setSettingsSection(section)
     setSettingsOpen(true)
   }, [])
+  const handleConfigureProvider = useCallback(() => openSettingsSection('providers'), [openSettingsSection])
+  const [handledRequest, setHandledRequest] = useState<typeof settingsRequest>(null)
+  if (settingsRequest !== handledRequest) {
+    setHandledRequest(settingsRequest)
+    if (settingsRequest) {
+      setWelcomeOpen(false)
+      setSettingsSection(settingsRequest.section)
+      setSettingsOpen(true)
+    }
+  }
 
   // The account menu: usage per subscription, providers and settings, then the host's own entries.
   const accountMenuItems = useMemo<RuntimeIdentityMenuItem[]>(() => {
@@ -542,10 +643,28 @@ export default function WorkspaceApp({
       }] : []),
       { label: 'Providers', icon: <PlugZap size={14} />, onSelect: handleConfigureProvider },
       { label: 'Settings', icon: <Settings size={14} />, onSelect: handleShowSettings },
+      ...additionalSettingsSections.flatMap(({ id, accountMenuLabel, icon }) => accountMenuLabel
+        ? [{ label: accountMenuLabel, icon, onSelect: () => openSettingsSection(id) }] : []),
     ]
     const hostItems = identityMenuItems.filter(item => item.label.toLowerCase() !== 'settings')
     return [...builtIn, ...hostItems.map((item, index) => index === 0 ? { ...item, separated: true } : item)]
-  }, [connectedProviders, handleConfigureProvider, handleShowSettings, identityMenuItems])
+  }, [connectedProviders, handleConfigureProvider, handleShowSettings, openSettingsSection, additionalSettingsSections, identityMenuItems])
+
+  const updateSubagents = useCallback((enabled: boolean) => {
+    const previous = subagents
+    setSubagents(enabled)
+    void saveRuntimeDefaults({ subagents: enabled })
+      .then(saved => setSubagents(saved.subagents ?? enabled))
+      .catch(() => setSubagents(previous))
+  }, [subagents])
+
+  const updateSendMessages = useCallback((enabled: boolean) => {
+    const previous = sendMessages
+    setSendMessages(enabled)
+    void saveRuntimeDefaults({ send_message: enabled })
+      .then(saved => setSendMessages(saved.send_message ?? enabled))
+      .catch(() => setSendMessages(previous))
+  }, [sendMessages])
 
   const updateProfile = useCallback((next: LocalProfile) => {
     const local = { ...next, defaultModel: '', defaultEffort: null }
@@ -583,11 +702,13 @@ export default function WorkspaceApp({
   // ── Send ──────────────────────────────────────────────────────────────────────
 
   const handleSend = useCallback(async (text: string) => {
+    if (owner.current !== activeTransport) return
     if (!activeChat) {
       const name = generateChatName()
       let initialSession: SessionInfo | undefined
       if (pendingCwd !== '.') {
         initialSession = await setSessionCwd(name, pendingCwd)
+        if (owner.current !== activeTransport) return
         setSessionInfo(initialSession)
       }
       newChatRef.current = name
@@ -601,7 +722,7 @@ export default function WorkspaceApp({
         reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
     }
     return send(text)
-  }, [activeChat, add, send, selectedAgent, securityModeOverride, reasoningEffortOverride, modelOverride, pendingCwd])
+  }, [activeChat, add, send, selectedAgent, securityModeOverride, reasoningEffortOverride, modelOverride, pendingCwd, activeTransport])
 
   const handleConfigurerSend = useCallback((text: string, files?: File[]) => {
     if (!activeChat) {
@@ -663,6 +784,22 @@ export default function WorkspaceApp({
     const item = rightPanelItems.find(candidate => candidate.id === view)
     item?.onSelect()
   }, [rightPanelItems])
+  const openAgentTerminal = useCallback((item: TerminalItem) => {
+    if (!activeChat) return
+    setAgentTerminal({ id: ++agentTerminalIdRef.current, chat: activeChat, name: item.name, label: terminalLabel(item) })
+    selectWorkbench('terminal')
+  }, [activeChat, selectWorkbench])
+  const [fileOpenRequest, setFileOpenRequest] = useState<{ id: number; path: string } | null>(null)
+  const fileOpenIdRef = useRef(0)
+  const chatFolder = sessionInfo?.cwd ?? activeChatSession?.cwd ?? pendingCwd
+  const chatWorkspaceRoot = sessionInfo?.workspace_root ?? activeChatSession?.workspace_root ?? runtimeFolder
+  const openFileLink = useCallback((href: string) => {
+    const path = workspaceFileLink(href, chatFolder, chatWorkspaceRoot)
+    if (!path) return false
+    setFileOpenRequest({ id: ++fileOpenIdRef.current, path })
+    selectWorkbench('files')
+    return true
+  }, [chatFolder, chatWorkspaceRoot, selectWorkbench])
   const openReviewChange = useCallback((changeId: string) => {
     if (!activeChat) return
     setReviewSelectionRequest({
@@ -695,10 +832,13 @@ export default function WorkspaceApp({
   return (
     <ProviderConfigurationContext.Provider value={handleConfigureProvider}>
     <ModelCatalogPendingContext.Provider value={!catalogLoaded}>
+    <ModelCatalogContext.Provider value={models}>
     <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
         <Sidebar
+          directory={runtimeDirectory}
           chats={chats}
+          chatsLoading={chatsLoading}
           activeChat={activeExternalView === null ? activeChat : null}
           onSelect={handleSelect}
           onNew={handleNew}
@@ -708,6 +848,9 @@ export default function WorkspaceApp({
           onToggleHooks={toggleHooks}
           onRename={renameChat}
           onPin={pinChat}
+          order={sidebarOrder}
+          onReorder={reorderSidebar}
+          onMove={handleMoveChat}
           activeView={activeExternalView === null ? activeView : null}
           onAgents={handleShowAgents}
           onConnections={handleShowConnections}
@@ -747,6 +890,7 @@ export default function WorkspaceApp({
               onFork={handleForkMessage} onEdit={handleEditMessage}
               initialCreating={initialAgentBuilder}
               agents={agents}
+              agentsLoading={!agentsLoaded}
               mcps={mcps}
               chatName={activeChat}
               messages={messages}
@@ -772,17 +916,23 @@ export default function WorkspaceApp({
           ) : activeView === 'connections' ? (
             <ConnectionsView mcps={mcps} onRefresh={refreshMcps} />
           ) : (
+            <FileLinkContext.Provider value={openFileLink}>
             <ChatPanel
+              directory={runtimeDirectory}
               onFork={handleForkMessage}
               onEdit={handleEditMessage}
               chatName={activeChat}
               messages={messages}
+              older={{ hasMore: hasOlderMessages, loading: loadingOlder, load: loadOlderMessages }}
               loading={loading}
               streaming={streaming}
               busy={busy}
               queue={queue}
               onSteerQueued={steerQueued}
               onTakeBackQueued={takeBackQueued}
+              terminals={terminals}
+              onOpenTerminal={terminalItem ? openAgentTerminal : undefined}
+              onStopTerminal={stopTerminal}
               pendingInput={pendingInput}
               session={sessionInfo}
               agents={agents}
@@ -795,7 +945,7 @@ export default function WorkspaceApp({
               securityModeOverride={securityModeOverride}
               onSwitchSecurityMode={handleSwitchSecurityMode}
               cwd={pendingCwd}
-              workspaceRoot={sessionInfo?.workspace_root ?? activeChatSession?.workspace_root}
+              workspaceRoot={sessionInfo?.workspace_root ?? activeChatSession?.workspace_root ?? runtimeFolder}
               onSwitchCwd={handleSwitchCwd}
               reasoningEffort={reasoningEffort}
               reasoningEffortOverride={reasoningEffortOverride}
@@ -810,6 +960,7 @@ export default function WorkspaceApp({
               onEntranceComplete={() => setWorkspaceEntered(true)}
               onOpenReviewChange={openReviewChange}
             />
+            </FileLinkContext.Provider>
           ))}
           </div>
           {activeView === 'sessions' && !selectedExternalView && (
@@ -825,7 +976,8 @@ export default function WorkspaceApp({
             >
               {workbenchTabs.map(view => (
                 <div key={view} aria-hidden={activeWorkbenchView !== view} className={activeWorkbenchView === view ? 'absolute inset-0 flex' : 'hidden'}>
-                  <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1 items-center justify-center text-xs text-[var(--color-text-muted)]">Loading workspace tool…</div>}>
+                  {/* The tool's code loads in a moment; the tool then shows its own skeleton. */}
+                  <Suspense fallback={<div role="status" aria-label="Loading workspace tool" className="flex-1" />}>
                     <WorkspaceWorkbench
                       view={view}
                       active={workbenchOpen && activeWorkbenchView === view}
@@ -835,9 +987,10 @@ export default function WorkspaceApp({
                       workspaceRoot={sessionInfo?.workspace_root ?? activeChatSession?.workspace_root}
                       reviewSelectionRequest={reviewSelectionRequest}
                       onReviewSelectionHandled={acknowledgeReviewSelection}
+                      fileOpenRequest={fileOpenRequest}
                       terminalContent={terminalItem && view === 'terminal'
                         ? typeof terminalItem.content === 'function'
-                          ? controls => (terminalItem.content as Exclude<typeof terminalItem.content, ReactNode>)({ ...controls, openChat: handleSelect, newChat: handleNew })
+                          ? controls => (terminalItem.content as Exclude<typeof terminalItem.content, ReactNode>)({ ...controls, openChat: handleSelect, newChat: handleNew, agentTerminal })
                           : terminalItem.content
                         : undefined}
                       onClose={closeWorkbench}
@@ -850,18 +1003,25 @@ export default function WorkspaceApp({
         </LayoutGroup>
       </div>
 
+      <DialogPrimitive.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
+      <DialogPrimitive.Portal forceMount>
       <AnimatePresence>
         {settingsOpen && (
+          <DialogPrimitive.Overlay forceMount asChild>
           <motion.div
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-5"
+            className={`fixed inset-0 z-[80] flex items-center justify-center p-0 sm:p-5 ${MODAL_BACKDROP}`}
             initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
-            onMouseDown={event => {
-              if (event.target === event.currentTarget) setSettingsOpen(false)
-            }}
           >
+            <DialogPrimitive.Content forceMount asChild aria-modal="true" aria-describedby={undefined}
+              onOpenAutoFocus={() => { settingsOpener.current ??= settingsFocusTarget() }}
+              onCloseAutoFocus={event => {
+                event.preventDefault()
+                if (settingsOpener.current?.isConnected) settingsOpener.current.focus()
+              }}
+            >
             <motion.div
               initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -869,6 +1029,7 @@ export default function WorkspaceApp({
               transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
               className="w-full max-w-5xl"
             >
+              <DialogPrimitive.Title className="sr-only">Settings</DialogPrimitive.Title>
               <SettingsShell
                 sections={settingsSections}
                 activeSection={settingsSection}
@@ -891,20 +1052,32 @@ export default function WorkspaceApp({
                 ) : (
                   <LocalSettings key={settingsSection} environment={environment} section={settingsSection} profile={profile} models={models}
                     runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
-                    workspace={sessionInfo?.cwd ?? pendingCwd} onSave={updateProfile}
+                    workspaceRoot={runtimeFolder ?? sessionInfo?.workspace_root} chatFolder={activeChat ? sessionInfo?.cwd : undefined} onSave={updateProfile}
+                    subagents={subagents} onSubagentsChange={updateSubagents}
+                    sendMessages={sendMessages} onSendMessagesChange={updateSendMessages}
                     onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined} />
                 )}
               </SettingsShell>
             </motion.div>
+            </DialogPrimitive.Content>
           </motion.div>
+          </DialogPrimitive.Overlay>
         )}
       </AnimatePresence>
+      </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       {welcomeOpen && <WelcomeSetup environment={environment} providerHostServices={providerHostServices} profile={profile} transport={activeTransport} models={models}
         runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
-        onRefreshModels={refreshModels} onComplete={next => { updateProfile(next); setWelcomeOpen(false) }} />}
+        subagents={subagents ?? false}
+        onRefreshModels={refreshModels} onComplete={(next, options) => {
+          updateProfile(next)
+          if (options.subagents !== (subagents ?? false)) updateSubagents(options.subagents)
+          setWelcomeOpen(false)
+        }} />}
 
     </div>
+    </ModelCatalogContext.Provider>
     </ModelCatalogPendingContext.Provider>
     </ProviderConfigurationContext.Provider>
   )

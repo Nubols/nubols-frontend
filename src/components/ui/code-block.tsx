@@ -80,9 +80,9 @@ export function CodeBlock({ code, language, highlighter, className }: {
       data-markdown-code-block="true"
       className={cn('group/code relative my-3 w-full min-w-0 max-w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)]', className)}
     >
-      <div className="flex min-h-9 items-center justify-between py-1 pl-3 pr-1.5">
-        <span className="select-none font-mono text-[11px] leading-6 text-[var(--color-text-subtle)]">{label}</span>
-        <CopyButton text={code} label="Copy code" className="h-7 w-7" iconSize={13} />
+      <div className="flex min-h-(--control-height-md) items-center justify-between py-1 pl-3 pr-1.5">
+        <span className="select-none font-mono text-ui-xs leading-6 text-[var(--color-text-subtle)]">{label}</span>
+        <CopyButton text={code} label="Copy code" className="size-(--control-height-xs)" iconSize={13} />
       </div>
       <Highlight
         language={prism || 'text'}

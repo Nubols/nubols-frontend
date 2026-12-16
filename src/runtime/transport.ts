@@ -215,3 +215,37 @@ export function createLocalRuntimeTransport(
     fetch: options.fetch,
   })
 }
+
+/**
+ * A transport for a runtime that is still starting. Requests and streams wait
+ * until `ready` gives the runtime's transport, then go to it; a request whose
+ * signal aborts while it waits rejects as aborted. If `ready` rejects, every
+ * waiting and later request rejects with its error.
+ *
+ * A host can mount the workspace at once on this transport: the workspace
+ * shows its loading skeletons while the runtime starts, and fills in when it
+ * is up, with nothing to swap.
+ */
+export function createDeferredRuntimeTransport(ready: Promise<RuntimeTransport>): RuntimeTransport {
+  const aborted = (signal: AbortSignal) => signal.reason instanceof Error ? signal.reason : new DOMException('Aborted', 'AbortError')
+  const waitFor = (signal?: AbortSignal | null) => new Promise<RuntimeTransport>((resolve, reject) => {
+    if (signal?.aborted) return reject(aborted(signal))
+    const abort = () => reject(aborted(signal!))
+    signal?.addEventListener('abort', abort, { once: true })
+    ready.then(resolve, reject).finally(() => signal?.removeEventListener('abort', abort))
+  })
+  const subscribe = (open: (transport: RuntimeTransport) => RuntimeSubscription, onError: (error: Error) => void): RuntimeSubscription => {
+    let cancelled = false
+    let subscription: RuntimeSubscription | null = null
+    ready.then(
+      transport => { if (!cancelled) subscription = open(transport) },
+      error => { if (!cancelled) onError(runtimeError(error)) },
+    )
+    return { cancel: () => { cancelled = true; subscription?.cancel() } }
+  }
+  return {
+    request: async (path, init) => (await waitFor(init?.signal)).request(path, init),
+    stream: (path, options) => subscribe(transport => transport.stream(path, options), options.onError),
+    reconnectingStream: (path, options) => subscribe(transport => transport.reconnectingStream(path, options), options.onError),
+  }
+}

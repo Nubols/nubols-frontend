@@ -1,3 +1,7 @@
+import { createMockWorkspace } from './mockWorkspace'
+import { previewCommandResult, previewCommands } from './mockCommands'
+import previewImage from '../assets/nubols-static-desktop-sm.webp'
+import { messageAttachments } from '../lib/messageAttachments'
 import type {
   AgentInfo,
   CapabilityCatalog,
@@ -102,7 +106,19 @@ const chats: ChatSession[] = [
     cwd: '/workspace/nubols-agent',
     workspace_root: '/workspace',
   },
+  {
+    name: 'preview-release-notes',
+    display_name: 'Draft the release notes',
+    agent: 'Default',
+    cwd: '/workspace/nubols-agent',
+    workspace_root: '/workspace',
+    pinned_at_ms: 1,
+  },
 ]
+
+let sidebarOrder = { chats: [] as string[], projects: [] as string[] }
+let previewSubagents = false
+let previewSendMessages = false
 
 const agents: AgentInfo[] = [
   {
@@ -144,8 +160,26 @@ const models: ModelCatalog = {
   models: [
     { slug: 'gpt-5.2-codex', display_name: 'GPT-5.2 Codex', reasoning_efforts: ['low', 'medium', 'high', 'xhigh'] },
     { slug: 'gpt-5.1-codex-mini', display_name: 'GPT-5.1 Codex mini', reasoning_efforts: ['low', 'medium'] },
+    // Enough more that the picker's list scrolls.
+    { slug: 'gpt-5.2', display_name: 'GPT-5.2', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-5.1-codex', display_name: 'GPT-5.1 Codex', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-5.1', display_name: 'GPT-5.1', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-5-codex', display_name: 'GPT-5 Codex', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-5', display_name: 'GPT-5', reasoning_efforts: ['minimal', 'low', 'medium', 'high'] },
+    { slug: 'gpt-5-mini', display_name: 'GPT-5 mini', reasoning_efforts: ['low', 'medium'] },
+    { slug: 'gpt-5-nano', display_name: 'GPT-5 nano' },
+    { slug: 'o4-mini', display_name: 'o4-mini', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'o3', display_name: 'o3', reasoning_efforts: ['low', 'medium', 'high'] },
+    { slug: 'gpt-4.1', display_name: 'GPT-4.1' },
   ],
+  // A connected subscription, so the account menu shows Usage.
+  providers: [{ id: 'codex', display_name: 'Codex', configured: true }],
 }
+
+const planWindows = [
+  { provider: 'codex', id: 'five_hour', usedPercent: 18, resetsAt: 1_770_018_000 },
+  { provider: 'codex', id: 'seven_day', usedPercent: 34, resetsAt: 1_770_400_000 },
+]
 
 const capabilities: CapabilityCatalog = {
   mcps,
@@ -215,6 +249,23 @@ const messages: Message[] = [
     ],
     created_at_ms: 1_770_000_002_000,
     completed_at_ms: 1_770_000_006_000,
+  },
+  { role: 'user', content: 'Which controls change, and how? [Image 1]\n\nAttached files:\n[Image 1]\t/workspace/attachments/design-preview.webp', created_at_ms: 1_770_000_010_000 },
+  {
+    role: 'assistant',
+    content: [
+      'The same control needs a different treatment in each place:',
+      '',
+      '| Control | Sidebar | Composer | Settings |',
+      '| --- | --- | --- | --- |',
+      '| Model picker | Hidden | Compact menu with provider groups | Full list with defaults |',
+      '| Security mode | Hidden | Icon button | Segmented control with descriptions |',
+      '| Project folder | Session groups | Folder chip | Not shown |',
+      '',
+      'The first patch moves the model picker onto shared tokens.',
+    ].join('\n'),
+    created_at_ms: 1_770_000_011_000,
+    completed_at_ms: 1_770_000_013_000,
   },
 ]
 
@@ -478,9 +529,16 @@ function sessionFor(chat: string): SessionInfo {
  * It mounts the real RuntimeWorkspace; it is not a parallel demo application.
  */
 export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'workspace'): RuntimeTransport {
+  const history = structuredClone(mode === 'events' ? eventMessages : mode === 'activity' ? activityMessages : mode === 'streaming' ? streamingMessages : messages)
+  const attachments = new Map<string, string>([['/workspace/attachments/design-preview.webp', previewImage]])
+  const workspaceRequest = createMockWorkspace(previewChat, () => [...changeIdPath].map(([id, path]) => ({ id, path, session: previewChat, run_id: 'preview-investigation', operation: 'modify', status: 'applied', patch: previewPatches[path] ?? '' })))
+  let attachmentId = 0
+  const commandState = { effort: 'medium', security: 'default' }
   const request = async (path: string, init?: RequestInit): Promise<Response> => {
     const route = normalizedPath(path)
     const method = init?.method?.toUpperCase() ?? 'GET'
+    const workspaceResponse = workspaceRequest(path, init)
+    if (workspaceResponse) return workspaceResponse
 
     if (route === '/health' || route === '/health/ready') {
       return mode === 'unavailable'
@@ -504,6 +562,14 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       const found = all.filter(chat => query.split(/\s+/).every(term => `${chat.name} ${chat.display_name ?? ''} ${chat.project} ${chat.snippet}`.toLowerCase().includes(term)))
       return json({ chats: found.slice(offset, offset + limit), total: found.length, total_chats: all.length, limit, offset })
     }
+    if (route === '/configuration/defaults') {
+      if (method === 'PATCH') {
+        const changes = JSON.parse(String(init?.body ?? '{}')) as { subagents?: boolean; send_message?: boolean }
+        if (typeof changes.subagents === 'boolean') previewSubagents = changes.subagents
+        if (typeof changes.send_message === 'boolean') previewSendMessages = changes.send_message
+      }
+      return json({ model: models.default_model, reasoning_effort: 'medium', security_mode: 'default', hide_thinking: false, subagents: previewSubagents, send_message: previewSendMessages })
+    }
     if (route === '/agents') return json({
       default: {
         name: 'Default',
@@ -516,17 +582,7 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
     })
     if (route === '/mcps') return json({ mcps })
     if (route === '/models') return json(models)
-    if (route === '/commands') return json({ commands: [
-      { name: 'help', description: 'Show available commands' },
-      { name: 'compact', description: 'Summarize part of the chat into session memory' },
-      { name: 'context', description: 'Show context window usage and settings' },
-      { name: 'cwd', description: 'Show or set the session project directory' },
-      { name: 'agent', description: 'Set the session agent' },
-      { name: 'effort', description: 'Set the session reasoning effort' },
-      { name: 'safe', description: 'Add a command pattern to the safe list' },
-      { name: 'security', description: 'Set the session security mode' },
-      { name: 'unsafe', description: 'Add a command pattern to the unsafe list' },
-    ] })
+    if (route === '/commands') return json({ commands: previewCommands })
     const entryMatch = route.match(/^\/configuration\/entries\/(hooks|mcps)\/([^/]+)$/)
     if (entryMatch && method === 'GET') {
       const name = decodeURIComponent(entryMatch[2])
@@ -563,9 +619,30 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
     if (chatMatch && method === 'GET') {
       return json({
         messages: decodeURIComponent(chatMatch[1]) === previewChat
-          ? (mode === 'events' ? eventMessages : mode === 'activity' ? activityMessages : mode === 'streaming' ? streamingMessages : messages)
+          ? history.map((message, index) => ({ ...message, history_start_index: index, history_end_index: index }))
           : [],
       })
+    }
+
+    if (/^\/chat\/[^/]+\/images$/.test(route) && method === 'POST') {
+      const { content } = JSON.parse(String(init?.body ?? '{}'))
+      return json({ images: messageAttachments(String(content ?? '')).entries.flatMap(entry => {
+        const url = attachments.get(entry.path)
+        return url ? [{ label: entry.label ?? entry.name, url }] : []
+      }) })
+    }
+    if (route === '/files/upload' && method === 'POST' && init?.body instanceof Blob) {
+      const bytes = new Uint8Array(await init.body.arrayBuffer())
+      let binary = ''
+      for (const byte of bytes) binary += String.fromCharCode(byte)
+      const name = new URL(path, 'https://preview.nubols.local').searchParams.get('name') ?? 'image.png'
+      const file = `/workspace/attachments/${++attachmentId}-${name}`
+      attachments.set(file, `data:${init.body.type || 'application/octet-stream'};base64,${btoa(binary)}`)
+      return json({ path: file })
+    }
+    if (route === '/files/attachment' && method === 'DELETE') {
+      attachments.delete(new URL(path, 'https://preview.nubols.local').searchParams.get('path') ?? '')
+      return new Response(null, { status: 204 })
     }
 
     const titleMatch = route.match(/^\/chat\/([^/]+)\/title$/)
@@ -576,6 +653,19 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       if (chat) chat.display_name = title
       return json({ ok: true, display_name: title })
     }
+    if (route === '/sidebar/order') {
+      if (method === 'PUT') sidebarOrder = JSON.parse(String(init?.body ?? '{}'))
+      return json(sidebarOrder)
+    }
+    const cwdMatch = route.match(/^\/chat\/([^/]+)\/cwd$/)
+    if (cwdMatch && method === 'PUT') {
+      const name = decodeURIComponent(cwdMatch[1])
+      const path = String(JSON.parse(String(init?.body ?? '{}')).path ?? '.')
+      const cwd = path === '.' ? '/workspace' : path.startsWith('/') ? path : `/workspace/${path}`
+      for (const chat of chats) if (chat.name === name || chat.parent_chat === name) chat.cwd = cwd
+      return json({ ...sessionFor(name), cwd })
+    }
+    if (route === '/usage/limits') return json({ windows: planWindows })
     const pinMatch = route.match(/^\/chat\/([^/]+)\/pin$/)
     if (pinMatch && method === 'PUT') {
       const pinned = Boolean(JSON.parse(String(init?.body ?? '{}')).pinned)
@@ -610,12 +700,42 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       return createSubscription(() => {})
     }
 
+    const input = JSON.parse(String(options.init?.body ?? '{}'))
+    if (typeof input.replace_last_user === 'string') {
+      return createSubscription(() => {
+        const index = input.replace_last_user_index
+        if (!Number.isInteger(index) || history[index]?.role !== 'user') {
+          options.onError(new Error('The preview message is no longer editable.'))
+          return
+        }
+        const user = { ...history[index], content: String(input.message), created_at_ms: Date.now() }
+        const answer = 'Updated the mock message. You can reopen its image, edit the text, or replace the attachment.'
+        history.splice(index, history.length - index, user, { role: 'assistant', content: answer })
+        options.onEvent({ type: 'user_accepted', message_index: index, created_at_ms: user.created_at_ms, request_id: `preview-edit-${Date.now()}` } as T)
+        options.onEvent({ type: 'text', content: answer } as T)
+        options.onDone?.()
+      })
+    }
+
+    if (typeof input.message === 'string' && input.message.startsWith('/')) {
+      return createSubscription(() => {
+        const event = previewCommandResult(input.message, commandState) as Extract<SSEEvent, { type: 'command_result' }>
+        // Saved like the runtime saves it, so the reload after the reply keeps it.
+        history.push(
+          { role: 'user', content: input.message, command: event.command, command_input: true },
+          { role: 'command', command: event.command, content: event.content, format: event.format, data: event.data, output: event.output },
+        )
+        options.onEvent(event as T)
+        options.onDone?.()
+      })
+    }
+
     if (mode === 'activity' || mode === 'streaming') {
       const timers: ReturnType<typeof setTimeout>[] = []
       let at = 0
       for (const step of mode === 'streaming' ? streamingTurn() : replayTurn()) {
         if ('delay' in step) { at += step.delay; continue }
-        if ('save' in step) { timers.push(setTimeout(() => (mode === 'streaming' ? streamingMessages : activityMessages).push(...step.save), at)); continue }
+        if ('save' in step) { timers.push(setTimeout(() => history.push(...step.save), at)); continue }
         timers.push(setTimeout(() => options.onEvent(step as T), at))
       }
       timers.push(setTimeout(() => options.onDone?.(), at + 50))
@@ -623,9 +743,9 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
     }
 
     return createSubscription(() => {
-      const events: SSEEvent[] = [
-        { type: 'text', content: 'Preview mode uses the real workspace with deterministic runtime data.' },
-      ]
+      const answer = 'Preview mode uses the real workspace with deterministic runtime data.'
+      if (typeof input.message === 'string') history.push({ role: 'user', content: input.message }, { role: 'assistant', content: answer })
+      const events: SSEEvent[] = [{ type: 'text', content: answer }]
       events.forEach(event => options.onEvent(event as T))
       options.onDone?.()
     })

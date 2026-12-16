@@ -29,7 +29,9 @@ const transport = {
   },
 } as unknown as RuntimeTransport
 
-createRoot(document.getElementById('root')!).render(<div className="mx-auto max-w-2xl p-6"><ProviderSettings transport={transport} /></div>)
+const root = createRoot(document.getElementById('root')!)
+const render = (activeTransport: RuntimeTransport) => root.render(<div className="mx-auto max-w-2xl p-6"><ProviderSettings transport={activeTransport} /></div>)
+render(transport)
 
 const pause = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms))
 const assert = (value: unknown, label: string) => { if (!value) throw new Error(label) }
@@ -70,6 +72,25 @@ async function run() {
   // OpenRouter offers Connect; Ollama reports the running server.
   assert(button(card('OpenRouter'), 'Connect'), 'OpenRouter can be connected')
   assert(card('Ollama').textContent?.includes('Running at http://localhost:11434/v1 with 2 models'), 'Ollama status is shown')
-  document.getElementById('results')!.textContent = 'PASS: disconnect then connect for ChatGPT and keys; environment keys; Firecrawl saved key'
+  // An obsolete transport may still deliver an already-queued response after abort.
+  let finishOldRequest: (response: Response) => void = () => { throw new Error('old request did not start') }
+  let oldSignal: AbortSignal | null | undefined
+  const oldTransport: RuntimeTransport = {
+    ...transport,
+    request(route, init) {
+      if (route !== '/auth/chatgpt') return transport.request(route, init)
+      oldSignal = init?.signal
+      return new Promise(resolve => { finishOldRequest = resolve })
+    },
+  }
+  render(oldTransport); await pause()
+  assert(oldSignal && !oldSignal.aborted, 'old status request started')
+  render(transport); await pause()
+  assert(oldSignal?.aborted, 'changing transport aborts old status request')
+  assert(button(card('Codex'), 'Disconnect'), 'new transport reports ChatGPT connected')
+  finishOldRequest(json({}, 404)); await pause()
+  assert(button(card('Codex'), 'Disconnect'), 'late old 404 cannot overwrite current connection')
+  assert(!card('Codex').textContent?.includes('Update the Nubols runtime'), 'late old 404 cannot display stale error')
+  document.getElementById('results')!.textContent = 'PASS: disconnect then connect for ChatGPT and keys; environment keys; Firecrawl saved key; stale status response ignored'
 }
 void run().catch(error => { document.getElementById('results')!.textContent = `FAIL: ${error.stack}` })

@@ -28,6 +28,7 @@ The following browser fixtures should report `PASS:`:
 | `/tests/chatStreaming.browser.html` | Streaming, tool cards, links and transcript layout |
 | `/tests/messageEditing.browser.html` | Image previews, message editing and draft cleanup |
 | `/tests/chatLifecycle.browser.html` | Session changes, approvals, cancellation, history isolation and unmount cleanup |
+| `/tests/settingsFocus.browser.html` | Settings focus containment, nested Escape, dismissal and focus restoration |
 | `/tests/chatDeletion.browser.html` | Partial bulk deletion failure and catalog refresh ordering |
 
 These pages use mock data. [Visual references](docs/ui-baseline/README.md) cover additional workspace states and sizes.

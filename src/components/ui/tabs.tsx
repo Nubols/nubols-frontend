@@ -1,6 +1,7 @@
 import * as TabsPrimitive from '@radix-ui/react-tabs'
 import { forwardRef, type ComponentPropsWithoutRef, type ComponentRef } from 'react'
 import type { VariantProps } from 'class-variance-authority'
+import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { cn } from '#nubols/lib/utils'
 import { tabsListVariants, tabsTriggerVariants } from './tabs-variants'
 
@@ -16,7 +17,20 @@ export const TabsList = forwardRef<ComponentRef<typeof TabsPrimitive.List>, Tabs
   { className, variant, size, ...props },
   ref,
 ) {
-  return <TabsPrimitive.List ref={ref} className={cn('nubols-tabs-list', tabsListVariants({ variant, size }), className)} {...props} />
+  // A row too long for its space scrolls sideways without a scrollbar and
+  // fades out at an edge with more tabs past it.
+  const fade = useEdgeFade<HTMLDivElement>()
+  return (
+    <TabsPrimitive.List
+      ref={element => {
+        fade(element)
+        if (typeof ref === 'function') ref(element)
+        else if (ref) ref.current = element
+      }}
+      className={cn('nubols-tabs-list edge-fade scrollbar-none', tabsListVariants({ variant, size }), className)}
+      {...props}
+    />
+  )
 })
 
 export const TabsTrigger = forwardRef<

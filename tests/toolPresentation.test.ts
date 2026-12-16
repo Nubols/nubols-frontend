@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { fallbackToolDisplay, isRulesDeferral, legacyEditDiff, parseUnifiedDiff, toolActivityDescription } from '../src/lib/toolPresentation'
+import { commandDescription, commandText, labelIsCommandText, fallbackToolDisplay, isRulesDeferral, legacyEditDiff, parseUnifiedDiff, toolActivityDescription } from '../src/lib/toolPresentation'
 
 test('tool display matches terminal naming and primary argument rules', () => {
   expect(fallbackToolDisplay('load_mcp', { name: 'github' })).toEqual({
@@ -30,14 +30,18 @@ test('unified Git patches become numbered semantic lines', () => {
 
 test('tool activity uses concise natural-language descriptions', () => {
   expect(toolActivityDescription('bash', { cmd: 'git status' }, 'running'))
-    .toBe('Running command: git status')
+    .toBe('git status')
   expect(toolActivityDescription('shell', { command: 'bun test' }, 'complete'))
-    .toBe('Ran command: bun test')
+    .toBe('bun test')
   expect(toolActivityDescription('bash', {
     cmd: 'echo "hello world" > test.txt && cat test.txt\necho "--- file created ---"\nrm -v test.txt',
   }, 'complete')).toBe(
-    'Ran command: echo "hello world" > test.txt && cat test.txt; echo "--- file created ---"; rm -v test.txt',
+    'echo "hello world" > test.txt && cat test.txt; echo "--- file created ---"; rm -v test.txt',
   )
+  expect(toolActivityDescription('bash', { cmd: 'cd ~/workspace/app && source ~/env.sh && make test' }, 'complete'))
+    .toBe('make test')
+  expect(toolActivityDescription('bash', { cmd: 'export PATH=/x:$PATH; gh pr list' }, 'failed')).toBe('gh pr list')
+  expect(toolActivityDescription('bash', { cmd: 'cd /tmp' }, 'complete')).toBe('cd /tmp')
   expect(toolActivityDescription('edit_file', { path: 'src/App.tsx' }, 'complete'))
     .toBe('Edited file: src/App.tsx')
   expect(toolActivityDescription('list_subagents', {}, 'failed'))
@@ -92,4 +96,23 @@ test('a command or terminal still running after it returns is not called finishe
   expect(toolActivityDescription('terminal', { action: 'list' }, 'complete')).toBe('Listed terminals')
   expect(toolActivityDescription('bash', { cmd: 'bun test' }, 'complete', { running: true, terminal: 'bash-1', output: '' }))
     .toBe('Running in background: bun test')
+})
+
+test('a described command shows its description; the command stays available for the opened card', () => {
+  const args = { cmd: 'cd ~/app && bun test --bail', description: 'Run the unit tests' }
+  expect(toolActivityDescription('bash', args, 'running')).toBe('Run the unit tests')
+  expect(toolActivityDescription('bash', args, 'complete', { running: true, terminal: 'bash-2', output: '' }))
+    .toBe('Running in background: Run the unit tests')
+  expect(commandDescription('bash', args)).toBe('Run the unit tests')
+  expect(commandDescription('read_file', { description: 'x' })).toBe('')
+  expect(commandText({ cmd: 'make \\\n  test' })).toBe('make \\\n  test')
+  expect(toolActivityDescription('bash', { cmd: 'git status', description: '  ' }, 'complete')).toBe('git status')
+})
+
+
+test('only a raw shell command reads in the code font', () => {
+  expect(labelIsCommandText('bash', { command: 'make test' })).toBe(true)
+  expect(labelIsCommandText('bash', { command: 'make test', description: 'Run the tests' })).toBe(false)
+  expect(labelIsCommandText('terminal', { action: 'read', id: 'bash-1' })).toBe(false)
+  expect(labelIsCommandText('web_search', { query: 'x' })).toBe(false)
 })

@@ -43,6 +43,21 @@ describe('document editor primitives', () => {
     expect(html).toContain('[&amp;&gt;*]:!w-full')
   })
 
+  test('associates an optional control label and description without changing unassociated fields', () => {
+    const html = renderToStaticMarkup(
+      <DocumentField htmlFor="tools" title="Included tools" description="One tool per line.">
+        <textarea id="tools" aria-describedby="tools-description" />
+      </DocumentField>,
+    )
+    expect(html).toContain('<label for="tools"')
+    expect(html).toContain('id="tools-description"')
+    expect(html).toContain('aria-describedby="tools-description"')
+    const plain = renderToStaticMarkup(<DocumentField title="Custom control"><button type="button">Choose</button></DocumentField>)
+    expect(plain).toContain('<p')
+    expect(plain).not.toContain('<label')
+    expect(plain).not.toContain('id=')
+  })
+
   test('a document without settings keeps a single column', () => {
     const html = renderToStaticMarkup(<DocumentLayout><DocumentBody placeholder="Body" /></DocumentLayout>)
     expect(html).not.toContain('<aside')

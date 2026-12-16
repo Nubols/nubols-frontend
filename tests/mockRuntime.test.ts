@@ -19,6 +19,7 @@ test('mock runtime provides deterministic workspace catalogs', async () => {
       { name: 'sub-usage-view', parent_chat: mockRuntimePreviewChat, depth: 1, last_child: true },
       { name: 'sub-usage-review', parent_chat: 'sub-usage-view', depth: 2, last_child: true },
       { display_name: 'Document the Runtime API' },
+      { display_name: 'Draft the release notes', pinned_at_ms: 1 },
     ],
   })
   expect(await transport.request('/models').then(response => response.json())).toMatchObject({
@@ -39,6 +40,8 @@ test('mock runtime exposes a populated preview session', async () => {
     messages: [
       { role: 'user' },
       { role: 'assistant', tool_calls: [{ name: 'shell' }] },
+      { role: 'user' },
+      { role: 'assistant' },
     ],
   })
 })
@@ -101,11 +104,8 @@ test('mock runtime exposes every deterministic frontend preview state', async ()
     run: { status: 'needs_input', input_options: ['Allow', 'Deny'] },
   })
   expect(await approvalTransport.request('/commands').then(response => response.json())).toMatchObject({
-    commands: [
-      { name: 'help' }, { name: 'compact' }, { name: 'context' },
-      { name: 'cwd' }, { name: 'agent' }, { name: 'effort' },
-      { name: 'safe' }, { name: 'security' }, { name: 'unsafe' },
-    ],
+    commands: expect.arrayContaining(['help', 'compact', 'context', 'cwd', 'agent', 'effort', 'safe', 'security', 'unsafe']
+      .map(name => expect.objectContaining({ name }))),
   })
 })
 
@@ -144,4 +144,56 @@ test('idle mock streams match the HTTP completion contract', async () => {
     transport.stream('/chat/idle/stream', { onEvent: () => {}, onError: resolve })
   })
   expect(error.message).toBe('HTTP 204')
+})
+
+
+test('mock image messages can be edited and retain attachments without affecting another preview', async () => {
+  const transport = createMockRuntimeTransport('session')
+  const path = `/chat/${mockRuntimePreviewChat}`
+  const original = await transport.request(path).then(response => response.json())
+  const user = original.messages[2]
+  expect(user.history_start_index).toBe(2)
+  const images = await transport.request(`${path}/images`, {
+    method: 'POST', body: JSON.stringify({ content: user.content }),
+  }).then(response => response.json())
+  expect(images.images[0].label).toBe('[Image 1]')
+  expect(images.images[0].url).toBeTruthy()
+
+  const content = user.content.replace('Which controls change, and how?', 'Review this image instead.')
+  const events: unknown[] = []
+  await new Promise<void>((resolve, reject) => transport.stream(path, {
+    init: { method: 'POST', body: JSON.stringify({ message: content, replace_last_user: user.content, replace_last_user_index: 2 }) },
+    onEvent: event => events.push(event), onDone: resolve, onError: reject,
+  }))
+  expect(events[0]).toMatchObject({ type: 'user_accepted', message_index: 2 })
+  const edited = await transport.request(path).then(response => response.json())
+  expect(edited.messages[2].content).toBe(content)
+  const other = await createMockRuntimeTransport('session').request(path).then(response => response.json())
+  expect(other.messages[2].content).toBe(user.content)
+})
+
+
+test('workspace preview supplies files, diffs, prompt and terminal catalogs', async () => {
+  const transport = createMockRuntimeTransport('session')
+  const read = (path: string) => transport.request(path).then(response => response.json())
+  const listing = await read('/workspace/files?path=nubols-frontend')
+  expect(listing.entries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'src', type: 'directory' }),
+    expect.objectContaining({ name: 'README.md', type: 'file' }),
+  ]))
+  expect((await read('/changes')).changes.length).toBeGreaterThanOrEqual(3)
+  expect((await read('/changes/preview-sidebar')).change.patch).toContain('aria-label')
+  expect((await read(`/chat/${mockRuntimePreviewChat}/system-prompt`)).system_prompt).toContain('Preview system instructions')
+  expect((await read(`/chat/${mockRuntimePreviewChat}/terminals`)).items).toHaveLength(3)
+})
+
+test('workspace preview edits stay in memory and reject stale saves', async () => {
+  const transport = createMockRuntimeTransport('session')
+  const path = 'nubols-frontend/README.md'
+  const original = await transport.request(`/workspace/file?path=${path}`).then(response => response.json())
+  const save = (expected: string) => transport.request('/workspace/file', { method: 'PUT', body: JSON.stringify({ path, content: '# Edited preview', expected_content: expected }) })
+  expect((await save(original.content)).status).toBe(200)
+  expect((await save(original.content)).status).toBe(409)
+  const independent = await createMockRuntimeTransport('session').request(`/workspace/file?path=${path}`).then(response => response.json())
+  expect(independent.content).toBe(original.content)
 })

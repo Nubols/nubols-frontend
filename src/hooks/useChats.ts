@@ -1,18 +1,30 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
+import type { SidebarOrder } from '#nubols/lib/projectGroups'
 import {
   fetchChats,
+  fetchTerminals,
   deleteChat,
   setChatHooksPaused,
   setChatPinned,
   setChatTitle,
+  setSessionCwd,
+  fetchSidebarOrder,
+  saveSidebarOrder,
   streamRunStatus,
   type ChatSession,
 } from '#nubols/lib/api'
 
+/** How often a chat whose command still runs after its reply is checked again. */
+const TERMINAL_CHECK_MS = 3000
+
 export function useChats() {
   const [chats, setChats] = useState<ChatSession[]>([])
+  // Chats with a command still running after their reply ended. Runs report
+  // themselves; background terminals don't, so they are checked by asking.
+  const [terminalChats, setTerminalChats] = useState<ReadonlySet<string>>(() => new Set())
   const [loading, setLoading] = useState(true)
+  const [order, setOrder] = useState<SidebarOrder>({ chats: [], projects: [] })
   const deletedChats = useRef(new Set<string>())
 
   const refresh = useCallback(async () => {
@@ -42,9 +54,44 @@ export function useChats() {
     }
   }, [])
 
+  const refreshOrder = useCallback(async () => {
+    // Without a saved order the sidebar keeps its default order.
+    try {
+      const saved = await fetchSidebarOrder()
+      setOrder(saved)
+    } catch { /* keep the last one */ }
+  }, [])
+
   useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    let live = true
+    fetchSidebarOrder().then(saved => { if (live) setOrder(saved) }, () => {})
+    return () => { live = false }
+  }, [])
+  useEffect(() => onAppResume(() => { void refreshOrder() }), [refreshOrder])
   // Titles and chats may have changed while the app was suspended.
   useEffect(() => onAppResume(() => { void refresh() }), [refresh])
+
+  /** Records whether a chat has a command still running in the background. */
+  const noteTerminals = useCallback((name: string, running: boolean) => {
+    setTerminalChats(previous => {
+      if (previous.has(name) === running) return previous
+      const next = new Set(previous)
+      if (running) next.add(name)
+      else next.delete(name)
+      return next
+    })
+  }, [])
+
+  const checkTerminals = useCallback(async (name: string) => {
+    try {
+      const items = await fetchTerminals(name)
+      noteTerminals(name, items.some(item => item.running))
+    } catch {
+      // A deleted chat or an older runtime: nothing is known to be running.
+      noteTerminals(name, false)
+    }
+  }, [noteTerminals])
 
   useEffect(() => {
     const stop = streamRunStatus((event) => {
@@ -77,9 +124,18 @@ export function useChats() {
       // lifecycle events so the new tree node and updated metadata appear,
       // while ordinary status transitions remain entirely push-driven.
       if (action === 'started' || action === 'finished') void refresh()
+      if (action === 'finished') void checkTerminals(run.chat)
     }, () => {})
     return stop
-  }, [refresh])
+  }, [refresh, checkTerminals])
+
+  useEffect(() => {
+    if (terminalChats.size === 0) return
+    const timer = window.setInterval(() => {
+      for (const name of terminalChats) void checkTerminals(name)
+    }, TERMINAL_CHECK_MS)
+    return () => window.clearInterval(timer)
+  }, [terminalChats, checkTerminals])
 
   const remove = useCallback(async (name: string) => {
     deletedChats.current.add(name)
@@ -150,5 +206,27 @@ export function useChats() {
     setChats(prev => prev.map(chat => chat.name === name ? { ...chat, pinned_at_ms: at } : chat))
   }, [])
 
-  return { chats, loading, refresh, remove, removeMany, add, toggleHooks, rename, pin }
+  /** Shows the new order at once; a failed save puts the saved one back. */
+  const reorder = useCallback(async (next: SidebarOrder) => {
+    setOrder(next)
+    try {
+      await saveSidebarOrder(next)
+    } catch (error) {
+      await refreshOrder()
+      throw error
+    }
+  }, [refreshOrder])
+
+  /** Moves a session to another project folder: its working directory. */
+  const move = useCallback(async (name: string, path: string) => {
+    await setSessionCwd(name, path)
+    await refresh()
+  }, [refresh])
+
+  const shownChats = useMemo(() => terminalChats.size === 0
+    ? chats
+    : chats.map(chat => terminalChats.has(chat.name) ? { ...chat, background_terminals: true } : chat),
+  [chats, terminalChats])
+
+  return { chats: shownChats, loading, order, refresh, remove, removeMany, add, toggleHooks, rename, pin, reorder, move, noteTerminals }
 }

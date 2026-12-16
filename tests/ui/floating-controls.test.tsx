@@ -33,6 +33,6 @@ describe('floating controls', () => {
 
   test('keeps the runtime scrollbar subtle and tokenized', () => {
     expect(scrollAreaThumbClassName).toContain('bg-[var(--color-border-default)]')
-    expect(scrollAreaScrollbarClassName).toContain('w-[6px]')
+    expect(scrollAreaScrollbarClassName).toContain('w-2')
   })
 })

@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string>({
       <TabsPrimitive.List
         aria-label={ariaLabel}
         className={cn(
-          'relative grid h-10 items-center rounded-[var(--radius-pill)]',
+          'relative grid h-10 max-sm:h-11 items-center rounded-[var(--radius-pill)]',
           highContrast ? 'border border-[var(--color-border-strong)]' : 'bg-[var(--color-surface-segment)]',
           className,
         )}
@@ -61,7 +61,7 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             value={option.value}
             className={cn(
-              'relative z-10 flex h-10 cursor-pointer items-center justify-center self-center rounded-[var(--radius-pill)] px-4 text-center text-sm leading-none outline-none',
+              'mobile-control relative z-10 flex h-10 cursor-pointer items-center justify-center self-center rounded-[var(--radius-pill)] px-4 text-center text-sm leading-none outline-none',
               'transition-colors duration-[var(--motion-duration-slow)] focus-visible:[outline:var(--focus-ring-width-strong)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-2',
               highContrast
                 ? 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] data-[state=active]:text-[var(--color-control-on-primary)]'

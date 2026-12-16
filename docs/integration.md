@@ -18,6 +18,22 @@ Your application supplies the transport. It handles requests, streaming, authent
 
 A browser application can use `createHttpRuntimeTransport` with its authenticated gateway. Desktop can use `createLocalRuntimeTransport` for its local Agent. Both are exported from `@nebula/runtime-ui/transport`.
 
+### While the runtime starts
+
+Don't show a separate "starting" screen. Mount the workspace at once on `createDeferredRuntimeTransport(ready)`, where `ready` resolves to the runtime's transport once it answers. Requests and streams wait for it, and the workspace shows its own loading skeletons in the meantime, so nothing is swapped when the runtime comes up. If the runtime fails to start, show your error and mount the workspace again (a new `key`) on a new deferred transport when the user retries.
+
+## Loading skeletons
+
+A loading state is the real view rendered with placeholder data inside `Skeleton` (`src/components/ui/skeleton.tsx`). Its text, icons and meters are hidden and drawn as bars at the places the real ones take, so the skeleton has the view's exact layout and follows it when the view changes. The placeholder data lives in `src/lib/placeholders.ts`; it only needs typical shapes and lengths.
+
+```tsx
+<SkeletonWhen loading={loading} label="Loading agents">
+  <AgentGrid agents={loading ? PLACEHOLDER_AGENTS : agents} />
+</SkeletonWhen>
+```
+
+Show an empty state ("No agents yet") only after loading finishes. Never show it as the loading state.
+
 ## Styles
 
 Import `@nebula/runtime-ui/styles.css`. The package contains compiled CSS; consumers do not need to compile this repository's TypeScript or GLSL.

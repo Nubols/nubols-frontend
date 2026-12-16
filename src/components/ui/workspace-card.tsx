@@ -47,12 +47,12 @@ export function WorkspaceCard({
                   {icon}
                 </div>
               )}
-              {title && <div className="truncate text-[14px] font-semibold text-white/85">{title}</div>}
+              {title && <div className="truncate text-ui-lg font-semibold text-white/85">{title}</div>}
             </div>
             {badge}
           </div>
           {description && (
-            <div className="mt-4 min-h-[54px] text-[12px] leading-relaxed text-white/48 line-clamp-3">
+            <div className="mt-4 min-h-[54px] text-ui-sm leading-relaxed text-white/48 line-clamp-3">
               {description}
             </div>
           )}

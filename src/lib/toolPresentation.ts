@@ -35,6 +35,42 @@ function commandArg(args: Record<string, unknown>): string {
     .trim()
 }
 
+/** The full command of a bash call, as written (line breaks kept). */
+export function commandText(args: Record<string, unknown>): string {
+  const value = args.cmd ?? args.command
+  if (value === undefined || value === null) return ''
+  return (typeof value === 'string' ? value : JSON.stringify(value)).trim()
+}
+
+/** The agent's plain-words label for a command ("Run the unit tests"), if it gave one. */
+export function commandDescription(name: string, args: Record<string, unknown>): string {
+  const normalized = normalizedToolName(name)
+  if (normalized !== 'bash' && normalized !== 'shell') return ''
+  return typeof args.description === 'string' ? args.description.replace(/\s+/g, ' ').trim() : ''
+}
+
+/**
+ * True when a row's label is the shell command itself (no description), so
+ * it reads in the code font. Other command tools, such as reading a
+ * terminal, have sentence labels in the normal font.
+ */
+export function labelIsCommandText(name: string, args: Record<string, unknown>): boolean {
+  const normalized = normalizedToolName(name)
+  return (normalized === 'bash' || normalized === 'shell') && !commandDescription(name, args)
+}
+
+/**
+ * The part of a command worth reading in one line: leading setup (`cd dir &&`,
+ * `source env &&`, `export A=b;`) is dropped. The full command shows when
+ * the row is opened.
+ */
+export function commandSummary(command: string): string {
+  const setup = /^(?:cd|source|\.|export|unset|set)\s+[^;&|]*?\s*(?:&&|;)\s*/
+  let rest = command.trim()
+  for (let previous = ''; previous !== rest && setup.test(rest);) { previous = rest; rest = rest.replace(setup, '') }
+  return rest || command.trim()
+}
+
 function listTarget(args: Record<string, unknown>): string {
   const path = stringArg(args, 'path') || '.'
   const glob = stringArg(args, 'glob')
@@ -91,8 +127,11 @@ export function toolActivityDescription(
   const withTarget = (verb: string, target: string) => target ? `${verb}: ${target}` : verb
 
   if (normalized === 'bash' || normalized === 'shell') {
-    if (stillRunning) return withTarget('Running in background', commandArg(args))
-    return withTarget(prefix('Running command', 'Ran command', 'Command failed'), commandArg(args))
+    // The terminal icon already says it is a command; the row is the agent's
+    // description of it, or else the command itself. Opening the row shows the command.
+    const command = commandDescription(name, args) || commandSummary(commandArg(args))
+    if (stillRunning) return withTarget('Running in background', command)
+    return command || prefix('Running command', 'Ran command', 'Command failed')
   }
   if (normalized === 'terminal') {
     const terminal = stringArg(args, 'name') || (typeof result?.terminal === 'string' ? result.terminal : '')
@@ -118,6 +157,12 @@ export function toolActivityDescription(
   }
   if (normalized === 'update_subagent') {
     return withTarget(prefix('Updating subagent', 'Updated subagent', 'Could not update subagent'), stringArg(args, 'name') || stringArg(args, 'id'))
+  }
+  if (normalized === 'send_message') {
+    return withTarget(prefix('Sending message', 'Sent message', 'Could not send message'), stringArg(args, 'session'))
+  }
+  if (normalized === 'list_sessions') {
+    return prefix('Listing sessions', 'Listed sessions', 'Could not list sessions')
   }
   if (normalized === 'list_subagents') {
     return prefix('Listing subagents', 'Listed subagents', 'Could not list subagents')

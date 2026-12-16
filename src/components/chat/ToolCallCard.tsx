@@ -1,11 +1,11 @@
-import { createElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createElement, memo, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bot, ChevronDown, ChevronRight, FileDiff, FilePenLine, FileSearch, FileText, Globe2, List, Loader2, Redo2, Search, Terminal, Undo2, Wrench, type LucideIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { cn } from '#nubols/lib/utils'
 import { DiffCodeContent } from '../ui/DiffCodeContent'
 import { Switch } from '#nubols/components/ui/switch'
 import { capabilityMetadata } from '../ui/capability-metadata'
-import { type ToolCallBlock as ToolCallBlockType } from '#nubols/hooks/useChat'
+import { type ContentBlock, type ToolCallBlock as ToolCallBlockType } from '#nubols/hooks/useChat'
 import { fetchCombinedChangePatch, fetchWorkspaceChange, mutateWorkspaceChange, type WorkspaceChange } from '#nubols/lib/api'
 import {
   changeFromResult,
@@ -14,7 +14,9 @@ import {
   legacyEditDiff,
   parseUnifiedDiff,
   toolActivityDescription,
+  commandText,
   type DiffLine,
+  labelIsCommandText,
 } from '#nubols/lib/toolPresentation'
 
 const toolResultFailed = toolCallFailed
@@ -22,6 +24,9 @@ const toolResultFailed = toolCallFailed
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
 import { editsByFile, singleTarget, splitLiveGroup, toolCallFailed, toolGroupSummary, type ToolGroupKind } from '#nubols/lib/toolGroups'
+
+/** Renders a non-tool block kept inside a group (a thinking summary between calls). */
+export type GroupNoteRenderer = (block: ContentBlock) => ReactNode
 
 export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall: ToolCallBlockType }) {
   const permissionTool = useContext(ToolPermissionContext)
@@ -46,6 +51,8 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
   const failed = !deferred && toolResultFailed(toolCall.result)
   const activityState = pending ? 'running' : failed ? 'failed' : 'complete'
   const activity = deferred ? 'Project rules updated · tool deferred' : toolActivityDescription(toolCall.name, toolCall.args, activityState, toolCall.result)
+  // A described command reads as prose; a bare command keeps the monospace look.
+  const command = display.kind === 'command' ? commandText(toolCall.args) : ''
   const editDiffLines = useMemo(() => display.kind === 'edit'
     ? effectiveChange?.patch ? parseUnifiedDiff(effectiveChange.patch) : legacyEditDiff(toolCall.args)
     : [], [display.kind, effectiveChange, toolCall.args])
@@ -148,7 +155,12 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
   if (toolCall.result !== undefined) rawPayload.result = toolCall.result
 
   const toolView = (
-    <div className="min-w-0 font-mono text-[11px] leading-5">
+    <div className="min-w-0 font-mono text-ui-xs leading-5">
+      {command && (
+        <div className="whitespace-pre-wrap break-all px-3 pb-2 text-[var(--color-text-primary)]">
+          <span className="select-none text-[var(--color-text-subtle)]">$ </span>{command}
+        </div>
+      )}
       {pending
         ? <div className="px-3 pb-3 font-mono text-[var(--color-text-disabled)]">
             {permissionTool === toolCall
@@ -163,7 +175,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
           <button
             onClick={mutate}
             disabled={changing}
-            className="inline-flex h-7 items-center justify-center gap-1.5 rounded-lg bg-[var(--color-surface-recessed)] pl-1.5 pr-2.5 text-[11px] font-medium leading-none text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-40"
+            className="inline-flex h-(--control-height-xs) items-center justify-center gap-1.5 rounded-lg bg-[var(--color-surface-recessed)] pl-1.5 pr-2.5 text-ui-xs font-medium leading-none text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-40"
           >
             {changing
               ? <Loader2 size={10} className="animate-spin" />
@@ -171,10 +183,10 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
             {effectiveChange.status === 'reverted' ? 'Unrevert' : 'Revert'}
           </button>
           <span className={cn(
-            'text-[10px] font-semibold uppercase tracking-widest select-none',
+            'text-ui-2xs font-semibold uppercase tracking-widest select-none',
             effectiveChange.status === 'reverted' ? 'text-[var(--color-status-warning)]' : 'text-[var(--color-status-success)]',
           )}>{effectiveChange.status}</span>
-          {changeError && <span className="text-[10px] text-[var(--color-status-danger)]">{changeError}</span>}
+          {changeError && <span className="text-ui-2xs text-[var(--color-status-danger)]">{changeError}</span>}
           {display.kind === 'edit' && (
             <span className="ml-auto inline-flex shrink-0 items-center gap-2 font-mono text-xs">
               <span className="text-[var(--color-status-success)]">+{addedLines}</span>
@@ -184,27 +196,28 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
         </div>
   )
   const rawView = (
-    <pre className="w-max min-w-full bg-transparent px-3 pb-3 font-mono text-[11px] leading-5 text-[var(--color-text-muted)] whitespace-pre">
+    <pre className="w-max min-w-full bg-transparent px-3 pb-3 font-mono text-ui-xs leading-5 text-[var(--color-text-muted)] whitespace-pre">
       {JSON.stringify(rawPayload, null, 2)}
     </pre>
   )
 
   return (
-    <div className="my-1 w-full min-w-0 max-w-full text-sm leading-7">
+    <div className="my-1 w-full min-w-0 max-w-full text-ui-lg leading-7">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}
         aria-expanded={open}
-        className="group/tool inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
+        className="group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
       >
         <ToolActivityIcon name={toolCall.name} failed={failed} />
         <span className={cn(
-          'min-w-0 text-sm',
+          'min-w-0 text-sm max-sm:text-base',
           failed
             ? 'text-[var(--color-status-danger)] transition-colors group-hover/tool:text-[var(--color-status-danger-strong)]'
             : 'text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]',
         )}>
-          <ActivityText text={activity} swapKey={toolCall.id ?? toolCall.name} className={pending ? 'tool-activity-running' : undefined} />
+          <ActivityText text={activity} swapKey={toolCall.id ?? toolCall.name}
+            className={cn(pending && 'tool-activity-running', labelIsCommandText(toolCall.name, toolCall.args) && 'font-mono text-ui-md')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -222,11 +235,11 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
             className="min-w-0 max-w-full overflow-hidden"
           >
             <div className="mt-1 min-w-0 max-w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)]">
-              <div className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
-                <span className="min-w-0 truncate font-mono text-[11px] leading-6 text-white/40 select-none">
+              <div className="flex min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1">
+                <span className="min-w-0 truncate font-mono text-ui-xs leading-6 text-white/40 select-none">
                   {display.label}
                 </span>
-                <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] leading-6 text-white/40">
+                <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-ui-xs leading-6 text-white/40">
                   <Switch
                     checked={view === 'raw'}
                     onCheckedChange={switchView}
@@ -238,7 +251,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
               <div
                 ref={outputScrollerRef}
                 data-transitioning={viewTransitioning || undefined}
-                className="model-selector-scrollbar tool-output-scroller w-full max-h-[24rem] min-w-0 max-w-full overflow-auto"
+                className="tool-output-scroller w-full max-h-[24rem] min-w-0 max-w-full overflow-auto"
               >
                 <AnimatePresence initial={false} mode="popLayout">
                   <motion.div
@@ -310,10 +323,10 @@ function ToolOutput({
   const result = toolCall.result
   if (!result) return <EmptyToolOutput />
   if (isRulesDeferral(result)) {
-    return <div className="px-3 py-2 text-[12px] leading-5 text-[var(--color-text-muted)]">Execution was deferred so the agent could review updated project instructions before retrying.</div>
+    return <div className="px-3 py-2 text-ui-sm leading-5 text-[var(--color-text-muted)]">Execution was deferred so the agent could review updated project instructions before retrying.</div>
   }
   if (typeof result.error === 'string') {
-    return <div className="bg-[var(--color-status-danger-surface)] px-3 py-2 text-left font-mono text-[11px] leading-5 text-[var(--color-status-danger)] whitespace-pre-wrap">error: {result.error}</div>
+    return <div className="bg-[var(--color-status-danger-surface)] px-3 py-2 text-left font-mono text-ui-xs leading-5 text-[var(--color-status-danger)] whitespace-pre-wrap">error: {result.error}</div>
   }
   if ((toolCall.name === 'read_file' || toolCall.name === 'ReadFile') && typeof result.content === 'string') {
     return <ReadFileOutput result={result} />
@@ -352,7 +365,7 @@ function ToolOutput({
 
 function SkillOutput({ content }: { content: string }) {
   return (
-    <pre className="min-w-max bg-transparent px-3 pb-3 font-mono text-[11px] leading-5 text-[var(--color-text-muted)] whitespace-pre">
+    <pre className="min-w-max bg-transparent px-3 pb-3 font-mono text-ui-xs leading-5 text-[var(--color-text-muted)] whitespace-pre">
       {content}
     </pre>
   )
@@ -364,7 +377,7 @@ function ReadFileOutput({ result }: { result: Record<string, unknown> }) {
   if (lines.length > 1 && lines.at(-1) === '') lines.pop()
   const numberWidth = Math.max(1, String(start + Math.max(0, lines.length - 1)).length)
   return (
-    <div className="min-w-max bg-transparent pb-3 font-mono text-[11px] leading-5">
+    <div className="min-w-max bg-transparent pb-3 font-mono text-ui-xs leading-5">
       {lines.map((line, index) => (
         <div key={index} className="flex min-w-0 items-start">
           <span
@@ -389,12 +402,12 @@ function ReadFileOutput({ result }: { result: Record<string, unknown> }) {
 }
 
 function EmptyToolOutput() {
-  return <div className="px-3 pb-3 text-[11px] italic text-[var(--color-text-disabled)]">No output</div>
+  return <div className="px-3 pb-3 text-ui-xs italic text-[var(--color-text-disabled)]">No output</div>
 }
 
 function DiffOutput({ lines, path }: { lines: DiffLine[]; path: string }) {
   if (lines.length === 0) return <EmptyToolOutput />
-  return <DiffCodeContent lines={lines} path={path} style={{ fontSize: '11px' }} />
+  return <DiffCodeContent lines={lines} path={path} style={{ fontSize: 'var(--text-ui-xs)' }} />
 }
 
 function formatResult(result: Record<string, unknown>): string {
@@ -435,26 +448,46 @@ function ActivityText({ text, swapKey, className }: { text: string; swapKey?: st
   )
 }
 
-export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks }: { kind: ToolGroupKind; blocks: ToolCallBlockType[] }) {
-  const [open, setOpen] = useState(false)
+/**
+ * Groups the user opened, by their first call. A live group's summary row is
+ * rebuilt as calls join it and as the run settles, so its open state lives
+ * here instead of in the row, and a call moving into an open group keeps it open.
+ */
+const openGroups = new Set<string>()
+
+export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, renderNote }: {
+  kind: ToolGroupKind; blocks: ToolCallBlockType[]; entries?: ContentBlock[]; renderNote?: GroupNoteRenderer
+}) {
+  const groupId = blocks[0]?.id
+  const [open, setOpenState] = useState(() => groupId !== undefined && openGroups.has(groupId))
+  const setOpen = (update: (current: boolean) => boolean) => setOpenState(current => {
+    const next = update(current)
+    if (groupId !== undefined) {
+      if (next) openGroups.add(groupId)
+      else openGroups.delete(groupId)
+    }
+    return next
+  })
   const files = useMemo(() => kind === 'edit' ? editsByFile(blocks) : [], [kind, blocks])
   const lines = useEditedFileLines(files)
   // The same call repeated reads as that call; anything else, as a summary.
   const last = blocks[blocks.length - 1]
   const single = singleTarget(blocks)
   const label = single ? toolActivityDescription(last.name, last.args, 'complete', last.result) : toolGroupSummary(kind, blocks)
-  const Icon = single ? toolIconFor(last.name) : kind === 'edit' ? FilePenLine : FileSearch
+  const Icon = single ? toolIconFor(last.name) : kind === 'edit' ? FilePenLine : kind === 'command' ? Terminal : FileSearch
+  // Opened, a group shows its calls and the thinking between them, in order.
+  const shown = entries ?? blocks
   return (
-    <div data-tool-group={kind} className="my-1 w-full min-w-0 max-w-full text-sm leading-7">
+    <div data-tool-group={kind} className="my-1 w-full min-w-0 max-w-full text-ui-lg leading-7">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}
         aria-expanded={open}
-        className="group/tool inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
+        className="group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
       >
         {createElement(Icon, { size: 13, 'aria-hidden': true, className: 'shrink-0 text-[var(--color-text-subtle)]' })}
-        <span className="min-w-0 text-sm text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
-          <ActivityText text={label} />
+        <span className="min-w-0 text-sm max-sm:text-base text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
+          <ActivityText text={label} className={cn(single && labelIsCommandText(last.name, last.args) && 'font-mono text-ui-md')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -473,9 +506,9 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks }: { kind:
             {kind === 'edit'
               ? <EditGroupContent files={files} lines={lines} />
               : <div className="ml-[6px] flex min-w-0 max-w-full flex-col border-l border-[var(--color-border-subtle)] pl-4">
-                  {blocks.map((block, index) => (
-                    <div key={block.id ?? index} className="min-w-0 max-w-full">
-                      <ToolCallCard toolCall={block} />
+                  {shown.map((block, index) => (
+                    <div key={(block.type === 'tool_call' && block.id) || index} className="min-w-0 max-w-full">
+                      {block.type === 'tool_call' ? <ToolCallCard toolCall={block} /> : renderNote?.(block)}
                     </div>
                   ))}
                 </div>}
@@ -529,15 +562,15 @@ function EditedFileDiff({ path, lines }: { path: string; lines: DiffLine[] }) {
   const removed = lines.filter(line => line.kind === 'remove').length
   return (
     <div data-edited-file className="min-w-0 max-w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)]">
-      <div className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
-        <span className="min-w-0 truncate font-mono text-[11px] leading-6 text-white/40 select-none">{path}</span>
+      <div className="flex min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1">
+        <span className="min-w-0 truncate font-mono text-ui-xs leading-6 text-white/40 select-none">{path}</span>
         <span className="inline-flex shrink-0 items-center gap-2 font-mono text-xs">
           <span className="text-[var(--color-status-success)]">+{added}</span>
           <span className="text-[var(--color-status-danger)]">−{removed}</span>
         </span>
       </div>
-      <div className="model-selector-scrollbar max-h-[24rem] min-w-0 max-w-full overflow-auto">
-        <DiffCodeContent lines={lines} path={path} style={{ fontSize: '11px' }} />
+      <div className="max-h-[24rem] min-w-0 max-w-full overflow-auto">
+        <DiffCodeContent lines={lines} path={path} style={{ fontSize: 'var(--text-ui-xs)' }} />
       </div>
     </div>
   )
@@ -547,15 +580,15 @@ function EditedFileDiff({ path, lines }: { path: string; lines: DiffLine[] }) {
 function EditedFileRow({ path, lines }: { path: string; lines: DiffLine[] }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="my-1 w-full min-w-0 max-w-full text-sm leading-7">
+    <div className="my-1 w-full min-w-0 max-w-full text-ui-lg leading-7">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}
         aria-expanded={open}
-        className="group/tool inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
+        className="group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
       >
         <FilePenLine size={13} aria-hidden="true" className="shrink-0 text-[var(--color-text-subtle)]" />
-        <span className="min-w-0 truncate text-sm text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
+        <span className="min-w-0 truncate text-sm max-sm:text-base text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
           Edited {path.split('/').filter(Boolean).pop() ?? path}
         </span>
         {open
@@ -597,45 +630,65 @@ function EditGroupContent({ files, lines }: { files: EditedFile[]; lines: Map<st
 
 /**
  * A run the agent is still working through: a summary of its earlier calls,
- * and under it one row for the current call. Rows keep their places as calls
- * arrive and only their labels change; the current row fades in and out.
+ * and under it one line for what the agent is doing now, its current call or
+ * the thinking after its last call (`activity`). The group keeps those two
+ * lines while it runs, and each change crossfades in place, so a new call or
+ * a pause to think never adds, removes or shifts a row.
  */
-export const LiveToolGroup = memo(function LiveToolGroup({ kind, blocks, live = true }: { kind: ToolGroupKind; blocks: ToolCallBlockType[]; live?: boolean }) {
-  const { earlier, current } = splitLiveGroup(blocks)
+export const LiveToolGroup = memo(function LiveToolGroup({ kind, blocks, entries, renderNote, live = true, activity }: {
+  kind: ToolGroupKind; blocks: ToolCallBlockType[]; entries?: ContentBlock[]; renderNote?: GroupNoteRenderer; live?: boolean
+  activity?: ReactNode
+}) {
+  const split = splitLiveGroup(blocks)
+  // While the agent thinks, every call is finished and the summary covers them all.
+  const thinking = live && activity !== undefined
+  const earlier = thinking ? blocks : split.earlier
+  const current = thinking ? null : split.current
   // A settled run (the agent wrote text after it) is one summary row. The
-  // group stays mounted when it settles, so the current row can fade out
+  // group stays mounted when it settles, so the current line can fade out
   // without leaving its space: the text that follows takes that line.
   const call = !live ? null : earlier.length === 0 ? current : singleTarget(earlier) ? earlier[earlier.length - 1] : null
-  const first = call ? <ToolCallCard toolCall={call} /> : <ToolGroupRow kind={kind} blocks={live ? earlier : blocks} />
-  // When the first row turns into the run's summary ("Read file A" into
-  // "Read 2 files"), one fades out and the other in on the same line.
-  const firstKey = call ? `call:${call.id ?? call.name}` : 'summary'
+  // A settled group opens to every call and the thinking between them; a live
+  // summary covers only the earlier calls.
+  const first = call ? <ToolCallCard toolCall={call} />
+    : <ToolGroupRow kind={kind} blocks={live ? earlier : blocks} entries={live ? undefined : entries} renderNote={renderNote} />
+  // Each summary state is its own line, so a call joining it ("Read 2 files"
+  // to "Read 2 files, searched 1 pattern") crossfades in place like the step
+  // from a single call to the summary, instead of the text snapping.
+  // A call without an id (some providers send an empty one) is keyed by its
+  // place in the run: a shared key would make each new call the same line
+  // with new text, skipping the crossfade.
+  const callKey = (block: ToolCallBlockType) => `call:${block.id || `at${blocks.indexOf(block)}`}`
+  const firstKey = call ? callKey(call) : `summary:${live ? earlier.length : blocks.length}`
+  const second = !live || earlier.length === 0 ? null
+    : thinking ? { key: 'thinking', node: activity }
+    : current ? { key: callKey(current), node: <ToolCallCard toolCall={current} /> } : null
+  // popLayout: the leaving line is lifted out of the flow at its place while
+  // the arriving one takes it, so the two overlap instead of blinking.
   return (
     <div data-live-tool-group={kind} className="relative flex w-full min-w-0 max-w-full flex-col">
-      <div className="grid min-w-0 max-w-full">
-        <AnimatePresence initial={false} mode="wait">
-          <motion.div
-            key={firstKey}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 0.18, ease: 'easeOut' } }}
-            exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeIn' } }}
-            className="min-w-0 max-w-full [grid-area:1/1]"
-          >
-            {first}
-          </motion.div>
-        </AnimatePresence>
-      </div>
       <AnimatePresence initial={false} mode="popLayout">
-        {live && earlier.length > 0 && (
+        <motion.div
+          key={firstKey}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.2, ease: 'easeOut' } }}
+          exit={{ opacity: 0, transition: { duration: 0.14, ease: 'easeIn' } }}
+          className="min-w-0 max-w-full"
+        >
+          {first}
+        </motion.div>
+      </AnimatePresence>
+      <AnimatePresence initial={false} mode="popLayout">
+        {second && (
           <motion.div
-            key="current"
+            key={second.key}
             initial={{ opacity: 0, filter: `blur(${TOOL_ENTRANCE.blur}px)` }}
             animate={{ opacity: 1, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeOut' } }}
+            exit={{ opacity: 0, transition: { duration: 0.12, ease: 'easeIn' } }}
             transition={{ duration: TOOL_ENTRANCE.duration, ease: 'easeOut' }}
             className="min-w-0 max-w-full"
           >
-            <ToolCallCard toolCall={current} />
+            {second.node}
           </motion.div>
         )}
       </AnimatePresence>

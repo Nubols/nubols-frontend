@@ -35,7 +35,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function Page
   return (
     <header ref={ref} className={cn(pageHeaderVariants({ responsive, spacing }), className)} {...props}>
       <div className={cn('min-w-0', withBackdrop && 'app-heading-blob page-heading-blob')}>
-        {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/35">{eyebrow}</p>}
+        {eyebrow && <p className="text-ui-xs font-semibold uppercase tracking-[0.2em] text-white/35">{eyebrow}</p>}
         <h1 className={cn('text-2xl font-semibold text-white/90', eyebrow && 'mt-1')}>{title}</h1>
         {description && <p className="mt-1 max-w-3xl text-sm text-white/45">{description}</p>}
         {children}

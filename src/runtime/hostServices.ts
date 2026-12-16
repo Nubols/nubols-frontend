@@ -9,6 +9,8 @@ export interface ClaudeSetupProps {
 export interface RuntimeHostServices {
   /** Native setup runs the official CLI in the same environment as the runtime. */
   claudeSetup?: ComponentType<ClaudeSetupProps>
+  /** The same for Google's Antigravity CLI. Without it, the panel explains the steps instead. */
+  antigravitySetup?: ComponentType<ClaudeSetupProps>
   claudeEnvironmentLabel?: string
   openExternalUrl?: (url: string) => Promise<void>
   interceptExternalLinks?: boolean

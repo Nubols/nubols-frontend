@@ -19,6 +19,8 @@ import { ModelIdentity } from './runtime-metadata'
 import { ModelSelectionList } from './model-select'
 import { effortLabel } from './runtime-metadata-utils'
 
+import { Skeleton } from '#nubols/components/ui/skeleton'
+import { PLACEHOLDER_MODEL } from '#nubols/lib/placeholders'
 import { ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
 
 export function RuntimeModelSelector({
@@ -99,16 +101,14 @@ export function RuntimeModelSelector({
     return () => window.clearTimeout(timer)
   }, [streaming])
   if (models.length === 0 && catalogPending) {
+    // The selector itself, with a model of a typical name, as a skeleton.
     return (
-      <span
-        role="status"
-        className={cn(
-          'inline-flex items-center text-[12px] text-[var(--color-text-subtle)]',
-          appearance === 'field' ? 'h-[var(--control-height-field)] px-3' : 'h-7 px-2',
-        )}
-      >
-        Loading models…
-      </span>
+      <Skeleton label="Loading models">
+        <ModelCatalogPendingContext.Provider value={false}>
+          <RuntimeModelSelector models={[PLACEHOLDER_MODEL]} model={PLACEHOLDER_MODEL.slug} reasoningEffort={reasoningEffort}
+            appearance={appearance} onSwitchModel={onSwitchModel} onSwitchReasoningEffort={onSwitchReasoningEffort} />
+        </ModelCatalogPendingContext.Provider>
+      </Skeleton>
     )
   }
   if (models.length === 0) {
@@ -121,10 +121,10 @@ export function RuntimeModelSelector({
           configureProvider()
         }}
         className={cn(
-          'inline-flex items-center text-[12px] text-[var(--color-text-muted)] underline underline-offset-4 transition-colors hover:text-[var(--color-text-primary)]',
+          'inline-flex items-center text-ui-sm text-[var(--color-text-muted)] underline underline-offset-4 transition-colors hover:text-[var(--color-text-primary)]',
           appearance === 'field'
             ? 'ui-border-control h-[var(--control-height-field)] w-full rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3'
-            : 'h-7 px-2',
+            : 'h-(--control-height-xs) px-2',
         )}
       >
         Configure your provider
@@ -144,8 +144,8 @@ export function RuntimeModelSelector({
                 aria-label={`Model and reasoning: ${selectedModel}, ${effortLabel(effectiveEffort)}`}
                 className={cn(
                   appearance === 'field'
-                    ? 'flex h-8 w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-control)] px-2.5 text-left text-[12px] text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-surface-control-hover)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:opacity-40'
-                    : 'flex h-7 max-w-52 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium sm:px-2.5 text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
+                    ? 'mobile-control flex h-(--control-height-sm) w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-control)] px-2.5 text-left text-ui-sm text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-surface-control-hover)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:opacity-40'
+                    : 'mobile-control mobile-compact-control flex h-(--control-height-xs) max-w-60 items-center gap-1.5 rounded-lg px-2 text-ui-sm font-medium sm:px-2.5 text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
                   runtimeOpen && appearance === 'compact' && 'bg-white/[0.06] text-white/90',
                 )}
               >
@@ -154,7 +154,7 @@ export function RuntimeModelSelector({
                   name={activeModel?.display_name}
                   provider={selectedProvider}
                   effort={effectiveEffort}
-                  className={appearance === 'field' ? 'min-w-0 flex-1' : '[&>span:not(:first-child)]:hidden sm:[&>span:not(:first-child)]:inline'}
+                  className={appearance === 'field' ? 'min-w-0 flex-1' : 'max-sm:[&>span:not(:first-child)]:hidden'}
                 />
                 <ChevronDown
                   size={11}
@@ -185,12 +185,13 @@ export function RuntimeModelSelector({
               defaultModel={defaultModel}
               value={usingDefaultModel ? null : modelOverride}
               onChange={onSwitchModel}
+              onClose={() => setRuntimeOpen(false)}
             />
           </div>
 
           <div className="px-3 pb-3 pt-3">
             <div className="flex items-center justify-between">
-              <div className="text-[12px] font-medium text-white/75">
+              <div className="mobile-menu-label text-ui-sm font-medium text-white/75">
                 {reasoningEffortOverride === null
                   ? effortOptions.includes(inheritedReasoningEffort)
                     ? `Default · ${effortLabel(inheritedReasoningEffort)}`
@@ -202,7 +203,7 @@ export function RuntimeModelSelector({
                   <button
                     type="button"
                     onClick={() => onSwitchReasoningEffort('default')}
-                    className="rounded-md px-1.5 py-1 text-[11px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-white/70"
+                    className="mobile-menu-description rounded-md px-1.5 py-1 text-ui-xs text-white/40 transition-colors hover:bg-white/[0.05] hover:text-white/70"
                   >
                     Use default
                   </button>

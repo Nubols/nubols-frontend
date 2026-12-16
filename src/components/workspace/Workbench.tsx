@@ -1,6 +1,9 @@
+import { OverflowText } from '../ui/overflow-text'
+import { Skeleton, SkeletonWhen } from '#nubols/components/ui/skeleton'
+import { PLACEHOLDER_CHANGES, PLACEHOLDER_CODE, PLACEHOLDER_FILES } from '#nubols/lib/placeholders'
 import { useLayoutEffect, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Tree, type NodeRendererProps } from 'react-arborist'
+import { Tree, type NodeRendererProps, type TreeApi } from 'react-arborist'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -17,6 +20,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubol
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { cn } from '#nubols/lib/utils'
 import { menuItemVariants } from '../ui/floating-variants'
+import { chooseOption } from '../ui/selection'
 import { DEFAULT_WORKSPACE_ROOT, initialWorkspaceDirectory, resolveWorkspaceDirectory, type ResolvedWorkspaceDirectory } from '#nubols/lib/workspacePath'
 import { useThemePreference } from '#nubols/theme/theme'
 import {
@@ -32,6 +36,7 @@ import { DiffCodeContent } from '../ui/DiffCodeContent'
 import { WorkspaceCodeEditor } from './WorkspaceCodeEditor'
 import { ALL_REVIEW_TURNS, LATEST_REVIEW_TURN, changesForReviewTurn, groupReviewChangesByTurn, reviewTurnOptions, reviewTurnSelectionForChange, type ReviewTurnOption } from '#nubols/lib/reviewTurns'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
+import { changeTree, type ChangeFolder } from '#nubols/lib/changeTree'
 
 const FileIcon = lazy(() => import('@react-symbols/icons/utils').then(module => ({ default: module.FileIcon })))
 const explorerLayoutStyle = { '--workbench-explorer-width': 'min(18rem, max(0px, calc(100% - var(--workbench-content-reserve, 7rem))))' } as CSSProperties
@@ -40,7 +45,7 @@ function FileAction({ label, onClick, disabled, children }: { label: string; onC
   return <Tooltip>
     <TooltipTrigger asChild><span className="inline-flex shrink-0">
       <button type="button" aria-label={label} disabled={disabled} onClick={onClick}
-        className="grid size-6 place-items-center rounded text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40">{children}</button>
+        className="grid size-(--control-height-md) place-items-center rounded text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40">{children}</button>
     </span></TooltipTrigger>
     <TooltipContent side="bottom">{label}</TooltipContent>
   </Tooltip>
@@ -59,6 +64,7 @@ export const WorkspaceWorkbench = memo(function WorkspaceWorkbench({
   terminalContent,
   reviewSelectionRequest,
   onReviewSelectionHandled,
+  fileOpenRequest,
   onClose,
 }: {
   view: WorkbenchView
@@ -70,13 +76,15 @@ export const WorkspaceWorkbench = memo(function WorkspaceWorkbench({
   terminalContent?: ReactNode | ((controls: { close: () => void; active: boolean }) => ReactNode)
   reviewSelectionRequest?: ReviewChangeSelectionRequest | null
   onReviewSelectionHandled?: (requestId: number) => void
+  /** A workspace file to open, such as one linked in a reply; a new id opens it again. */
+  fileOpenRequest?: { id: number; path: string } | null
   onClose: () => void
 }) {
   return (
     <div className="relative flex h-full min-w-0 flex-1 overflow-hidden bg-[var(--color-surface-sidebar)] text-[var(--color-text-primary)]">
         {view === 'system-prompt' && <SystemPromptView key={chatName} chatName={chatName} />}
         {view === 'review' && <ReviewView key={chatName} chatName={chatName} workspaceRoot={workspaceRoot} active={active} reviewRevision={reviewRevision} selectionRequest={reviewSelectionRequest} onSelectionHandled={onReviewSelectionHandled} />}
-        {view === 'files' && <FilesView key={workspaceRoot || DEFAULT_WORKSPACE_ROOT} cwd={cwd} workspaceRoot={workspaceRoot} active={active} refreshRevision={reviewRevision} />}
+        {view === 'files' && <FilesView key={workspaceRoot || DEFAULT_WORKSPACE_ROOT} cwd={cwd} workspaceRoot={workspaceRoot} active={active} refreshRevision={reviewRevision} openRequest={fileOpenRequest} />}
         {terminalContent && (
           <div className={cn('absolute inset-0 min-h-0 min-w-0', view === 'terminal' ? 'flex' : 'hidden')}>
             <div className="flex h-full min-h-0 min-w-0 flex-1">
@@ -136,6 +144,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
   const [openIds, setOpenIds] = useState<string[]>([])
   const [filter, setFilter] = useState('')
   const [explorerOpen, setExplorerOpen] = useState(true)
+  const [collapsedFolders, setCollapsedFolders] = useState<ReadonlySet<string>>(() => new Set())
   const [loading, setLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
   const [changing, setChanging] = useState(false)
@@ -230,6 +239,10 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
 
   const openChange = (id: string) => {
     setOpenIds(current => current.includes(id) ? current : [...current, id])
+    // The list entry has no patch; the detail fetch fills it in. Clicking the
+    // open file again changes nothing, so keep the detail already loaded
+    // rather than replace it with the patch-less entry.
+    if (id === selectedId) return
     setSelectedId(id)
     setSelected(changes.find(change => change.id === id) ?? null)
   }
@@ -257,12 +270,13 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
   }
 
   if (!chatName) return <WorkbenchEmpty>No active chat to review yet.</WorkbenchEmpty>
-  const visibleChanges = turnChanges.filter(change => change.path.toLowerCase().includes(filter.trim().toLowerCase()))
+  const changesLoading = loading && turnChanges.length === 0
+  const visibleChanges = (changesLoading ? PLACEHOLDER_CHANGES : turnChanges).filter(change => change.path.toLowerCase().includes(filter.trim().toLowerCase()))
   const baseName = (path: string) => path.split('/').at(-1) || path
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
+      <div className="flex h-(--control-height-lg) shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
         <ReviewTurnSelector
           value={selectedTurnId}
           label={selectedTurnOption?.label ?? turnPlaceholder}
@@ -281,7 +295,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
               type="button"
               onClick={() => { void changeStatus() }}
               disabled={changing}
-              className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
+              className="flex h-(--control-height-md) shrink-0 items-center gap-1.5 rounded-md px-2 text-ui-xs text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
             >
               {changing
                 ? <LoaderCircle size={11} className="animate-spin" />
@@ -294,7 +308,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
           aria-label={explorerOpen ? 'Collapse changed files' : 'Expand changed files'}
           aria-expanded={explorerOpen}
           onClick={() => setExplorerOpen(open => !open)}
-          className="ml-auto grid size-7 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="ml-auto grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           {explorerOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
         </button>
@@ -305,7 +319,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
             <TabsList
               aria-label="Open changed files"
               className={cn(
-                'relative flex h-12 w-full shrink-0 items-stretch overflow-x-auto overscroll-x-contain !max-w-none !rounded-none !bg-[var(--color-surface-sidebar)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+                'relative flex h-12 w-full shrink-0 items-stretch overflow-x-auto overscroll-x-contain !max-w-none !rounded-none !bg-[var(--color-surface-sidebar)] scrollbar-none',
                 openIds.length > 0 && 'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-0 after:h-px after:bg-[var(--color-border-subtle)]',
               )}
             >
@@ -337,8 +351,8 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
             </TabsList>
           </Tabs>
           {error && <div role="alert" className="border-b border-[var(--color-border-subtle)] px-4 py-2 text-xs text-[var(--color-status-danger)]">{error}</div>}
-          <div className="model-selector-scrollbar min-h-0 flex-1 overflow-auto">
-            {detailLoading ? <WorkbenchLoading label="Loading diff" className="min-h-20 p-4" />
+          <div className="min-h-0 flex-1 overflow-auto">
+            {detailLoading || (loading && turnChanges.length === 0) ? <WorkbenchLoading label="Loading diff" className="py-4" />
               : selectedChange && diff.length > 0 ? <DiffCodeContent lines={diff} path={selectedChange.path} className="py-4" />
                 : <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">
                   {loading ? 'Loading workspace changes…' : turnChanges.length === 0 ? 'No tracked file changes for this turn.' : selectedChange ? 'No diff content for this file.' : 'Select a changed file to inspect its diff.'}
@@ -360,32 +374,26 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
           <div className="flex h-full min-w-0 w-full flex-col">
             <SearchField value={filter} onChange={setFilter} placeholder="Search changed files" className="m-2" />
             <div className="min-h-0 flex-1 px-2 pb-2">
-              <ScrollArea className="h-full w-full min-w-0">
-                {visibleChanges.length > 0 ? visibleChanges.map(change => (
-                  <div key={change.id} className="mb-0.5 h-9 w-full">
-                    <button
-                      type="button"
-                      onClick={() => openChange(change.id)}
-                      className={cn(
-                        'flex h-full w-full items-center gap-1.5 rounded-xl px-2 text-left text-xs transition-colors',
-                        selectedId === change.id
-                          ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
-                          : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
-                      )}
-                    >
-                      <Suspense fallback={<FileCode2 size={14} className="shrink-0 text-[var(--color-text-subtle)]" />}>
-                        <FileIcon fileName={baseName(change.path)} autoAssign width={14} height={14} aria-hidden="true" className="size-3.5 shrink-0" />
-                      </Suspense>
-                      <span className="min-w-0 flex-1 truncate">{change.path}</span>
-                      {/* Right inset matches the dot's vertical spacing in the row. */}
-                      <span className={cn('mr-[7px] size-1.5 shrink-0 rounded-full', change.status === 'reverted' ? 'bg-[var(--color-status-warning)]' : 'bg-[var(--color-status-success)]')} />
-                    </button>
-                  </div>
-                )) : (
+              <ScrollArea className="h-full w-full min-w-0" viewportClassName="[&>div]:!block">
+                <SkeletonWhen loading={changesLoading} label="Loading changed files">
+                {visibleChanges.length > 0 ? (
+                  <ChangedFileTree
+                    folder={changeTree(visibleChanges, change => change.path)}
+                    selectedId={selectedId}
+                    collapsed={collapsedFolders}
+                    onToggle={path => setCollapsedFolders(current => {
+                      const next = new Set(current)
+                      if (!next.delete(path)) next.add(path)
+                      return next
+                    })}
+                    onOpen={openChange}
+                  />
+                ) : (
                   <div className="px-2 py-3 text-xs text-[var(--color-text-muted)]">
-                    {loading ? 'Loading changed files…' : filter ? 'No matching files.' : 'No changed files.'}
+                    {filter ? 'No matching files.' : 'No changed files.'}
                   </div>
                 )}
+                </SkeletonWhen>
               </ScrollArea>
             </div>
           </div>
@@ -416,7 +424,7 @@ function ReviewTurnSelector({
           aria-label={`Review turn: ${label}`}
           aria-haspopup="listbox"
           aria-expanded={open}
-          className="flex h-8 min-w-0 max-w-[min(18rem,60vw)] items-center gap-1.5 rounded-md px-2 text-left text-[11px] text-[var(--color-text-muted)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="flex h-(--control-height-md) min-w-0 max-w-[min(18rem,60vw)] items-center gap-1.5 rounded-md px-2 text-left text-ui-xs text-[var(--color-text-muted)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           <History size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
           <span className="truncate">{label}</span>
@@ -431,12 +439,12 @@ function ReviewTurnSelector({
               type="button"
               role="option"
               aria-selected={option.value === value}
-              onClick={() => { onChange(option.value); setOpen(false) }}
+              onClick={() => chooseOption({ selected: option.value === value, select: () => onChange(option.value), close: () => setOpen(false) })}
               className={cn(menuItemVariants({ selected: option.value === value }), 'justify-between gap-3')}
             >
               <span className="flex min-w-0 flex-col">
                 <span className="truncate">{option.label}</span>
-                <span className="text-[10px] text-[var(--color-text-disabled)]">{option.detail}</span>
+                <span className="text-ui-2xs text-[var(--color-text-disabled)]">{option.detail}</span>
               </span>
               <Check size={13} className={cn('shrink-0', option.value === value ? 'opacity-100' : 'opacity-0')} />
             </button>
@@ -447,9 +455,72 @@ function ReviewTurnSelector({
   )
 }
 
+/** The changed files by folder, drawn like the file explorer's rows. */
+function ChangedFileTree({ folder, selectedId, collapsed, onToggle, onOpen, depth = 0 }: {
+  folder: ChangeFolder<WorkspaceChange>
+  selectedId: string
+  collapsed: ReadonlySet<string>
+  onToggle: (path: string) => void
+  onOpen: (id: string) => void
+  depth?: number
+}) {
+  const indent = { paddingLeft: `calc(0.5rem + ${depth * 15}px)` }
+  return (
+    <>
+      {folder.folders.map(child => {
+        const open = !collapsed.has(child.path)
+        return (
+          <div key={child.path} role="group" aria-label={child.path}>
+            <div className="mb-0.5 h-(--control-height-md) w-full">
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => onToggle(child.path)}
+                style={indent}
+                className="overflow-text-row hit-gap flex h-full w-full min-w-0 items-center gap-1.5 rounded-xl pr-2 text-left text-xs text-[var(--color-text-secondary)] transition-colors [--gap:0.125rem] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+              >
+                <span className="grid size-3.5 shrink-0 place-items-center text-[var(--color-text-muted)]">
+                  {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </span>
+                <OverflowText text={child.name} />
+              </button>
+            </div>
+            {open && <ChangedFileTree folder={child} selectedId={selectedId} collapsed={collapsed} onToggle={onToggle} onOpen={onOpen} depth={depth + 1} />}
+          </div>
+        )
+      })}
+      {folder.files.map(({ name, item: change }) => (
+        <div key={change.id} className="mb-0.5 h-(--control-height-md) w-full">
+          <button
+            type="button"
+            aria-label={change.path}
+            onClick={() => onOpen(change.id)}
+            style={indent}
+            className={cn(
+              'overflow-text-row hit-gap flex h-full w-full min-w-0 items-center gap-1.5 rounded-xl pr-2 text-left text-xs transition-colors [--gap:0.125rem]',
+              selectedId === change.id
+                ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
+                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
+            )}
+          >
+            <Suspense fallback={<FileCode2 size={14} className="shrink-0 text-[var(--color-text-subtle)]" />}>
+              <FileIcon fileName={name} autoAssign width={14} height={14} aria-hidden="true" className="size-3.5 shrink-0" />
+            </Suspense>
+            <OverflowText text={name} />
+            {/* Right inset matches the dot's vertical spacing in the row. */}
+            <span className={cn('ml-auto mr-[7px] size-1.5 shrink-0 rounded-full', change.status === 'reverted' ? 'bg-[var(--color-status-warning)]' : 'bg-[var(--color-status-success)]')} />
+          </button>
+        </div>
+      ))}
+    </>
+  )
+}
+
 interface FileTreeNode extends WorkspaceFileEntry {
   children?: FileTreeNode[]
 }
+
+const PLACEHOLDER_TREE: FileTreeNode[] = makeNodes(PLACEHOLDER_FILES)
 
 function makeNodes(entries: WorkspaceFileEntry[]): FileTreeNode[] {
   return entries.map(entry => ({ ...entry, ...(entry.type === 'directory' ? { children: [] } : {}) }))
@@ -465,22 +536,15 @@ function updateDirectory(nodes: FileTreeNode[], path: string, children: FileTree
 function FileTreeRow({
   node,
   style,
-  onOpenDirectory,
-  onSelectFile,
   loading,
 }: NodeRendererProps<FileTreeNode> & {
-  onOpenDirectory: (path: string) => void
-  onSelectFile: (path: string) => void
   loading: boolean
 }) {
   const directory = node.data.type === 'directory'
   const select = (event: MouseEvent<HTMLDivElement>) => {
     event.stopPropagation()
     node.handleClick(event)
-    if (directory) {
-      if (!node.isOpen && !node.data.children?.length) onOpenDirectory(node.data.path)
-      node.toggle()
-    } else onSelectFile(node.data.path)
+    if (directory) node.toggle()
   }
   return (
     <div
@@ -489,7 +553,7 @@ function FileTreeRow({
       className="h-full w-full pb-0.5"
     >
       <div className={cn(
-        'flex h-full min-w-0 items-center gap-1.5 rounded-xl px-2 text-xs text-[var(--color-text-secondary)] transition-colors',
+        'overflow-text-row hit-gap flex h-full min-w-0 items-center gap-1.5 rounded-xl px-2 text-xs text-[var(--color-text-secondary)] transition-colors [--gap:0.125rem]',
         node.isSelected
           ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
           : 'hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
@@ -501,13 +565,13 @@ function FileTreeRow({
           : <Suspense fallback={<FileCode2 size={14} className="shrink-0 text-[var(--color-text-subtle)]" />}>
               <FileIcon fileName={node.data.name} autoAssign width={14} height={14} aria-hidden="true" className="size-3.5 shrink-0" />
             </Suspense>}
-        <span className="min-w-0 truncate">{node.data.name}</span>
+        <OverflowText text={node.data.name} />
       </div>
     </div>
   )
 }
 
-function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: string; workspaceRoot?: string; active: boolean; refreshRevision?: string }) {
+function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }: { cwd?: string; workspaceRoot?: string; active: boolean; refreshRevision?: string; openRequest?: { id: number; path: string } | null }) {
   const reduceMotion = useReducedMotion()
   const [rootDirectory, setRootDirectory] = useState(() => initialWorkspaceDirectory(cwd, workspaceRoot))
   const [pathDraft, setPathDraft] = useState(rootDirectory.absolutePath)
@@ -516,6 +580,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
   const [loadingPaths, setLoadingPaths] = useState<Set<string>>(() => new Set())
   const [filter, setFilter] = useState('')
   const [rootLoading, setRootLoading] = useState(true)
+  const treeLoading = rootLoading && nodes.length === 0
   const [pathError, setPathError] = useState('')
   const [selectedPath, setSelectedPath] = useState('')
   const [openPaths, setOpenPaths] = useState<string[]>([])
@@ -531,6 +596,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
   const [fileLoading, setFileLoading] = useState(false)
   const [error, setError] = useState('')
   const treeContainer = useRef<HTMLDivElement>(null)
+  const tree = useRef<TreeApi<FileTreeNode>>(null)
   const rootRequest = useRef(0)
   const refreshSeen = useRef(`${refreshRevision}:${manualRevision}`)
   const latestFiles = useRef({ rootDirectory, loaded, openPaths, fileCache, drafts, selectedPath })
@@ -692,6 +758,15 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
     finally { if (selectedFileRef.current === path) setFileLoading(false) }
   }
 
+  // A file linked from a reply opens here, once per request.
+  const handledOpenRequest = useRef(0)
+  useEffect(() => {
+    if (!openRequest || openRequest.id <= handledOpenRequest.current) return
+    handledOpenRequest.current = openRequest.id
+    void selectFile(openRequest.path)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest])
+
   const closeFile = (path: string) => {
     if (drafts[path] !== undefined && drafts[path] !== fileCache[path]?.content &&
         !window.confirm(`Discard unsaved changes to ${path}?`)) return
@@ -751,7 +826,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
   const markdown = ['md', 'mdx', 'markdown'].includes(ext ?? '')
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
+      <div className="flex h-(--control-height-lg) shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
         <Folder size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
         <input
           aria-label="Workspace directory"
@@ -763,23 +838,25 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
             else if (event.key === 'Escape') { setPathDraft(rootDirectory.absolutePath); setPathError('') }
           }}
           placeholder={rootDirectory.absolutePath}
-          className="h-8 min-w-0 flex-1 rounded border-0 bg-transparent px-1 font-mono text-[11px] text-[var(--color-text-muted)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
+          className="h-(--control-height-sm) min-w-0 flex-1 rounded border-0 bg-transparent px-1 font-mono text-ui-xs text-[var(--color-text-muted)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
         />
         {rootLoading && <LoaderCircle size={13} className="shrink-0 animate-spin text-[var(--color-text-subtle)]" aria-label="Loading directory" />}
-        <button type="button" aria-label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)} className="grid size-7 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"><RefreshCw size={14} /></button>
+        <button type="button" aria-label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)} className="grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"><RefreshCw size={14} /></button>
         <button
           type="button"
           aria-label={explorerOpen ? 'Collapse file explorer' : 'Expand file explorer'}
           aria-expanded={explorerOpen}
           onClick={() => setExplorerOpen(open => !open)}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           {explorerOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
         </button>
       </div>
       <div className="relative flex min-h-0 min-w-0 flex-1" style={{
         ...explorerLayoutStyle,
-        '--workbench-content-reserve': `${Math.max(128, 30 + 28 * (2 + Number(markdown) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
+        // The file actions' width: 36px buttons 4px apart, the bar's 4px padding and
+        // border, and its 12px margin on each side.
+        '--workbench-content-reserve': `${Math.max(128, 30 + 40 * (2 + Number(markdown) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
       } as CSSProperties}>
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Tabs
@@ -790,7 +867,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
             <TabsList
               aria-label="Open files"
               className={cn(
-                'relative flex h-12 w-full shrink-0 items-stretch overflow-x-auto overscroll-x-contain !max-w-none !rounded-none !bg-[var(--color-surface-sidebar)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+                'relative flex h-12 w-full shrink-0 items-stretch overflow-x-auto overscroll-x-contain !max-w-none !rounded-none !bg-[var(--color-surface-sidebar)] scrollbar-none',
                 openPaths.length > 0 && 'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-0 after:h-px after:bg-[var(--color-border-subtle)]',
               )}
             >
@@ -821,15 +898,15 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
           <div className="relative min-h-0 flex-1">
             {file && !file.binary && <TooltipProvider delayDuration={250}><div
               style={{ right: explorerOpen ? 'calc(var(--workbench-explorer-width) + .75rem)' : '.75rem', maxWidth: explorerOpen ? 'calc(100% - var(--workbench-explorer-width) - 1.5rem)' : 'calc(100% - 1.5rem)' }}
-              className="absolute top-3 z-10 flex flex-nowrap justify-end items-center gap-1 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-surface-panel)]/95 p-1 text-[11px] text-[var(--color-text-muted)] shadow-sm transition-[right,max-width] duration-300 motion-reduce:transition-none">
-              {diskChanged.has(selectedPath) && <Tooltip><TooltipTrigger asChild><span role="status" aria-label="Changed on disk" className="grid size-6 place-items-center text-[var(--color-status-danger)]"><History size={12} /></span></TooltipTrigger><TooltipContent>Changed on disk</TooltipContent></Tooltip>}
-              {dirty && <FileAction label="Discard unsaved changes" onClick={() => setDrafts(current => ({ ...current, [selectedPath]: file.content }))}><Undo2 size={12} /></FileAction>}
-              <FileAction label="Reload file" onClick={() => { void reloadFile() }}><RefreshCw size={12} /></FileAction>
-              <FileAction label={saving ? 'Saving file' : dirty ? 'Save unsaved changes' : 'Save file'} disabled={!dirty || saving} onClick={() => { void saveFile() }}>{saving ? <LoaderCircle size={12} className="animate-spin" /> : <Save size={12} />}</FileAction>
-              {markdown && <FileAction label={previewPath === selectedPath ? 'Edit file' : 'Preview markdown'} onClick={() => setPreviewPath(current => current === selectedPath ? '' : selectedPath)}>{previewPath === selectedPath ? <Pencil size={12} /> : <Eye size={12} />}</FileAction>}
+              className="absolute top-3 z-10 flex flex-nowrap justify-end items-center gap-1 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-surface-panel)]/95 p-1 text-ui-xs text-[var(--color-text-muted)] shadow-sm transition-[right,max-width] duration-300 motion-reduce:transition-none">
+              {diskChanged.has(selectedPath) && <Tooltip><TooltipTrigger asChild><span role="status" aria-label="Changed on disk" className="grid size-(--control-height-md) place-items-center text-[var(--color-status-danger)]"><History size={14} /></span></TooltipTrigger><TooltipContent>Changed on disk</TooltipContent></Tooltip>}
+              {dirty && <FileAction label="Discard unsaved changes" onClick={() => setDrafts(current => ({ ...current, [selectedPath]: file.content }))}><Undo2 size={14} /></FileAction>}
+              <FileAction label="Reload file" onClick={() => { void reloadFile() }}><RefreshCw size={14} /></FileAction>
+              <FileAction label={saving ? 'Saving file' : dirty ? 'Save unsaved changes' : 'Save file'} disabled={!dirty || saving} onClick={() => { void saveFile() }}>{saving ? <LoaderCircle size={14} className="animate-spin" /> : <Save size={14} />}</FileAction>
+              {markdown && <FileAction label={previewPath === selectedPath ? 'Edit file' : 'Preview markdown'} onClick={() => setPreviewPath(current => current === selectedPath ? '' : selectedPath)}>{previewPath === selectedPath ? <Pencil size={14} /> : <Eye size={14} />}</FileAction>}
             </div></TooltipProvider>}
-            <div className={cn('h-full', file && !file.binary && (!markdown || previewPath !== selectedPath) ? 'overflow-hidden' : 'model-selector-scrollbar overflow-auto')}>
-            {fileLoading ? <div className="flex h-full items-center justify-center gap-2 text-xs text-[var(--color-text-muted)]"><LoaderCircle size={14} className="animate-spin" />Loading file…</div>
+            <div className={cn('h-full', file && !file.binary && (!markdown || previewPath !== selectedPath) ? 'overflow-hidden' : 'overflow-auto')}>
+            {fileLoading ? <WorkbenchLoading label="Loading file" className="h-full" />
               : error && !file ? <WorkbenchError error={error} />
                 : !file ? <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">Select a file to preview it.</div>
                   : file.binary ? <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-[var(--color-text-muted)]"><File size={22} />This file cannot be previewed as text.</div>
@@ -854,15 +931,23 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
         >
           <div className="flex h-full min-w-0 w-full flex-col">
             <SearchField value={filter} onChange={setFilter} placeholder="Search files" label="Search workspace files" className="m-2" />
-            {pathError && <div role="alert" className="px-3 pb-2 text-[10px] text-[var(--color-status-danger)]">{pathError}</div>}
-            {error && !file && <div className="px-3 pb-2 text-[10px] text-[var(--color-status-danger)]">{error}</div>}
+            {pathError && <div role="alert" className="px-3 pb-2 text-ui-2xs text-[var(--color-status-danger)]">{pathError}</div>}
+            {error && !file && <div className="px-3 pb-2 text-ui-2xs text-[var(--color-status-danger)]">{error}</div>}
             <div className="min-h-0 flex-1 px-2 pb-2">
               <div ref={treeContainer} className="h-full overflow-hidden">
                 {treeSize.height > 100 && (
+                  <SkeletonWhen loading={treeLoading} label="Loading files">
                   <Tree<FileTreeNode>
-                    className="model-selector-scrollbar"
+                    ref={tree}
+                    onActivate={node => {
+                      if (node.data.type === 'file') void selectFile(node.data.path)
+                    }}
+                    onToggle={path => {
+                      if (tree.current?.isOpen(path)) void loadDirectory(path)
+                    }}
+                    rowClassName="file-tree-row"
                     openByDefault={false}
-                    data={nodes}
+                    data={treeLoading ? PLACEHOLDER_TREE : nodes}
                     idAccessor="path"
                     width={treeSize.width}
                     height={treeSize.height}
@@ -879,10 +964,9 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision }: { cwd?: stri
                     {props => <FileTreeRow
                       {...props}
                       loading={loadingPaths.has(props.node.data.path)}
-                      onOpenDirectory={path => { void loadDirectory(path) }}
-                      onSelectFile={path => { void selectFile(path) }}
                     />}
                   </Tree>
+                  </SkeletonWhen>
                 )}
               </div>
             </div>
@@ -980,8 +1064,9 @@ const NumberedCodeContent = memo(function NumberedCodeContent({ content, languag
   )
 })
 
+/** Code (a prompt, a diff, a file) still loading: the code view as a skeleton. */
 function WorkbenchLoading({ label, className }: { label: string; className?: string }) {
-  return <div role="status" aria-label={label} className={cn('flex flex-1 items-center justify-center gap-2 text-xs text-[var(--color-text-muted)]', className)}><LoaderCircle size={14} className="animate-spin" />{label}…</div>
+  return <Skeleton label={label} className={cn('min-h-0 flex-1 overflow-hidden', className)}><NumberedCodeContent content={PLACEHOLDER_CODE} language="text" /></Skeleton>
 }
 
 function WorkbenchEmpty({ children }: { children: ReactNode }) {

@@ -2,6 +2,8 @@ import '../index.css'
 
 export { default as RuntimeWorkspace } from '#nubols/components/workspace/WorkspaceApp'
 export type { RuntimeNavigationItem, RuntimeWorkspaceProps, RuntimeWorkspaceView, RuntimeSettingsSection } from '#nubols/components/workspace/WorkspaceApp'
+export { connectAgentTerminal } from '#nubols/lib/agentTerminal'
+export type { AgentTerminalConnection, AgentTerminalRequest } from '#nubols/lib/agentTerminal'
 export { ProviderSettings } from '#nubols/components/workspace/ProviderSettings'
 export type { ProviderSettingsProps } from '#nubols/components/workspace/ProviderSettings'
 export { AppearanceSettings } from '#nubols/components/workspace/AppearanceSettings'
@@ -54,7 +56,7 @@ export {
   useBorderPreference,
 } from '#nubols/theme/theme'
 export type { BorderPreference, ResolvedTheme, ThemePreference } from '#nubols/theme/theme'
-export { createHttpRuntimeTransport, createLocalRuntimeTransport } from '#nubols/runtime/transport'
+export { createDeferredRuntimeTransport, createHttpRuntimeTransport, createLocalRuntimeTransport } from '#nubols/runtime/transport'
 export type {
   HttpRuntimeTransportOptions,
   LocalRuntimeTransportOptions,

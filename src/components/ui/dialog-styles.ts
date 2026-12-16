@@ -1,5 +1,7 @@
+import { MODAL_BACKDROP } from '#nubols/lib/renderer'
+
 export const dialogOverlayClassName = [
-  'fixed inset-0 z-50 bg-black/65 backdrop-blur-[4px]',
+  `fixed inset-0 z-50 ${MODAL_BACKDROP}`,
   'transition-opacity duration-[var(--motion-duration-deliberate)] ease-[var(--motion-ease-standard)]',
   'data-[state=closed]:opacity-0 data-[state=open]:opacity-100',
   'motion-reduce:transition-none',

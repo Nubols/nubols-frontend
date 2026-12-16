@@ -1,3 +1,4 @@
+import type { SidebarOrder } from './projectGroups'
 import {
   createHttpRuntimeTransport,
   type RuntimeTransport,
@@ -16,6 +17,11 @@ let commandsRequest: Promise<RuntimeCommand[]> | null = null
 export function configureRuntimeTransport(nextTransport: RuntimeTransport): void {
   transport = nextTransport
   commandsRequest = null
+}
+
+/** The runtime these requests go to. */
+export function runtimeTransport(): RuntimeTransport {
+  return transport
 }
 
 function runtimeRequest(path: string, init?: RequestInit): Promise<Response> {
@@ -113,6 +119,7 @@ export interface Message {
   command_input?: boolean
   format?: 'text' | 'help' | 'context' | 'usage' | 'config'
   data?: Record<string, unknown>
+  output?: CommandOutputItem[]
   thinking?: string
   hook?: string
   source?: string
@@ -147,7 +154,14 @@ export type SSEEvent =
   | { type: 'steered';      message: Message }
   | { type: 'compaction_start' }
   | { type: 'compaction_end' }
-  | { type: 'command_result'; command: string; format: 'text' | 'help' | 'context' | 'usage' | 'config'; content: string; data: Record<string, unknown> }
+  | { type: 'command_result'; command: string; format: 'text' | 'help' | 'context' | 'usage' | 'config'; content: string; data: Record<string, unknown>; output?: CommandOutputItem[] }
+
+/** One piece of a command's result: a labelled field, a heading, a listed command, or text. */
+export interface CommandOutputItem {
+  kind: string
+  label: string
+  values: string[]
+}
 
 export interface RuntimeCommand {
   name: string
@@ -183,11 +197,25 @@ export interface QueueItem {
   content: string
   /** A message the user chose to steer with: the running turn takes it next. */
   steer: boolean
+  /** What started a hook ("cron", "terminal:bash-1", …); older runtimes omit it. */
+  source?: string
+}
+
+/** One of the chat's terminals: a REPL or shell, or a bash command moved to the background. */
+export interface TerminalItem {
+  name: string
+  command: string
+  /** The bash call's plain-words description, when it had one. */
+  description?: string
+  started_at_ms: number
+  running: boolean
+  exit_code?: number
 }
 
 export type HookSSEEvent =
   | SSEEvent
   | { type: 'queue'; items: QueueItem[] }
+  | { type: 'terminals'; items: TerminalItem[] }
   /** A queued message of the user's starts its turn. */
   | { type: 'queued_turn_start'; message: Message }
   | { type: 'hook_start'; hook: string; trigger: string; content?: string; phase?: 'queued' }
@@ -323,6 +351,8 @@ export interface ChatSession {
   last_child?: boolean
   has_next_sibling?: boolean
   run?: RunInfo | null
+  /** Set by the app, not the runtime: a command still runs after the reply ended. */
+  background_terminals?: boolean
   cwd?: string
   cwd_updated_at_ms?: number
   workspace_root?: string
@@ -362,11 +392,28 @@ export async function fetchAgents(): Promise<AgentInfo[]> {
   return defaultAgent ? [{ ...defaultAgent, name: 'Default' }, ...agents] : agents
 }
 
+/** The folder the runtime works in, when it reports one (managed workspaces do). */
+export async function fetchWorkspaceRoot(): Promise<string | undefined> {
+  const data = await successJson(await runtimeRequest('/runtime/capabilities')) as
+    { runtime_metadata?: { paths?: { workspace?: unknown } }; workspace_root?: unknown }
+  // The host's metadata (Cloud) first; a desktop runtime reports its own folder.
+  const root = data.runtime_metadata?.paths?.workspace ?? data.workspace_root
+  return typeof root === 'string' && root ? root : undefined
+}
+
 export interface RuntimeDefaults {
   model?: string
   reasoning_effort?: ReasoningEffortChoice
   security_mode?: SecurityMode
   hide_thinking?: boolean
+  /** Offer the subagent tools to chats without a configured agent (off by default). */
+  subagents?: boolean
+  /** Offer send_message, so sessions can message each other (off by default). */
+  send_message?: boolean
+}
+
+export async function fetchRuntimeDefaults(): Promise<RuntimeDefaults> {
+  return await successJson(await runtimeRequest('/configuration/defaults')) as RuntimeDefaults
 }
 
 /** The runtime's global defaults, shared with the TUI's /config and the Default agent. */
@@ -432,6 +479,8 @@ export async function fetchMcps(): Promise<McpInfo[]> {
   const data = await res.json() as { mcps: McpInfo[] }
   return data.mcps
 }
+
+export const isCapabilityCatalog = (value: unknown): value is CapabilityCatalog => typeof value === 'object' && value !== null
 
 export async function fetchCapabilities(): Promise<CapabilityCatalog> {
   const res = await runtimeRequest('/capabilities')
@@ -563,8 +612,8 @@ export async function setSessionModel(
   return res.json() as Promise<SessionInfo>
 }
 
-export async function fetchChats(): Promise<ChatSession[]> {
-  const res = await runtimeRequest('/chats')
+export async function fetchChats(owner: RuntimeTransport = transport, signal?: AbortSignal): Promise<ChatSession[]> {
+  const res = await owner.request('/chats', signal ? { signal } : undefined)
   if (!res.ok) throw new Error(`Failed to fetch chats (${res.status})`)
   const data = await res.json()
   if (!Array.isArray(data.chats)) throw new Error('Invalid chats response')
@@ -608,6 +657,33 @@ export async function setSessionAgent(chatName: string, agentName: string | null
 export async function fetchChat(name: string): Promise<Message[]> {
   const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(name)}`))
   return Array.isArray(data.messages) ? data.messages as Message[] : []
+}
+
+/** Messages per page of chat history. */
+export const CHAT_PAGE_SIZE = 80
+
+/** One page of a chat's history: its latest messages, or those before `before`. */
+export interface ChatPage {
+  messages: Message[]
+  /** Older messages exist before this page. */
+  hasMore: boolean
+  /** History index of the page's first message: the next page's `before`. */
+  firstIndex?: number
+  revision?: string
+}
+
+/**
+ * The latest `limit` messages, or the `limit` before history index `before`.
+ * A runtime without paging returns the whole history: a page with nothing more.
+ */
+export async function fetchChatPage(name: string, options: { limit?: number; before?: number } = {}): Promise<ChatPage> {
+  const query = new URLSearchParams({ limit: String(options.limit ?? CHAT_PAGE_SIZE) })
+  if (options.before !== undefined) query.set('before', String(options.before))
+  const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(name)}?${query}`))
+  const messages = Array.isArray(data.messages) ? data.messages as Message[] : []
+  const revision = typeof data.history_revision === 'string' ? data.history_revision : undefined
+  if (typeof data.has_more !== 'boolean') return { messages, hasMore: false, revision }
+  return { messages, hasMore: data.has_more, firstIndex: typeof data.first_index === 'number' ? data.first_index : undefined, revision }
 }
 
 export async function forkChat(name: string, throughMessage: number, revision?: string): Promise<string> {
@@ -656,6 +732,57 @@ export async function fetchQueue(chatName: string): Promise<QueueItem[]> {
   return Array.isArray(data.items) ? data.items as QueueItem[] : []
 }
 
+/** The chat's terminals; empty from runtimes that do not list them. */
+export async function fetchTerminals(chatName: string): Promise<TerminalItem[]> {
+  const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals`))
+  return Array.isArray(data.items) ? data.items as TerminalItem[] : []
+}
+
+/** What a terminal's output stream sends: its bytes from the start, then its exit. */
+export type TerminalStreamEvent =
+  | { type: 'terminal_start'; terminal: string; interactive: boolean; size: number }
+  | { type: 'terminal_output'; offset: number; data: string }
+  | { type: 'terminal_exit'; exit_code: number }
+
+/** Follows a terminal's output, from its first byte, until it exits. */
+export function streamTerminal(
+  chatName: string,
+  terminal: string,
+  callbacks: { onEvent: (event: TerminalStreamEvent) => void; onDone: () => void; onError: (error: Error) => void },
+): () => void {
+  const subscription = transport.stream<TerminalStreamEvent>(
+    `/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/stream?offset=0`,
+    callbacks,
+  )
+  return () => subscription.cancel()
+}
+
+/** Types into an interactive terminal (a REPL or shell). */
+export async function sendTerminalInput(chatName: string, terminal: string, data: string): Promise<void> {
+  const bytes = new TextEncoder().encode(data)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/input`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: btoa(binary) }),
+  }))
+}
+
+/** Sizes an interactive terminal to the view showing it. */
+export async function resizeTerminal(chatName: string, terminal: string, rows: number, columns: number): Promise<void> {
+  await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/size`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rows, columns }),
+  }))
+}
+
+/** Stops one of the chat's terminals; the agent is not sent a notice for it. */
+export async function stopTerminal(chatName: string, name: string): Promise<void> {
+  await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(name)}/stop`, { method: 'POST' }))
+}
+
 /** Sends a message while the chat is busy: it waits in the chat's queue. */
 export async function enqueueMessage(chatName: string, message: string): Promise<string> {
   const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/queue`, {
@@ -683,6 +810,14 @@ export async function cancelChat(chatName: string): Promise<void> {
   if (!response.ok) await successJson(response)
 }
 
+/** Stops one run by its id (any run that has a cancel switch). */
+export async function cancelRun(runId: string): Promise<void> {
+  const response = await runtimeRequest(`/runs/${encodeURIComponent(runId)}/cancel`, {
+    method: 'POST',
+  })
+  if (!response.ok) await successJson(response)
+}
+
 /** Sets the title lists show; the chat keeps its name. Returns the stored title. */
 export async function setChatTitle(chatName: string, title: string): Promise<string> {
   const res = await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/title`, {
@@ -696,6 +831,24 @@ export async function setChatTitle(chatName: string, title: string): Promise<str
 }
 
 /** Pins or unpins a chat; returns when it was pinned (0 when unpinned). */
+/** The saved sidebar order. Empty when none is saved or the runtime predates it. */
+export async function fetchSidebarOrder(): Promise<SidebarOrder> {
+  const res = await runtimeRequest('/sidebar/order')
+  if (res.status === 404) return { chats: [], projects: [] }
+  if (!res.ok) throw new Error(`Failed to load the sidebar order (${res.status})`)
+  const data = await res.json() as Partial<SidebarOrder>
+  return { chats: data.chats ?? [], projects: data.projects ?? [] }
+}
+
+export async function saveSidebarOrder(order: SidebarOrder): Promise<void> {
+  const res = await runtimeRequest('/sidebar/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(order),
+  })
+  if (!res.ok) throw new Error(`Failed to save the sidebar order (${res.status})`)
+}
+
 export async function setChatPinned(chatName: string, pinned: boolean): Promise<number> {
   const res = await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/pin`, {
     method: 'PUT',

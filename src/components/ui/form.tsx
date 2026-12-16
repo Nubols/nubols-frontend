@@ -34,7 +34,7 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(function Field(
   return (
     <FieldContext.Provider value={{ controlId: id, describedBy, invalid: Boolean(error) }}>
       <div ref={ref} className={cn('block', className)} {...props}>
-        <label htmlFor={id} className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-white/35">
+        <label htmlFor={id} className="mb-1.5 block text-ui-2xs font-semibold uppercase tracking-widest text-white/35">
           {label}
           {required && <span aria-hidden="true" className="ml-1 text-[var(--color-status-danger)]">*</span>}
         </label>
@@ -126,7 +126,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
       </span>
       <span>
         <span className="block leading-5">{label}</span>
-        {description && <span id={descriptionId} className="mt-0.5 block text-[11px] leading-4 text-[var(--color-text-subtle)]">{description}</span>}
+        {description && <span id={descriptionId} className="mt-0.5 block text-ui-xs leading-4 text-[var(--color-text-subtle)]">{description}</span>}
       </span>
     </label>
   )

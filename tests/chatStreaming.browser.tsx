@@ -16,7 +16,7 @@ const searchTool = { type: 'tool_call' as const, id: 'web', name: 'WebSearch', a
 const change = { id: 'diff', path: 'sample.py', operation: 'modify', status: 'applied', patch: '@@ -1 +1 @@\n-old\n+new\n' }
 const editTool = { type: 'tool_call' as const, id: 'edit', name: 'EditFile', args: { path: 'sample.py' }, result: { change } }
 configureRuntimeTransport({
-  request: async path => Response.json(path === '/chat/review' ? { messages: history } : path.includes('/workspace/changes/') ? { change } : []),
+  request: async path => Response.json(path.split('?')[0] === '/chat/review' ? { messages: history } : path.includes('/workspace/changes/') ? { change } : []),
   reconnectingStream: () => ({ cancel() {} }),
   stream(path, options) {
     if (!options.init?.body) { if (path.endsWith('/stream')) queueMicrotask(() => options.onCompleteStatus?.(204)); return { cancel() {} } }

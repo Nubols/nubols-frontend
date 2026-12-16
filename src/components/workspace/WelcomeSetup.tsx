@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, Check, ShieldCheck, ShieldX } from 'lucide-react'
 import {
@@ -13,8 +13,11 @@ import type { RuntimeTransport } from '../../runtime/transport'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
 import type { LocalProfile } from '../../lib/localProfile'
 import { fieldControlVariants } from '../ui/form-variants'
+import { SUBAGENTS_DESCRIPTION } from './LocalSettings'
+import { Switch } from '../ui/switch'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { Surface } from '../ui/surface'
+import { useEdgeFade } from '../../hooks/useEdgeFade'
 
 const steps = ['Welcome', 'Your data', 'Providers', 'Ready']
 
@@ -28,6 +31,7 @@ export function WelcomeSetup({
   onComplete,
   runtimeModel,
   runtimeEffort,
+  subagents = false,
 }: {
   profile: LocalProfile
   environment?: 'local' | 'remote'
@@ -37,13 +41,21 @@ export function WelcomeSetup({
   runtimeModel: string
   runtimeEffort: ReasoningEffort
   onRefreshModels: () => void
-  onComplete: (profile: LocalProfile) => void
+  onComplete: (profile: LocalProfile, options: { subagents: boolean }) => void
+  /** The runtime's current subagents setting. */
+  subagents?: boolean
 }) {
   const [step, setStep] = useState(0)
   const [name, setName] = useState(profile.name)
   const [model, setModel] = useState(profile.defaultModel)
   const [effort, setEffort] = useState(profile.defaultEffort)
+  const [useSubagents, setUseSubagents] = useState(subagents)
   const reducedMotion = useReducedMotion()
+  const fade = useEdgeFade<HTMLDivElement>('y')
+  const scroller = useRef<HTMLDivElement | null>(null)
+  const content = useCallback((element: HTMLDivElement | null) => { scroller.current = element; fade(element) }, [fade])
+  // Each step starts at its top.
+  const go = (next: number) => { setStep(next); scroller.current?.scrollTo({ top: 0 }) }
   const [providers, setProviders] = useState<string[]>([])
   const [error, setError] = useState('')
   const available = models.filter((item) =>
@@ -57,7 +69,7 @@ export function WelcomeSetup({
         defaultModel: model,
         defaultEffort: effort,
         welcomeComplete: true,
-      })
+      }, { subagents: useSubagents })
     } catch {
       setError('Could not save setup on this device. Please try again.')
     }
@@ -71,7 +83,7 @@ export function WelcomeSetup({
     >
       <DialogContent
         hideClose
-        className="!border-0 !flex !flex-col !gap-0 w-[calc(100vw-2rem)] max-w-[var(--content-width-narrow)] h-[min(400px,calc(100dvh-5rem))] overflow-hidden rounded-[var(--radius-surface)] !bg-[var(--color-surface-glass)] p-5 !shadow-[var(--shadow-surface)] backdrop-blur-[var(--blur-overlay)]"
+        className="!border-0 !flex !flex-col !gap-0 w-[calc(100vw-2rem)] max-w-[var(--content-width-narrow)] h-[min(520px,calc(100dvh-5rem))] overflow-hidden rounded-[var(--radius-surface)] !bg-[var(--color-surface-glass)] p-5 !shadow-[var(--shadow-surface)] backdrop-blur-[var(--blur-overlay)] max-sm:!inset-0 max-sm:!translate-x-0 max-sm:!translate-y-0 max-sm:!h-dvh max-sm:!w-full max-sm:!max-w-none max-sm:!rounded-none max-sm:!bg-[var(--color-surface-page)] max-sm:!shadow-none max-sm:px-5 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:pt-[max(1.5rem,env(safe-area-inset-top))]"
         overlayClassName="!bg-transparent !backdrop-blur-none"
         onInteractOutside={(event) => event.preventDefault()}
       >
@@ -94,13 +106,13 @@ export function WelcomeSetup({
             <li
               key={label}
               aria-current={step === index ? 'step' : undefined}
-              className={`min-w-0 flex-1 pt-2.5 text-[11px] ${index <= step ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-disabled)]'}`}
+              className={`min-w-0 flex-1 pt-2.5 text-ui-xs ${index <= step ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-disabled)]'}`}
             >
               {label}
             </li>
           ))}
         </ol>
-        <DialogTitle className="mt-5 text-lg">
+        <DialogTitle className="mt-5 text-lg max-sm:mt-8 max-sm:text-2xl">
           {step === 0
             ? 'Welcome to Nubols'
             : step === 1
@@ -118,7 +130,8 @@ export function WelcomeSetup({
                 ? 'Connect now, or skip for later.'
                 : 'Choose a model for new chats.'}
         </DialogDescription>
-        <div className="mt-4 -mx-1 min-h-0 flex-1 overflow-y-auto p-1">
+        {/* Fades at the top or bottom while more is past that edge; no scrollbar. */}
+        <div ref={content} className="edge-fade-y scrollbar-none mt-4 -mx-1 min-h-0 flex-1 overflow-y-auto p-1">
           {step === 0 && environment === 'remote' && <p className="text-sm leading-6">Set up the model providers and defaults for this remote workspace. Your account identity is managed by your host.</p>}
           {step === 0 && environment === 'local' && (
             <label className="block text-sm">
@@ -195,6 +208,13 @@ export function WelcomeSetup({
                   ? 'Change it anytime in chat.'
                   : 'Connect a provider later in Settings.'}
               </p>
+              <label className="flex items-start justify-between gap-4">
+                <span className="space-y-1">
+                  <span className="block text-sm text-[var(--color-text-primary)]">Subagents</span>
+                  <span className="block text-sm text-[var(--color-text-muted)]">{SUBAGENTS_DESCRIPTION}</span>
+                </span>
+                <Switch aria-label="Subagents" checked={useSubagents} onCheckedChange={setUseSubagents} className="mt-0.5" />
+              </label>
             </div>
           )}
         </div>
@@ -206,7 +226,7 @@ export function WelcomeSetup({
             {error}
           </p>
         )}
-        <div className="mt-5 flex shrink-0 items-center justify-between gap-3">
+        <div className="mt-5 flex shrink-0 items-center justify-between gap-3 max-sm:border-t max-sm:border-[var(--color-border-subtle)] max-sm:pt-4">
           <Button variant="ghost" className="border-0" onClick={finish}>
             Skip setup
           </Button>
@@ -215,7 +235,7 @@ export function WelcomeSetup({
               <Button
                 variant="secondary"
                 className="ui-border-control [--ui-border-color:var(--color-border-strong)]"
-                onClick={() => setStep((value) => value - 1)}
+                onClick={() => go(step - 1)}
               >
                 <ArrowLeft size={14} />
                 Back
@@ -225,7 +245,7 @@ export function WelcomeSetup({
               variant="secondary"
               className="ui-border-control [--ui-border-color:var(--color-border-strong)]"
               onClick={() =>
-                step === 3 ? finish() : setStep((value) => value + 1)
+                step === 3 ? finish() : go(step + 1)
               }
             >
               {step === 3 ? (

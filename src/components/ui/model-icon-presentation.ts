@@ -19,6 +19,7 @@ import companyQwen from '#nubols/assets/model-icons/companies/qwen.svg'
 import companyXiaomi from '#nubols/assets/model-icons/companies/xiaomi.svg'
 import companyZai from '#nubols/assets/model-icons/companies/zai.svg'
 import sourceAnthropic from '#nubols/assets/model-icons/sources/anthropic.svg'
+import sourceAntigravity from '#nubols/assets/model-icons/sources/antigravity.svg'
 import sourceClaudeCode from '#nubols/assets/model-icons/sources/claude-code.svg'
 import sourceCodex from '#nubols/assets/model-icons/sources/codex.svg'
 import sourceFirecrawl from '#nubols/assets/model-icons/sources/firecrawl.svg'
@@ -46,6 +47,8 @@ export function sourcePresentation(provider: string | undefined, model: string):
     case 'claude-agent':
     case 'claude-code':
       return { asset: sourceClaudeCode, label: 'Claude Code' }
+    case 'antigravity':
+      return { asset: sourceAntigravity, label: 'Antigravity' }
     case 'anthropic':
       return { asset: sourceAnthropic, label: 'Anthropic API' }
     case 'codex':
@@ -106,7 +109,7 @@ export function companyPresentation(provider: string | undefined, model: string)
   if (identity.includes('anthropic') || identity.includes('claude')) {
     return { asset: companyClaude, label: 'Claude' }
   }
-  if (identity.includes('google') || identity.includes('gemini')) {
+  if (identity.includes('google') || identity.includes('gemini') || providerIdentity === 'antigravity') {
     return { asset: companyGemini, label: 'Gemini' }
   }
   if (identity.includes('muse-spark') || identity.includes('meta')) {

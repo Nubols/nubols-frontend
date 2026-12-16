@@ -1,19 +1,28 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { MessageList } from '#nubols/components/chat/MessageList'
+import { MessageList, type OlderMessages } from '#nubols/components/chat/MessageList'
+import { Skeleton } from '#nubols/components/ui/skeleton'
+import { PLACEHOLDER_HISTORY } from '#nubols/lib/placeholders'
+import { chatMessagesFromHistory } from '#nubols/hooks/useChat'
+
+const PLACEHOLDER_MESSAGES = chatMessagesFromHistory(PLACEHOLDER_HISTORY)
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
 import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
-import { type AgentInfo, type ModelInfo, type QueueItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
-import { ShieldAlert, Check, X, ShieldCheck } from 'lucide-react'
+import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
+import { ShieldAlert, Check, X, ShieldCheck, CircleHelp } from 'lucide-react'
+import { PanelCallout, PanelRow, PanelScroll, panelMaxHeight } from '#nubols/components/chat/ComposerPanel'
 import { cn } from '#nubols/lib/utils'
 
 interface Props {
+  directory?: import('./RuntimeSessions').RuntimeDirectory
   onFork?: (message: ChatMessage) => Promise<void>
   onEdit?: (message: ChatMessage, content: string) => Promise<void>
   chatName: string | null
   messages: ChatMessage[]
+  /** Long chats load in pages: older messages exist and load on scroll-up. */
+  older?: OlderMessages
   loading: boolean
   streaming: boolean
   pendingInput: PendingInput | null
@@ -27,6 +36,10 @@ interface Props {
   queue?: QueueItem[]
   onSteerQueued?: (id: string) => Promise<void>
   onTakeBackQueued?: (id: string) => Promise<string>
+  /** The chat's running terminals, shown above the composer. */
+  terminals?: TerminalItem[]
+  onStopTerminal?: (name: string) => Promise<void>
+  onOpenTerminal?: (item: TerminalItem) => void
   onRespond: (choice: number) => void
   onSwitchAgent: (name: string | null) => void
   lockedAgent?: string
@@ -52,7 +65,7 @@ interface Props {
   onOpenReviewChange?: (changeId: string) => void
 }
 
-export function ChatPanel({ chatName, messages, loading, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
+export function ChatPanel({ directory, chatName, messages, older, loading, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
   // chat synchronously so it cannot flash inside the empty-session layout.
   const visibleMessages = chatName ? messages : []
@@ -69,6 +82,16 @@ export function ChatPanel({ chatName, messages, loading, streaming, busy = strea
   const viewportRef = useRef<HTMLDivElement>(null)
   const [composerHeight, setComposerHeight] = useState(0)
   const [approvalHeight, setApprovalHeight] = useState(0)
+  // The room kept under the chat for the panel above the composer (queue,
+  // terminals, approvals). While a turn runs it only grows: a queued message
+  // leaving the panel turns into a chat row of about the same height, so
+  // shrinking the room as well moved the chat down while that row and the
+  // stream moved it up. It shrinks once, smoothly, when the turn is over.
+  const [heldPanelHeight, setHeldPanelHeight] = useState(0)
+  // Queued messages count too: between two of them the turn is briefly not busy.
+  const holdPanel = busy || queue.length > 0
+  const panelReserve = holdPanel ? Math.max(heldPanelHeight, approvalHeight) : approvalHeight
+  if (heldPanelHeight !== panelReserve) setHeldPanelHeight(panelReserve)
 
   useEffect(() => {
     const composer = composerRef.current
@@ -114,22 +137,32 @@ export function ChatPanel({ chatName, messages, loading, streaming, busy = strea
             transition: 'opacity 0.4s ease',
           }}
         >
-          <div ref={viewportRef} data-scroll-viewport className="caption-scroll-viewport model-selector-scrollbar h-full overflow-y-auto overflow-x-hidden">
+          <div ref={viewportRef} data-scroll-viewport className="caption-scroll-viewport h-full overflow-y-auto overflow-x-hidden">
             <div
               className="relative"
-              style={{ minHeight: 'calc(100% - var(--caption-scroll-inset, 0px))', paddingBottom: overlapComposer ? composerHeight + approvalHeight : 0 }}
+              style={{ minHeight: 'calc(100% - var(--caption-scroll-inset, 0px))', paddingBottom: overlapComposer ? composerHeight : 0 }}
             >
               {visibleLoading && (
-                <div className="pointer-events-none absolute inset-x-0 top-0 z-0">
-                  <ChatHistorySkeleton reduceMotion={Boolean(reduceMotion)} />
-                </div>
+                <Skeleton label="Loading conversation" className="absolute inset-x-0 top-0 z-0">
+                  <MessageList messages={PLACEHOLDER_MESSAGES} />
+                </Skeleton>
               )}
               {!visibleLoading && (
                 <div className="relative z-10">
                   <ToolPermissionContext.Provider value={permissionTool?.type === 'tool_call' ? permissionTool : null}>
-                    <MessageList messages={visibleMessages} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
+                    <MessageList messages={visibleMessages} older={chatName ? older : undefined} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
                   </ToolPermissionContext.Provider>
                 </div>
+              )}
+              {overlapComposer && (
+                <div
+                  aria-hidden
+                  data-panel-reserve
+                  style={{
+                    height: panelReserve,
+                    transition: holdPanel || reduceMotion ? 'none' : 'height 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                />
               )}
             </div>
           </div>
@@ -204,6 +237,7 @@ export function ChatPanel({ chatName, messages, loading, streaming, busy = strea
 
           {!showEmptyState && <ScrollToBottomButton viewportRef={viewportRef} working={visibleStreaming || busy} />}
           <ChatInput
+            directory={directory}
             onPriorityPanelHeightChange={setApprovalHeight}
             onSend={onSend}
             onAbort={onAbort}
@@ -212,6 +246,9 @@ export function ChatPanel({ chatName, messages, loading, streaming, busy = strea
             queue={queue}
             onSteerQueued={onSteerQueued}
             onTakeBackQueued={onTakeBackQueued}
+            terminals={terminals}
+            onStopTerminal={onStopTerminal}
+            onOpenTerminal={onOpenTerminal}
             placeholder={inputPlaceholder ?? (showEmptyState ? 'Start a new session...' : 'Send a message…')}
             session={session}
             agents={agents}
@@ -258,73 +295,6 @@ export function ChatPanel({ chatName, messages, loading, streaming, busy = strea
   )
 }
 
-function ChatHistorySkeleton({ reduceMotion }: { reduceMotion: boolean }) {
-  return (
-    <div
-      role="status"
-      aria-label="Loading conversation"
-      className="mx-auto flex w-full max-w-[var(--content-width-reading)] flex-col gap-9 px-6 py-8"
-    >
-      <span className="sr-only">Loading conversation</span>
-
-      <SkeletonMessage side="right" delay={0} reduceMotion={reduceMotion}>
-        <SkeletonBar width="w-52" />
-        <SkeletonBar width="w-32" subtle />
-      </SkeletonMessage>
-
-      <SkeletonMessage side="left" delay={0.08} reduceMotion={reduceMotion}>
-        <SkeletonBar width="w-[72%]" />
-        <SkeletonBar width="w-[88%]" />
-        <SkeletonBar width="w-[58%]" subtle />
-      </SkeletonMessage>
-
-      <SkeletonMessage side="right" delay={0.16} reduceMotion={reduceMotion}>
-        <SkeletonBar width="w-40" />
-      </SkeletonMessage>
-
-      <SkeletonMessage side="left" delay={0.24} reduceMotion={reduceMotion}>
-        <SkeletonBar width="w-[84%]" />
-        <SkeletonBar width="w-[67%]" />
-        <div className="mt-2 h-16 w-[78%] rounded-xl bg-white/[0.018]" />
-      </SkeletonMessage>
-    </div>
-  )
-}
-
-function SkeletonMessage({ side, delay, reduceMotion, children }: {
-  side: 'left' | 'right'
-  delay: number
-  reduceMotion: boolean
-  children: ReactNode
-}) {
-  const isUser = side === 'right'
-  return (
-    <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.4, delay, ease: 'easeOut' }}
-      className={cn(
-        'chat-skeleton-sheen relative overflow-hidden',
-        isUser
-          ? 'ml-auto flex w-fit min-w-48 max-w-[68%] flex-col gap-2 rounded-xl bg-white/[0.055] px-4 py-3'
-          : 'flex w-full max-w-[92%] flex-col gap-2.5 py-1',
-      )}
-    >
-      {children}
-    </motion.div>
-  )
-}
-
-function SkeletonBar({ width, subtle = false }: { width: string; subtle?: boolean }) {
-  return (
-    <span className={cn(
-      'block h-2 rounded-full',
-      width,
-      subtle ? 'bg-white/[0.045]' : 'bg-white/[0.075]',
-    )} />
-  )
-}
-
 // ── Shared countdown hook ─────────────────────────────────────────────────────
 
 function splitPrompt(prompt: string): { heading: string | null; body: string } {
@@ -334,20 +304,26 @@ function splitPrompt(prompt: string): { heading: string | null; body: string } {
     : { heading: null, body: prompt }
 }
 
-function PromptText({ prompt }: { prompt: string }) {
-  const { heading, body } = splitPrompt(prompt)
-  if (!heading) return <>{body}</>
+// ── Runtime confirmation (Approve / This turn / Reject) ──────────────────────
+// The panel's parts (ComposerPanel): a callout for the question, rows for the
+// options, `control` buttons, all sized from the panel's type.
 
+function ApprovalCallout({ prompt, className }: { prompt: string; className?: string }) {
+  const { heading, body } = splitPrompt(prompt)
   return (
-    <>
-      <span className="font-semibold text-white/90">{heading}</span>
-      <br />
-      <span>{body}</span>
-    </>
+    <PanelCallout className={className} title={heading ?? 'Needs your answer'}
+      // The shield tapers to a point, so centred it reads high; 0.08em (1px
+      // at 13px) down lines its top up with the capitals'.
+      icon={heading ? <ShieldAlert className="translate-y-[0.08em]" /> : <CircleHelp />}>
+      {body}
+    </PanelCallout>
   )
 }
 
-// ── Runtime confirmation banner (Approve / This turn / Reject) ──────────────────────
+// `control` (index.css): padding from the type, the rounded ends' optical
+// correction, and a concentric leading icon. --round 0.55 keeps the earlier
+// 8px corners on the 28px button; 1 would make it a pill.
+const approvalButton = 'control flex items-baseline whitespace-nowrap text-[0.92em] transition-colors [--round:0.55]'
 
 export function ConfirmBanner({
   pending,
@@ -357,47 +333,33 @@ export function ConfirmBanner({
   onRespond: (choice: number) => void
 }) {
   const { prompt, options } = pending
-  const { heading, body } = splitPrompt(prompt)
-
+  // The answers sit beside the question, at the bottom right, so a short
+  // prompt doesn't leave a row of empty space; narrow screens stack them.
+  // --py above and --px elsewhere: the title's capitals, the icon and the
+  // buttons are all --px from the panel's edges.
   return (
-    <div className="flex max-h-56 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 pt-3.5">
-        <div className="flex items-start gap-2.5">
-          <ShieldAlert size={14} className="mt-0.5 text-white/40 flex-shrink-0" />
-          <div className="min-w-0 flex-1">
-            {heading && (
-              <p className="text-[12px] leading-relaxed font-semibold text-white/90">
-                {heading}
-              </p>
-            )}
-            <div className={cn(heading && 'mt-0.5')}>
-              <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-white/70 whitespace-pre-wrap break-words">
-                {body}
-              </p>
-            </div>
-          </div>
-        </div>
+    // The left padding is inside the scroll area: the icon's negative margin
+    // would otherwise reach past its edge and be clipped.
+    <div className={cn('flex flex-col gap-x-[var(--px)] gap-y-[var(--py)] pb-[var(--px)] pr-[var(--px)] pt-[var(--py)] sm:flex-row sm:items-end', panelMaxHeight)}>
+      <PanelScroll className="min-h-0 min-w-0 flex-1">
+        <ApprovalCallout prompt={prompt} className="pl-[var(--px)]" />
+      </PanelScroll>
+      <div className="flex shrink-0 items-center justify-end gap-[0.25em] max-sm:pl-[var(--px)]">
+        <button type="button" onClick={() => onRespond(0)}
+          className={cn(approvalButton, 'bg-[var(--color-status-success-surface-emphasis)] text-[var(--color-status-success-strong)] hover:bg-[var(--color-status-success-surface-strong)]')}>
+          <span className="lead-icon" aria-hidden><Check /></span>Approve
+        </button>
+        {options[1] === 'Yes, and auto-accept for this turn' && (
+          <button type="button" onClick={() => onRespond(1)}
+            className={cn(approvalButton, 'bg-[var(--color-status-info-surface)] text-[var(--color-status-info)] hover:bg-[var(--color-status-info-surface-strong)] hover:text-[var(--color-status-info-strong)]')}>
+            <span className="lead-icon" aria-hidden><ShieldCheck /></span>This turn
+          </button>
+        )}
+        <button type="button" onClick={() => onRespond(options.length - 1)}
+          className={cn(approvalButton, 'bg-[var(--color-status-danger-surface)] text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-surface-strong)] hover:text-[var(--color-status-danger-strong)]')}>
+          <span className="lead-icon" aria-hidden><X /></span>Reject
+        </button>
       </div>
-              <div className="flex shrink-0 items-center justify-end gap-1 px-3.5 pb-4 pt-2">
-                <button
-                  onClick={() => onRespond(0)}
-                  className="flex h-7 items-center gap-1 rounded-lg bg-[var(--color-status-success-surface-emphasis)] pl-2 pr-2.5 text-[12px] text-[var(--color-status-success-strong)] whitespace-nowrap transition-colors hover:bg-[var(--color-status-success-surface-strong)]"
-                >
-                  <Check size={11} /> Approve
-                </button>
-                {options[1] === 'Yes, and auto-accept for this turn' && <button
-                  onClick={() => onRespond(1)}
-                  className="flex h-7 items-center gap-1 rounded-lg bg-[var(--color-status-info-surface)] pl-2 pr-2.5 text-[12px] text-[var(--color-status-info)] whitespace-nowrap transition-colors hover:bg-[var(--color-status-info-surface-strong)] hover:text-[var(--color-status-info-strong)]"
-                >
-                  <ShieldCheck size={11} /> This turn
-                </button>}
-                <button
-                  onClick={() => onRespond(options.length - 1)}
-                  className="flex h-7 items-center gap-1 rounded-lg bg-[var(--color-status-danger-surface)] pl-2 pr-2.5 text-[12px] text-[var(--color-status-danger)] whitespace-nowrap transition-colors hover:bg-[var(--color-status-danger-surface-strong)] hover:text-[var(--color-status-danger-strong)]"
-                >
-                  <X size={11} /> Reject
-                </button>
-              </div>
     </div>
   )
 }
@@ -412,29 +374,17 @@ function OptionPicker({
   onRespond: (choice: number) => void
 }) {
   const { prompt, options } = pending
-
   return (
-    <div className="flex max-h-56 flex-col overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 pt-3.5">
-        <div className="flex items-center gap-2 mb-2.5">
-          <ShieldAlert size={13} className="text-white/40 flex-shrink-0" />
-          <p className="min-w-0 text-[12px] leading-relaxed text-white/70 whitespace-pre-wrap break-words">
-            <PromptText prompt={prompt} />
-          </p>
-        </div>
+    <PanelScroll className={panelMaxHeight}>
+      <div className="pb-[calc(var(--py)/2)] pt-[var(--py)]">
+        <ApprovalCallout prompt={prompt} className="px-[var(--px)] pb-[calc(var(--py)/2)]" />
+        {options.map((label, i) => (
+          <PanelRow key={i} marker={i + 1} onClick={() => onRespond(i)}>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+          </PanelRow>
+        ))}
       </div>
-        <div className="flex shrink-0 flex-wrap gap-1.5 px-3.5 pb-4 pt-2">
-          {options.map((label, i) => (
-            <button
-              key={i}
-              onClick={() => onRespond(i)}
-              className="rounded-lg bg-white/[0.06] px-3 py-1 text-[12px] text-white/70 transition-colors hover:bg-white/[0.12] hover:text-white/90"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-    </div>
+    </PanelScroll>
   )
 }
 
@@ -456,7 +406,7 @@ function EmptyState() {
   return (
     <div className="text-center">
       <div className="app-heading-blob empty-state-heading-blob">
-        <h1 className="max-w-xl text-[clamp(1.875rem,4vw,2.5rem)] font-medium leading-tight tracking-[-0.035em] text-white/95">
+        <h1 className="max-w-xl text-balance text-[clamp(1.875rem,4vw,2.5rem)] font-medium leading-tight tracking-[-0.035em] text-white/95">
           {EMPTY_STATE_PROMPTS[promptIndex]}
         </h1>
       </div>

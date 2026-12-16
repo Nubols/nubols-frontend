@@ -79,7 +79,7 @@ describe('assistant Markdown', () => {
     expect(markup).toContain('src/example.ts')
     expect(markup).toContain('>+1</span>')
     expect(markup).toContain('>−1</span>')
-    expect(markup).toContain('min-h-9 items-center justify-between gap-3 px-3 py-1')
+    expect(markup).toContain('min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1')
     expect(markup).toContain('leading-6 font-mono text-white/40 select-none')
     expect(markup).toContain('font-mono text-xs text-[var(--color-status-success)]')
     expect(markup).toContain('font-mono text-xs text-[var(--color-status-danger)]')
@@ -108,7 +108,7 @@ describe('assistant Markdown', () => {
 
     expect(summaryOnly).not.toContain('aria-expanded')
     expect(withDetails).toContain('aria-expanded="false"')
-    expect(withDetails).toContain('model-selector-scrollbar')
+    expect(withDetails).toContain('max-h-[24rem] overflow-y-auto')
   })
 
   test('running thinking shares the tool sheen and tool headers align with message text', () => {
@@ -123,7 +123,7 @@ describe('assistant Markdown', () => {
 
     expect(thinking).toContain('tool-activity-running')
     expect(tool).toContain('tool-activity-running')
-    expect(tool).toContain('group/tool inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1')
+    expect(tool).toContain('group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1')
     expect(tool).not.toContain('rounded-lg px-1.5 py-1')
 
     const answered = renderToStaticMarkup(<MessageBubble message={{
@@ -134,6 +134,33 @@ describe('assistant Markdown', () => {
       ],
     }} />)
     expect(answered).not.toContain('tool-activity-running')
+  })
+
+  test('standalone bold titles have more space above than below without changing body paragraphs', () => {
+    const markup = renderToStaticMarkup(<MessageBubble message={assistantMessage(
+      'Introduction.\n\n**1. Check the workspace**\n\nRead the files with **care**.',
+    )} />)
+    expect(markup).toContain('mt-4 mb-1.5 first:mt-0')
+    expect(markup.match(/class="break-words \[overflow-wrap:anywhere\] last:mb-0 mb-3"/g)?.length).toBe(2)
+  })
+
+  test('compaction matches chat typography and only animates while compacting', () => {
+    const renderCompaction = (streaming: boolean) => renderToStaticMarkup(<MessageBubble message={{
+      id: 'compaction', role: 'assistant', event: 'compaction', streaming,
+      blocks: [{ type: 'compaction', content: '' }],
+    }} />)
+    const running = renderCompaction(true)
+    const completed = renderCompaction(false)
+
+    expect(running).toContain('Compacting context...')
+    expect(completed).toContain('Context compacted')
+    for (const markup of [running, completed]) {
+      expect(markup).toContain('text-ui-lg leading-7')
+      expect(markup).not.toContain('run-spinner')
+      expect(markup).not.toContain('animate-spin')
+    }
+    expect(running).toContain('tool-activity-running')
+    expect(completed).not.toContain('tool-activity-running')
   })
 
   test('renders LaTeX math written with \\( \\) and \\[ \\] delimiters, and leaves prices as text', () => {

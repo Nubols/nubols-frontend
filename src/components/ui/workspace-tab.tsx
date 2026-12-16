@@ -43,7 +43,7 @@ export function WorkspaceTab({
           <TooltipTrigger asChild>
             {trigger}
           </TooltipTrigger>
-          <TooltipContent side="top" className="max-w-[min(32rem,90vw)] break-all font-mono text-[11px]">{fullPath ?? value}</TooltipContent>
+          <TooltipContent side="top" className="max-w-[min(32rem,90vw)] break-all font-mono text-ui-xs">{fullPath ?? value}</TooltipContent>
         </Tooltip>
       </TooltipProvider> : trigger}
       {onClose && (
