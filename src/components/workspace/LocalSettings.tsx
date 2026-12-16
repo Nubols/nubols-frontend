@@ -8,6 +8,8 @@ import { displayWorkspaceFolder, savedWorkspaceFolder } from '../../lib/workspac
 import type { LocalProfile } from '../../lib/localProfile'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
 
+export const SEND_MESSAGES_DESCRIPTION = 'Let a session list other sessions and send one a message, which can reply the same way. The message starts a turn there.'
+
 export const SUBAGENTS_DESCRIPTION = 'Let the agent delegate work to subagents that run in parallel. Each one uses its own tokens, so turn this on for large tasks only.'
 
 /**
@@ -27,6 +29,8 @@ export function LocalSettings({
   runtimeEffort,
   subagents,
   onSubagentsChange,
+  sendMessages,
+  onSendMessagesChange,
 }: {
   section: string
   environment?: 'local' | 'remote'
@@ -43,6 +47,9 @@ export function LocalSettings({
   /** The runtime's subagents setting; null until it is known. */
   subagents?: boolean | null
   onSubagentsChange?: (enabled: boolean) => void
+  /** The runtime's send_message setting; null until it is known. */
+  sendMessages?: boolean | null
+  onSendMessagesChange?: (enabled: boolean) => void
 }) {
   const [draft, setDraft] = useState(profile)
   const [error, setError] = useState('')
@@ -95,6 +102,11 @@ export function LocalSettings({
           {onSubagentsChange && (
             <SettingsRow label="Subagents" description={SUBAGENTS_DESCRIPTION}>
               <Switch aria-label="Subagents" checked={subagents ?? false} disabled={subagents == null} onCheckedChange={onSubagentsChange} />
+            </SettingsRow>
+          )}
+          {onSendMessagesChange && (
+            <SettingsRow label="Send messages between sessions" description={SEND_MESSAGES_DESCRIPTION}>
+              <Switch aria-label="Send messages between sessions" checked={sendMessages ?? false} disabled={sendMessages == null} onCheckedChange={onSendMessagesChange} />
             </SettingsRow>
           )}
         </SettingsSection>

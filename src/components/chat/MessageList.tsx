@@ -39,6 +39,9 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
   const lastUserIdRef = useRef<string | undefined>(undefined)
   const pinnedToBottomRef = useRef(true)
   const userDetachedRef = useRef(false)
+  // A finger is on the chat. Phones stretch the view past its end while one is
+  // (and spring it back after): writing scrollTop then cuts the stretch short.
+  const touchingRef = useRef(false)
   const lastScrollTopRef = useRef(0)
   const revealFrameRef = useRef<number | null>(null)
   // Older pages are prepended above the rows on screen: the row that was
@@ -83,6 +86,7 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
     if (!element) return
 
     if (immediate) {
+      if (touchingRef.current) return
       element.scrollTop = element.scrollHeight - element.clientHeight
       velocityRef.current = 0
       return
@@ -98,6 +102,14 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
       }
 
       const destination = Math.max(0, current.scrollHeight - current.clientHeight)
+      // Held, or springing back from a stretch past the end: let the phone
+      // finish, then follow from wherever it settles.
+      if (touchingRef.current || current.scrollTop > destination + 0.5) {
+        lastFrameRef.current = null
+        velocityRef.current = 0
+        frameRef.current = window.requestAnimationFrame(step)
+        return
+      }
       const distance = destination - current.scrollTop
       // A slow frame (a large Markdown render) advances at most 20 ms, so it
       // briefly slows the glide instead of making it leap.
@@ -194,6 +206,8 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
       lastScrollTopRef.current = element.scrollTop
 
       if (userDetachedRef.current) {
+        // Still held: the finger decides, even at (or past) the end.
+        if (touchingRef.current) return
         if (distanceFromBottom <= 2) {
           userDetachedRef.current = false
           pinnedToBottomRef.current = true
@@ -205,6 +219,15 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
       pinnedToBottomRef.current = distanceFromBottom <= 48
     }
     const takeScrollControl = () => stopFollowing()
+    const startTouch = () => {
+      touchingRef.current = true
+      stopFollowing()
+    }
+    const endTouch = () => {
+      touchingRef.current = false
+      updatePinnedState()
+      if (pinnedToBottomRef.current) followBottom()
+    }
     const takeUpwardWheelControl = (event: WheelEvent) => {
       if (event.deltaY < 0) stopFollowing()
     }
@@ -243,7 +266,9 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
     element.addEventListener(FOLLOW_BOTTOM_EVENT, resumeFollowing)
     element.addEventListener('scroll', updatePinnedState, { passive: true })
     element.addEventListener('wheel', takeUpwardWheelControl, { passive: true })
-    element.addEventListener('touchstart', takeScrollControl, { passive: true })
+    element.addEventListener('touchstart', startTouch, { passive: true })
+    element.addEventListener('touchend', endTouch, { passive: true })
+    element.addEventListener('touchcancel', endTouch, { passive: true })
     element.addEventListener('pointerdown', takeScrollControl, { passive: true })
     element.addEventListener('keydown', takeKeyboardControl)
     return () => {
@@ -254,7 +279,10 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
       element.removeEventListener(FOLLOW_BOTTOM_EVENT, resumeFollowing)
       element.removeEventListener('scroll', updatePinnedState)
       element.removeEventListener('wheel', takeUpwardWheelControl)
-      element.removeEventListener('touchstart', takeScrollControl)
+      element.removeEventListener('touchstart', startTouch)
+      element.removeEventListener('touchend', endTouch)
+      element.removeEventListener('touchcancel', endTouch)
+      touchingRef.current = false
       element.removeEventListener('pointerdown', takeScrollControl)
       element.removeEventListener('keydown', takeKeyboardControl)
     }

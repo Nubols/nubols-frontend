@@ -1,4 +1,5 @@
 import { createMockWorkspace } from './mockWorkspace'
+import { previewCommandResult, previewCommands } from './mockCommands'
 import previewImage from '../assets/nubols-static-desktop-sm.webp'
 import { messageAttachments } from '../lib/messageAttachments'
 import type {
@@ -117,6 +118,7 @@ const chats: ChatSession[] = [
 
 let sidebarOrder = { chats: [] as string[], projects: [] as string[] }
 let previewSubagents = false
+let previewSendMessages = false
 
 const agents: AgentInfo[] = [
   {
@@ -531,6 +533,7 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
   const attachments = new Map<string, string>([['/workspace/attachments/design-preview.webp', previewImage]])
   const workspaceRequest = createMockWorkspace(previewChat, () => [...changeIdPath].map(([id, path]) => ({ id, path, session: previewChat, run_id: 'preview-investigation', operation: 'modify', status: 'applied', patch: previewPatches[path] ?? '' })))
   let attachmentId = 0
+  const commandState = { effort: 'medium', security: 'default' }
   const request = async (path: string, init?: RequestInit): Promise<Response> => {
     const route = normalizedPath(path)
     const method = init?.method?.toUpperCase() ?? 'GET'
@@ -561,10 +564,11 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
     }
     if (route === '/configuration/defaults') {
       if (method === 'PATCH') {
-        const changes = JSON.parse(String(init?.body ?? '{}')) as { subagents?: boolean }
+        const changes = JSON.parse(String(init?.body ?? '{}')) as { subagents?: boolean; send_message?: boolean }
         if (typeof changes.subagents === 'boolean') previewSubagents = changes.subagents
+        if (typeof changes.send_message === 'boolean') previewSendMessages = changes.send_message
       }
-      return json({ model: models.default_model, reasoning_effort: 'medium', security_mode: 'default', hide_thinking: false, subagents: previewSubagents })
+      return json({ model: models.default_model, reasoning_effort: 'medium', security_mode: 'default', hide_thinking: false, subagents: previewSubagents, send_message: previewSendMessages })
     }
     if (route === '/agents') return json({
       default: {
@@ -578,17 +582,7 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
     })
     if (route === '/mcps') return json({ mcps })
     if (route === '/models') return json(models)
-    if (route === '/commands') return json({ commands: [
-      { name: 'help', description: 'Show available commands' },
-      { name: 'compact', description: 'Summarize part of the chat into session memory' },
-      { name: 'context', description: 'Show context window usage and settings' },
-      { name: 'cwd', description: 'Show or set the session project directory' },
-      { name: 'agent', description: 'Set the session agent' },
-      { name: 'effort', description: 'Set the session reasoning effort' },
-      { name: 'safe', description: 'Add a command pattern to the safe list' },
-      { name: 'security', description: 'Set the session security mode' },
-      { name: 'unsafe', description: 'Add a command pattern to the unsafe list' },
-    ] })
+    if (route === '/commands') return json({ commands: previewCommands })
     const entryMatch = route.match(/^\/configuration\/entries\/(hooks|mcps)\/([^/]+)$/)
     if (entryMatch && method === 'GET') {
       const name = decodeURIComponent(entryMatch[2])
@@ -723,6 +717,19 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       })
     }
 
+    if (typeof input.message === 'string' && input.message.startsWith('/')) {
+      return createSubscription(() => {
+        const event = previewCommandResult(input.message, commandState) as Extract<SSEEvent, { type: 'command_result' }>
+        // Saved like the runtime saves it, so the reload after the reply keeps it.
+        history.push(
+          { role: 'user', content: input.message, command: event.command, command_input: true },
+          { role: 'command', command: event.command, content: event.content, format: event.format, data: event.data, output: event.output },
+        )
+        options.onEvent(event as T)
+        options.onDone?.()
+      })
+    }
+
     if (mode === 'activity' || mode === 'streaming') {
       const timers: ReturnType<typeof setTimeout>[] = []
       let at = 0
@@ -736,9 +743,9 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
     }
 
     return createSubscription(() => {
-      const events: SSEEvent[] = [
-        { type: 'text', content: 'Preview mode uses the real workspace with deterministic runtime data.' },
-      ]
+      const answer = 'Preview mode uses the real workspace with deterministic runtime data.'
+      if (typeof input.message === 'string') history.push({ role: 'user', content: input.message }, { role: 'assistant', content: answer })
+      const events: SSEEvent[] = [{ type: 'text', content: answer }]
       events.forEach(event => options.onEvent(event as T))
       options.onDone?.()
     })

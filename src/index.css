@@ -178,6 +178,8 @@
   --color-status-success-surface-emphasis: rgb(16 185 129 / 15%);
   --color-status-success-surface-strong: rgb(16 185 129 / 25%);
   --color-status-warning: rgb(251 191 36 / 80%);
+  /* The context meter's fill: brighter than the warning ink on dark surfaces. */
+  --color-meter-fill: #fcd34d;
   --color-status-warning-strong: #fde68a;
   --color-status-warning-surface: rgb(245 158 11 / 10%);
   --color-status-danger: rgb(248 113 113 / 80%);
@@ -465,6 +467,7 @@ html[data-theme='light'] {
   --color-status-success-surface-emphasis: rgb(5 150 105 / 15%);
   --color-status-success-surface-strong: rgb(5 150 105 / 22%);
   --color-status-warning: #b45309;
+  --color-meter-fill: #b45309;
   --color-status-warning-strong: #92400e;
   --color-status-warning-surface: rgb(217 119 6 / 12%);
   --color-status-danger: #b91c1c;
@@ -1231,7 +1234,8 @@ html[data-theme='light'] .nubols-static-image {
 .run-spinner {
   width: 12px;
   height: 12px;
-  border: 2.25px solid rgba(37, 99, 235, 0.92);
+  /* The color of the button it sits in: gray, brighter on hover. */
+  border: 2.25px solid currentColor;
   border-top-color: transparent;
   border-radius: 9999px;
   display: inline-block;

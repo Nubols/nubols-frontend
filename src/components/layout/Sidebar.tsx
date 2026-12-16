@@ -1055,6 +1055,18 @@ function needsInput(chat: ChatSession): boolean {
     Boolean(chat.run?.input_options?.length)
 }
 
+/**
+ * A spinner on the page's shared clock: every one is at the same angle, so
+ * several running sessions turn together instead of each from its own start.
+ */
+function RunSpinner() {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    for (const animation of ref.current?.getAnimations?.() ?? []) animation.startTime = 0
+  }, [])
+  return <span ref={ref} className="run-spinner" aria-hidden="true" />
+}
+
 function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => void }) {
   if (!chat.run && !chat.background_terminals) return null
 
@@ -1076,7 +1088,7 @@ function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => v
               'absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 p-0 text-ui-2xs leading-none',
               waitingForInput
                 ? 'text-amber-300/90 hover:bg-amber-400/10 hover:text-amber-200'
-                : 'text-sky-300/85 hover:bg-sky-400/10 hover:text-sky-200',
+                : 'text-white/45 hover:bg-white/[0.08] hover:text-white/90',
             )}
             onClick={e => {
               e.stopPropagation()
@@ -1085,7 +1097,7 @@ function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => v
           >
             {waitingForInput
               ? <span aria-hidden="true">✵</span>
-              : <span className="run-spinner" aria-hidden="true" />}
+              : <RunSpinner />}
           </IconButton>
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>

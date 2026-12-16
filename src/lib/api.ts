@@ -408,6 +408,8 @@ export interface RuntimeDefaults {
   hide_thinking?: boolean
   /** Offer the subagent tools to chats without a configured agent (off by default). */
   subagents?: boolean
+  /** Offer send_message, so sessions can message each other (off by default). */
+  send_message?: boolean
 }
 
 export async function fetchRuntimeDefaults(): Promise<RuntimeDefaults> {

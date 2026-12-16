@@ -52,6 +52,10 @@ function summary(days: UsageRange): UsageSummary {
   return {
     rangeDays: days, scope: 'local', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, currency: 'USD',
     totals: all, sessions, models, timeline, modelTimeline,
+    claudeUsageWindows: [
+      { id: 'five_hour', usedPercent: 42, resetsAt: Math.floor(Date.now() / 1000) + 2 * 3600 },
+      { id: 'seven_day', usedPercent: 93, resetsAt: Math.floor(Date.now() / 1000) + 3 * 86_400 },
+    ],
     completeness: { measuredRequests: all.modelTurns, missingUsageRequests: 0, subscriptionRequests: Math.round(all.modelTurns / 3), unknownPricingRequests: 0, estimatedCostRequests: all.modelTurns },
     subscriptions: [{ provider: 'openai', requests: Math.round(all.modelTurns / 3), measuredRequests: Math.round(all.modelTurns / 3), missingUsageRequests: 0, inputTokens: Math.round(all.inputTokens / 3), outputTokens: Math.round(all.outputTokens / 3), cachedTokens: Math.round(all.cachedTokens / 3), totalTokens: Math.round(all.totalTokens / 3) }],
   }

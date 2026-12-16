@@ -158,6 +158,12 @@ export function toolActivityDescription(
   if (normalized === 'update_subagent') {
     return withTarget(prefix('Updating subagent', 'Updated subagent', 'Could not update subagent'), stringArg(args, 'name') || stringArg(args, 'id'))
   }
+  if (normalized === 'send_message') {
+    return withTarget(prefix('Sending message', 'Sent message', 'Could not send message'), stringArg(args, 'session'))
+  }
+  if (normalized === 'list_sessions') {
+    return prefix('Listing sessions', 'Listed sessions', 'Could not list sessions')
+  }
   if (normalized === 'list_subagents') {
     return prefix('Listing subagents', 'Listed subagents', 'Could not list subagents')
   }

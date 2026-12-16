@@ -243,6 +243,8 @@ export default function WorkspaceApp({
   const [agentsLoaded, setAgentsLoaded]   = useState(false)
   // The runtime's subagents setting (off by default); null until loaded.
   const [subagents, setSubagents] = useState<boolean | null>(null)
+  // The runtime's send_message setting (off by default); null until loaded.
+  const [sendMessages, setSendMessages] = useState<boolean | null>(null)
   const [mcps, setMcps]                   = useState<McpInfo[]>([])
   const [activeView, setActiveView]       = useState<RuntimeWorkspaceView>(initialView)
   const [activeExternalView, setActiveExternalView] = useState<string | null>(null)
@@ -339,7 +341,11 @@ export default function WorkspaceApp({
     let active = true
     void fetchAgents().then(next => { if (active) setAgents(next) }).catch(() => {}).finally(() => { if (active) setAgentsLoaded(true) })
     void fetchMcps().then(next => { if (active) setMcps(next) }).catch(() => {})
-    void fetchRuntimeDefaults().then(defaults => { if (active) setSubagents(defaults.subagents ?? false) }).catch(() => {})
+    void fetchRuntimeDefaults().then(defaults => {
+      if (!active) return
+      setSubagents(defaults.subagents ?? false)
+      setSendMessages(defaults.send_message ?? false)
+    }).catch(() => {})
     void fetchModels().then(catalog => {
       if (!active) return
       const configured = catalog.providers
@@ -651,6 +657,14 @@ export default function WorkspaceApp({
       .then(saved => setSubagents(saved.subagents ?? enabled))
       .catch(() => setSubagents(previous))
   }, [subagents])
+
+  const updateSendMessages = useCallback((enabled: boolean) => {
+    const previous = sendMessages
+    setSendMessages(enabled)
+    void saveRuntimeDefaults({ send_message: enabled })
+      .then(saved => setSendMessages(saved.send_message ?? enabled))
+      .catch(() => setSendMessages(previous))
+  }, [sendMessages])
 
   const updateProfile = useCallback((next: LocalProfile) => {
     const local = { ...next, defaultModel: '', defaultEffort: null }
@@ -1040,6 +1054,7 @@ export default function WorkspaceApp({
                     runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
                     workspaceRoot={runtimeFolder ?? sessionInfo?.workspace_root} chatFolder={activeChat ? sessionInfo?.cwd : undefined} onSave={updateProfile}
                     subagents={subagents} onSubagentsChange={updateSubagents}
+                    sendMessages={sendMessages} onSendMessagesChange={updateSendMessages}
                     onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined} />
                 )}
               </SettingsShell>

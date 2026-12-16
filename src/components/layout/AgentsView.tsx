@@ -57,7 +57,7 @@ interface Props {
 
 const FALLBACK_TOOL_NAMES = [
   'bash', 'control_subagent', 'create_subagent', 'edit_file', 'list_files',
-  'list_subagents', 'load_mcp', 'load_skill', 'read_file', 'search_files',
+  'list_sessions', 'list_subagents', 'load_mcp', 'load_skill', 'read_file', 'search_files', 'send_message',
   'update_subagent', 'web_fetch', 'web_search', 'workspace_changes',
 ]
 
