@@ -8,3 +8,14 @@ export function displayChatTitle(name: string): string {
   })
   return legacySlug ? decoded.replace(/-/g, ' ') : decoded
 }
+
+/** Names the runtime generates before a chat has a title. */
+export function isGeneratedChatName(chatName: string): boolean {
+  return /^chat-\d{13}-[a-f0-9]{8}$/i.test(chatName) ||
+    /^\d{4}-\d{2}-\d{2}-\d{6}$/.test(chatName)
+}
+
+/** The title a sidebar row shows for a chat. */
+export function chatRowTitle(chat: { name: string; display_name?: string | null }): string {
+  return displayChatTitle(isGeneratedChatName(chat.name) ? (chat.display_name ?? 'New chat') : (chat.display_name ?? chat.name))
+}

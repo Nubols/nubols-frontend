@@ -32,7 +32,6 @@ function fileKey(file: File) {
 }
 
 interface Props {
-  directory?: import('../layout/RuntimeSessions').RuntimeDirectory
   onSend: (text: string, files?: File[]) => void | Promise<void>
   onAbort: () => void
   streaming: boolean
@@ -168,7 +167,7 @@ async function pickProjectDirectory(): Promise<string | null> {
   return getRuntimeHostServices().chooseDirectory?.() ?? null
 }
 
-export function ChatInput({ directory, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
+export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const priorityPanelRef = useRef<HTMLDivElement>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
@@ -646,11 +645,6 @@ export function ChatInput({ directory, onSend, onAbort, streaming, disabled, pla
             boxShadow: 'var(--shadow-surface)',
           }}
         >
-          {directory && <button type="button" title="Runtime connections" onClick={directory.manage}
-            className="ml-3 mt-2.5 inline-flex self-start max-w-[90%] items-center gap-1.5 rounded-full border border-white/15 bg-[var(--color-surface-overlay)] px-2.5 py-1 text-ui-xs text-white/85 hover:border-white/35">
-            <span className="size-1.5 shrink-0 rounded-full bg-sky-400" />
-            <span className="truncate">{directory.label}</span>
-          </button>}
           {/* File chips */}
           <AnimatePresence initial={false}>
           {(showAttachmentStatus || sendError || attachmentError || files.length > 0) && <motion.div key="attachments"

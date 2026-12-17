@@ -1,7 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
-import { displayChatTitle } from '#nubols/lib/chatTitle'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { chatRowTitle } from '#nubols/lib/chatTitle'
+import { OverflowText } from '../ui/overflow-text'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 
 export interface RuntimeDirectory {
@@ -36,15 +38,29 @@ export function RuntimeSessions({ peer, open }: {
     return () => { controller.abort(); clearTimeout(timer) }
   }, [peer.transport, setChats])
 
-  return <section aria-label={peer.label} className="mt-2 border-t border-white/10 pt-2">
-    <h3 className="truncate px-3 py-1 text-ui-xs font-medium text-white/65">{peer.label}</h3>
-    {!chats?.length && <p className="px-3 py-1 text-ui-xs text-white/45">
+  const [expanded, setExpanded] = useState(false)
+  return <section aria-label={peer.label} className="mt-2">
+    <div className="px-3 py-1.5">
+      <RuntimeHeader label={peer.label} open={expanded} onToggle={() => setExpanded(value => !value)} />
+    </div>
+    {expanded && !chats?.length && <p className="sidebar-row flex items-center text-ui-md text-white/35">
       {chats === undefined ? 'Loading…' : chats === null ? 'Unavailable' : 'No sessions'}
     </p>}
-    {chats?.map(chat => <button key={chat.name} type="button" title={chat.cwd}
-      className="block w-full truncate rounded-xl px-3 py-1.5 text-left text-ui-sm text-white/80 hover:bg-white/[0.06]"
+    {expanded && chats?.map(chat => <button key={chat.name} type="button"
+      className="sidebar-row session-row hit-gap flex w-full cursor-pointer items-center rounded-xl text-left text-white/55 transition-colors duration-150 select-none [--gap:2px] hover:bg-white/[0.06] hover:text-white/90 hover:duration-0"
       onClick={() => open(peer.id, chat.name)}>
-      {chat.parent_chat && '↳ '}{chat.display_name || displayChatTitle(chat.name)}
+      <OverflowText text={chatRowTitle(chat)} className="text-ui-md font-medium" />
     </button>)}
   </section>
+}
+
+/** A runtime's name above its sessions: no background; the chevron shows on hover. */
+export function RuntimeHeader({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+  return <button type="button" onClick={onToggle} aria-expanded={open}
+    className="group/runtime flex min-w-0 items-center gap-1 rounded-md text-left text-ui-sm font-semibold text-white/75 select-none transition-colors hover:text-white/95 focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+    <span className="truncate">{label}</span>
+    {open
+      ? <ChevronDown size={13} className="shrink-0 text-white/45 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />
+      : <ChevronRight size={13} className="shrink-0 text-white/45 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />}
+  </button>
 }

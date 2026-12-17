@@ -918,7 +918,6 @@ export default function WorkspaceApp({
           ) : (
             <FileLinkContext.Provider value={openFileLink}>
             <ChatPanel
-              directory={runtimeDirectory}
               onFork={handleForkMessage}
               onEdit={handleEditMessage}
               chatName={activeChat}

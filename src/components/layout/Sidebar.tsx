@@ -1,4 +1,4 @@
-import { RuntimeSessions, type RuntimeDirectory } from './RuntimeSessions'
+import { RuntimeHeader, RuntimeSessions, type RuntimeDirectory } from './RuntimeSessions'
 import { OverflowText } from '../ui/overflow-text'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { chatFamilies, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
@@ -10,7 +10,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type C
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
-import { displayChatTitle } from '#nubols/lib/chatTitle'
+import { displayChatTitle, isGeneratedChatName } from '#nubols/lib/chatTitle'
 import { NebulaMark } from '#nubols/components/ui/NebulaMark'
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
@@ -137,6 +137,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
   const [hovered, setHovered] = useState(false)
   const [showExpandHint, setShowExpandHint] = useState(false)
   const [closedProjects, setClosedProjects] = useState<Set<string>>(() => new Set())
+  // With other runtimes listed, the current one's sessions fold under its name.
+  const [runtimeOpen, setRuntimeOpen] = useState(true)
   const [confirmProject, setConfirmProject] = useState<string | null>(null)
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
   const reduceMotion              = useReducedMotion()
@@ -622,7 +624,9 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
           // clipping box it would cut rows off above the footer's line.
           <ScrollArea className="flex-1 px-2">
               <div className="sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none">
-              <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions{directory?.peers.length ? ' · ' + directory.label : ''}</p>
+              {directory?.peers.length
+                ? <RuntimeHeader label={directory.label} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)} />
+                : <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>}
               {reordering && (
                 <button
                   type="button"
@@ -634,7 +638,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
               )}
             </div>
 
-            <SkeletonWhen loading={chatsLoading} label="Loading sessions">
+            {runtimeOpen && <SkeletonWhen loading={chatsLoading} label="Loading sessions">
             <SidebarDnd
               enabled={!chatsLoading && Boolean(onReorder)}
               reordering={reordering}
@@ -870,7 +874,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
             </div>
             </SortableList>
             </SidebarDnd>
-            </SkeletonWhen>
+            </SkeletonWhen>}
             {directory?.peers.map(peer => <RuntimeSessions key={peer.id} peer={peer}
               open={(id, chat) => selectFromSidebar(() => directory.open(id, chat))} />)}
             <div aria-hidden="true" className="h-2" />
@@ -995,11 +999,6 @@ function formatChatName(chatName: string): string {
   return chatName
     .replace(/[-_]+/g, ' ')
     .replace(/\b\w/g, char => char.toUpperCase())
-}
-
-function isGeneratedChatName(chatName: string): boolean {
-  return /^chat-\d{13}-[a-f0-9]{8}$/i.test(chatName) ||
-    /^\d{4}-\d{2}-\d{2}-\d{6}$/.test(chatName)
 }
 
 /**
