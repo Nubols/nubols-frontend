@@ -14,11 +14,13 @@ import {
   streamRunStatus,
   type ChatSession,
 } from '#nubols/lib/api'
+import type { RuntimeTransport } from '#nubols/runtime/transport'
 
 /** How often a chat whose command still runs after its reply is checked again. */
 const TERMINAL_CHECK_MS = 3000
 
-export function useChats() {
+/** The sidebar's sessions of a runtime: the current one, or `owner`. */
+export function useChats(owner?: RuntimeTransport) {
   const [chats, setChats] = useState<ChatSession[]>([])
   // Chats with a command still running after their reply ended. Runs report
   // themselves; background terminals don't, so they are checked by asking.
@@ -29,7 +31,7 @@ export function useChats() {
 
   const refresh = useCallback(async () => {
     try {
-      const list = await fetchChats()
+      const list = await fetchChats(owner)
       setChats(previous => {
         const previousByName = new Map(previous.map(chat => [chat.name, chat]))
         return list
@@ -52,22 +54,22 @@ export function useChats() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [owner])
 
   const refreshOrder = useCallback(async () => {
     // Without a saved order the sidebar keeps its default order.
     try {
-      const saved = await fetchSidebarOrder()
+      const saved = await fetchSidebarOrder(owner)
       setOrder(saved)
     } catch { /* keep the last one */ }
-  }, [])
+  }, [owner])
 
   useEffect(() => { refresh() }, [refresh])
   useEffect(() => {
     let live = true
-    fetchSidebarOrder().then(saved => { if (live) setOrder(saved) }, () => {})
+    fetchSidebarOrder(owner).then(saved => { if (live) setOrder(saved) }, () => {})
     return () => { live = false }
-  }, [])
+  }, [owner])
   useEffect(() => onAppResume(() => { void refreshOrder() }), [refreshOrder])
   // Titles and chats may have changed while the app was suspended.
   useEffect(() => onAppResume(() => { void refresh() }), [refresh])
@@ -85,13 +87,13 @@ export function useChats() {
 
   const checkTerminals = useCallback(async (name: string) => {
     try {
-      const items = await fetchTerminals(name)
+      const items = await fetchTerminals(name, owner)
       noteTerminals(name, items.some(item => item.running))
     } catch {
       // A deleted chat or an older runtime: nothing is known to be running.
       noteTerminals(name, false)
     }
-  }, [noteTerminals])
+  }, [noteTerminals, owner])
 
   useEffect(() => {
     const stop = streamRunStatus((event) => {
@@ -125,9 +127,9 @@ export function useChats() {
       // while ordinary status transitions remain entirely push-driven.
       if (action === 'started' || action === 'finished') void refresh()
       if (action === 'finished') void checkTerminals(run.chat)
-    }, () => {})
+    }, () => {}, owner)
     return stop
-  }, [refresh, checkTerminals])
+  }, [refresh, checkTerminals, owner])
 
   useEffect(() => {
     if (terminalChats.size === 0) return
@@ -141,7 +143,7 @@ export function useChats() {
     deletedChats.current.add(name)
     setChats(prev => prev.filter(c => c.name !== name))
     try {
-      await deleteChat(name)
+      await deleteChat(name, owner)
       // Recompute sibling/tree metadata so a new last child gets the └ marker.
       await refresh()
     } catch (error) {
@@ -149,7 +151,7 @@ export function useChats() {
       await refresh()
       throw error
     }
-  }, [refresh])
+  }, [refresh, owner])
 
   const removeMany = useCallback(async (names: string[]) => {
     if (names.length === 0) return
@@ -158,7 +160,7 @@ export function useChats() {
     setChats(prev => prev.filter(chat => !deleting.has(chat.name)))
     // Wait for every deletion before fetching the catalog. Promise.all rejects
     // early, allowing slower successful deletions to race with that refresh.
-    const results = await Promise.allSettled(names.map(deleteChat))
+    const results = await Promise.allSettled(names.map(name => deleteChat(name, owner)))
     const failures = results.flatMap((result, index) => {
       if (result.status === 'fulfilled') return []
       deletedChats.current.delete(names[index])
@@ -166,7 +168,7 @@ export function useChats() {
     })
     await refresh()
     if (failures.length > 0) throw failures[0]
-  }, [refresh])
+  }, [refresh, owner])
 
   const add = useCallback((
     name: string,
@@ -190,38 +192,38 @@ export function useChats() {
   }, [])
 
   const toggleHooks = useCallback(async (name: string, paused: boolean) => {
-    await setChatHooksPaused(name, paused)
+    await setChatHooksPaused(name, paused, owner)
     setChats(prev => prev.map(chat =>
       chat.name === name ? { ...chat, hooks_paused: paused } : chat,
     ))
-  }, [])
+  }, [owner])
 
   const rename = useCallback(async (name: string, title: string) => {
-    const stored = await setChatTitle(name, title)
+    const stored = await setChatTitle(name, title, owner)
     setChats(prev => prev.map(chat => chat.name === name ? { ...chat, display_name: stored } : chat))
-  }, [])
+  }, [owner])
 
   const pin = useCallback(async (name: string, pinned: boolean) => {
-    const at = await setChatPinned(name, pinned)
+    const at = await setChatPinned(name, pinned, owner)
     setChats(prev => prev.map(chat => chat.name === name ? { ...chat, pinned_at_ms: at } : chat))
-  }, [])
+  }, [owner])
 
   /** Shows the new order at once; a failed save puts the saved one back. */
   const reorder = useCallback(async (next: SidebarOrder) => {
     setOrder(next)
     try {
-      await saveSidebarOrder(next)
+      await saveSidebarOrder(next, owner)
     } catch (error) {
       await refreshOrder()
       throw error
     }
-  }, [refreshOrder])
+  }, [refreshOrder, owner])
 
   /** Moves a session to another project folder: its working directory. */
   const move = useCallback(async (name: string, path: string) => {
-    await setSessionCwd(name, path)
+    await setSessionCwd(name, path, owner)
     await refresh()
-  }, [refresh])
+  }, [refresh, owner])
 
   const shownChats = useMemo(() => terminalChats.size === 0
     ? chats
