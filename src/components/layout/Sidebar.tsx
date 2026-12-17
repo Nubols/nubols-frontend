@@ -1,4 +1,4 @@
-import { RuntimeHeader, RuntimeSessions, type RuntimeDirectory } from './RuntimeSessions'
+import { RuntimeSection, RuntimeSessions, type RuntimeDirectory } from './RuntimeSessions'
 import { OverflowText } from '../ui/overflow-text'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { chatFamilies, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
@@ -630,8 +630,9 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
           // The bottom spacing scrolls with the list (the end spacer below): on the
           // clipping box it would cut rows off above the footer's line.
           <ScrollArea className="flex-1 px-2">
-              <div className="sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none">
-              <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>
+              {/* With runtime headers, they title the list instead of this bar. */}
+              <div className={cn('sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none', directory?.peers.length && !reordering && 'hidden')}>
+              {directory?.peers.length ? <span /> : <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>}
               {reordering && (
                 <button
                   type="button"
@@ -643,10 +644,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
               )}
             </div>
 
-            {directory?.peers.length ? <div className="w-0 min-w-full">
-              <RuntimeHeader label={directory.label} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)} />
-            </div> : null}
-            {(runtimeOpen || !directory?.peers.length) && <SkeletonWhen loading={chatsLoading} label="Loading sessions">
+            <RuntimeSection label={directory?.peers.length ? directory.label : null} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
+            <SkeletonWhen loading={chatsLoading} label="Loading sessions">
             <SidebarDnd
               enabled={!chatsLoading && Boolean(onReorder)}
               reordering={reordering}
@@ -882,7 +881,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
             </div>
             </SortableList>
             </SidebarDnd>
-            </SkeletonWhen>}
+            </SkeletonWhen>
+            </RuntimeSection>
             {directory?.peers.map(peer => <RuntimeSessions key={peer.id} peer={peer}
               open={(id, chat) => selectFromSidebar(() => directory.open(id, chat))} />)}
             <div aria-hidden="true" className="h-2" />

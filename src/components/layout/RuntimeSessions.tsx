@@ -1,8 +1,11 @@
-import { useEffect } from 'react'
-import { useStoredState } from '#nubols/hooks/useStoredState'
+import { useEffect, useMemo, type ReactNode } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { parseStrings, useStoredState } from '#nubols/hooks/useStoredState'
+import { projectGroups } from '#nubols/lib/projectGroups'
+import { Button } from '../ui/button'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, FolderOpen } from 'lucide-react'
 import { chatRowTitle } from '#nubols/lib/chatTitle'
 import { OverflowText } from '../ui/overflow-text'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
@@ -43,20 +46,66 @@ export function RuntimeSessions({ peer, open }: {
     return () => { controller.abort(); clearTimeout(timer) }
   }, [peer.transport, setChats])
 
+  const groups = useMemo(() => chats ? projectGroups(chats) : [], [chats])
+  const [closedFolders, setClosedFolders] = useStoredState<string[]>(`nubols.sidebar.closed.${peer.id}`, [], parseStrings)
   const [expanded, setExpanded] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, false)
-  // w-0 min-w-full: like the main list, a long title must not widen the
-  // scroll area (that would cut every row's faded edge).
-  return <section aria-label={peer.label} className="mt-2 w-0 min-w-full">
-    <RuntimeHeader label={peer.label} open={expanded} onToggle={() => setExpanded(value => !value)} />
-    {expanded && !chats?.length && <p className="sidebar-row flex items-center text-ui-md text-white/35">
+  return <RuntimeSection label={peer.label} open={expanded} onToggle={() => setExpanded(value => !value)}>
+    {!chats?.length && <p className="sidebar-row flex items-center text-ui-md text-white/35">
       {chats === undefined ? 'Loading…' : chats === null ? 'Unavailable' : 'No sessions'}
     </p>}
-    {expanded && chats?.map(chat => <button key={chat.name} type="button"
-      className="sidebar-row session-row hit-gap flex w-full cursor-pointer items-center rounded-xl text-left text-white/55 transition-colors duration-150 select-none [--gap:2px] hover:bg-white/[0.06] hover:text-white/90 hover:duration-0"
-      onClick={() => open(peer.id, chat.name)}>
-      <OverflowText text={chatRowTitle(chat)} className="text-ui-md font-medium" />
-    </button>)}
+    {/* Grouped into project folders like the main list, folds kept per runtime. */}
+    <div className="space-y-1">
+      {groups.map(group => {
+        const closed = closedFolders.includes(group.key)
+        return <section key={group.key} aria-label={group.label}>
+          {/* The main list's folder row, without its edit actions. */}
+          <div title={group.path} className="sidebar-row mb-0.5 flex w-full select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0">
+            <Button variant="ghost" aria-expanded={!closed}
+              onClick={() => setClosedFolders(list => closed ? list.filter(key => key !== group.key) : [...list, group.key])}
+              className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl p-0 text-left text-ui-sm max-sm:text-base text-white/70 hover:bg-transparent hover:text-white/90">
+              {closed ? <Folder size={13} className="shrink-0 text-white/45" /> : <FolderOpen size={13} className="shrink-0 text-white/45" />}
+              <span className="truncate">{group.label}</span>
+            </Button>
+          </div>
+          <Collapse open={!closed}>
+            {group.chats.map(chat => <button key={chat.name} type="button"
+              className="sidebar-row session-row hit-gap flex w-full cursor-pointer items-center rounded-xl text-left text-white/55 transition-colors duration-150 select-none [--gap:2px] hover:bg-white/[0.06] hover:text-white/90 hover:duration-0"
+              onClick={() => open(peer.id, chat.name)}>
+              <OverflowText text={chatRowTitle(chat)} className="text-ui-md font-medium" />
+            </button>)}
+          </Collapse>
+        </section>
+      })}
+    </div>
+  </RuntimeSection>
+}
+
+/**
+ * One runtime's sessions under its name: the current runtime and every other
+ * one use this, so they fold the same way, with the folders' slide. Without a
+ * label (a lone runtime) the sessions show bare. w-0 min-w-full: a long title
+ * must not widen the scroll area, which would cut every row's faded edge.
+ */
+export function RuntimeSection({ label, open, onToggle, children }: { label: string | null; open: boolean; onToggle: () => void; children: ReactNode }) {
+  if (label === null) return <>{children}</>
+  return <section aria-label={label} className="mt-2 w-0 min-w-full">
+    <RuntimeHeader label={label} open={open} onToggle={onToggle} />
+    <Collapse open={open}>{children}</Collapse>
   </section>
+}
+
+/** The folders' fold: slides its rows to no height, as the main list does. */
+function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
+  const reduceMotion = useReducedMotion()
+  return <motion.div
+    initial={false}
+    animate={open
+      ? { height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }
+      : { height: 0, opacity: 0, overflow: 'hidden' }}
+    transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+    aria-hidden={!open || undefined}
+    inert={!open || undefined}
+  >{children}</motion.div>
 }
 
 /** A runtime's name above its sessions: a session-sized row in darker text,
