@@ -172,6 +172,8 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
   // Folders already listed when the tree mounts (a runtime switch remounts it
   // with its kept list) appear in place; only folders that arrive later fade in.
   const [presentAtMount] = useState(() => new Set(chatsLoading ? [] : groupedChats.map(group => group.key)))
+  // Sessions too: those listed at mount show in place; new ones fade in.
+  const [rowsAtMount] = useState(() => new Set(chatsLoading ? [] : chats.map(chat => chat.name)))
   // Remember every folder shown, so one stays after its last session leaves.
   useEffect(() => { if (!chatsLoading) rememberFolders(groupedChats, runtimeId) }, [chatsLoading, groupedChats, runtimeId])
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
@@ -376,7 +378,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                       key={chat.name}
                       // A held session moving between folders is the same
                       // session, so it shows at once.
-                      skip={held}
+                      skip={held || rowsAtMount.has(chat.name)}
                       delay={familyIndex * 20}
                       // Subagent connectors reach into the gap so their lines stay continuous.
                       // Padding, not margin, so the row's gap hit area stays inside the clip.
@@ -818,8 +820,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
             opacity: overShader ? 1 : 0,
           }}
         />
-        {/* Outside the aside, which clips: it straddles the border, so the
-            list's scrollbar (kept clear of it) stays clickable. */}
+        {/* Outside the aside, which clips: just past its border, over the
+            page, so the list's scrollbar at the sidebar's edge stays clickable. */}
         {!collapsed && !mobile && (
           <div
             role="separator"
@@ -946,7 +948,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
         {!rail ? (
           // The bottom spacing scrolls with the list (the end spacer below): on the
           // clipping box it would cut rows off above the footer's line.
-          <ScrollArea className="flex-1 px-2" scrollbarClassName="mr-1">
+          <ScrollArea className="flex-1 px-2">
               {/* With runtime headers, they title the list instead of this bar. */}
               <div className={cn('sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none', directory && !reordering && 'hidden')}>
               {directory ? <span /> : <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>}
