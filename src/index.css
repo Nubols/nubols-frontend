@@ -671,7 +671,9 @@ html[data-theme='light'] .runtime-shader-vignette {
   outline: none;
 }
 
-.sidebar-resize-handle { right: 0; }
+/* Just past the sidebar's border, over the page: the sidebar's scrollbar
+   keeps its edge. */
+.sidebar-resize-handle { right: -9px; }
 .workbench-resize-handle { left: 0; }
 
 .sidebar-resize-handle::after,
@@ -694,7 +696,8 @@ html[data-theme='light'] .runtime-shader-vignette {
   transition: opacity 180ms ease;
 }
 
-.sidebar-resize-handle::after { right: 0; }
+/* Its highlight lies on the border, just left of it. */
+.sidebar-resize-handle::after { left: -1px; }
 /* This handle is outside the bordered aside, so its highlight overlays the border. */
 .workbench-resize-handle::after { left: 0; }
 

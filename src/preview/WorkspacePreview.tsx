@@ -3,7 +3,8 @@ import { PreviewTerminal } from './PreviewTerminal'
 import { RuntimeUnavailable } from '../components/workspace/RuntimeUnavailable'
 import RuntimeWorkspace from '../components/workspace/WorkspaceApp'
 import { createMockRuntimePreview, isMockRuntimePreviewMode } from '../runtime/mockRuntime'
-import { createLocalRuntimeTransport } from '../runtime/transport'
+import { createLocalRuntimeTransport, type RuntimeTransport } from '../runtime/transport'
+import type { RuntimeDirectory } from '../components/layout/RuntimeSessions'
 import { workspacePreviewScenario } from './scenarios'
 import { Building2, Gauge, LayoutDashboard, LogOut, Terminal } from 'lucide-react'
 import { PersonalDashboard } from '../dashboard/PersonalDashboard'
@@ -17,6 +18,30 @@ const preview = createMockRuntimePreview(isMockRuntimePreviewMode(scenario.value
 // (NUBOLS_E2E_RUNTIME), for end-to-end tests.
 const runtimeToken = params.get('runtime')
 const transport = runtimeToken ? createLocalRuntimeTransport({ origin: '/api', token: runtimeToken }) : preview.transport
+
+// `?runtimes=1`: connected to a cloud runtime, with this computer's sessions
+// listed below (stored file names, as an older runtime reports them).
+function peerTransport(): RuntimeTransport {
+  const base = createMockRuntimePreview('workspace').transport
+  const names = ['Bubblewrap_sandboxing_and_OS-level_monitoring_for_Bash_agents', 'Why_casinos_ban_blackjack_card_counting%3A_Unfair_advantage', 'Fortnite_Final_Event_Chest_Hours_and_x10_Token_Drop_Rate']
+  return {
+    ...base,
+    async request(path, init) {
+      if (!path.startsWith('/chats')) return base.request(path, init)
+      const now = Date.now()
+      return new Response(JSON.stringify({ chats: names.map((name, index) => ({ name, display_name: name, cwd: index === 0 ? '/home/me/sandbox' : '/home/me', workspace_root: '/home/me', updated_at_ms: now - index * 60000 })) }), { headers: { 'Content-Type': 'application/json' } })
+    },
+  }
+}
+const runtimeDirectory: RuntimeDirectory | undefined = params.get('runtimes') ? {
+  id: 'cloud',
+  label: 'Nubols Cloud',
+  manage: () => {},
+  select: () => {},
+  peers: [{ id: 'local', label: 'Local', transport: peerTransport() }],
+  order: ['local', 'cloud'],
+  open: () => {},
+} : undefined
 
 // An account menu like a hosted product passes in, with a usage flyout.
 const identityMenuItems: RuntimeIdentityMenuItem[] = [
@@ -106,6 +131,7 @@ export default function WorkspacePreview() {
       transport={transport}
       {...(runtimeToken ? {} : preview.workspaceProps)}
       initialSettingsSection={scenario.settingsSection}
+      runtimeDirectory={runtimeDirectory}
       initialWorkbenchView={scenario.workbenchView}
       externalNavigation={[
         // The Dashboard a host adds, with made-up usage.

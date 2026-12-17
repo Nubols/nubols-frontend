@@ -222,7 +222,7 @@ export default function WorkspaceApp({
   })
   const [welcomeOpen, setWelcomeOpen] = useState(() => enableWelcome && !profile.welcomeComplete)
 
-  const { chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats()
+  const { chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats(undefined, runtimeDirectory?.id)
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null)
   const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>('default')
@@ -918,7 +918,15 @@ export default function WorkspaceApp({
           ) : (
             <FileLinkContext.Provider value={openFileLink}>
             <ChatPanel
-              directory={runtimeDirectory}
+              runtime={runtimeDirectory && {
+                label: runtimeDirectory.label,
+                options: [
+                  { id: runtimeDirectory.id ?? 'current', label: runtimeDirectory.label, active: true },
+                  ...runtimeDirectory.peers.map(peer => ({ id: peer.id, label: peer.label, active: false })),
+                ],
+                // Once a session exists it stays on its runtime.
+                onSelect: !activeChat ? runtimeDirectory.select : undefined,
+              }}
               onFork={handleForkMessage}
               onEdit={handleEditMessage}
               chatName={activeChat}
