@@ -568,7 +568,9 @@ function PeerSessions({ peer, tree, onOpen }: {
   onOpen: (chat: string) => void
 }) {
   const data = useChats(peer.transport, peer.id)
-  const [open, setOpen] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, false)
+  // Open by default, as the current runtime is: a runtime keeps its fold when
+  // it becomes current or stops being so.
+  const [open, setOpen] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, true)
   return <RuntimeSection label={peer.label} open={open} onToggle={() => setOpen(value => !value)}>
     <SessionTree {...tree} runtimeId={peer.id} chats={data.chats} chatsLoading={data.loading} activeChat={null}
       onSelect={onOpen} onDelete={data.remove} onDeleteProject={data.removeMany} onToggleHooks={data.toggleHooks}
