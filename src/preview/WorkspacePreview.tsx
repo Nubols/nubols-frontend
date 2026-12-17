@@ -29,7 +29,7 @@ function peerTransport(): RuntimeTransport {
     async request(path, init) {
       if (!path.startsWith('/chats')) return base.request(path, init)
       const now = Date.now()
-      return new Response(JSON.stringify({ chats: names.map((name, index) => ({ name, display_name: name, cwd: '/home/me', updated_at_ms: now - index * 60000 })) }), { headers: { 'Content-Type': 'application/json' } })
+      return new Response(JSON.stringify({ chats: names.map((name, index) => ({ name, display_name: name, cwd: index === 0 ? '/home/me/sandbox' : '/home/me', workspace_root: '/home/me', updated_at_ms: now - index * 60000 })) }), { headers: { 'Content-Type': 'application/json' } })
     },
   }
 }
@@ -39,6 +39,7 @@ const runtimeDirectory: RuntimeDirectory | undefined = params.get('runtimes') ? 
   manage: () => {},
   select: () => {},
   peers: [{ id: 'local', label: 'Local', transport: peerTransport() }],
+  order: ['local', 'cloud'],
   open: () => {},
 } : undefined
 
