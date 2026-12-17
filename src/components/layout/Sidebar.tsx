@@ -8,7 +8,7 @@ import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus } from 'lucide-react'
+import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { displayChatTitle, isGeneratedChatName } from '#nubols/lib/chatTitle'
 import { NebulaMark } from '#nubols/components/ui/NebulaMark'
@@ -902,7 +902,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
                       ? 'ml-0.5 h-(--control-height-row) w-9 p-0'
                       : 'h-(--control-height-row) w-full justify-start px-2 py-0',
                   )}>
-                    {(!directory || rail) && <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                    {directory ? <Monitor size={15} className="shrink-0 text-white/50" /> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                       <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                     </div>}
                     {!rail && (
@@ -932,7 +932,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
                   'flex min-w-0 items-center gap-2.5 rounded-xl transition-colors duration-150',
                   rail ? 'ml-0.5 h-(--control-height-row) w-9 justify-center' : 'h-(--control-height-row) w-full px-2',
                 )}>
-                  {(!directory || rail) && <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                  {directory ? <Monitor size={15} className="shrink-0 text-white/50" /> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                     <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                   </div>}
                   {!rail && <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{footerLabel}</span>}
