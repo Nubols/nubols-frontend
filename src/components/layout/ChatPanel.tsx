@@ -235,7 +235,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, streami
             )}
           </AnimatePresence>
 
-          {!showEmptyState && <ScrollToBottomButton viewportRef={viewportRef} working={visibleStreaming || busy} />}
+          {!showEmptyState && <ScrollToBottomButton viewportRef={viewportRef} working={visibleStreaming || busy} panelHeight={approvalHeight} />}
           <ChatInput
             runtime={runtime}
             onPriorityPanelHeightChange={setApprovalHeight}
