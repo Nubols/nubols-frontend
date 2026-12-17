@@ -6,7 +6,7 @@ import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, typ
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
@@ -18,6 +18,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { forgetFolder, rememberFolders, useKeptFolders } from '#nubols/hooks/useKeptFolders'
+import { parseStrings, useStoredState } from '#nubols/hooks/useStoredState'
 import { Button, IconButton, desktopSidebarExpandButtonClassName, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import { type ChatSession } from '#nubols/lib/api'
@@ -136,9 +137,12 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
   const [isResizing, setIsResizing] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [showExpandHint, setShowExpandHint] = useState(false)
-  const [closedProjects, setClosedProjects] = useState<Set<string>>(() => new Set())
+  // Folded folders and runtimes are remembered in this browser, per runtime.
+  const [closedList, setClosedList] = useStoredState<string[]>(`nubols.sidebar.closed${directory?.id ? '.' + directory.id : ''}`, [], parseStrings)
+  const closedProjects = useMemo(() => new Set(closedList), [closedList])
+  const setClosedProjects = useCallback((update: (current: Set<string>) => Set<string>) => setClosedList(list => [...update(new Set(list))]), [setClosedList])
   // With other runtimes listed, the current one's sessions fold under its name.
-  const [runtimeOpen, setRuntimeOpen] = useState(true)
+  const [runtimeOpen, setRuntimeOpen] = useStoredState(`nubols.sidebar.runtime.${directory?.id ?? 'current'}.open`, true)
   // In the desktop app the footer names the runtime, as the sidebar does.
   const footerLabel = directory ? directory.label : identityLabel
   const [confirmProject, setConfirmProject] = useState<string | null>(null)
@@ -897,12 +901,15 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
               <TooltipTrigger asChild>
                 <PopoverTrigger asChild>
                   <Button variant="ghost" className={cn(
-                    'min-w-0 items-center gap-2.5 border-0 text-left',
-                    rail
-                      ? 'ml-0.5 h-(--control-height-row) w-9 p-0'
-                      : 'h-(--control-height-row) w-full justify-start px-2 py-0',
+                    'min-w-0 items-center border-0 text-left',
+                    directory
+                      // Like the nav buttons: a fixed icon column, so the icon stays put.
+                      ? cn('ml-0.5 h-(--control-height-row) justify-start gap-0 p-0', rail ? 'w-9' : 'w-[calc(100%-0.125rem)]')
+                      : rail
+                        ? 'ml-0.5 h-(--control-height-row) w-9 gap-2.5 p-0'
+                        : 'h-(--control-height-row) w-full justify-start gap-2.5 px-2 py-0',
                   )}>
-                    {directory ? <Monitor size={15} className="shrink-0 text-white/50" /> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                    {directory ? <span className="flex h-(--control-height-row) w-9 shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                       <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                     </div>}
                     {!rail && (
@@ -929,10 +936,12 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className={cn(
-                  'flex min-w-0 items-center gap-2.5 rounded-xl transition-colors duration-150',
-                  rail ? 'ml-0.5 h-(--control-height-row) w-9 justify-center' : 'h-(--control-height-row) w-full px-2',
+                  'flex min-w-0 items-center rounded-xl transition-colors duration-150',
+                  directory
+                    ? cn('ml-0.5 h-(--control-height-row) gap-0', rail ? 'w-9' : 'w-[calc(100%-0.125rem)]')
+                    : rail ? 'ml-0.5 h-(--control-height-row) w-9 justify-center gap-2.5' : 'h-(--control-height-row) w-full gap-2.5 px-2',
                 )}>
-                  {directory ? <Monitor size={15} className="shrink-0 text-white/50" /> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                  {directory ? <span className="flex h-(--control-height-row) w-9 shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                     <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                   </div>}
                   {!rail && <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{footerLabel}</span>}

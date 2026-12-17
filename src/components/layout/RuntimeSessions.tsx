@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+import { useStoredState } from '#nubols/hooks/useStoredState'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -42,7 +43,7 @@ export function RuntimeSessions({ peer, open }: {
     return () => { controller.abort(); clearTimeout(timer) }
   }, [peer.transport, setChats])
 
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, false)
   return <section aria-label={peer.label} className="mt-2">
     <div className="px-3 py-1.5">
       <RuntimeHeader label={peer.label} open={expanded} onToggle={() => setExpanded(value => !value)} />
