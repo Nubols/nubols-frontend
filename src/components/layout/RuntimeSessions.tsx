@@ -21,7 +21,8 @@ export interface RuntimeDirectory {
  * One runtime's sessions under its name: the current runtime and every other
  * one use this, so they fold the same way, with the folders' slide. Space
  * follows only an open one. Without a
- * label (a lone runtime) the sessions show bare. w-0 min-w-full: a long title
+ * label (a host with no runtime list, like the hosted web app) the sessions
+ * show bare. w-0 min-w-full: a long title
  * must not widen the scroll area, which would cut every row's faded edge.
  */
 export function RuntimeSection({ label, open, onToggle, children }: { label: string | null; open: boolean; onToggle: () => void; children: ReactNode }) {

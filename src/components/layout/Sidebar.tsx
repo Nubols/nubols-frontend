@@ -934,8 +934,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
           // clipping box it would cut rows off above the footer's line.
           <ScrollArea className="flex-1 px-2">
               {/* With runtime headers, they title the list instead of this bar. */}
-              <div className={cn('sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none', directory?.peers.length && !reordering && 'hidden')}>
-              {directory?.peers.length ? <span /> : <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>}
+              <div className={cn('sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none', directory && !reordering && 'hidden')}>
+              {directory ? <span /> : <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>}
               {reordering && (
                 <button
                   type="button"
@@ -950,7 +950,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
             {runtimes.map(runtime => runtime.peer
               ? <PeerSessions key={runtime.id} peer={runtime.peer} tree={treeShared}
                   onOpen={chat => directory!.open(runtime.id, chat)} />
-              : <RuntimeSection key={runtime.id} label={directory?.peers.length ? directory.label : null} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
+              : <RuntimeSection key={runtime.id} label={directory ? directory.label : null} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
                   <SessionTree {...treeShared} runtimeId={directory?.id} chats={chats} chatsLoading={chatsLoading}
                     activeChat={activeChat} onSelect={onSelect} onNewInProject={onNewInProject} onDelete={onDelete}
                     onDeleteProject={onDeleteProject} onToggleHooks={onToggleHooks} onRename={onRename} onPin={onPin}
