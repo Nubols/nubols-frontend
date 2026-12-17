@@ -785,7 +785,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
         data-navigation-sidebar
         className={cn(
           'h-full flex-shrink-0',
-          mobile ? 'absolute inset-y-0 left-0 z-30' : 'relative z-[1]',
+          // Above the main pane (z-10), so the resize edge's outer half is reachable.
+          mobile ? 'absolute inset-y-0 left-0 z-30' : 'relative z-20',
         )}
         style={mobile ? {
           // On phones the drawer keeps its width and slides; shrinking it
@@ -817,21 +818,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
             opacity: overShader ? 1 : 0,
           }}
         />
-        <motion.aside
-          initial={reduceMotion || !entering ? false : { opacity: 0, x: -14 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={reduceMotion
-            ? { duration: 0 }
-            : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
-          className={cn(
-            'relative z-10 flex h-full w-full flex-col overflow-hidden ui-border-sidebar',
-            mobile && collapsed && 'pointer-events-none',
-          )}
-          style={{ background: 'var(--color-surface-sidebar)' }}
-        >
-
+        {/* Outside the aside, which clips: it straddles the border, so the
+            list's scrollbar (kept clear of it) stays clickable. */}
         {!collapsed && !mobile && (
           <div
             role="separator"
@@ -852,6 +840,21 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
             onKeyDown={handleResizeKeyDown}
           />
         )}
+        <motion.aside
+          initial={reduceMotion || !entering ? false : { opacity: 0, x: -14 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={reduceMotion
+            ? { duration: 0 }
+            : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
+          className={cn(
+            'relative z-10 flex h-full w-full flex-col overflow-hidden ui-border-sidebar',
+            mobile && collapsed && 'pointer-events-none',
+          )}
+          style={{ background: 'var(--color-surface-sidebar)' }}
+        >
+
 
         {/* ── Header — fixed h-16 so nav buttons never shift ── */}
         {rail ? (
@@ -943,7 +946,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
         {!rail ? (
           // The bottom spacing scrolls with the list (the end spacer below): on the
           // clipping box it would cut rows off above the footer's line.
-          <ScrollArea className="flex-1 px-2">
+          <ScrollArea className="flex-1 px-2" scrollbarClassName="mr-1">
               {/* With runtime headers, they title the list instead of this bar. */}
               <div className={cn('sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none', directory && !reordering && 'hidden')}>
               {directory ? <span /> : <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>}

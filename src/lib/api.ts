@@ -778,6 +778,37 @@ export async function resizeTerminal(chatName: string, terminal: string, rows: n
   }))
 }
 
+/**
+ * Opens a shell on the runtime, for a host's terminal panel. It runs in a
+ * transient session of its own, so it belongs to no chat and writes no
+ * transcript; `close` stops it and discards that session.
+ */
+export async function openRuntimeShell(rows: number, columns: number): Promise<{ chat: string; name: string; close: () => Promise<void> }> {
+  const created = await successJson(await runtimeRequest('/chats/transient', { method: 'POST' }))
+  const chat = typeof created.chat === 'string' ? created.chat : ''
+  if (!chat) throw new Error('The runtime did not open a session for the shell.')
+  const discard = () => runtimeRequest(`/chat/${encodeURIComponent(chat)}/transient`, { method: 'DELETE' }).then(() => {}, () => {})
+  const name = 'shell'
+  try {
+    await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chat)}/terminals`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, command: '', rows, columns }),
+    }))
+  } catch (error) {
+    await discard()
+    throw error
+  }
+  return {
+    chat,
+    name,
+    close: async () => {
+      await stopTerminal(chat, name).catch(() => {})
+      await discard()
+    },
+  }
+}
+
 /** Stops one of the chat's terminals; the agent is not sent a notice for it. */
 export async function stopTerminal(chatName: string, name: string): Promise<void> {
   await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(name)}/stop`, { method: 'POST' }))
