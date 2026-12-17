@@ -584,11 +584,38 @@ function PeerSessions({ peer, tree, onOpen }: {
 // it, and it must stay put.
 let sidebarEntered = false
 
+const sidebarScroll = new Map<string, number>()
+
 export function Sidebar({ directory, chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   const [mobile, setMobile] = useState(isMobileSidebar)
   const [collapsed, setCollapsed] = useState(isMobileSidebar)
   // The icon rail is a desktop layout; a phone drawer always shows its full content.
   const rail = collapsed && !mobile
+  const sessionsArea = useRef<HTMLDivElement>(null)
+  const scrollKey = directory?.id ?? 'current'
+  useLayoutEffect(() => {
+    const viewport = sessionsArea.current?.querySelector<HTMLElement>('[data-scroll-viewport]')
+    if (!viewport) return
+    const saved = sidebarScroll.get(scrollKey) ?? 0
+    let restored = false
+    const restore = () => {
+      if (restored || viewport.scrollHeight - viewport.clientHeight < saved) return
+      viewport.scrollTop = saved
+      restored = true
+    }
+    const remember = () => { if (restored) sidebarScroll.set(scrollKey, viewport.scrollTop) }
+    const observer = new ResizeObserver(restore)
+    observer.observe(viewport)
+    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild)
+    viewport.addEventListener('scroll', remember)
+    restore()
+    return () => {
+      remember()
+      observer.disconnect()
+      viewport.removeEventListener('scroll', remember)
+    }
+  }, [scrollKey, rail])
+
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     if (typeof window === 'undefined') return SIDEBAR_MIN_WIDTH
     const storedWidth = Number.parseFloat(window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY) ?? '')
@@ -948,7 +975,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
         {!rail ? (
           // The bottom spacing scrolls with the list (the end spacer below): on the
           // clipping box it would cut rows off above the footer's line.
-          <ScrollArea className="flex-1 px-2">
+          <ScrollArea ref={sessionsArea} className="flex-1 px-2">
               {/* With runtime headers, they title the list instead of this bar. */}
               <div className={cn('sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none', directory && !reordering && 'hidden')}>
               {directory ? <span /> : <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>}
