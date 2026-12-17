@@ -44,10 +44,10 @@ export function RuntimeSessions({ peer, open }: {
   }, [peer.transport, setChats])
 
   const [expanded, setExpanded] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, false)
-  return <section aria-label={peer.label} className="mt-2">
-    <div className="px-3 py-1.5">
-      <RuntimeHeader label={peer.label} open={expanded} onToggle={() => setExpanded(value => !value)} />
-    </div>
+  // w-0 min-w-full: like the main list, a long title must not widen the
+  // scroll area (that would cut every row's faded edge).
+  return <section aria-label={peer.label} className="mt-2 w-0 min-w-full">
+    <RuntimeHeader label={peer.label} open={expanded} onToggle={() => setExpanded(value => !value)} />
     {expanded && !chats?.length && <p className="sidebar-row flex items-center text-ui-md text-white/35">
       {chats === undefined ? 'Loading…' : chats === null ? 'Unavailable' : 'No sessions'}
     </p>}
@@ -59,13 +59,13 @@ export function RuntimeSessions({ peer, open }: {
   </section>
 }
 
-/** A runtime's name above its sessions: no background; the chevron shows on hover. */
+/** A runtime's name above its sessions: a session-sized row in darker text,
+ * no hover background; the chevron shows on hover. */
 export function RuntimeHeader({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+  const chevron = 'shrink-0 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100'
   return <button type="button" onClick={onToggle} aria-expanded={open}
-    className="group/runtime flex min-w-0 items-center gap-1 rounded-md text-left text-ui-sm font-medium text-white/40 select-none transition-colors hover:text-white/60 focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+    className="group/runtime sidebar-row flex w-full cursor-pointer items-center gap-1 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
     <span className="truncate">{label}</span>
-    {open
-      ? <ChevronDown size={13} className="shrink-0 text-white/40 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />
-      : <ChevronRight size={13} className="shrink-0 text-white/40 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />}
+    {open ? <ChevronDown size={13} className={chevron} /> : <ChevronRight size={13} className={chevron} />}
   </button>
 }

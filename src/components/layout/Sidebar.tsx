@@ -642,7 +642,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
               )}
             </div>
 
-            {directory?.peers.length ? <div className="px-3 py-1.5">
+            {directory?.peers.length ? <div className="w-0 min-w-full">
               <RuntimeHeader label={directory.label} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)} />
             </div> : null}
             {runtimeOpen && <SkeletonWhen loading={chatsLoading} label="Loading sessions">
