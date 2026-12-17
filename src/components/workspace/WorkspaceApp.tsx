@@ -918,6 +918,15 @@ export default function WorkspaceApp({
           ) : (
             <FileLinkContext.Provider value={openFileLink}>
             <ChatPanel
+              runtime={runtimeDirectory && {
+                label: runtimeDirectory.label,
+                options: [
+                  { id: runtimeDirectory.id ?? 'current', label: runtimeDirectory.label, active: true },
+                  ...runtimeDirectory.peers.map(peer => ({ id: peer.id, label: peer.label, active: false })),
+                ],
+                // Once a session exists it stays on its runtime.
+                onSelect: !activeChat ? runtimeDirectory.select : undefined,
+              }}
               onFork={handleForkMessage}
               onEdit={handleEditMessage}
               chatName={activeChat}

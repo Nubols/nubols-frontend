@@ -7,10 +7,14 @@ import { OverflowText } from '../ui/overflow-text'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 
 export interface RuntimeDirectory {
+  /** The current runtime. */
+  id?: string
   label: string
   manage: () => void
   peers: { id: string; label: string; transport: RuntimeTransport }[]
   open: (id: string, chat: string) => void
+  /** Switches to another runtime for a new session. */
+  select?: (id: string) => void
 }
 
 // Inactive runtimes contribute read-only rows. Editing, dragging, and sending
@@ -57,10 +61,10 @@ export function RuntimeSessions({ peer, open }: {
 /** A runtime's name above its sessions: no background; the chevron shows on hover. */
 export function RuntimeHeader({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
   return <button type="button" onClick={onToggle} aria-expanded={open}
-    className="group/runtime flex min-w-0 items-center gap-1 rounded-md text-left text-ui-sm font-semibold text-white/75 select-none transition-colors hover:text-white/95 focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+    className="group/runtime flex min-w-0 items-center gap-1 rounded-md text-left text-ui-sm font-medium text-white/40 select-none transition-colors hover:text-white/60 focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
     <span className="truncate">{label}</span>
     {open
-      ? <ChevronDown size={13} className="shrink-0 text-white/45 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />
-      : <ChevronRight size={13} className="shrink-0 text-white/45 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />}
+      ? <ChevronDown size={13} className="shrink-0 text-white/40 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />
+      : <ChevronRight size={13} className="shrink-0 text-white/40 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />}
   </button>
 }

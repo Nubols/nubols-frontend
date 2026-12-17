@@ -1,6 +1,6 @@
 import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil } from 'lucide-react'
+import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil, Server } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/p
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { HoverMenu } from '#nubols/components/ui/hover-menu'
+import { ContextSelect } from '#nubols/components/ui/context-select'
 import { AgentDetailPanel } from './AgentDetailPanel'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { AttachmentPreview } from './AttachmentPreview'
@@ -42,6 +43,8 @@ interface Props {
   pendingAgent: string | null
   onSwitchAgent: (name: string | null) => void
   lockedAgent?: string
+  /** The runtime this session runs on; selectable only before it starts. */
+  runtime?: ComposerRuntime
   securityMode?: SecurityMode
   securityModeOverride?: Exclude<SecurityMode, 'default'> | null
   onSwitchSecurityMode?: (mode: SecurityMode) => void
@@ -167,7 +170,13 @@ async function pickProjectDirectory(): Promise<string | null> {
   return getRuntimeHostServices().chooseDirectory?.() ?? null
 }
 
-export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
+export interface ComposerRuntime {
+  label: string
+  options?: { id: string; label: string; active: boolean }[]
+  onSelect?: (id: string) => void
+}
+
+export function ChatInput({ runtime, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const priorityPanelRef = useRef<HTMLDivElement>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
@@ -768,6 +777,13 @@ export function ChatInput({ onSend, onAbort, streaming, disabled, placeholder, a
                         <p className="mobile-menu-label text-ui-sm font-semibold text-white/90">Session workspace</p>
                         <p className="mobile-menu-description mt-1 text-ui-xs leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
                       </div>
+                      {runtime && (runtime.onSelect && (runtime.options?.length ?? 0) > 1
+                        ? <ContextSelect value={runtime.options!.find(option => option.active)?.id ?? ''} ariaLabel="Runtime" side="bottom"
+                            options={runtime.options!.map(option => ({ value: option.id, label: option.label, icon: <Server size={13} /> }))}
+                            onChange={id => { if (!runtime.options!.find(option => option.id === id)?.active) runtime.onSelect?.(id) }} />
+                        : <div aria-label={`Runtime: ${runtime.label}`} className="ui-border-control flex h-(--control-height-sm) items-center gap-2 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-xs text-white/60 select-none">
+                            <Server size={13} className="shrink-0 text-white/40" /><span className="truncate">{runtime.label}</span>
+                          </div>)}
                       <div className="flex gap-1.5">
                         <input
                           value={projectPath}

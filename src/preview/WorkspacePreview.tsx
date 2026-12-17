@@ -34,9 +34,11 @@ function peerTransport(): RuntimeTransport {
   }
 }
 const runtimeDirectory: RuntimeDirectory | undefined = params.get('runtimes') ? {
+  id: 'cloud',
   label: 'Nubols Cloud',
   manage: () => {},
-  peers: [{ id: 'local', label: 'This computer', transport: peerTransport() }],
+  select: () => {},
+  peers: [{ id: 'local', label: 'Local', transport: peerTransport() }],
   open: () => {},
 } : undefined
 

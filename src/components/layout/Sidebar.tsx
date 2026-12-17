@@ -139,6 +139,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
   const [closedProjects, setClosedProjects] = useState<Set<string>>(() => new Set())
   // With other runtimes listed, the current one's sessions fold under its name.
   const [runtimeOpen, setRuntimeOpen] = useState(true)
+  // In the desktop app the footer names the runtime, as the sidebar does.
+  const footerLabel = directory ? directory.label : identityLabel
   const [confirmProject, setConfirmProject] = useState<string | null>(null)
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
   const reduceMotion              = useReducedMotion()
@@ -624,9 +626,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
           // clipping box it would cut rows off above the footer's line.
           <ScrollArea className="flex-1 px-2">
               <div className="sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none">
-              {directory?.peers.length
-                ? <RuntimeHeader label={directory.label} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)} />
-                : <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>}
+              <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>
               {reordering && (
                 <button
                   type="button"
@@ -638,6 +638,9 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
               )}
             </div>
 
+            {directory?.peers.length ? <div className="px-3 py-1.5">
+              <RuntimeHeader label={directory.label} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)} />
+            </div> : null}
             {runtimeOpen && <SkeletonWhen loading={chatsLoading} label="Loading sessions">
             <SidebarDnd
               enabled={!chatsLoading && Boolean(onReorder)}
@@ -899,20 +902,20 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
                       ? 'ml-0.5 h-(--control-height-row) w-9 p-0'
                       : 'h-(--control-height-row) w-full justify-start px-2 py-0',
                   )}>
-                    <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                    {(!directory || rail) && <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                       <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
-                    </div>
+                    </div>}
                     {!rail && (
-                      <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{identityLabel}</span>
+                      <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{footerLabel}</span>
                     )}
                   </Button>
                 </PopoverTrigger>
               </TooltipTrigger>
-              {rail && <TooltipContent side="right">{identityLabel}</TooltipContent>}
+              {rail && <TooltipContent side="right">{footerLabel}</TooltipContent>}
             </Tooltip>
             <PopoverContent side={rail ? 'right' : 'top'} align="start" sideOffset={8} className="w-56 p-1.5">
               <div className="mb-1 border-b border-[var(--color-border-subtle)] px-2 py-2">
-                <p className="truncate text-ui-sm font-medium text-white/80">{identityLabel}</p>
+                <p className="truncate text-ui-sm font-medium text-white/80">{footerLabel}</p>
               </div>
               <HoverMenu
                 items={footerIdentityMenuItems}
@@ -929,13 +932,13 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
                   'flex min-w-0 items-center gap-2.5 rounded-xl transition-colors duration-150',
                   rail ? 'ml-0.5 h-(--control-height-row) w-9 justify-center' : 'h-(--control-height-row) w-full px-2',
                 )}>
-                  <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                  {(!directory || rail) && <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                     <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
-                  </div>
-                  {!rail && <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{identityLabel}</span>}
+                  </div>}
+                  {!rail && <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{footerLabel}</span>}
                 </div>
               </TooltipTrigger>
-              {rail && <TooltipContent side="right">{identityLabel}</TooltipContent>}
+              {rail && <TooltipContent side="right">{footerLabel}</TooltipContent>}
             </Tooltip>
           )}
         </div>
