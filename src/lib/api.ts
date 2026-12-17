@@ -123,6 +123,7 @@ export interface Message {
   thinking?: string
   hook?: string
   source?: string
+  sender_title?: string
   event?: string
   /** Automatic notices (event "terminal" or "subagent"): what finished and whether it went well. */
   terminal?: string

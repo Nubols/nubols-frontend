@@ -42,6 +42,14 @@ export interface NoticeBlock {
 export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock | CompactionBlock | NoticeBlock
 
 function noticeBlock(message: Message): NoticeBlock {
+  if (message.event === 'message' || message.source?.startsWith('message:')) {
+    const content = message.content ?? ''
+    const header = /^Message from session "([^"]+)"\n/.exec(content)
+    const title = message.sender_title ?? header?.[1]
+    const body = message.display_content ?? content.replace(/^Message from session "[^"]+"\n/, '').replace(/\n\nSent by session "[^"]+"\. If you have the send_message tool,[\s\S]*$/, '')
+    return { type: 'notice', ok: true, event: 'message', content: `Message from ${title ?? 'another session'}
+${body}` }
+  }
   return { type: 'notice', ok: message.ok ?? message.exit_code === 0, content: message.content ?? '', event: message.event }
 }
 
@@ -111,7 +119,7 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
     } else if (m.role === 'event') {
       if (m.event === 'compaction') {
         blocks.push({ type: 'compaction', content: m.content || 'Text compacted' })
-      } else if (m.event === 'terminal' || m.event === 'subagent') {
+      } else if (m.event === 'terminal' || m.event === 'subagent' || m.event === 'message' || m.source?.startsWith('message:')) {
         blocks.push(noticeBlock(m))
       } else {
         const stripped = m.content?.replace(/^\[Event:[^\]]*\]\s*/, '').trim()
