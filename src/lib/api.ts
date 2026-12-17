@@ -547,8 +547,8 @@ export async function setSessionSecurityMode(chatName: string, mode: SecurityMod
   return res.json() as Promise<SessionInfo>
 }
 
-export async function setSessionCwd(chatName: string, path: string): Promise<SessionInfo> {
-  const res = await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/cwd`, {
+export async function setSessionCwd(chatName: string, path: string, owner: RuntimeTransport = transport): Promise<SessionInfo> {
+  const res = await owner.request(`/chat/${encodeURIComponent(chatName)}/cwd`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path }),
@@ -703,11 +703,11 @@ export async function messageImages(name: string, content: string, signal?: Abor
   return (await response.json()).images
 }
 
-export async function deleteChat(name: string): Promise<void> {
+export async function deleteChat(name: string, owner: RuntimeTransport = transport): Promise<void> {
   const url = `/chat/${encodeURIComponent(name)}`
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await runtimeRequest(url, { method: 'DELETE' })
+      const res = await owner.request(url, { method: 'DELETE' })
       if (res.ok || res.status === 404) return
       throw new Error(`Failed to delete chat (${res.status})`)
     } catch (error) {
@@ -733,8 +733,8 @@ export async function fetchQueue(chatName: string): Promise<QueueItem[]> {
 }
 
 /** The chat's terminals; empty from runtimes that do not list them. */
-export async function fetchTerminals(chatName: string): Promise<TerminalItem[]> {
-  const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals`))
+export async function fetchTerminals(chatName: string, owner: RuntimeTransport = transport): Promise<TerminalItem[]> {
+  const data = await successJson(await owner.request(`/chat/${encodeURIComponent(chatName)}/terminals`))
   return Array.isArray(data.items) ? data.items as TerminalItem[] : []
 }
 
@@ -778,6 +778,66 @@ export async function resizeTerminal(chatName: string, terminal: string, rows: n
   }))
 }
 
+// One transient session per runtime holds the host's shells: the runtime keeps
+// a session that ran a terminal, so a session per shell would pile up.
+const shellSessions = new WeakMap<RuntimeTransport, Promise<string>>()
+// Names in use on that runtime; a closed shell's name is reused, which
+// replaces the finished terminal instead of keeping its output around.
+const shellNames = new WeakMap<RuntimeTransport, Set<string>>()
+
+function shellSession(owner: RuntimeTransport, fresh = false): Promise<string> {
+  let session = fresh ? undefined : shellSessions.get(owner)
+  if (!session) {
+    session = owner.request('/chats/transient', { method: 'POST' }).then(successJson).then(created => {
+      if (typeof created.chat !== 'string' || !created.chat) throw new Error('The runtime did not open a session for the shell.')
+      return created.chat
+    })
+    shellSessions.set(owner, session)
+    session.catch(() => { if (shellSessions.get(owner) === session) shellSessions.delete(owner) })
+  }
+  return session
+}
+
+/**
+ * Opens a shell on the current runtime, for a host's terminal panel. It
+ * belongs to no chat and writes no transcript; `close` stops it.
+ */
+export async function openRuntimeShell(rows: number, columns: number): Promise<{ chat: string; name: string; close: () => Promise<void> }> {
+  const owner = transport
+  const used = shellNames.get(owner) ?? new Set<string>()
+  shellNames.set(owner, used)
+  let index = 1
+  while (used.has(`shell-${index}`)) index++
+  const name = `shell-${index}`
+  used.add(name)
+  const start = async (chat: string) => owner.request(`/chat/${encodeURIComponent(chat)}/terminals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, command: '', rows, columns }),
+  })
+  try {
+    let chat = await shellSession(owner)
+    let response = await start(chat)
+    // The runtime restarted and lost the session: open another.
+    if (response.status === 404) {
+      chat = await shellSession(owner, true)
+      response = await start(chat)
+    }
+    await successJson(response)
+    return {
+      chat,
+      name,
+      close: async () => {
+        await owner.request(`/chat/${encodeURIComponent(chat)}/terminals/${encodeURIComponent(name)}/stop`, { method: 'POST' }).catch(() => {})
+        used.delete(name)
+      },
+    }
+  } catch (error) {
+    used.delete(name)
+    throw error
+  }
+}
+
 /** Stops one of the chat's terminals; the agent is not sent a notice for it. */
 export async function stopTerminal(chatName: string, name: string): Promise<void> {
   await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(name)}/stop`, { method: 'POST' }))
@@ -819,8 +879,8 @@ export async function cancelRun(runId: string): Promise<void> {
 }
 
 /** Sets the title lists show; the chat keeps its name. Returns the stored title. */
-export async function setChatTitle(chatName: string, title: string): Promise<string> {
-  const res = await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/title`, {
+export async function setChatTitle(chatName: string, title: string, owner: RuntimeTransport = transport): Promise<string> {
+  const res = await owner.request(`/chat/${encodeURIComponent(chatName)}/title`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title }),
@@ -832,16 +892,16 @@ export async function setChatTitle(chatName: string, title: string): Promise<str
 
 /** Pins or unpins a chat; returns when it was pinned (0 when unpinned). */
 /** The saved sidebar order. Empty when none is saved or the runtime predates it. */
-export async function fetchSidebarOrder(): Promise<SidebarOrder> {
-  const res = await runtimeRequest('/sidebar/order')
+export async function fetchSidebarOrder(owner: RuntimeTransport = transport): Promise<SidebarOrder> {
+  const res = await owner.request('/sidebar/order')
   if (res.status === 404) return { chats: [], projects: [] }
   if (!res.ok) throw new Error(`Failed to load the sidebar order (${res.status})`)
   const data = await res.json() as Partial<SidebarOrder>
   return { chats: data.chats ?? [], projects: data.projects ?? [] }
 }
 
-export async function saveSidebarOrder(order: SidebarOrder): Promise<void> {
-  const res = await runtimeRequest('/sidebar/order', {
+export async function saveSidebarOrder(order: SidebarOrder, owner: RuntimeTransport = transport): Promise<void> {
+  const res = await owner.request('/sidebar/order', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(order),
@@ -849,8 +909,8 @@ export async function saveSidebarOrder(order: SidebarOrder): Promise<void> {
   if (!res.ok) throw new Error(`Failed to save the sidebar order (${res.status})`)
 }
 
-export async function setChatPinned(chatName: string, pinned: boolean): Promise<number> {
-  const res = await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/pin`, {
+export async function setChatPinned(chatName: string, pinned: boolean, owner: RuntimeTransport = transport): Promise<number> {
+  const res = await owner.request(`/chat/${encodeURIComponent(chatName)}/pin`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pinned }),
@@ -860,8 +920,8 @@ export async function setChatPinned(chatName: string, pinned: boolean): Promise<
   return body.pinned_at_ms ?? (pinned ? Date.now() : 0)
 }
 
-export async function setChatHooksPaused(chatName: string, paused: boolean): Promise<void> {
-  const res = await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/hooks`, {
+export async function setChatHooksPaused(chatName: string, paused: boolean, owner: RuntimeTransport = transport): Promise<void> {
+  const res = await owner.request(`/chat/${encodeURIComponent(chatName)}/hooks`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ paused }),
@@ -950,8 +1010,9 @@ export function streamHookEvents(
 export function streamRunStatus(
   onEvent: (event: RunStatusEvent) => void,
   onError: (err: Error) => void,
+  owner: RuntimeTransport = transport,
 ): () => void {
-  const subscription = transport.reconnectingStream<RunStatusEvent>('/runs/events', {
+  const subscription = owner.reconnectingStream<RunStatusEvent>('/runs/events', {
     retryDelayMs: 1000,
     maxRetryDelayMs: 30000,
     retryBackoffFactor: 2,

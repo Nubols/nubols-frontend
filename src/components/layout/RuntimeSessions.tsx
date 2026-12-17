@@ -1,50 +1,59 @@
-import { useEffect } from 'react'
-import { useRemembered } from '#nubols/hooks/useRemembered'
-import { fetchChats, type ChatSession } from '#nubols/lib/api'
-import { displayChatTitle } from '#nubols/lib/chatTitle'
+import { type ReactNode } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 
+/** Runtimes the sidebar lists besides the current one (the desktop app's). */
 export interface RuntimeDirectory {
+  /** The current runtime. */
+  id?: string
   label: string
   manage: () => void
   peers: { id: string; label: string; transport: RuntimeTransport }[]
   open: (id: string, chat: string) => void
+  /** The runtimes' ids in the order the sidebar lists them, current included. */
+  order?: string[]
+  /** Switches to another runtime for a new session. */
+  select?: (id: string) => void
 }
 
-// Inactive runtimes contribute read-only rows. Editing, dragging, and sending
-// are enabled only after mounting their own workspace and transport.
-const isChatList = (value: unknown): value is ChatSession[] => Array.isArray(value)
-
-export function RuntimeSessions({ peer, open }: {
-  peer: RuntimeDirectory['peers'][number]
-  open: RuntimeDirectory['open']
-}) {
-  const [chats, setChats] = useRemembered<ChatSession[] | null | undefined, ChatSession[]>(peer.transport, 'chats', undefined, isChatList)
-  useEffect(() => {
-    const controller = new AbortController()
-    let timer: ReturnType<typeof setTimeout>
-    async function refresh() {
-      try {
-        const rows = await fetchChats(peer.transport, controller.signal)
-        if (!controller.signal.aborted) setChats(rows)
-      } catch {
-        if (!controller.signal.aborted) setChats(null)
-      }
-      if (!controller.signal.aborted) timer = setTimeout(refresh, 15000)
-    }
-    void refresh()
-    return () => { controller.abort(); clearTimeout(timer) }
-  }, [peer.transport, setChats])
-
-  return <section aria-label={peer.label} className="mt-2 border-t border-white/10 pt-2">
-    <h3 className="truncate px-3 py-1 text-ui-xs font-medium text-white/65">{peer.label}</h3>
-    {!chats?.length && <p className="px-3 py-1 text-ui-xs text-white/45">
-      {chats === undefined ? 'Loading…' : chats === null ? 'Unavailable' : 'No sessions'}
-    </p>}
-    {chats?.map(chat => <button key={chat.name} type="button" title={chat.cwd}
-      className="block w-full truncate rounded-xl px-3 py-1.5 text-left text-ui-sm text-white/80 hover:bg-white/[0.06]"
-      onClick={() => open(peer.id, chat.name)}>
-      {chat.parent_chat && '↳ '}{chat.display_name || displayChatTitle(chat.name)}
-    </button>)}
+/**
+ * One runtime's sessions under its name: the current runtime and every other
+ * one use this, so they fold the same way, with the folders' slide. Space
+ * follows only an open one. Without a
+ * label (a host with no runtime list, like the hosted web app) the sessions
+ * show bare. w-0 min-w-full: a long title
+ * must not widen the scroll area, which would cut every row's faded edge.
+ */
+export function RuntimeSection({ label, open, onToggle, children }: { label: string | null; open: boolean; onToggle: () => void; children: ReactNode }) {
+  if (label === null) return <>{children}</>
+  return <section aria-label={label} className={open ? 'w-0 min-w-full pb-2' : 'w-0 min-w-full'}>
+    <RuntimeHeader label={label} open={open} onToggle={onToggle} />
+    <Collapse open={open}>{children}</Collapse>
   </section>
+}
+
+/** The folders' fold: slides its rows to no height, as the main list does. */
+function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
+  const reduceMotion = useReducedMotion()
+  return <motion.div
+    initial={false}
+    animate={open
+      ? { height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }
+      : { height: 0, opacity: 0, overflow: 'hidden' }}
+    transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+    aria-hidden={!open || undefined}
+    inert={!open || undefined}
+  >{children}</motion.div>
+}
+
+/** A runtime's name above its sessions: a session-sized row in darker text,
+ * no hover background; the chevron shows on hover. */
+export function RuntimeHeader({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+  const chevron = 'shrink-0 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100'
+  return <button type="button" onClick={onToggle} aria-expanded={open}
+    className="group/runtime sidebar-row flex w-full cursor-pointer items-center gap-1 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+    <span className="truncate">{label}</span>
+    {open ? <ChevronDown size={13} className={chevron} /> : <ChevronRight size={13} className={chevron} />}
+  </button>
 }

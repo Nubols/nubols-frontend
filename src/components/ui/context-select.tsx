@@ -12,7 +12,7 @@ export interface ContextSelectOption<T extends string> {
 }
 
 export function ContextSelect<T extends string>({
-  value, options, onChange, ariaLabel, contentWidth = 'w-44', side = 'top', appearance = 'field',
+  value, options, onChange, ariaLabel, contentWidth = 'w-44', side = 'top', appearance = 'field', surface = 'page',
 }: {
   value: T
   options: Array<ContextSelectOption<T>>
@@ -21,13 +21,15 @@ export function ContextSelect<T extends string>({
   contentWidth?: string
   side?: 'top' | 'bottom' | 'left' | 'right'
   appearance?: 'field' | 'row'
+  /** `overlay`: inside a popover, styled like the popover's own inputs. */
+  surface?: 'page' | 'overlay'
 }) {
   const [open, setOpen] = useState(false)
   const selected = options.find(option => option.value === value) ?? options[0]
 
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
-      <button type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} className={cn('mobile-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-ui-sm text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1', 'ui-border-control', appearance === 'row' && 'sm:w-52')}>
+      <button type="button" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} className={cn('mobile-control flex w-full items-center justify-between gap-2 outline-none transition-colors duration-[var(--motion-duration-fast)] hover:text-[var(--color-text-primary)]', surface === 'overlay' ? 'h-(--control-height-sm) rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-xs text-white/75 hover:bg-[var(--color-surface-overlay-field-focus)]' : 'h-[var(--control-height-field)] rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-ui-sm text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-field-focus)]', ' focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1', 'ui-border-control', appearance === 'row' && 'sm:w-52')}>
         <span className="flex min-w-0 items-center gap-2">
           {selected.icon && <span aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]">{selected.icon}</span>}
           <span className="truncate">{selected.label}</span>
