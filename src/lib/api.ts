@@ -778,34 +778,63 @@ export async function resizeTerminal(chatName: string, terminal: string, rows: n
   }))
 }
 
+// One transient session per runtime holds the host's shells: the runtime keeps
+// a session that ran a terminal, so a session per shell would pile up.
+const shellSessions = new WeakMap<RuntimeTransport, Promise<string>>()
+// Names in use on that runtime; a closed shell's name is reused, which
+// replaces the finished terminal instead of keeping its output around.
+const shellNames = new WeakMap<RuntimeTransport, Set<string>>()
+
+function shellSession(owner: RuntimeTransport, fresh = false): Promise<string> {
+  let session = fresh ? undefined : shellSessions.get(owner)
+  if (!session) {
+    session = owner.request('/chats/transient', { method: 'POST' }).then(successJson).then(created => {
+      if (typeof created.chat !== 'string' || !created.chat) throw new Error('The runtime did not open a session for the shell.')
+      return created.chat
+    })
+    shellSessions.set(owner, session)
+    session.catch(() => { if (shellSessions.get(owner) === session) shellSessions.delete(owner) })
+  }
+  return session
+}
+
 /**
- * Opens a shell on the runtime, for a host's terminal panel. It runs in a
- * transient session of its own, so it belongs to no chat and writes no
- * transcript; `close` stops it and discards that session.
+ * Opens a shell on the current runtime, for a host's terminal panel. It
+ * belongs to no chat and writes no transcript; `close` stops it.
  */
 export async function openRuntimeShell(rows: number, columns: number): Promise<{ chat: string; name: string; close: () => Promise<void> }> {
-  const created = await successJson(await runtimeRequest('/chats/transient', { method: 'POST' }))
-  const chat = typeof created.chat === 'string' ? created.chat : ''
-  if (!chat) throw new Error('The runtime did not open a session for the shell.')
-  const discard = () => runtimeRequest(`/chat/${encodeURIComponent(chat)}/transient`, { method: 'DELETE' }).then(() => {}, () => {})
-  const name = 'shell'
+  const owner = transport
+  const used = shellNames.get(owner) ?? new Set<string>()
+  shellNames.set(owner, used)
+  let index = 1
+  while (used.has(`shell-${index}`)) index++
+  const name = `shell-${index}`
+  used.add(name)
+  const start = async (chat: string) => owner.request(`/chat/${encodeURIComponent(chat)}/terminals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, command: '', rows, columns }),
+  })
   try {
-    await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chat)}/terminals`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, command: '', rows, columns }),
-    }))
+    let chat = await shellSession(owner)
+    let response = await start(chat)
+    // The runtime restarted and lost the session: open another.
+    if (response.status === 404) {
+      chat = await shellSession(owner, true)
+      response = await start(chat)
+    }
+    await successJson(response)
+    return {
+      chat,
+      name,
+      close: async () => {
+        await owner.request(`/chat/${encodeURIComponent(chat)}/terminals/${encodeURIComponent(name)}/stop`, { method: 'POST' }).catch(() => {})
+        used.delete(name)
+      },
+    }
   } catch (error) {
-    await discard()
+    used.delete(name)
     throw error
-  }
-  return {
-    chat,
-    name,
-    close: async () => {
-      await stopTerminal(chat, name).catch(() => {})
-      await discard()
-    },
   }
 }
 
