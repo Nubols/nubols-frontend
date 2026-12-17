@@ -19,14 +19,26 @@ import type { RuntimeTransport } from '#nubols/runtime/transport'
 /** How often a chat whose command still runs after its reply is checked again. */
 const TERMINAL_CHECK_MS = 3000
 
-/** The sidebar's sessions of a runtime: the current one, or `owner`. */
-export function useChats(owner?: RuntimeTransport) {
-  const [chats, setChats] = useState<ChatSession[]>([])
+/** How long a list that failed to load waits before asking again. */
+const RETRY_MS = 5000
+
+// Each runtime's last list, by runtime id. Switching runtime remounts the
+// workspace; with this it shows the list at once instead of loading it again.
+const kept = new Map<string, { chats: ChatSession[]; order: SidebarOrder }>()
+
+/**
+ * The sidebar's sessions of a runtime: the current one, or `owner`. `cacheKey`
+ * names the runtime, so its list outlives a remount.
+ */
+export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
+  const cached = cacheKey === undefined ? undefined : kept.get(cacheKey)
+  const [chats, setChats] = useState<ChatSession[]>(() => cached?.chats ?? [])
   // Chats with a command still running after their reply ended. Runs report
   // themselves; background terminals don't, so they are checked by asking.
   const [terminalChats, setTerminalChats] = useState<ReadonlySet<string>>(() => new Set())
-  const [loading, setLoading] = useState(true)
-  const [order, setOrder] = useState<SidebarOrder>({ chats: [], projects: [] })
+  const [loading, setLoading] = useState(!cached)
+  const [failed, setFailed] = useState(false)
+  const [order, setOrder] = useState<SidebarOrder>(() => cached?.order ?? { chats: [], projects: [] })
   const deletedChats = useRef(new Set<string>())
 
   const refresh = useCallback(async () => {
@@ -48,13 +60,23 @@ export function useChats(owner?: RuntimeTransport) {
               : chat
           })
       })
+      setFailed(false)
     } catch {
       // Keep the last known sidebar on transient backend/network failures.
       // Clearing it makes sessions appear to move or disappear unexpectedly.
+      setFailed(true)
     } finally {
       setLoading(false)
     }
   }, [owner])
+
+  // An unreachable runtime is asked again until it answers.
+  useEffect(() => {
+    if (!failed) return
+    const timer = window.setTimeout(() => { void refresh() }, RETRY_MS)
+    return () => window.clearTimeout(timer)
+  }, [failed, refresh])
+  useEffect(() => { if (cacheKey !== undefined && !loading) kept.set(cacheKey, { chats, order }) }, [cacheKey, loading, chats, order])
 
   const refreshOrder = useCallback(async () => {
     // Without a saved order the sidebar keeps its default order.

@@ -169,6 +169,9 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
   const groupedChats = useMemo(
     () => chatsLoading ? projectGroups(PLACEHOLDER_CHATS, order) : projectGroups(chats, order, keptFolders),
     [chats, chatsLoading, order, keptFolders])
+  // Folders already listed when the tree mounts (a runtime switch remounts it
+  // with its kept list) appear in place; only folders that arrive later fade in.
+  const [presentAtMount] = useState(() => new Set(chatsLoading ? [] : groupedChats.map(group => group.key)))
   // Remember every folder shown, so one stays after its last session leaves.
   useEffect(() => { if (!chatsLoading) rememberFolders(groupedChats, runtimeId) }, [chatsLoading, groupedChats, runtimeId])
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
@@ -415,7 +418,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
             >
               {projectHandle => (
             <motion.section
-              initial={reduceMotion ? false : { opacity: 0, y: -5 }}
+              initial={reduceMotion || presentAtMount.has(group.key) ? false : { opacity: 0, y: -5 }}
               animate={{ opacity: 1, y: 0 }}
               transition={reduceMotion ? { duration: 0 } : { duration: 0.22, delay: groupIndex * 0.025 }}
             >
@@ -564,7 +567,7 @@ function PeerSessions({ peer, tree, onOpen }: {
   tree: Pick<SessionTreeProps, 'reordering' | 'touch' | 'onReorderMode' | 'select'>
   onOpen: (chat: string) => void
 }) {
-  const data = useChats(peer.transport)
+  const data = useChats(peer.transport, peer.id)
   const [open, setOpen] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, false)
   return <RuntimeSection label={peer.label} open={open} onToggle={() => setOpen(value => !value)}>
     <SessionTree {...tree} runtimeId={peer.id} chats={data.chats} chatsLoading={data.loading} activeChat={null}
@@ -572,6 +575,10 @@ function PeerSessions({ peer, tree, onOpen }: {
       onRename={data.rename} onPin={data.pin} order={data.order} onReorder={data.reorder} onMove={data.move} />
   </RuntimeSection>
 }
+
+// The sidebar slides in once, when the app opens; a runtime switch remounts
+// it, and it must stay put.
+let sidebarEntered = false
 
 export function Sidebar({ directory, chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   const [mobile, setMobile] = useState(isMobileSidebar)
@@ -593,6 +600,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
   const footerLabel = directory ? directory.label : identityLabel
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
   const reduceMotion              = useReducedMotion()
+  const [entering] = useState(() => !sidebarEntered)
+  useEffect(() => { sidebarEntered = true }, [])
   // Touch screens: holding a session opens its menu, and Reorder in that menu
   // shows drag handles until Done.
   const touch = useMediaQuery('(hover: none)')
@@ -807,7 +816,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
           }}
         />
         <motion.aside
-          initial={reduceMotion ? false : { opacity: 0, x: -14 }}
+          initial={reduceMotion || !entering ? false : { opacity: 0, x: -14 }}
           animate={{ opacity: 1, x: 0 }}
           transition={reduceMotion
             ? { duration: 0 }
