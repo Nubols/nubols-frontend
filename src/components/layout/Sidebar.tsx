@@ -141,7 +141,8 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
   const [closedList, setClosedList] = useStoredState<string[]>(`nubols.sidebar.closed${directory?.id ? '.' + directory.id : ''}`, [], parseStrings)
   const closedProjects = useMemo(() => new Set(closedList), [closedList])
   const setClosedProjects = useCallback((update: (current: Set<string>) => Set<string>) => setClosedList(list => [...update(new Set(list))]), [setClosedList])
-  // With other runtimes listed, the current one's sessions fold under its name.
+  // With other runtimes listed, the current one's sessions fold under its
+  // name. Alone it has no header, so its list always shows.
   const [runtimeOpen, setRuntimeOpen] = useStoredState(`nubols.sidebar.runtime.${directory?.id ?? 'current'}.open`, true)
   // In the desktop app the footer names the runtime, as the sidebar does.
   const footerLabel = directory ? directory.label : identityLabel
@@ -645,7 +646,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
             {directory?.peers.length ? <div className="w-0 min-w-full">
               <RuntimeHeader label={directory.label} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)} />
             </div> : null}
-            {runtimeOpen && <SkeletonWhen loading={chatsLoading} label="Loading sessions">
+            {(runtimeOpen || !directory?.peers.length) && <SkeletonWhen loading={chatsLoading} label="Loading sessions">
             <SidebarDnd
               enabled={!chatsLoading && Boolean(onReorder)}
               reordering={reordering}
