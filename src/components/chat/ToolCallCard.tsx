@@ -334,6 +334,21 @@ function ToolOutput({
   if ((toolCall.name === 'load_skill' || toolCall.name === 'LoadSkill') && typeof result.content === 'string') {
     return <SkillOutput content={result.content} />
   }
+  const messageTool = toolCall.name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase()
+  if (messageTool === 'send_message') {
+    return <div className="space-y-2 px-3 py-3 text-ui-sm text-[var(--color-text-muted)]">
+      <div>To <strong className="text-[var(--color-text-primary)]">{String(result.title ?? toolCall.args.session ?? '')}</strong></div>
+      <div className="whitespace-pre-wrap break-words">{String(toolCall.args.message ?? '')}</div>
+    </div>
+  }
+  if (messageTool === 'list_sessions' && Array.isArray(result.sessions)) {
+    return <div className="space-y-1 px-3 py-3 text-ui-sm text-[var(--color-text-muted)]">
+      {result.sessions.length ? result.sessions.map((session, index) => {
+        const entry = session && typeof session === 'object' ? session as { id?: string; title?: string } : null
+        return <div key={index}>{entry?.title || entry?.id || String(session)}</div>
+      }) : 'No other sessions'}
+    </div>
+  }
   if (displayKind === 'silent') return <EmptyToolOutput />
 
   if (displayKind === 'edit') {

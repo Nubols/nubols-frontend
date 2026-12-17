@@ -424,6 +424,10 @@ function HookRow({ icon, title, failed = false, status, children }: {
 }
 
 function EventBubble({ message }: { message: ChatMessage }) {
+  // A notice already renders its own heading. Do not wrap it in a second Hook.
+  if (message.blocks.length === 1 && message.blocks[0].type === 'notice')
+    return <NoticeRow notice={message.blocks[0]} />
+
   const title = message.hook || 'Hook'
   // No spinner while its run goes: the reply below shows that, as it does
   // after a notice row.

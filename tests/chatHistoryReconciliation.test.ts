@@ -120,3 +120,9 @@ test('a latest-page refresh keeps older rows loaded by scrolling up', () => {
   // A page with nothing older reconciles like a full history.
   expect(reconcileChatWindow(onScreen, { messages: saved, hasMore: false }).length).toBe(4)
 })
+
+test('session messages use one notice with a readable sender and no reply routing footer', () => {
+  const content = 'Message from session "Math Research"\nHello\n\nSent by session "chat-123". If you have the send_message tool, you can reply with it to that session.'
+  const [message] = chatMessagesFromHistory([{ role: 'event', event: 'message', source: 'message:chat-123#1', content }])
+  expect(message.blocks).toEqual([{ type: 'notice', event: 'message', ok: true, content: 'Message from Math Research\nHello' }])
+})
