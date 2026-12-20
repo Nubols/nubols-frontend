@@ -219,6 +219,10 @@ export type HookSSEEvent =
   | { type: 'terminals'; items: TerminalItem[] }
   /** A queued message of the user's starts its turn. */
   | { type: 'queued_turn_start'; message: Message }
+  /** A user message submitted from another client (e.g. TUI) starts a turn. */
+  | { type: 'user_message'; run_id?: string; message: Message }
+  | { type: 'live_run_start'; run_id: string; history_size?: number }
+  | { type: 'live_run_end'; run_id: string; status?: string; error?: string }
   | { type: 'hook_start'; hook: string; trigger: string; content?: string; phase?: 'queued' }
   | { type: 'hook_running'; hook: string }
   | { type: 'hook_end';   hook: string; discarded?: boolean }
@@ -333,6 +337,7 @@ export type RunStatusEvent =
   | { type: 'run_snapshot'; runs: RunInfo[] }
   | { type: 'run_status'; action: 'started' | 'updated' | 'finished'; run: RunInfo }
   | { type: 'chat_title'; chat: string; display_name: string }
+  | { type: 'chat_renamed'; previous: string; chat: string }
 
 export interface ChatSession {
   name: string
@@ -836,6 +841,34 @@ export async function openRuntimeShell(rows: number, columns: number): Promise<{
   } catch (error) {
     used.delete(name)
     throw error
+  }
+}
+
+/**
+ * Starts a CLI provider's interactive sign-in inside the active runtime (local or remote)
+ * and returns the terminal handle so the UI can attach via AgentTerminalSession.
+ */
+export async function openProviderLoginTerminal(
+  route: '/auth/claude' | '/auth/antigravity',
+  rows = 24,
+  columns = 80,
+): Promise<{ chat: string; name: string; close: () => Promise<void> }> {
+  const owner = transport
+  const response = await owner.request(route, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rows, columns, term: 'xterm-256color' }),
+  })
+  const payload = await successJson(response) as { chat: string; terminal: string }
+  return {
+    chat: payload.chat,
+    name: payload.terminal,
+    close: async () => {
+      await owner.request(
+        `/chat/${encodeURIComponent(payload.chat)}/terminals/${encodeURIComponent(payload.terminal)}/stop`,
+        { method: 'POST' },
+      ).catch(() => {})
+    },
   }
 }
 

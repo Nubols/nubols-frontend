@@ -121,7 +121,7 @@ function ReauthConfirm({ message, confirmLabel, onKeep, onConfirm }: {
  * Antigravity). The text says what is missing and the button does it: Install,
  * Connect, or Check connection when this host cannot run the step itself.
  */
-function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl, Setup, cliEnvironment, appearance, onChanged, onConnectedChange }: {
+function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl, Setup, allowInstall = true, cliEnvironment, appearance, onChanged, onConnectedChange }: {
   transport: RuntimeTransport
   route: string
   title: string
@@ -131,6 +131,7 @@ function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl,
   helpUrl: string
   /** Runs the tool's installer and sign-in where the runtime runs. */
   Setup?: ComponentType<CliSetupProps>
+  allowInstall?: boolean
   cliEnvironment: string
   appearance: 'settings' | 'setup'
   onChanged?: () => void
@@ -192,7 +193,7 @@ function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl,
   }, [check, action, title])
 
   if (state === 'unavailable') return null
-  const step = !Setup ? null : state === 'missing' ? 'install' as const : state === 'signed_out' ? 'login' as const : null
+  const step = !Setup ? null : state === 'missing' && allowInstall ? 'install' as const : state === 'signed_out' ? 'login' as const : null
   return (
     <ProviderFrame appearance={appearance}>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -825,6 +826,7 @@ export function ProviderSettings({
         loginCommand="claude auth login"
         helpUrl="https://code.claude.com/docs/en/setup"
         Setup={providerHostServices?.claudeSetup ?? getRuntimeHostServices().claudeSetup}
+        allowInstall={environment === 'local'}
         cliEnvironment={cliEnvironment}
         appearance={appearance}
         onChanged={onProviderConnected}
@@ -839,6 +841,7 @@ export function ProviderSettings({
         loginCommand="agy acp --login"
         helpUrl="https://antigravity.google/docs/getting-started"
         Setup={providerHostServices?.antigravitySetup ?? getRuntimeHostServices().antigravitySetup}
+        allowInstall={false}
         cliEnvironment={cliEnvironment}
         appearance={appearance}
         onChanged={onProviderConnected}

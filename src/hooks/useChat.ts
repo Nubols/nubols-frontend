@@ -772,15 +772,16 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         setTerminalState({ chat: chatName, items: event.items.filter(item => item.running) })
         return
       }
-      if (event.type === 'queued_turn_start') {
-        // One of the user's queued messages starts: their bubble, then the reply.
+      if (event.type === 'queued_turn_start' || event.type === 'user_message') {
+        if (event.type === 'user_message' && streamingForRef.current === chatName) return
+        // One of the user's queued or cross-client (TUI) messages starts: their bubble, then the reply.
         const message = event.message as Message & { display_content?: string }
         const startedAtMs = message.created_at_ms ?? Date.now()
         // The reply row starts with it, as for a message sent directly, so
         // "Working for" and the thinking line show at once, not at the
         // reply's first output.
         const replyId = uid()
-        hm('queuedStart', replyId)
+        hm(event.type === 'user_message' ? 'userMsgStart' : 'queuedStart', replyId)
         hookMsgRef.current = replyId
         hookEventRef.current = null
         stopRequestedRef.current = false
@@ -818,14 +819,17 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         if (id) setMessages(prev => prev.map(m => m.id === id ? { ...m, queued: false } : m))
         return
       }
-      if (event.type === 'hook_end' || event.type === 'background_end' || event.type === 'status') {
+      if (event.type === 'hook_end' || event.type === 'background_end' || event.type === 'status' || event.type === 'live_run_end') {
+        if (event.type === 'live_run_end' && streamingForRef.current === chatName) return
         if (event.type !== 'background_end') setBusyChat(null)
         const id = hookMsgRef.current
         const eventId = hookEventRef.current
         hm('clear4', String(hookMsgRef.current)); hookMsgRef.current = null
         hookEventRef.current = null
         // The user pressed Stop: the reply ends stopped, as a stopped send does.
-        const stopped = stopRequestedRef.current || (event.type === 'status' && event.status === 'stopped')
+        const stopped = stopRequestedRef.current
+          || (event.type === 'status' && event.status === 'stopped')
+          || (event.type === 'live_run_end' && event.status === 'cancelled')
         stopRequestedRef.current = false
         setMessages(prev => prev.flatMap(m => m.id !== id && m.id !== eventId ? [m]
           : event.type === 'hook_end' && event.discarded ? []
