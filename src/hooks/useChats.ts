@@ -137,6 +137,18 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
         return
       }
 
+      if (event.type === 'chat_renamed') {
+        setChats(prev => prev.map(chat =>
+          chat.name === event.previous
+            ? { ...chat, name: event.chat }
+            : chat,
+        ))
+        void refresh()
+        return
+      }
+
+      if (event.type !== 'run_status' || !event.run) return
+
       const { action, run } = event
       setChats(prev => prev.map(chat =>
         chat.name === run.chat
