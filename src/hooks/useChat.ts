@@ -445,7 +445,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   // The chat's terminals that still run (background commands, REPLs).
   const [terminalState, setTerminalState] = useState<{ chat: string | null; items: TerminalItem[] }>({ chat: null, items: [] })
   const terminals = terminalState.chat === chatName ? terminalState.items : NO_TERMINALS
-  const backgroundBusy = busyChat !== null && busyChat === chatName
+  const backgroundBusy = Boolean(chatName) && (busyChat === chatName || Boolean(activeRun && activeRun.chat === chatName))
   const abortRef        = useRef<(() => void) | null>(null)
   const chatNameRef     = useRef<string | null>(chatName)
   const hookMsgRef      = useRef<string | null>(null)
@@ -554,7 +554,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       // remounts the tool group and replays its entrance.
       const missedEnd = messagesRef.current.some(message => message.streaming)
       setMessages(messages => messages.some(message => message.streaming)
-        ? messages.map(message => message.streaming ? { ...message, streaming: false } : message)
+        ? messages.map(message => message.streaming ? { ...message, streaming: false, completedAtMs: message.completedAtMs ?? Date.now() } : message)
         : messages)
       fetchChatPage(chatName).then(page => {
         if (!stale && chatNameRef.current === chatName && !streamingForRef.current)
@@ -815,8 +815,13 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       }
       if (event.type === 'hook_running') {
         stopRequestedRef.current = false
+        setBusyChat(chatName)
         const id = hookEventRef.current
         if (id) setMessages(prev => prev.map(m => m.id === id ? { ...m, queued: false } : m))
+        return
+      }
+      if (event.type === 'live_run_start') {
+        if (streamingForRef.current !== chatName) setBusyChat(chatName)
         return
       }
       if (event.type === 'hook_end' || event.type === 'background_end' || event.type === 'status' || event.type === 'live_run_end') {
@@ -860,7 +865,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         hm('opening', event.type)
         const id = uid()
         hookMsgRef.current = id
-        setMessages(prev => [...prev, { id, role: 'assistant', blocks: [], streaming: true }])
+        setBusyChat(chatName)
+        setMessages(prev => [...prev, { id, role: 'assistant', blocks: [], streaming: true, createdAtMs: Date.now() }])
       }
       const id = hookMsgRef.current!
       const eventId = hookEventRef.current
