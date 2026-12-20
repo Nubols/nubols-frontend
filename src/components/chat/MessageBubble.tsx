@@ -738,7 +738,7 @@ const CodeBlock = memo(function CodeBlock({ language, code }: { language: string
  *  chat scrolled to its bottom) shrinking; a tool row only grows it. */
 function ThinkingIndicator({ label = 'Thinking' }: { label?: string }) {
   return (
-    <div role="status" aria-label={label} className="text-sm leading-7">
+    <div role="status" aria-label={label} className="py-0.5 text-sm leading-7 max-sm:text-base">
       <span className="tool-activity-running">{label}</span>
     </div>
   )
