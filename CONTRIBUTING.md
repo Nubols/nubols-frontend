@@ -46,3 +46,20 @@ Optional additional source directories can be passed after `src`.
 Keep credentials, local configuration and build output out of commits. Review the diff and run a secret scan before publishing source.
 
 For package changes, follow [packaging](docs/packaging.md) and validate the apps you update. Keep each shared archive version immutable.
+
+## Mandatory staging preview before tagging or pushing to `main`
+
+Mock browser fixtures do not replace running the real app. **Before tagging a
+release or pushing to `main`**, build and visually verify the real native
+Desktop app against your sibling staging checkouts from `../nubols-desktop`:
+
+```sh
+cd ../nubols-desktop
+bun run preview:staging              # Windows WebView2 on WSL; Linux GTK on Linux
+bun run preview:staging -- --windows # Explicit Windows native preview from WSL
+bun run preview:staging -- --linux   # Explicit Linux GTK preview
+bun run preview:staging -- --build   # Local portable/installer bundle
+```
+
+Open the **Terminal** panel, switch chats, inspect diffs/tooltips, and run a
+real turn before creating a version tag or pushing to `main`.
