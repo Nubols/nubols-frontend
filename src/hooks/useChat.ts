@@ -429,6 +429,8 @@ export function isForegroundRun(run: RunInfo | null | undefined): boolean {
   return run?.source === 'http' || run?.source === 'subagent'
 }
 
+const CHAT_CACHE_LIMIT = 24
+
 export function useChat(chatName: string | null, activeRun: RunInfo | null = null,
   onCommandResult?: (name: string, command: string) => void) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -564,16 +566,31 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     return () => { stale = true; window.clearTimeout(timer) }
   }, [chatName, activeRun, applyLatestPage])
 
+  // Chats opened before show their last rows at once on the way back, and the
+  // fresh page reconciles them in place, instead of a skeleton every switch.
+  // Per hook instance: a different runtime mounts a new workspace.
+  const [chatCache] = useState(() => new Map<string, { messages: ChatMessage[]; older: { chat: string | null; hasMore: boolean; before?: number } }>())
   const [historyChat, setHistoryChat] = useState(chatName)
   if (historyChat !== chatName) {
     setHistoryChat(chatName)
-    setOlder({ chat: chatName, hasMore: false })
+    const cached = chatName ? chatCache.get(chatName) : undefined
+    setOlder(cached?.older ?? { chat: chatName, hasMore: false })
     // Keep the rows only for this chat's own send that is still streaming. With no
     // chat open (New Session) there is no owner to match: a null owner would
     // keep the previous chat's rows, and they showed above the new chat's.
-    setMessages(previous => chatName && streamingOwner === chatName && previous.some(message => message.streaming) ? previous : [])
-    setLoading(Boolean(chatName))
+    setMessages(previous => chatName && streamingOwner === chatName && previous.some(message => message.streaming) ? previous : cached?.messages ?? [])
+    setLoading(Boolean(chatName) && !cached)
   }
+  useEffect(() => {
+    if (!chatName || loading || historyChat !== chatName) return
+    const cache = chatCache
+    // Live rows are replayed by the runtime when the chat reattaches.
+    const saved = messages.filter(message => !message.streaming)
+    cache.delete(chatName)
+    if (!saved.length) return
+    cache.set(chatName, { messages: saved, older: older.chat === chatName ? older : { chat: chatName, hasMore: false } })
+    while (cache.size > CHAT_CACHE_LIMIT) cache.delete(cache.keys().next().value as string)
+  }, [chatCache, chatName, historyChat, loading, messages, older])
 
   const handleUserInput = useCallback((_name: string, event: Extract<SSEEvent, { type: 'user_input' }>) => {
     setPendingInput({ id: event.id, prompt: event.prompt, options: event.options })

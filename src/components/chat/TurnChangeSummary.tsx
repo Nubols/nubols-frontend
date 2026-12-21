@@ -1,6 +1,7 @@
 import { ChevronRight, FileCode2 } from 'lucide-react'
 import type { WorkspaceChange } from '#nubols/lib/api'
 import { parseUnifiedDiff } from '#nubols/lib/toolPresentation'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 
 interface ChangedFileSummary {
   path: string
@@ -50,7 +51,7 @@ export function TurnChangeSummary({
           </button>
         )}
       </header>
-      <div>
+      <TooltipProvider delayDuration={300}>
         {files.map(file => {
           return (
             <button
@@ -71,7 +72,7 @@ export function TurnChangeSummary({
             </button>
           )
         })}
-      </div>
+      </TooltipProvider>
     </section>
   )
 }
@@ -83,13 +84,18 @@ function FilePathLabel({ path }: { path: string }) {
   const directory = slash >= 0 ? path.slice(0, slash + 1) : ''
   const name = slash >= 0 ? path.slice(slash + 1) : path
   return (
-    <span title={path} className="flex min-w-0 flex-1 text-xs text-[var(--color-text-secondary)] group-hover/changed-file:text-[var(--color-text-primary)]">
-      {directory && (
-        <span className="min-w-0 shrink truncate text-[var(--color-text-subtle)] [direction:rtl]">
-          <bdi>{directory}</bdi>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="flex min-w-0 flex-1 text-xs text-[var(--color-text-secondary)] group-hover/changed-file:text-[var(--color-text-primary)]">
+          {directory && (
+            <span className="min-w-0 shrink truncate text-[var(--color-text-subtle)] [direction:rtl]">
+              <bdi>{directory}</bdi>
+            </span>
+          )}
+          <span className="max-w-full shrink-0 truncate">{name}</span>
         </span>
-      )}
-      <span className="max-w-full shrink-0 truncate">{name}</span>
-    </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[min(36rem,calc(100vw-2rem))] break-all font-mono">{path}</TooltipContent>
+    </Tooltip>
   )
 }

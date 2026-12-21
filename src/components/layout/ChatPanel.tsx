@@ -150,7 +150,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, streami
               {!visibleLoading && (
                 <div className="relative z-10">
                   <ToolPermissionContext.Provider value={permissionTool?.type === 'tool_call' ? permissionTool : null}>
-                    <MessageList messages={visibleMessages} older={chatName ? older : undefined} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
+                    <MessageList key={chatName ?? ''} messages={visibleMessages} older={chatName ? older : undefined} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
                   </ToolPermissionContext.Provider>
                 </div>
               )}

@@ -224,8 +224,14 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
   const [previousDetail, setPreviousDetail] = useState({ selectedId, changes })
   if (previousDetail.selectedId !== selectedId || previousDetail.changes !== changes) {
     setPreviousDetail({ selectedId, changes })
-    setDetailLoading(Boolean(selectedId))
-    setSelected(changes.find(change => change.id === selectedId) ?? null)
+    // A refreshed list (another edit landed) keeps the diff on screen while
+    // its detail reloads in the background; only a different file shows the
+    // loading state.
+    const keep = previousDetail.selectedId === selectedId && selected?.id === selectedId && selected.patch !== undefined
+    if (!keep) {
+      setDetailLoading(Boolean(selectedId))
+      setSelected(changes.find(change => change.id === selectedId) ?? null)
+    }
   }
   useEffect(() => {
     if (!selectedId) return
