@@ -628,9 +628,10 @@ function TextBlock({ content, streaming, replayUntil = 0 }: { content: string; s
   return <MarkdownContent content={content} timeline={timeline} epoch={settled} />
 }
 
-// "src/app.ts:42" reads to the default check as an unknown "src/app.ts:" scheme
-// and loses its link; a path with a line number is kept so it can open the file.
-const keepFileLinks = (url: string) => /^[\w.~/-]+(:\d+){1,2}$/.test(url) ? url : defaultUrlTransform(url)
+// "file:///abs/path" and "src/app.ts:42" read to react-markdown's defaultUrlTransform
+// as disallowed/unknown schemes and get stripped to "" (which navigates to the current page).
+const keepFileLinks = (url: string) =>
+  /^file:\/\//i.test(url) || /^[\w.~/-]+(:\d+){1,2}$/.test(url) ? url : defaultUrlTransform(url)
 
 // Single-dollar math stays off so prices read as text; see normalizeMathDelimiters.
 const remarkPlugins = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]] as React.ComponentProps<typeof ReactMarkdown>['remarkPlugins']
