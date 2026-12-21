@@ -172,4 +172,13 @@ describe('assistant Markdown', () => {
     expect(markup).not.toContain('\\[')
     expect(markup).toContain('$5 and $10')
   })
+
+  test('preserves file:// workspace links so clicking opens the Files panel instead of navigating to current page', () => {
+    const markup = renderToStaticMarkup(<MessageBubble message={assistantMessage(
+      'Check [foo.cc](file:///home/nebula/workspace/src/foo.cc#L10-L20) and [bar.ts](src/bar.ts:42).',
+    )} />)
+    expect(markup).toContain('href="file:///home/nebula/workspace/src/foo.cc#L10-L20"')
+    expect(markup).toContain('href="src/bar.ts:42"')
+    expect(markup).not.toContain('href=""')
+  })
 })
