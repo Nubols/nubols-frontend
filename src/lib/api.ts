@@ -693,7 +693,28 @@ export interface ChatPage {
  * The latest `limit` messages, or the `limit` before history index `before`.
  * A runtime without paging returns the whole history: a page with nothing more.
  */
-export async function fetchChatPage(name: string, options: { limit?: number; before?: number } = {}): Promise<ChatPage> {
+export function fetchChatPage(name: string, options: { limit?: number; before?: number } = {}): Promise<ChatPage> {
+  return requestChatPage(name, options)
+}
+
+const openingPages = new WeakMap<RuntimeTransport, Map<string, Promise<ChatPage>>>()
+
+/**
+ * The latest page for a chat being opened. Going back and forth between chats
+ * joins the request already on its way: the runtime reads a chat for one
+ * request at a time, so a new one for every visit waited behind the others.
+ */
+export function openChatPage(name: string): Promise<ChatPage> {
+  const pages = openingPages.get(transport) ?? new Map<string, Promise<ChatPage>>()
+  openingPages.set(transport, pages)
+  const pending = pages.get(name)
+  if (pending) return pending
+  const page = requestChatPage(name, {}).finally(() => pages.delete(name))
+  pages.set(name, page)
+  return page
+}
+
+async function requestChatPage(name: string, options: { limit?: number; before?: number }): Promise<ChatPage> {
   const query = new URLSearchParams({ limit: String(options.limit ?? (options.before === undefined ? CHAT_PAGE_SIZE : OLDER_PAGE_SIZE)) })
   if (options.before !== undefined) query.set('before', String(options.before))
   const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(name)}?${query}`))
@@ -1058,9 +1079,9 @@ export function streamRunStatus(
   owner: RuntimeTransport = transport,
 ): () => void {
   const subscription = owner.reconnectingStream<RunStatusEvent>('/runs/events', {
-    retryDelayMs: 1000,
     // The app shows "No connection" from this stream: notice a recovery soon.
-    maxRetryDelayMs: 5000,
+    retryDelayMs: 250,
+    maxRetryDelayMs: 4000,
     retryBackoffFactor: 2,
     onEvent,
     onError,

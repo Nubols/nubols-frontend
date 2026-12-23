@@ -8,7 +8,9 @@ import { Pagination } from '#nubols/components/ui/pagination'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { runtimeTransport, searchChats, type ChatSearchPage } from '#nubols/lib/api'
+import { plainSnippet } from '#nubols/lib/promptOutline'
 import { displayChatTitle } from '#nubols/lib/chatTitle'
+import { cn } from '#nubols/lib/utils'
 
 const isSearchPage = (value: unknown): value is ChatSearchPage => typeof value === 'object' && value !== null
 
@@ -87,8 +89,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
               onChange={event => { setQuery(event.target.value); setPage(1) }}
               className="h-full min-w-0 flex-1 bg-transparent pl-11 pr-3 text-base outline-none placeholder:text-[var(--color-text-disabled)] sm:text-sm"
             />
-            {busy && <LoaderCircle aria-hidden="true" size={15} className="mr-2 shrink-0 animate-spin motion-reduce:animate-none text-[var(--color-text-muted)]" />}
-            {query && <IconButton variant="ghost" size="small" className="mr-2 shrink-0 rounded-md" label="Clear search" onClick={() => { setQuery(''); setPage(1) }}><X size={14} /></IconButton>}
+            {busy && <LoaderCircle aria-hidden="true" size={15} className={cn(query ? 'mr-2' : 'mr-[15.5px]', 'shrink-0 animate-spin motion-reduce:animate-none text-[var(--color-text-muted)]')} />}
+            {query && <IconButton variant="ghost" size="small" className="mr-[7px] shrink-0 rounded-md" label="Clear search" onClick={() => { setQuery(''); setPage(1) }}><X size={14} /></IconButton>}
         </div>
         <div className="flex shrink-0 items-center justify-between gap-2 py-4 text-xs text-[var(--color-text-muted)]">
           <span role="status">{busy ? 'Searching…' : query.trim() ? 'Matching conversations' : 'Recent conversations'}</span>
@@ -101,7 +103,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
               <MessageSquare size={18} className="shrink-0 text-[var(--color-text-disabled)]" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{displayChatTitle(chat.display_name || chat.name)}</div>
-                <div className="mt-1 truncate text-xs text-[var(--color-text-muted)]">{chat.snippet || 'No messages yet.'}</div>
+                <div className="mt-1 truncate text-xs text-[var(--color-text-muted)]">{chat.snippet ? plainSnippet(chat.snippet) : 'No messages yet.'}</div>
               </div>
               <div className="w-[30%] min-w-0 max-w-48 shrink-0 text-right text-xs text-[var(--color-text-muted)]">
                 <time dateTime={new Date(chat.updated_at_ms).toISOString()} title={new Date(chat.updated_at_ms).toLocaleString()} className="block leading-5">{new Date(chat.updated_at_ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>

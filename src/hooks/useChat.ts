@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useState, useCallback, useRef, useEffect } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
 import { REPLAY_WINDOW_MS } from '#nubols/lib/streamReveal'
-import { fetchChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type CommandOutputItem, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
+import { fetchChatPage, openChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type CommandOutputItem, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
 
 // ── Content block types ───────────────────────────────────────────────────────
 
@@ -778,7 +778,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     let cancelled = false
     let retry: number | undefined
 
-    fetchChatPage(chatName)
+    openChatPage(chatName)
       .then(page => {
         if (cancelled) return
         setSyncedChat(chatName)

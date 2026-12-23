@@ -9,6 +9,33 @@ export interface UsageTotals {
   totalTokens: number
   estimatedCostMicrousd: number
   cacheSavingsMicrousd: number
+  /** What plan requests would cost at API list prices. Absent on older runtimes. */
+  planCostMicrousd?: number
+}
+
+/** API spend plus what plan requests would cost at API prices, as /usage counts it. */
+export const usageCost = (totals: Pick<UsageTotals, 'estimatedCostMicrousd' | 'planCostMicrousd'>) =>
+  totals.estimatedCostMicrousd + (totals.planCostMicrousd ?? 0)
+
+/** Models with the most of what is shown first; equal ones by tokens. */
+export const byUsage = <T extends UsageTotals>(models: readonly T[], metric: 'cost' | 'tokens'): T[] =>
+  [...models].sort((a, b) => (metric === 'cost' ? usageCost(b) - usageCost(a) : 0) || b.totalTokens - a.totalTokens)
+
+export interface ApiUsage { provider: string; model: string; requests: number; totalTokens: number; costMicrousd: number }
+
+/** Usage outside any plan, by provider, most expensive first. */
+export function apiUsage(summary: Pick<UsageSummary, 'models' | 'subscriptions'>): ApiUsage[] {
+  const plans = new Set(summary.subscriptions?.map(plan => plan.provider))
+  const providers = new Map<string, ApiUsage>()
+  for (const model of summary.models) {
+    if (plans.has(model.provider)) continue
+    const row = providers.get(model.provider) ?? { provider: model.provider, model: model.model, requests: 0, totalTokens: 0, costMicrousd: 0 }
+    row.requests += model.modelTurns
+    row.totalTokens += model.totalTokens
+    row.costMicrousd += model.estimatedCostMicrousd
+    providers.set(model.provider, row)
+  }
+  return [...providers.values()].sort((a, b) => b.costMicrousd - a.costMicrousd || b.totalTokens - a.totalTokens)
 }
 export interface UsageSessionSummary extends UsageTotals {
   sessionId: string
@@ -53,6 +80,9 @@ export interface SubscriptionUsage {
   outputTokens: number
   cachedTokens: number
   totalTokens: number
+  /** At API list prices, in dollars, for the requests with a known price. */
+  estimatedApiCost?: number
+  pricedRequests?: number
 }
 export interface UsageSummary {
   subjectId?: string
