@@ -18,6 +18,10 @@ export const plainPreview = (value: string) => value
   .replace(/\n\s*Attached files:[\s\S]*$/, '').replace(/^\s*\|.*$/gm, '').replace(/```[^\n]*\n?/g, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
   .replace(/^\s{0,3}(#{1,6}|>|[-*+])\s+/gm, '').replace(/[*`]+/g, '').replace(/\s+/g, ' ').trim()
 
+/** A search result's text: the runtime cuts it to length, which can leave half a link at either end. */
+export const plainSnippet = (value: string) => plainPreview(value
+  .replace(/^(…?)[^\s()[\]]*\/[^\s()[\]]*\)\s*/, '$1').replace(/^([^[\]]*)\]\([^)\s]*\)/, '$1').replace(/!?\[([^\]]*)\]\([^)]*$/, '$1')) || value.trim()
+
 /** Every prompt of the chat with the start of its answer: the older ones from the runtime's outline, the rest from the loaded messages. */
 export function promptOutline(messages: ChatMessage[], older: OutlineEntry[]): PromptEntry[] {
   const loaded: PromptEntry[] = []

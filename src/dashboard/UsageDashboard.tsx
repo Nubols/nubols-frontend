@@ -1,3 +1,5 @@
+import { chatRowTitle, isGeneratedChatName } from '../lib/chatTitle'
+import { sourcePresentation } from '../components/ui/model-icon-presentation'
 import { planWindowLabel } from '../components/workspace/planUsage'
 import { UsageMeter } from '#nubols/components/ui/usage-meter'
 import { Skeleton } from '../components/ui/skeleton'
@@ -11,7 +13,7 @@ import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { Pagination } from '#nubols/components/ui/pagination'
 import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalLink } from '../lib/externalLink'
-import { costSourceSummary, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
+import { apiUsage, byUsage, costSourceSummary, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
 import {
   Button,
   ContentContainer,
@@ -93,6 +95,7 @@ function PlansSection({ personal, headingId }: { personal: PersonalUsageResponse
                 {usage && <p className="tabular-nums text-[var(--color-text-muted)]">
                   {formatNumber(usage.requests)} {plural(usage.requests, 'request', 'requests')} · {' '}
                   {usage.measuredRequests > 0 ? `${formatNumber(usage.totalTokens)} tokens` : 'Tokens not reported'}
+                  {Boolean(usage.pricedRequests) && ` · ${formatCurrencyMicrousd((usage.estimatedApiCost ?? 0) * 1_000_000)} at API prices`}
                   {usage.measuredRequests > 0 && usage.missingUsageRequests > 0 && ` · ${formatNumber(usage.missingUsageRequests)} without usage`}
                 </p>}
               </div>
@@ -119,6 +122,30 @@ function PlansSection({ personal, headingId }: { personal: PersonalUsageResponse
           )
         })}
       </ul>
+    </section>
+  )
+}
+
+/** What ran on API keys or local models rather than on a plan, one row per provider. */
+function ApiSection({ personal }: { personal: PersonalUsageResponse }) {
+  const headingId = useId()
+  const rows = apiUsage(personal)
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-base font-semibold text-[var(--color-text-primary)]">API</h2>
+      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Used through this runtime outside your plans: API keys and local models.</p>
+      {rows.length === 0 ? <p className="py-3 text-sm text-[var(--color-text-muted)]">No API requests in this period.</p> : (
+        <ul className="mt-3 divide-y divide-[var(--color-border-subtle)]">
+          {rows.map(row => (
+            <li key={row.provider} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 text-sm">
+              <h3 className="font-medium text-[var(--color-text-primary)]">{sourcePresentation(row.provider, row.model).label.replace(/ API$/, '')}</h3>
+              <p className="tabular-nums text-[var(--color-text-muted)]">
+                {formatNumber(row.requests)} {plural(row.requests, 'request', 'requests')} · {formatNumber(row.totalTokens)} tokens · {row.costMicrousd > 0 ? formatCurrencyMicrousd(row.costMicrousd) : 'No cost recorded'}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
@@ -282,22 +309,25 @@ function UsageOverview({
   onBreakdownModeChange: (mode: BreakdownMode) => void
 }) {
   const subscriptionHeadingId = useId()
+  const planCost = personal.totals.planCostMicrousd ?? 0
   return (
     <TooltipProvider delayDuration={250}>
       <div className="space-y-10">
       <section className="grid gap-10 pt-5 lg:h-[360px] lg:grid-cols-[minmax(260px,0.72fr)_minmax(0,1.28fr)]">
         <div className="flex max-h-[430px] min-h-0 flex-col overflow-hidden lg:h-full lg:max-h-none">
           <p className="text-ui-2xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-subtle)]">
-            {metric === 'cost' ? 'Estimated model cost' : 'Processed tokens'}
+            {metric === 'tokens' ? 'Processed tokens' : planCost > 0 && personal.totals.estimatedCostMicrousd === 0 ? 'API value' : 'Estimated model cost'}
           </p>
           <p className="mt-2 text-[clamp(2rem,3.4vw,3rem)] font-medium leading-none tracking-[-0.05em] text-[var(--color-text-primary)]">
             {metric === 'cost'
-              ? `${formatCurrencyMicrousd(personal.totals.estimatedCostMicrousd)}*`
+              ? `${formatCurrencyMicrousd(usageCost(personal.totals))}*`
               : formatCompactNumber(personal.totals.totalTokens)}
           </p>
           <p className="mt-3 text-xs text-[var(--color-text-muted)]">
             {metric === 'cost'
-              ? '* Provider-reported costs and list-price estimates; subscription charges excluded.'
+              ? planCost > 0
+                ? `* ${formatCurrencyMicrousd(personal.totals.estimatedCostMicrousd)} API · ${formatCurrencyMicrousd(planCost)} covered by your plans, at API list prices.`
+                : '* Provider-reported costs and list-price estimates; subscription charges excluded.'
               : `Across ${formatNumber(personal.sessions.length)} active ${plural(personal.sessions.length, 'session', 'sessions')}`}
           </p>
           <p className="mt-2 text-xs text-[var(--color-text-muted)]">Calendar days in {personal.timezone}.</p>
@@ -329,6 +359,7 @@ function UsageOverview({
       />
 
       <PlansSection personal={personal} headingId={subscriptionHeadingId} />
+      <ApiSection personal={personal} />
 
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
@@ -367,7 +398,7 @@ function ModelShares({ models, totals, metric }: {
   totals: UsageTotals
   metric: UsageMetric
 }) {
-  const total = metric === 'cost' ? totals.estimatedCostMicrousd : totals.totalTokens
+  const total = metric === 'cost' ? usageCost(totals) : totals.totalTokens
   const colorOf = useModelColors(models)
   // Fades at the top or bottom while more of the list is past that edge.
   const fade = useEdgeFade<HTMLDivElement>('y')
@@ -377,8 +408,8 @@ function ModelShares({ models, totals, metric }: {
         <div className="space-y-6 pr-5">
         {models.length === 0 ? (
           <p className="text-xs text-[var(--color-text-subtle)]">Model distribution will appear after the first turn.</p>
-        ) : models.map(model => {
-          const value = metric === 'cost' ? model.estimatedCostMicrousd : model.totalTokens
+        ) : byUsage(models, metric).map(model => {
+          const value = metric === 'cost' ? usageCost(model) : model.totalTokens
           const percentage = total > 0 ? Math.min(100, (value / total) * 100) : 0
           const color = colorOf(model.provider, model.model)
           return (
@@ -472,7 +503,7 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
   const [active, setActive] = useState<number | null>(null)
   const visible = useMemo(() => fillTimeline(timeline, rangeDays), [timeline, rangeDays])
   const valueFor = (day: PersonalUsageResponse['timeline'][number]) => (
-    metric === 'cost' ? day.estimatedCostMicrousd : day.totalTokens
+    metric === 'cost' ? usageCost(day) : day.totalTokens
   )
   const perModelValues = modelTimeline.map(valueFor).filter(value => Number.isFinite(value) && value > 0)
   const maximum = Math.max(1, ...(perModelValues.length > 0 ? perModelValues : visible.map(valueFor)))
@@ -522,17 +553,18 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
           </div>
         ) : (
           <>
-            <div data-skeleton-skip="" className="pointer-events-none absolute inset-0 z-10 text-ui-2xs tabular-nums text-[var(--color-text-subtle)]">
+            {/* As wide as the widest label, ending just before the chart; labels align at that edge. */}
+            <div data-skeleton-skip="" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-max text-ui-2xs tabular-nums text-[var(--color-text-subtle)]"
+              style={{ minWidth: `calc(${(chartLeft / chartWidth) * 100}% - 8px)` }}>
               {axisMarks.map(({ y, value, translate }) => (
                 <span
                   key={y}
-                  className="absolute left-0"
+                  className="relative block h-0 text-right leading-4"
                   style={{
                     top: `${(y / chartHeight) * 100}%`,
-                    transform: translate,
                   }}
                 >
-                  {formatChartAxisValue(value, metric)}
+                  <span className="inline-block" style={{ transform: translate }}>{formatChartAxisValue(value, metric)}</span>
                 </span>
               ))}
             </div>
@@ -640,7 +672,7 @@ function buildModelSeries({
   colorOf: (provider: string, model: string) => string
 }) {
   const valueFor = (usage: UsageTotals) => (
-    metric === 'cost' ? usage.estimatedCostMicrousd : usage.totalTokens
+    metric === 'cost' ? usageCost(usage) : usage.totalTokens
   )
   const modelIdentities = new Map<string, { provider: string; model: string }>()
   for (const model of models) {
@@ -796,14 +828,14 @@ function BreakdownTable({ personal, mode, metric }: {
   metric: UsageMetric
 }) {
   const rows = mode === 'model'
-    ? personal.models.map(model => ({
+    ? byUsage(personal.models, metric).map(model => ({
         id: `${model.provider}:${model.model}`,
         label: model.model,
         detail: model.provider,
         ...model,
       }))
     : mode === 'day'
-      ? personal.timeline.filter(day => day.modelTurns > 0 || day.totalTokens > 0 || day.estimatedCostMicrousd > 0).slice().reverse().map(day => ({
+      ? personal.timeline.filter(day => day.modelTurns > 0 || day.totalTokens > 0 || usageCost(day) > 0).slice().reverse().map(day => ({
           id: day.date,
           label: formatDay(day.date),
           detail: '',
@@ -811,7 +843,7 @@ function BreakdownTable({ personal, mode, metric }: {
         }))
       : personal.sessions.map(session => ({
           id: session.sessionId,
-          label: session.displayName || `Session ${shortId(session.sessionId)}`,
+          label: chatRowTitle({ name: session.sessionId, display_name: isGeneratedChatName(session.displayName) ? null : session.displayName || null }),
           detail: '',
           ...session,
         }))
@@ -840,7 +872,7 @@ function BreakdownTable({ personal, mode, metric }: {
           </div>
           <span className="tabular-nums text-[var(--color-text-muted)]">{formatNumber(row.modelTurns)}</span>
           <span className="flex min-w-24 items-center justify-end gap-2 text-right tabular-nums text-[var(--color-text-secondary)]">
-            <span>{metric === 'cost' ? formatCurrencyMicrousd(row.estimatedCostMicrousd) : formatNumber(row.totalTokens)}</span>
+            <span>{metric === 'cost' ? formatCurrencyMicrousd(usageCost(row)) : formatNumber(row.totalTokens)}</span>
             {mode === 'model' && (
               <ModelSourceIcon
                 provider={row.detail}
@@ -880,7 +912,7 @@ function MemberTable({
           </div>
           <span className="tabular-nums text-[var(--color-text-muted)]">{formatNumber(member.modelTurns)}</span>
           <span className="min-w-24 text-right tabular-nums text-[var(--color-text-secondary)]">
-            {metric === 'cost' ? formatCurrencyMicrousd(member.estimatedCostMicrousd) : formatNumber(member.totalTokens)}
+            {metric === 'cost' ? formatCurrencyMicrousd(usageCost(member)) : formatNumber(member.totalTokens)}
           </span>
         </div>
       ))}
@@ -938,10 +970,6 @@ function formatDay(date: string): string {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(`${date}T00:00:00Z`))
-}
-
-function shortId(value: string): string {
-  return value.length > 12 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value
 }
 
 function plural(count: number, singular: string, pluralValue: string): string {

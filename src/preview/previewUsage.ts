@@ -23,7 +23,7 @@ function totals(input: number, output: number, cached: number, turns: number, co
 }
 function sum(list: UsageTotals[]): UsageTotals {
   const keys = Object.keys(totals(0, 0, 0, 0, 0)) as (keyof UsageTotals)[]
-  return Object.fromEntries(keys.map(key => [key, list.reduce((total, item) => total + item[key], 0)])) as unknown as UsageTotals
+  return Object.fromEntries(keys.map(key => [key, list.reduce((total, item) => total + (item[key] ?? 0), 0)])) as unknown as UsageTotals
 }
 
 function summary(days: UsageRange): UsageSummary {

@@ -4,8 +4,8 @@ import { onAppResume } from '#nubols/runtime/appResume'
 /** 'connecting' while the app reconnects after coming back; 'offline' when that failed. */
 export type Connection = 'online' | 'connecting' | 'offline'
 
-/** A stream that drops and comes back within this time is not worth a notice. */
-const OFFLINE_AFTER_MS = 1200
+/** A stream that drops and comes back within this time (a few tries, over a slow network) is not worth a notice. */
+const OFFLINE_AFTER_MS = 4000
 
 /**
  * Whether the runtime can be reached, from the status stream that is always

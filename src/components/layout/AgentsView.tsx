@@ -11,6 +11,7 @@ import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
+import { wheelThrough } from '#nubols/lib/wheelThrough'
 import { DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, DocumentLayout, DocumentPanel, DocumentPanelGroup, DocumentSection } from '#nubols/components/ui/document-editor'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
 import { WorkspaceCard } from '#nubols/components/ui/workspace-card'
@@ -325,7 +326,7 @@ export function AgentsView({
         </div>
       </div>
 
-      <div className="absolute inset-x-0 bottom-0 h-[42%] min-h-[280px] pointer-events-none z-20">
+      <div onWheel={event => wheelThrough(event, scrollRef.current)} className="absolute inset-x-0 bottom-0 h-[42%] min-h-[280px] pointer-events-none z-20">
         <div className="h-full pointer-events-none">
           <ChatPanel
             onFork={onFork} onEdit={onEdit}

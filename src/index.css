@@ -752,6 +752,11 @@ html[data-runtime-workspace] body {
 html[data-runtime-workspace] :is(.overflow-auto, .overflow-y-auto) {
   overscroll-behavior: contain;
 }
+/* Inside a page that scrolls, containing would also stop the wheel over a
+   text box or list with nothing to scroll. Let it move the page instead. */
+html[data-runtime-workspace] :is(.overflow-auto, .overflow-y-auto) :is(.overflow-auto, .overflow-y-auto):not(.overscroll-contain) {
+  overscroll-behavior: auto;
+}
 /* Sideways scrollers (tables, code) are vertical scroll containers too, so
    containing both axes would trap the wheel over them. Contain only x. */
 html[data-runtime-workspace] .overflow-x-auto {
