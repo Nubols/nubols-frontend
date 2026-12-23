@@ -5,12 +5,14 @@ import { RunSpinner } from '#nubols/components/ui/run-spinner'
 import type { Connection } from '#nubols/hooks/useConnection'
 import { cn } from '#nubols/lib/utils'
 
+/** In the middle of the pill, not of the capitals: a circle beside the round end shows even 1px. */
+const icon = 'lead-icon mt-0 translate-none self-center'
+
 /** Reconnecting usually takes less than this; a notice for it would only blink. */
 const CONNECTING_AFTER_MS = 350
 
 /**
  * A small pill while the app has no connection or is getting it back.
- * The spinner is out of the flow, so the icon's box keeps its place on the text's baseline.
  */
 export function ConnectionNotice({ connection, className }: { connection: Connection; className?: string }) {
   const reduceMotion = useReducedMotion()
@@ -36,8 +38,8 @@ export function ConnectionNotice({ connection, className }: { connection: Connec
             className="control ui-border-floating flex bg-[var(--color-surface-overlay)] text-ui-sm leading-[1.5] text-[var(--color-text-secondary)] shadow-[var(--shadow-surface)]"
           >
             {connection === 'offline'
-              ? <><span className="lead-icon text-[var(--color-status-warning)]" aria-hidden><WifiOff /></span>No connection. Retrying…</>
-              : <><span className="lead-icon relative text-white/45"><span className="absolute inset-0 grid place-items-center"><RunSpinner /></span></span>Connecting…</>}
+              ? <><span className={cn(icon, 'text-[var(--color-status-warning)]')} aria-hidden><WifiOff /></span>No connection. Retrying…</>
+              : <><span className={cn(icon, 'grid place-items-center text-white/45')}><RunSpinner /></span>Connecting…</>}
           </motion.div>
         )}
       </AnimatePresence>

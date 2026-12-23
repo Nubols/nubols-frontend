@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ChatMessage } from '#nubols/hooks/useChat'
-import { fetchChatOutline, type OutlineEntry } from '#nubols/lib/api'
+import { fetchChatOutline, runtimeTransport, type OutlineEntry } from '#nubols/lib/api'
 import { promptOutline, type PromptEntry } from '#nubols/lib/promptOutline'
 import { cn } from '#nubols/lib/utils'
 import type { OlderMessages } from './MessageList'
@@ -10,26 +10,46 @@ import { DETACH_BOTTOM_EVENT } from './ScrollToBottomButton'
 const WIDTHS = [24, 17, 12]
 const REST = 8
 
+/** The last outline of each chat, by runtime: shown on the way back until the new one arrives. */
+const outlines = new WeakMap<object, Map<string, OutlineEntry[]>>()
+const OUTLINE_LIMIT = 30
+function keptOutlines() {
+  const runtime = runtimeTransport()
+  const kept = outlines.get(runtime) ?? new Map<string, OutlineEntry[]>()
+  outlines.set(runtime, kept)
+  return kept
+}
+
 /**
  * One tick per prompt at the chat's left edge. The prompts on screen are
  * lighter; hovering shows a prompt with the start of its answer, and clicking
  * goes to it, loading older messages first when it is further up.
  */
-export function PromptRail({ chatName, messages, older, viewportRef }: {
+export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
   chatName: string
+  /** The latest messages have arrived. */
+  synced: boolean
   messages: ChatMessage[]
   older?: OlderMessages
   viewportRef: RefObject<HTMLDivElement | null>
 }) {
   const railRef = useRef<HTMLElement>(null)
-  const [outline, setOutline] = useState<OutlineEntry[]>([])
+  const [outline, setOutline] = useState<OutlineEntry[]>(() => keptOutlines().get(chatName) ?? [])
   const hasOlder = Boolean(older?.hasMore)
   useEffect(() => {
-    if (!hasOlder) return
+    // After the messages: the runtime reads a chat for one request at a time,
+    // so asking first (a chat seen before has its older messages known) held them up.
+    if (!hasOlder || !synced) return
     let active = true
-    void fetchChatOutline(chatName).then(entries => { if (active) setOutline(entries) }).catch(() => { /* the loaded prompts still show */ })
+    const kept = keptOutlines()
+    void fetchChatOutline(chatName).then(entries => {
+      kept.delete(chatName)
+      kept.set(chatName, entries)
+      while (kept.size > OUTLINE_LIMIT) kept.delete(kept.keys().next().value as string)
+      if (active) setOutline(entries)
+    }).catch(() => { /* the loaded prompts still show */ })
     return () => { active = false }
-  }, [chatName, hasOlder])
+  }, [chatName, hasOlder, synced])
   const entries = useMemo(() => promptOutline(messages, outline), [messages, outline])
   const [hovered, setHovered] = useState<{ index: number; top: number } | null>(null)
   const [visible, setVisible] = useState('')
