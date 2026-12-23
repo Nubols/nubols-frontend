@@ -175,7 +175,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
               )}
             </div>
           </div>
-          {chatName && !visibleLoading && overlapComposer && <PromptRail key={chatName} chatName={chatName} messages={visibleMessages} older={older} viewportRef={viewportRef} />}
+          {chatName && !visibleLoading && overlapComposer && <PromptRail key={chatName} chatName={chatName} synced={connection === 'online'} messages={visibleMessages} older={older} viewportRef={viewportRef} />}
         </div>
       </div>
 
