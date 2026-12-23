@@ -1,6 +1,7 @@
 import { RuntimeSection, type RuntimeDirectory } from './RuntimeSessions'
 import { useChats } from '#nubols/hooks/useChats'
 import { OverflowText } from '../ui/overflow-text'
+import { RunSpinner } from '../ui/run-spinner'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { chatFamilies, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
 import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, type DropResult } from '#nubols/components/layout/sidebarDnd'
@@ -430,7 +431,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
             >
               <div // The gap below and the section gap above (space-y-1) both hover this header.
               className={cn(
-                'sidebar-row pl-0 group/project hit-gap mb-0.5 flex w-full select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem] [-webkit-touch-callout:none]',
+                'sidebar-row pl-0 group/project hit-gap mb-0.5 flex select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem] [-webkit-touch-callout:none]',
                 targetGroup === group.key && 'bg-white/[0.06]',
               )}
               ref={projectHandle && !reordering ? projectHandle.attach : undefined}
@@ -456,9 +457,9 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                     </Button>
                 </RowSideTooltip>
 
-                {reordering && projectHandle ? <DragGrip handle={projectHandle} label={`Move ${group.label}`} className="-mr-1" /> : (
+                {reordering && projectHandle ? <DragGrip handle={projectHandle} label={`Move ${group.label}`} /> : (
                 <div className={cn(
-                  'flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100 group-hover/project:duration-0',
+                  'mr-[var(--sidebar-row-out)] flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/project:opacity-100 group-hover/project:duration-0',
                   confirmProject === group.key && 'opacity-100',
                 )}>
                   {onNewInProject && <Tooltip>
@@ -1033,7 +1034,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
                         ? 'ml-0.5 h-(--control-height-row) w-9 gap-2.5 p-0'
                         : 'h-(--control-height-row) w-full justify-start gap-2.5 px-2 py-0',
                   )}>
-                    {directory ? <span className="flex h-(--control-height-row) w-9 shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                    {directory ? <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                       <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                     </div>}
                     {!rail && (
@@ -1065,7 +1066,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
                     ? cn('ml-0.5 h-(--control-height-row) gap-0', rail ? 'w-9' : 'w-[calc(100%-0.125rem)]')
                     : rail ? 'ml-0.5 h-(--control-height-row) w-9 justify-center gap-2.5' : 'h-(--control-height-row) w-full gap-2.5 px-2',
                 )}>
-                  {directory ? <span className="flex h-(--control-height-row) w-9 shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                  {directory ? <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                     <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                   </div>}
                   {!rail && <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{footerLabel}</span>}
@@ -1106,7 +1107,7 @@ function NavBtn({
           : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
       )}
     >
-      <span className="flex h-(--control-height-row) w-9 flex-shrink-0 items-center justify-center [&_svg]:size-[15px]">{icon}</span>
+      <span className="flex h-(--control-height-row) w-(--control-height-row) flex-shrink-0 items-center justify-center [&_svg]:size-[15px]">{icon}</span>
       <span
         className="flex h-(--control-height-row) items-center overflow-hidden whitespace-nowrap transition-all duration-[260ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
         style={{
@@ -1190,18 +1191,6 @@ function needsInput(chat: ChatSession): boolean {
     Boolean(chat.run?.input_options?.length)
 }
 
-/**
- * A spinner on the page's shared clock: every one is at the same angle, so
- * several running sessions turn together instead of each from its own start.
- */
-function RunSpinner() {
-  const ref = useRef<HTMLSpanElement>(null)
-  useLayoutEffect(() => {
-    for (const animation of ref.current?.getAnimations?.() ?? []) animation.startTime = 0
-  }, [])
-  return <span ref={ref} className="run-spinner" aria-hidden="true" />
-}
-
 function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => void }) {
   if (!chat.run && !chat.background_terminals) return null
 
@@ -1282,7 +1271,7 @@ function DragGrip({ handle: { attach, attributes, listeners }, label, className 
       {...attributes}
       {...listeners}
       onClick={event => event.stopPropagation()}
-      className={cn('flex size-(--control-height-xs) shrink-0 touch-none items-center justify-center rounded-lg text-white/45', className)}
+      className={cn('mr-[calc((var(--sidebar-row-height)-var(--control-height-xs))/2-var(--sidebar-row-inset))] flex size-(--control-height-xs) shrink-0 touch-none items-center justify-center rounded-lg text-white/45', className)}
     >
       <GripVertical size={15} />
     </button>
@@ -1419,7 +1408,7 @@ function SessionItem({
       onPointerCancel={cancelPress}
       className={cn(
         // Titles aren't selectable text: selecting one by holding or dragging got in the way.
-        'sidebar-row session-row pl-0 hit-gap group flex items-center w-full rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
+        'sidebar-row session-row pl-0 hit-gap group flex items-center rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
         renaming ? 'cursor-text' : reordering ? 'cursor-default' : 'cursor-pointer',
         active || open || renaming
           ? 'bg-white/[0.06] text-white'
@@ -1475,20 +1464,22 @@ function SessionItem({
       {pinned && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="ml-1.5 flex h-5 w-[15px] shrink-0 items-center justify-center text-white/40" aria-label="Pinned">
+            <span aria-label="Pinned" className={cn(
+              'ml-1 flex size-5 shrink-0 items-center justify-center text-white/40 transition-[margin] duration-150 group-hover:duration-0',
+              // At the row's end until the menu's button takes that place.
+              !reordering && (open ? 'mr-0' : 'mr-[var(--sidebar-row-out)] group-hover:mr-0'),
+            )}>
               <Pin size={ICON_SIZE} />
             </span>
           </TooltipTrigger>
           <TooltipContent>Pinned</TooltipContent>
         </Tooltip>
       )}
-      {reordering && handle && <DragGrip handle={handle} label={`Move ${displayChatTitle(displayName)}`} className="-mr-1 ml-1" />}
+      {reordering && handle && <DragGrip handle={handle} label={`Move ${displayChatTitle(displayName)}`} className="ml-1" />}
       {!renaming && !reordering && (
-        // The row's inset centres capitals; the 20px button is taller, so while it
-        // shows it moves out until its right gap equals its gaps above and below.
         <span className={cn(
-          'ml-0 flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-150 [--menu-out:calc((var(--sidebar-row-height)-1.25rem)/2-var(--sidebar-row-inset))] group-hover:ml-1.5 group-hover:mr-[var(--menu-out)] group-hover:w-5 group-hover:opacity-100 group-hover:duration-0',
-          open && 'ml-1.5 mr-[var(--menu-out)] w-5 opacity-100',
+          'ml-0 flex w-0 shrink-0 overflow-hidden opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-1.5 group-hover:mr-[var(--sidebar-row-out)] group-hover:w-5 group-hover:opacity-100 group-hover:duration-0',
+          open && 'ml-1.5 mr-[var(--sidebar-row-out)] w-5 opacity-100',
         )}>
           <Popover
             open={open}

@@ -1857,18 +1857,24 @@ html[data-software-renderer] .modal-backdrop {
 @utility sidebar-row {
   --sidebar-row-height: var(--control-height-row);
   --sidebar-row-inset: calc((var(--sidebar-row-height) - 1cap) / 2);
+  /* The inset is for text. A 20px button or icon box at the row's end moves
+     out by this, so it is as far from the end as from the top and bottom. */
+  --sidebar-row-out: calc((var(--sidebar-row-height) - 1.25rem) / 2 - var(--sidebar-row-inset));
   height: var(--sidebar-row-height);
+  /* Starts where the navigation's buttons do. */
+  width: calc(100% - 0.125rem);
+  margin-inline-start: 0.125rem;
   padding-inline: var(--sidebar-row-inset);
   font-size: var(--text-ui-md);
 }
-/* The icon column of the sidebar's navigation, for the rows below it. */
+/* The icon column of the sidebar's rows: a square as tall as the row, so the
+   icon in it is as far from the row's start as from its top and bottom. */
 @utility sidebar-icon-slot {
   display: flex;
-  width: 2.375rem;
+  width: var(--control-height-row);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  padding-left: 0.125rem;
 }
 
 
