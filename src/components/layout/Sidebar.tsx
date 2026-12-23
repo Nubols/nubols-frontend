@@ -153,6 +153,9 @@ interface SessionTreeProps {
   select: (action: () => void) => void
 }
 
+/** Every icon in the sidebar, as in its navigation. */
+const ICON_SIZE = 15
+
 /**
  * One runtime's project folders and sessions: folds, kept empty folders,
  * dragging to reorder or move, and every row action. The sidebar shows one
@@ -427,7 +430,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
             >
               <div // The gap below and the section gap above (space-y-1) both hover this header.
               className={cn(
-                'sidebar-row group/project hit-gap mb-0.5 flex w-full select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem] [-webkit-touch-callout:none]',
+                'sidebar-row pl-0 group/project hit-gap mb-0.5 flex w-full select-none items-center rounded-xl transition-colors hover:bg-white/[0.04] hover:duration-0 [--gap-above:0.25rem] [--gap:0.125rem] [-webkit-touch-callout:none]',
                 targetGroup === group.key && 'bg-white/[0.06]',
               )}
               ref={projectHandle && !reordering ? projectHandle.attach : undefined}
@@ -442,11 +445,13 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                         return next
                       })}
                       aria-expanded={!closed}
-                      className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl p-0 text-left text-ui-md max-sm:text-base text-white/70 hover:bg-transparent hover:text-white/90"
+                      className="h-full min-w-0 flex-1 items-center justify-start gap-0 rounded-xl border-0 p-0 text-left text-ui-md font-medium text-white/70 hover:bg-transparent hover:text-white/90"
                     >
-                      {closed
-                        ? <Folder size={13} className="shrink-0 text-white/45" />
-                        : <FolderOpen size={13} className="shrink-0 text-white/45" />}
+                      <span className="sidebar-icon-slot">
+                        {closed
+                          ? <Folder size={ICON_SIZE} className="text-white/45" />
+                          : <FolderOpen size={ICON_SIZE} className="text-white/45" />}
+                      </span>
                       <span className="truncate">{group.label}</span>
                     </Button>
                 </RowSideTooltip>
@@ -468,7 +473,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                         }}
                         className="h-5 w-5 p-0 text-white/35"
                       >
-                        <SquarePen size={12} />
+                        <SquarePen size={ICON_SIZE} />
                       </IconButton>
                     </TooltipTrigger>
                     <TooltipContent>New session here</TooltipContent>
@@ -484,7 +489,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                           onClick={event => { event.stopPropagation(); forgetFolder(group.key, runtimeId) }}
                           className="h-5 w-5 p-0 text-white/35"
                         >
-                          <FolderMinus size={12} />
+                          <FolderMinus size={ICON_SIZE} />
                         </IconButton>
                       </TooltipTrigger>
                       <TooltipContent>Remove empty folder</TooltipContent>
@@ -504,7 +509,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                               confirmProject === group.key && 'bg-[var(--color-status-danger-surface-muted)] text-[var(--color-status-danger)]',
                             )}
                           >
-                            <Trash2 size={12} className="transition-colors group-hover/delete:text-[var(--color-status-danger)]" />
+                            <Trash2 size={ICON_SIZE} className="transition-colors group-hover/delete:text-[var(--color-status-danger)]" />
                           </IconButton>
                         </PopoverTrigger>
                       </TooltipTrigger>
@@ -909,7 +914,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
                     exit={{ opacity: 0, scale: 0.82 }}
                     transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
                   >
-                    <PanelLeft size={14} />
+                    <PanelLeft size={ICON_SIZE} />
                   </motion.span>
                 ) : (
                   <motion.span
@@ -950,7 +955,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
               }}
               className="text-[var(--color-text-subtle)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
             >
-              <PanelLeft size={14} />
+              <PanelLeft size={ICON_SIZE} />
             </IconButton>
           </div>
         )}
@@ -1099,7 +1104,7 @@ function NavBtn({
           : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
       )}
     >
-      <span className="flex h-(--control-height-row) w-9 flex-shrink-0 items-center justify-center">{icon}</span>
+      <span className="flex h-(--control-height-row) w-9 flex-shrink-0 items-center justify-center [&_svg]:size-[15px]">{icon}</span>
       <span
         className="flex h-(--control-height-row) items-center overflow-hidden whitespace-nowrap transition-all duration-[260ms] ease-[cubic-bezier(0.4,0,0.2,1)]"
         style={{
@@ -1205,7 +1210,7 @@ function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => v
     : chat.run.status === 'cancelling' ? 'Stopping' : 'Thinking'
 
   return (
-    <span className="relative ml-1.5 h-5 w-[13px] shrink-0">
+    <span className="relative h-5 w-5 shrink-0">
       <Tooltip>
         <TooltipTrigger asChild>
           <IconButton
@@ -1213,7 +1218,7 @@ function RunIndicator({ chat, onSelect }: { chat: ChatSession; onSelect: () => v
             variant="ghost"
             size="compact"
             className={cn(
-              'absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 p-0 text-ui-2xs leading-none',
+              'absolute inset-0 h-5 w-5 p-0 text-ui-xs leading-none',
               waitingForInput
                 ? 'text-amber-300/90 hover:bg-amber-400/10 hover:text-amber-200'
                 : 'text-white/45 hover:bg-white/[0.08] hover:text-white/90',
@@ -1241,7 +1246,7 @@ function HookIndicator({ chat, onToggleHooks }: {
   const label = chat.hooks_paused ? 'Enable hooks' : 'Stop hooks'
 
   return (
-    <span className="relative ml-1.5 h-5 w-[13px] shrink-0">
+    <span className="relative h-5 w-5 shrink-0">
       <Tooltip>
         <TooltipTrigger asChild>
           <IconButton
@@ -1252,7 +1257,7 @@ function HookIndicator({ chat, onToggleHooks }: {
               event.stopPropagation()
               void onToggleHooks()
             }}
-            className="absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 p-0 text-[var(--color-status-info)] hover:bg-[var(--color-status-info-surface)] hover:text-[var(--color-status-info-strong)]"
+            className="absolute inset-0 h-5 w-5 p-0 text-[var(--color-status-info)] hover:bg-[var(--color-status-info-surface)] hover:text-[var(--color-status-info-strong)]"
           >
             {chat.hooks_paused
               ? <span className="hook-paused" aria-hidden="true" />
@@ -1290,8 +1295,8 @@ function DragPreview({ item, groups }: { item: DragItem; groups: ProjectGroup[] 
     ? group?.label
     : chat && displayChatTitle(isGeneratedChatName(chat.name) ? (chat.display_name ?? 'New chat') : (chat.display_name ?? chat.name))
   return (
-    <div className="flex h-(--control-height-row) cursor-grabbing items-center gap-2 rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] px-2.5 text-ui-md text-white/90 shadow-lg ring-1 ring-white/[0.08]">
-      {item.type === 'project' && <Folder size={13} className="shrink-0 text-white/45" />}
+    <div className="flex h-(--control-height-row) cursor-grabbing items-center rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] pr-2.5 font-medium text-ui-md text-white/90 shadow-lg ring-1 ring-white/[0.08]">
+      <span className="sidebar-icon-slot">{item.type === 'project' && <Folder size={ICON_SIZE} className="text-white/45" />}</span>
       <span className="truncate">{label}</span>
     </div>
   )
@@ -1412,13 +1417,21 @@ function SessionItem({
       onPointerCancel={cancelPress}
       className={cn(
         // Titles aren't selectable text: selecting one by holding or dragging got in the way.
-        'sidebar-row session-row hit-gap group flex items-center w-full rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
+        'sidebar-row session-row pl-0 hit-gap group flex items-center w-full rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
         renaming ? 'cursor-text' : reordering ? 'cursor-default' : 'cursor-pointer',
         active || open || renaming
           ? 'bg-white/[0.06] text-white'
           : 'text-white/55 hover:text-white/90 hover:bg-white/[0.06]',
       )}
     >
+      {/* Under the folder's icon, so names line up with the folder's name. */}
+      <span className="sidebar-icon-slot">
+        {chat.run || chat.background_terminals
+          ? <RunIndicator chat={chat} onSelect={onSelect} />
+          : chat.has_hooks
+            ? <HookIndicator chat={chat} onToggleHooks={onToggleHooks} />
+            : null}
+      </span>
       <span className="flex min-w-0 flex-1 items-center self-stretch text-left">
         {(chat.depth ?? 0) > 0 && (
           <TreeConnector depth={chat.depth ?? 0} last={Boolean(chat.last_child)} guides={treeGuides} />
@@ -1457,16 +1470,11 @@ function SessionItem({
               )}
             </button>}
       </span>
-      {chat.run || chat.background_terminals
-        ? <RunIndicator chat={chat} onSelect={onSelect} />
-        : chat.has_hooks
-          ? <HookIndicator chat={chat} onToggleHooks={onToggleHooks} />
-          : null}
       {pinned && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="ml-1.5 flex h-5 w-[13px] shrink-0 items-center justify-center text-white/40" aria-label="Pinned">
-              <Pin size={11} className="max-sm:size-[0.8125rem]" />
+            <span className="ml-1.5 flex h-5 w-[15px] shrink-0 items-center justify-center text-white/40" aria-label="Pinned">
+              <Pin size={ICON_SIZE} />
             </span>
           </TooltipTrigger>
           <TooltipContent>Pinned</TooltipContent>
@@ -1496,7 +1504,7 @@ function SessionItem({
                     onClick={e => { e.stopPropagation(); setConfirmOpen(false); setMenuOpen(value => !value) }}
                     className="h-5 w-5 p-0 text-white/45 hover:bg-white/[0.08] hover:text-white/90"
                   >
-                    <MoreHorizontal size={14} />
+                    <MoreHorizontal size={ICON_SIZE} />
                   </IconButton>
                 </PopoverTrigger>
               </TooltipTrigger>

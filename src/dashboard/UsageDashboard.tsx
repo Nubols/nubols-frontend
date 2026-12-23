@@ -522,7 +522,7 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
           </div>
         ) : (
           <>
-            <div className="pointer-events-none absolute inset-0 z-10 text-ui-2xs tabular-nums text-[var(--color-text-subtle)]">
+            <div data-skeleton-skip="" className="pointer-events-none absolute inset-0 z-10 text-ui-2xs tabular-nums text-[var(--color-text-subtle)]">
               {axisMarks.map(({ y, value, translate }) => (
                 <span
                   key={y}
