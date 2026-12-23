@@ -8,6 +8,8 @@ import { chatMessagesFromHistory } from '#nubols/hooks/useChat'
 const PLACEHOLDER_MESSAGES = chatMessagesFromHistory(PLACEHOLDER_HISTORY)
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
+import { ConnectionNotice } from '#nubols/components/chat/ConnectionNotice'
+import type { Connection } from '#nubols/hooks/useConnection'
 import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
@@ -24,6 +26,10 @@ interface Props {
   /** Long chats load in pages: older messages exist and load on scroll-up. */
   older?: OlderMessages
   loading: boolean
+  /** Shown at the top of the chat while it is not 'online'. */
+  connection?: Connection
+  /** The chat's agent, model and security are not known yet. */
+  settingsPending?: boolean
   streaming: boolean
   pendingInput: PendingInput | null
   session: SessionInfo | null
@@ -65,7 +71,7 @@ interface Props {
   onOpenReviewChange?: (changeId: string) => void
 }
 
-export function ChatPanel({ runtime, chatName, messages, older, loading, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
+export function ChatPanel({ runtime, chatName, messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
   // chat synchronously so it cannot flash inside the empty-session layout.
   const visibleMessages = chatName ? messages : []
@@ -117,6 +123,8 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, streami
       compactEmpty && 'pointer-events-none',
     )}>
 
+      <ConnectionNotice connection={connection} />
+
       {/* ── Full-screen gradient — only in empty state ── */}
       {/* ── Messages region — grows to flex-1 when messages arrive, 0 when empty ──
               The scroll track extends behind the composer to the panel edge, while
@@ -150,7 +158,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, streami
               {!visibleLoading && (
                 <div className="relative z-10">
                   <ToolPermissionContext.Provider value={permissionTool?.type === 'tool_call' ? permissionTool : null}>
-                    <MessageList key={chatName ?? ''} messages={visibleMessages} older={chatName ? older : undefined} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
+                    <MessageList key={chatName ?? ''} messages={visibleMessages} older={chatName ? older : undefined} bottomInset={composerHeight + panelReserve} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
                   </ToolPermissionContext.Provider>
                 </div>
               )}
@@ -251,6 +259,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, streami
             onOpenTerminal={onOpenTerminal}
             placeholder={inputPlaceholder ?? (showEmptyState ? 'Start a new session...' : 'Send a message…')}
             session={session}
+            settingsPending={settingsPending}
             agents={agents}
             pendingAgent={pendingAgent}
             onSwitchAgent={onSwitchAgent}

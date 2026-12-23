@@ -15,6 +15,7 @@ import {
   type ChatSession,
 } from '#nubols/lib/api'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
+import { useConnection } from './useConnection'
 
 /** How often a chat whose command still runs after its reply is checked again. */
 const TERMINAL_CHECK_MS = 3000
@@ -40,6 +41,7 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
   const [failed, setFailed] = useState(false)
   const [order, setOrder] = useState<SidebarOrder>(() => cached?.order ?? { chats: [], projects: [] })
   const deletedChats = useRef(new Set<string>())
+  const { connection, connected, disconnected } = useConnection()
 
   const refresh = useCallback(async () => {
     try {
@@ -119,6 +121,7 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
 
   useEffect(() => {
     const stop = streamRunStatus((event) => {
+      connected()
       if (event.type === 'run_snapshot') {
         const runs = new Map(event.runs.map(run => [run.chat, run]))
         setChats(prev => prev.map(chat => ({
@@ -161,9 +164,9 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
       // while ordinary status transitions remain entirely push-driven.
       if (action === 'started' || action === 'finished') void refresh()
       if (action === 'finished') void checkTerminals(run.chat)
-    }, () => {}, owner)
+    }, disconnected, owner)
     return stop
-  }, [refresh, checkTerminals, owner])
+  }, [refresh, checkTerminals, owner, connected, disconnected])
 
   useEffect(() => {
     if (terminalChats.size === 0) return
@@ -264,5 +267,5 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
     : chats.map(chat => terminalChats.has(chat.name) ? { ...chat, background_terminals: true } : chat),
   [chats, terminalChats])
 
-  return { chats: shownChats, loading, order, refresh, remove, removeMany, add, toggleHooks, rename, pin, reorder, move, noteTerminals }
+  return { connection, chats: shownChats, loading, order, refresh, remove, removeMany, add, toggleHooks, rename, pin, reorder, move, noteTerminals }
 }

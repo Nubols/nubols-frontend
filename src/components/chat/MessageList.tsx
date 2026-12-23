@@ -16,6 +16,8 @@ export interface OlderMessages {
 
 interface Props {
   older?: OlderMessages
+  /** Height of what covers the end of the chat (composer, panel): a chat at its end stays there when it changes. */
+  bottomInset?: number
   chatName?: string
   cwd?: string
   onFork?: (message: ChatMessage) => Promise<void>
@@ -28,7 +30,7 @@ interface Props {
 const FOLLOW_STIFFNESS = 256
 const FOLLOW_DAMPING = 32
 
-export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
+export function MessageList({ messages, older, bottomInset = 0, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<number | null>(null)
@@ -193,6 +195,12 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
     else if (pinnedToBottomRef.current) followBottom()
     mountedRef.current = true
   }, [messages, followBottom, viewport])
+
+  // The composer grew a line or its panel opened: a chat at its end follows at
+  // once, in the same frame, so its last lines are not covered.
+  useLayoutEffect(() => {
+    if (mountedRef.current && pinnedToBottomRef.current) followBottom(true)
+  }, [bottomInset, followBottom])
 
   useEffect(() => {
     const element = viewport()
@@ -376,7 +384,7 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
                 span = { startedAtMs: candidate.createdAtMs, endedAtMs: undefined }
                 turnSpans.push(span)
               }
-              if (candidate.streaming) turnWorking = true
+              if (candidate.streaming || candidate.cachedLive) turnWorking = true
               const at = candidate.completedAtMs ?? candidate.createdAtMs
               if (at) span.endedAtMs = Math.max(span.endedAtMs ?? at, at)
             }
@@ -427,7 +435,7 @@ export function MessageList({ messages, older, chatName, cwd, onFork, onEdit, on
                 chatName={chatName} cwd={cwd} onFork={onFork} onEdit={onEdit} canEdit={msg.id === editableUserId}
                 message={msg}
                 isLatestAssistant={msg.id === latestAssistantId}
-                showActions={msg.role !== 'assistant' || turnLastReply}
+                showActions={(msg.role !== 'assistant' || turnLastReply) && !msg.cachedLive}
                 revealActions={turnLastReply && hoveredTurn === turns.keyOf.get(msg.id)}
                 copyText={turnLastReply ? turns.copyText.get(msg.id) : undefined}
                 turnChanges={turnChangesByMessageId.get(msg.id)}

@@ -5,6 +5,7 @@ import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type
 import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
 import { cn } from '#nubols/lib/utils'
+import { fitTextarea } from '#nubols/lib/fitTextarea'
 import { composerEnterSubmits, touchComposerInput } from '#nubols/lib/composerKeyboard'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
@@ -39,6 +40,8 @@ interface Props {
   disabled?: boolean
   placeholder?: string
   session: SessionInfo | null
+  /** Hides the security, agent and model controls until the chat's own values are known. */
+  settingsPending?: boolean
   agents: AgentInfo[]
   pendingAgent: string | null
   onSwitchAgent: (name: string | null) => void
@@ -176,7 +179,7 @@ export interface ComposerRuntime {
   onSelect?: (id: string) => void
 }
 
-export function ChatInput({ runtime, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
+export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const priorityPanelRef = useRef<HTMLDivElement>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
@@ -416,9 +419,7 @@ export function ChatInput({ runtime, onSend, onAbort, streaming, disabled, place
     if (edit.value !== e.target.value) updateDraft(edit.value, edit.cursor)
     else updateDraft(e.target.value, e.target.selectionStart)
     setDismissedCommand(null)
-    const ta = e.target
-    ta.style.height = 'auto'
-    ta.style.height = Math.min(ta.scrollHeight, 240) + 'px'
+    fitTextarea(e.target, 240)
   }
 
   const addFiles = (picked: File[]) => {
@@ -832,6 +833,7 @@ export function ChatInput({ runtime, onSend, onAbort, streaming, disabled, place
                 </Popover>
               )}
 
+              <div aria-busy={settingsPending || undefined} className={cn('flex items-center gap-1 transition-opacity duration-150 [&>*]:shrink-0', settingsPending && 'pointer-events-none opacity-0')}>
               {onSwitchSecurityMode && (
                 <>
                   <div className="w-px h-4 bg-white/[0.08] mx-0.5" />
@@ -917,6 +919,7 @@ export function ChatInput({ runtime, onSend, onAbort, streaming, disabled, place
                   reasoningEffort={reasoningEffort} reasoningEffortOverride={reasoningEffortOverride} inheritedReasoningEffort={inheritedReasoningEffort}
                   streaming={streaming} onSwitchModel={onSwitchModel} onSwitchReasoningEffort={onSwitchReasoningEffort} />
               )}
+              </div>
             </div>
 
             {/* Send / abort */}
