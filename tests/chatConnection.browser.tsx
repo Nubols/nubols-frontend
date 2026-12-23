@@ -12,12 +12,21 @@ let hold: Promise<void> | null = null
 let eventStreams = 0
 let dropEvents = () => {}
 let emitEvent: (event: unknown) => void = () => {}
+// Chat "c" has a turn running: history holds only its finished steps, and
+// rejoining the turn replays it from its start.
+let running = true
+let page = 0
+let turn: { onEvent: (event: unknown) => void; onDone?: () => void } | null = null
+const question = { role: 'user', content: 'Long task', history_start_index: 0, history_end_index: 0 }
+const firstStep = { role: 'assistant', content: 'Step one. ', history_start_index: 1, history_end_index: 1 }
+const lastStep = { role: 'assistant', content: 'Step one. Step two. Step three.', history_start_index: 1, history_end_index: 1 }
 configureRuntimeTransport({
   request: async path => {
     if (failing) throw new TypeError('Failed to fetch')
     const name = /^\/chat\/([^/?]+)\?/.exec(path)?.[1]
     if (!name) return Response.json(path.includes('/queue') || path.includes('/terminals') ? { items: [] } : [])
     await hold
+    if (name === 'c') { page++; return Response.json({ messages: running ? [question, firstStep] : [question, lastStep], first_index: 0, has_more: false }) }
     return Response.json({ messages: [{ role: 'user', content: `Question ${name}`, history_start_index: 0 }, { role: 'assistant', content: `Answer ${name}`, history_start_index: 1 }], first_index: 0, has_more: false })
   },
   reconnectingStream: () => ({ cancel() {} }),
@@ -26,7 +35,8 @@ configureRuntimeTransport({
       eventStreams++
       dropEvents = () => options.onError?.(new Error('dropped') as never)
       emitEvent = options.onEvent as (event: unknown) => void
-    } else if (!options.init?.body) queueMicrotask(() => options.onCompleteStatus?.(204))
+    } else if (path.startsWith('/chat/c') && running) turn = options as never
+    else if (!options.init?.body) queueMicrotask(() => options.onCompleteStatus?.(204))
     return { cancel() {} }
   },
 })
@@ -78,6 +88,30 @@ async function run() {
   hold = null; release()
   await until(() => chat().synced, 'the runtime\'s answer ends connecting')
 
+  const reply = () => chat().messages.filter(row => row.role === 'assistant').map(row => row.blocks.map(block => 'content' in block ? block.content : '').join('')).join('|')
+  go.current('c')
+  await until(() => turn !== null, 'the running turn is rejoined')
+  for (const content of ['Step one. ', 'Step two. ']) turn!.onEvent({ type: 'text', content })
+  await until(() => reply() === 'Step one. Step two. ', 'the running reply streams')
+  const id = chat().messages.at(-1)!.id
+  go.current('a'); await until(() => chat().synced && text().includes('Answer a'), 'another chat opens')
+  turn = null
+  const pages = page
+  go.current('c'); await pause(30)
+  assert(reply() === 'Step one. Step two. ', 'the running reply shows whole at once')
+  await until(() => page > pages && turn !== null && chat().synced, 'the saved page arrives'); await pause()
+  assert(reply() === 'Step one. Step two. ', `the saved page does not cut it: ${reply()}`)
+  turn!.onEvent({ type: 'text', content: 'Step one. ' }); await pause()
+  assert(reply() === 'Step one. Step two. ', `nor does the start of its replay: ${reply()}`)
+  turn!.onEvent({ type: 'text', content: 'Step two. ' }); turn!.onEvent({ type: 'text', content: 'Step' }); await pause()
+  assert(reply() === 'Step one. Step two. Step' && chat().messages.at(-1)!.id === id, 'then it goes on in the same row')
+  go.current('a'); await until(() => chat().synced, 'away again')
+  running = false
+  go.current('c'); await pause(30)
+  assert(reply().startsWith('Step one. Step two. Step'), 'a turn that ended meanwhile shows what was seen')
+  await until(() => reply() === 'Step one. Step two. Step three.', 'then its saved reply')
+  go.current('a'); await until(() => chat().synced, 'back to the first chat')
+
   failing = true
   await resume()
   assert(text().includes('Answer a') && !chat().loading, 'coming back without a network keeps the chat on screen')
@@ -98,6 +132,6 @@ async function run() {
   await until(() => seen.current!.connection.connection === 'offline', 'a lasting failure is')
   seen.current!.connection.connected(); await pause()
   assert(seen.current!.connection.connection === 'online', 'and it clears when the runtime answers')
-  document.getElementById('results')!.textContent = 'PASS: cached switch, resume without network, page retry, event stream reattach, connection state'
+  document.getElementById('results')!.textContent = 'PASS: cached switch, running reply kept, resume without network, page retry, event stream reattach, connection state'
 }
 void run().catch(error => { document.getElementById('results')!.textContent = `FAIL: ${error.stack} ${seen.current && text()}` })

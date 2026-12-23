@@ -1859,6 +1859,15 @@ html[data-software-renderer] .modal-backdrop {
   padding-inline: var(--sidebar-row-inset);
   font-size: var(--text-ui-md);
 }
+/* The icon column of the sidebar's navigation, for the rows below it. */
+@utility sidebar-icon-slot {
+  display: flex;
+  width: 2.375rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding-left: 0.125rem;
+}
 
 
 /* A slightly denser phone navigation scale. Scope the type tokens to the

@@ -235,16 +235,21 @@ export function WorkbenchMenu({
             style={{ width: 'calc(var(--workbench-content-width) - 1px)', flexShrink: 0 }}
           >
           <>
-              <div className="relative shrink-0 bg-[var(--color-surface-sidebar)] pt-[var(--desktop-titlebar-height,0px)]">
+              <div className={cn('relative shrink-0 bg-[var(--color-surface-sidebar)]', !hideToggle && 'pt-[var(--desktop-titlebar-height,0px)]')}>
                 <div data-tauri-drag-region aria-hidden="true" className="absolute inset-x-0 top-0 h-[var(--desktop-titlebar-height,0px)]" />
                 {/* On desktop the header matches the left sidebar's: 64px tall, 32px
                     buttons centred in it, the first one as far from the left edge as from the top. */}
-                <div className={cn('flex min-w-0 items-center gap-1', mobile ? 'h-12 px-2' : 'h-16 px-4', !hideToggle && (mobile ? 'pr-14' : 'pr-16'))}>
+                {/* Where the host draws the window buttons, the tools share their row.
+                    The lines stack upwards: when both do not fit, the space for the
+                    window buttons keeps the top line and the tools drop below it. */}
+                <div className={cn('flex min-w-0', hideToggle
+                  ? 'flex-wrap-reverse pl-1 [--strip:var(--desktop-titlebar-height,2.25rem)]'
+                  : ['items-center gap-1', mobile ? 'h-12 px-2 pr-14' : 'h-16 px-4 pr-16'])}>
                 {/* One icon per tool. Clicking opens it; clicking the open one
                     returns to the tool list, keeping its state (terminals). The
                     list itself shows the same tools, so the icons wait until one is open. */}
                 <TooltipProvider delayDuration={400}>
-                  <div role="toolbar" hidden={activeView === null} aria-label="Workspace tools" className="flex h-full min-w-0 flex-1 items-center gap-0.5">
+                  <div role="toolbar" hidden={activeView === null} aria-label="Workspace tools" className={cn('relative flex items-center gap-0.5', hideToggle ? 'h-(--strip) shrink-0' : 'h-full min-w-0 flex-1')}>
                     {workbenchItems.map(({ id, label, icon: Icon }) => {
                       const selected = id === activeView
                       return (
@@ -272,6 +277,7 @@ export function WorkbenchMenu({
                     })}
                   </div>
                 </TooltipProvider>
+                {hideToggle && <div aria-hidden="true" className="pointer-events-none h-(--strip) shrink-0 grow basis-[calc(var(--desktop-window-controls-width,0px)+0.5rem)]" />}
                 </div>
               </div>
               <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">

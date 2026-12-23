@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useCallback, useRef, useEffect } from 'react'
+import { useLayoutEffect, useMemo, useState, useCallback, useRef, useEffect } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
 import { REPLAY_WINDOW_MS } from '#nubols/lib/streamReveal'
 import { fetchChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type CommandOutputItem, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
@@ -96,6 +96,9 @@ export interface ChatMessage {
  *  It records only when a host switched it on (window.__chatLog = []). */
 /** How long the run catalog must show no run before a run counts as ended. */
 const RUN_END_SETTLE_MS = 1500
+
+/** The longest a kept turn covers its replay, should the replay never match it. */
+const HOLD_REPLAY_MS = 6000
 
 const hm = (...entry: unknown[]) => {
   if (typeof window === 'undefined') return
@@ -241,6 +244,58 @@ export function reconcileChatWindow(previous: ChatMessage[], page: import('#nubo
 /** Drops the reply kept from the last visit, once the chat's real rows arrive. */
 function withoutCachedLive(rows: ChatMessage[]): ChatMessage[] {
   return rows.some(row => row.cachedLive) ? rows.filter(row => !row.cachedLive) : rows
+}
+
+/**
+ * Where the turn left running on the last visit starts: the rows at the end
+ * that history has not numbered yet. -1 when no such turn is on screen.
+ */
+function keptTurnStart(rows: ChatMessage[]): number {
+  if (!rows.some(row => row.cachedLive)) return -1
+  return unsavedStart(rows)
+}
+
+function unsavedStart(rows: ChatMessage[]): number {
+  let start = rows.length
+  while (start > 0 && rows[start - 1].historyStartIndex === undefined) start--
+  return start
+}
+
+/** Drops the whole turn kept from the last visit, as its replay begins. */
+function withoutKeptTurn(rows: ChatMessage[]): ChatMessage[] {
+  const start = keptTurnStart(rows)
+  return start < 0 ? rows : rows.slice(0, start)
+}
+
+/** How much of a turn is on screen, to tell when a replay has caught up. */
+function turnSize(rows: ChatMessage[]): number {
+  let size = 0
+  for (const row of rows) for (const block of row.blocks) {
+    if (block.type === 'text') size += block.content.length
+    else if (block.type === 'tool_call') size += block.result === undefined ? 1 : 2
+  }
+  return size
+}
+
+/**
+ * The saved page arrived for a chat whose turn was left running. Its saved
+ * copy only holds the finished steps, so the turn stays as it was seen until
+ * the runtime replays it. Null when the chat moved on to another turn.
+ */
+export function keepRunningTurn(rows: ChatMessage[], page: import('#nubols/lib/api').ChatPage): ChatMessage[] | null {
+  const start = keptTurnStart(rows)
+  if (start < 0) return null
+  const before = rows.slice(0, start)
+  const turn = rows.slice(start)
+  const last = before.at(-1)?.historyStartIndex ?? -1
+  const revision = before.at(-1)?.historyRevision
+  if (revision !== undefined && page.revision !== undefined && revision !== page.revision) return null
+  const started = turn.find(row => row.role === 'user' && !row.steered)
+  const movedOn = chatMessagesFromHistory(page.messages).some(row => row.role === 'user' && !row.steered &&
+    (row.historyStartIndex ?? -1) > last && !(started && messageText(started) === messageText(row)))
+  if (movedOn) return null
+  const saved = reconcileChatWindow(before, page).filter(row => row.historyStartIndex !== undefined && row.historyStartIndex <= last)
+  return [...(saved.length ? saved : before), ...turn]
 }
 
 /**
@@ -585,6 +640,27 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   // What the panel over the composer showed for each chat, so a running
   // command is there at once on the way back.
   const [panelCache] = useState(() => new Map<string, { queue: QueueItem[]; terminals: TerminalItem[] }>())
+  // A replay rebuilds the running turn from its start. The turn as it was
+  // last seen stays on screen until the replay has caught up with it.
+  const [held, setHeld] = useState<{ chat: string; rows: ChatMessage[]; size: number } | null>(null)
+  const holdKeptTurn = useCallback((chat: string) => {
+    const start = keptTurnStart(messagesRef.current)
+    if (start < 0) return
+    const rows = messagesRef.current.slice(start)
+    setHeld({ chat, rows, size: turnSize(rows) })
+  }, [])
+  // The replayed reply takes over the kept one's row instead of remounting it.
+  const keptReplyId = useCallback(() => messagesRef.current.findLast(row => row.cachedLive && row.role === 'assistant')?.id, [])
+  useEffect(() => {
+    if (!held) return
+    const timer = window.setTimeout(() => setHeld(null), HOLD_REPLAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [held])
+  const replaying = held !== null && held.chat === chatName && messages.some(message => message.streaming) &&
+    turnSize(messages.slice(unsavedStart(messages))) < held.size
+  if (held && !replaying && !messages.some(message => message.cachedLive)) setHeld(null)
+  const shownMessages = useMemo(() => replaying && held
+    ? [...messages.slice(0, unsavedStart(messages)), ...held.rows] : messages, [replaying, held, messages])
   // The rows on screen are from the last visit until the runtime answers.
   const [syncedChat, setSyncedChat] = useState<string | null>(null)
   const [historyChat, setHistoryChat] = useState(chatName)
@@ -615,12 +691,12 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     const cache = chatCache
     // The runtime replays a live reply when the chat reattaches; until then
     // the chat shows it as it was, marked so the real rows replace it.
-    const saved = messages.map(message => message.streaming ? { ...message, streaming: false, cachedLive: true } : message)
+    const saved = shownMessages.map(message => message.streaming ? { ...message, streaming: false, cachedLive: true } : message)
     cache.delete(chatName)
     if (!saved.length) return
     cache.set(chatName, { messages: saved, older: older.chat === chatName ? older : { chat: chatName, hasMore: false } })
     while (cache.size > CHAT_CACHE_LIMIT) cache.delete(cache.keys().next().value as string)
-  }, [chatCache, chatName, historyChat, loading, messages, older])
+  }, [chatCache, chatName, historyChat, loading, shownMessages, older])
 
   const handleUserInput = useCallback((_name: string, event: Extract<SSEEvent, { type: 'user_input' }>) => {
     setPendingInput({ id: event.id, prompt: event.prompt, options: event.options })
@@ -695,7 +771,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         setSyncedChat(chatName)
         setLoading(false)
         historyFailures.current = 0
-        if (!messagesRef.current.some(m => m.streaming)) noteLatestPage(chatName, page)
+        if (!messagesRef.current.some(m => m.streaming) && !keepRunningTurn(messagesRef.current, page)) noteLatestPage(chatName, page)
         setMessages(prev => {
           // A background run's replay can arrive before this page (after
           // switching back to the chat): keep its live rows after the saved
@@ -706,6 +782,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
             return dropSavedRunRows([...saved, ...prev.filter(m => hookLive.includes(m.id))], hookLive)
           }
           if (prev.some(m => m.streaming)) return prev
+          const running = keepRunningTurn(prev, page)
+          if (running) return running
           // On app resume the rows already on screen keep their ids: rebuilding
           // them would remount every row (text flashing, the changes summary
           // showing before its text) and read as a new message, jumping to the end.
@@ -720,7 +798,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         // Attempt to reconnect to a still-running turn for this chat.
         // The backend replays all events from the beginning so we can rebuild
         // the assistant message even if we switched away mid-stream.
-        const assistantId = uid()
+        const assistantId = keptReplyId() ?? uid()
         let gotFirstEvent = false
 
         const abort = reconnectStream(
@@ -734,9 +812,10 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
             }
             if (!gotFirstEvent) {
               gotFirstEvent = true
+              holdKeptTurn(chatName)
               setStreamOwner(chatName)
               setStreaming(true)
-              setMessages(prev => dropSavedRunRows([...withoutCachedLive(prev), {
+              setMessages(prev => dropSavedRunRows([...withoutKeptTurn(prev), {
                 id: assistantId,
                 role: 'assistant',
                 blocks: [],
@@ -792,6 +871,13 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
             setPendingInput(null)
             setStreaming(isForegroundRun(activeRunRef.current))
             abortRef.current = null
+            // The turn left running has ended since: take its saved reply.
+            // A turn the runtime started replays on the event stream instead.
+            if (!gotFirstEvent && !activeRunRef.current && messagesRef.current.some(m => m.cachedLive)) {
+              void fetchChatPage(chatName).then(latest => {
+                if (!cancelled && !messagesRef.current.some(m => m.streaming)) applyLatestPage(chatName, latest, () => undefined)
+              }).catch(() => {})
+            }
           },
         )
 
@@ -818,7 +904,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       })
 
     return () => { cancelled = true; window.clearTimeout(retry) }
-  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage, noteLatestPage, historyRetry])
+  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage, noteLatestPage, historyRetry, holdKeptTurn, keptReplyId])
 
   const [eventsRetry, setEventsRetry] = useState(0)
   const eventsFailures = useRef(0)
@@ -854,13 +940,14 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         // The reply row starts with it, as for a message sent directly, so
         // "Working for" and the thinking line show at once, not at the
         // reply's first output.
-        const replyId = uid()
+        const replyId = keptReplyId() ?? uid()
+        holdKeptTurn(chatName)
         hm(event.type === 'user_message' ? 'userMsgStart' : 'queuedStart', replyId)
         hookMsgRef.current = replyId
         hookEventRef.current = null
         stopRequestedRef.current = false
         setBusyChat(chatName)
-        setMessages(prev => [...dropPendingSteer(withoutCachedLive(prev), message.display_content ?? message.content), {
+        setMessages(prev => [...dropPendingSteer(withoutKeptTurn(prev), message.display_content ?? message.content), {
           id: uid(), role: 'user', createdAtMs: startedAtMs,
           blocks: [{ type: 'text', content: message.display_content ?? message.content }],
         }, { id: replyId, role: 'assistant', blocks: [], streaming: true, createdAtMs: startedAtMs }])
@@ -870,6 +957,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         if (event.type === 'hook_start') setBusyChat(chatName)
         if (event.type === 'background_start') return
         const id = hookEventRef.current ?? uid()
+        holdKeptTurn(chatName)
         hookEventRef.current = id
         const content = event.content?.replace(/^\[Event:[^\]]*\]\s*/, '').trim()
         const hookMessage: ChatMessage = {
@@ -878,7 +966,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
           blocks: content ? [{ type: 'text', content }] : [],
         }
         setMessages(rows => {
-          const prev = withoutCachedLive(rows)
+          const prev = withoutKeptTurn(rows)
           if (prev.some(m => m.id === id)) return prev.map(m => m.id === id ? hookMessage : m)
           const responseIndex = prev.findIndex(m => m.id === hookMsgRef.current)
           const next = responseIndex < 0 ? [...prev, hookMessage]
@@ -938,12 +1026,13 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       const opening = !hookMsgRef.current
       if (opening) {
         hm('opening', event.type)
-        const id = uid()
+        const id = keptReplyId() ?? uid()
+        holdKeptTurn(chatName)
         hookMsgRef.current = id
         setBusyChat(chatName)
         // Right after opening the chat this is a replay of what already ran.
         const replayUntilMs = performance.now() - subscribedAt < REPLAY_WINDOW_MS ? subscribedAt + REPLAY_WINDOW_MS : undefined
-        setMessages(prev => [...withoutCachedLive(prev), { id, role: 'assistant', blocks: [], streaming: true, replayUntilMs, createdAtMs: activeRunRef.current?.started_at_ms ?? Date.now() }])
+        setMessages(prev => [...withoutKeptTurn(prev), { id, role: 'assistant', blocks: [], streaming: true, replayUntilMs, createdAtMs: activeRunRef.current?.started_at_ms ?? Date.now() }])
       }
       const id = hookMsgRef.current!
       const eventId = hookEventRef.current
@@ -966,7 +1055,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       retry = window.setTimeout(() => setEventsRetry(count => count + 1), Math.min(15000, 1000 * 2 ** eventsFailures.current++))
     })
     return () => { window.clearTimeout(retry); hookMsgRef.current = null; hookEventRef.current = null; abort() }
-  }, [chatName, handleUserInput, setStreamOwner, resumeCount, eventsRetry, applyLatestPage, withoutSteered])
+  }, [chatName, handleUserInput, setStreamOwner, resumeCount, eventsRetry, applyLatestPage, withoutSteered, holdKeptTurn, keptReplyId])
 
   const send = useCallback(async (text: string, targetName?: string, targetAgent?: string, securityMode?: SecurityMode, reasoningEffort?: ReasoningEffort, model?: string, replaceLastUser?: string, editIdentity?: { index: number; createdAtMs?: number; requestId?: string }) => {
     const name = targetName ?? chatName
@@ -1206,5 +1295,5 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   }, [pendingInput])
 
   const hasOlderMessages = older.chat === chatName && older.hasMore
-  return { messages, synced: !chatName || syncedChat === chatName || streaming, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
+  return { messages: shownMessages, synced: !chatName || syncedChat === chatName || streaming, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
 }

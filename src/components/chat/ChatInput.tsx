@@ -872,7 +872,7 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
                           className={cn(
                             'flex items-center gap-1.5 mobile-control mobile-compact-control h-(--control-height-xs) px-2 sm:px-2.5 rounded-lg text-ui-sm font-medium',
                             'text-white/60 hover:text-white/90 hover:bg-white/[0.06]',
-                            'transition-colors duration-150 select-none disabled:pointer-events-none disabled:opacity-40',
+                            'transition-colors duration-150 select-none disabled:opacity-40',
                             agentOpen && 'bg-white/[0.06] text-white/90',
                           )}
                         >
