@@ -52,7 +52,7 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
 export function RuntimeHeader({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
   const chevron = 'shrink-0 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100'
   return <button type="button" onClick={onToggle} aria-expanded={open}
-    className="group/runtime sidebar-row flex w-full cursor-pointer items-center gap-1 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+    className="group/runtime sidebar-row flex cursor-pointer items-center gap-1 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
     <span className="truncate">{label}</span>
     {open ? <ChevronDown size={13} className={chevron} /> : <ChevronRight size={13} className={chevron} />}
   </button>
