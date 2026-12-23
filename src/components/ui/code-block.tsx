@@ -14,7 +14,8 @@ type CopyState = 'idle' | 'copied' | 'failed'
  * accessible name follow the result: Copied, or how to copy by hand.
  */
 export function CopyButton({ text, label = 'Copy', className, iconSize = 14, children }: {
-  text: string
+  /** The text, or how to get it when the button is pressed. */
+  text: string | ((button: HTMLElement) => string)
   label?: string
   className?: string
   iconSize?: number
@@ -24,10 +25,10 @@ export function CopyButton({ text, label = 'Copy', className, iconSize = 14, chi
   const [hovered, setHovered] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
-  const copy = async () => {
+  const copy = async (button: HTMLElement) => {
     clearTimeout(timer.current)
     try {
-      await navigator.clipboard.writeText(text)
+      await navigator.clipboard.writeText(typeof text === 'string' ? text : text(button))
       setState('copied')
     } catch {
       setState('failed')
@@ -42,7 +43,7 @@ export function CopyButton({ text, label = 'Copy', className, iconSize = 14, chi
           <button
             type="button"
             aria-label={tip}
-            onClick={() => { void copy() }}
+            onClick={event => { void copy(event.currentTarget) }}
             className={cn(
               'inline-flex shrink-0 cursor-pointer select-none items-center justify-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
               className,

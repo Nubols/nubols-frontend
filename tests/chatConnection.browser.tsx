@@ -44,9 +44,16 @@ configureRuntimeTransport({
 type Seen = { chat: ReturnType<typeof useChat>; connection: ReturnType<typeof useConnection> }
 const seen: { current: Seen | null } = { current: null }
 const go: { current: (name: string) => void } = { current: () => {} }
+// Switching runtime remounts the workspace, opening the clicked chat.
+const switchTo: { current: (runtime: string, name: string) => void } = { current: () => {} }
 export function App() {
-  const [name, setName] = useState<string | null>('a')
-  const chat = useChat(name)
+  const [runtime, setRuntime] = useState({ id: 'cloud', name: 'a' })
+  useEffect(() => { switchTo.current = (id, name) => setRuntime({ id, name }) }, [])
+  return <Workspace key={runtime.id} runtime={runtime.id} first={runtime.name} />
+}
+function Workspace({ runtime, first }: { runtime: string; first: string }) {
+  const [name, setName] = useState<string | null>(first)
+  const chat = useChat(name, null, undefined, runtime)
   const connection = useConnection()
   useEffect(() => { seen.current = { chat, connection }; go.current = setName }, [chat, connection])
   return null
@@ -112,6 +119,15 @@ async function run() {
   await until(() => reply() === 'Step one. Step two. Step three.', 'then its saved reply')
   go.current('a'); await until(() => chat().synced, 'back to the first chat')
 
+  hold = new Promise(resolve => { release = resolve })
+  switchTo.current('local', 'a'); await pause()
+  assert(!text().includes('Answer') && chat().loading, 'another runtime does not show this one\'s chat of the same name')
+  switchTo.current('cloud', 'b'); await pause()
+  assert(text().includes('Answer b') && !chat().loading && !chat().synced, 'back on a runtime its opened chats show at once')
+  hold = null; release()
+  await until(() => chat().synced, 'and are brought up to date')
+  go.current('a'); await until(() => chat().synced && text().includes('Answer a'), 'the first chat again')
+
   failing = true
   await resume()
   assert(text().includes('Answer a') && !chat().loading, 'coming back without a network keeps the chat on screen')
@@ -132,6 +148,6 @@ async function run() {
   await until(() => seen.current!.connection.connection === 'offline', 'a lasting failure is')
   seen.current!.connection.connected(); await pause()
   assert(seen.current!.connection.connection === 'online', 'and it clears when the runtime answers')
-  document.getElementById('results')!.textContent = 'PASS: cached switch, running reply kept, resume without network, page retry, event stream reattach, connection state'
+  document.getElementById('results')!.textContent = 'PASS: cached switch, runtime switch, running reply kept, resume without network, page retry, event stream reattach, connection state'
 }
 void run().catch(error => { document.getElementById('results')!.textContent = `FAIL: ${error.stack} ${seen.current && text()}` })
