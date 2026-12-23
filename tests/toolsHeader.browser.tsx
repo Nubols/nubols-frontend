@@ -31,6 +31,8 @@ async function run() {
   assert(box('#content').top === box('#controls').bottom, 'with no space below them')
   const first = document.querySelector('[role=toolbar] button')!.getBoundingClientRect()
   assert(document.elementFromPoint(first.x + 16, first.y + 4)?.closest('[role=toolbar]'), 'and they can be clicked')
+  const row = box('[role=toolbar]')
+  assert(first.top - row.top === 4 && row.bottom - first.bottom === 4 && first.left - box('#workspace-tools-sidebar').left === 4, 'the same space above, below and beside the first one')
   await press('Home')
   assert(box('[role=toolbar]').top >= box('#controls').bottom, 'a narrow panel moves them below')
   assert(box('#content').top === box('[role=toolbar]').bottom, 'again with no space below them')

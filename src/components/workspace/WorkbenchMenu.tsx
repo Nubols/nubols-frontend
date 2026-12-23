@@ -243,13 +243,15 @@ export function WorkbenchMenu({
                     The lines stack upwards: when both do not fit, the space for the
                     window buttons keeps the top line and the tools drop below it. */}
                 <div className={cn('flex min-w-0', hideToggle
-                  ? 'flex-wrap-reverse pl-1 [--strip:var(--desktop-titlebar-height,2.25rem)]'
+                  ? ['flex-wrap-reverse pl-1 [--strip:var(--desktop-titlebar-height,2.25rem)]',
+                    // A line under the row; drawn inside it, so it adds no height.
+                    activeView !== null && 'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)]']
                   : ['items-center gap-1', mobile ? 'h-12 px-2 pr-14' : 'h-16 px-4 pr-16'])}>
                 {/* One icon per tool. Clicking opens it; clicking the open one
                     returns to the tool list, keeping its state (terminals). The
                     list itself shows the same tools, so the icons wait until one is open. */}
                 <TooltipProvider delayDuration={400}>
-                  <div role="toolbar" hidden={activeView === null} aria-label="Workspace tools" className={cn('relative flex items-center gap-0.5', hideToggle ? 'h-(--strip) shrink-0' : 'h-full min-w-0 flex-1')}>
+                  <div role="toolbar" hidden={activeView === null} aria-label="Workspace tools" className={cn('relative flex items-center', hideToggle ? 'h-(--strip) shrink-0 gap-1' : 'h-full min-w-0 flex-1 gap-0.5')}>
                     {workbenchItems.map(({ id, label, icon: Icon }) => {
                       const selected = id === activeView
                       return (
@@ -262,7 +264,8 @@ export function WorkbenchMenu({
                               onClick={() => (selected ? onSelectTab(null) : onSelect(id))}
                               className={cn(
                                 'workbench-tab-focus grid shrink-0 place-items-center rounded-lg transition-colors',
-                                mobile ? 'size-(--control-height-md)' : 'size-(--control-height-sm)',
+                                // In the window buttons' row: 28px in 36px, the same 4px above, below and at the panel's edge.
+                                hideToggle ? 'size-(--control-height-xs)' : mobile ? 'size-(--control-height-md)' : 'size-(--control-height-sm)',
                                 selected
                                   ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)]'
                                   : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
