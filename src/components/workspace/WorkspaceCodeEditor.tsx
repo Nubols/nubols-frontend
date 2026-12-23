@@ -11,6 +11,7 @@ interface Props {
   path: string
   content: string
   readOnly: boolean
+  wrap?: boolean
   onChange: (content: string) => void
   onSave: (content: string) => void
 }
@@ -32,16 +33,17 @@ const editorTheme = EditorView.theme({
   '.cm-lineNumbers .cm-gutterElement': { padding: '0 .75rem' },
   '.cm-cursor, .cm-dropCursor': { borderLeft: '1.5px solid var(--color-text-primary)' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'transparent' },
-  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'var(--color-surface-selected)' },
+  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--color-control-primary) 22%, transparent)' },
 })
 
-export function WorkspaceCodeEditor({ path, content, readOnly, onChange, onSave }: Props) {
+export function WorkspaceCodeEditor({ path, content, readOnly, wrap = false, onChange, onSave }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const callbacks = useRef({ onChange, onSave })
   const editable = useRef(new Compartment())
   const highlighting = useRef(new Compartment())
   const language = useRef(new Compartment())
+  const wrapping = useRef(new Compartment())
   const { resolvedTheme } = useThemePreference()
   useLayoutEffect(() => { callbacks.current = { onChange, onSave } }, [onChange, onSave])
 
@@ -61,6 +63,7 @@ export function WorkspaceCodeEditor({ path, content, readOnly, onChange, onSave 
         editable.current.of(EditorView.editable.of(!readOnly)),
         highlighting.current.of(syntaxHighlighting(editorSyntaxStyles[resolvedTheme])),
         language.current.of([]),
+        wrapping.current.of(wrap ? EditorView.lineWrapping : []),
         keymap.of([{ key: 'Mod-s', run: current => { callbacks.current.onSave(current.state.doc.toString()); return true } }]),
         EditorView.updateListener.of(update => {
           if (update.docChanged) callbacks.current.onChange(update.state.doc.toString())
@@ -86,6 +89,10 @@ export function WorkspaceCodeEditor({ path, content, readOnly, onChange, onSave 
   useEffect(() => {
     view.current?.dispatch({ effects: editable.current.reconfigure(EditorView.editable.of(!readOnly)) })
   }, [readOnly])
+
+  useEffect(() => {
+    view.current?.dispatch({ effects: wrapping.current.reconfigure(wrap ? EditorView.lineWrapping : []) })
+  }, [wrap])
 
   useEffect(() => {
     view.current?.dispatch({ effects: highlighting.current.reconfigure(syntaxHighlighting(editorSyntaxStyles[resolvedTheme])) })

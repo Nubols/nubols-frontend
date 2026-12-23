@@ -22,3 +22,10 @@ export function runningTime(startedAtMs: number, nowMs: number): string {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
   return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`
 }
+
+/** The same with every unit: "12s", "3m 4s", "3h 1m 12s". */
+export function elapsedTime(startedAtMs: number, nowMs: number): string {
+  const seconds = Math.max(0, Math.floor((nowMs - startedAtMs) / 1000))
+  if (seconds < 3600) return runningTime(startedAtMs, nowMs)
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m ${seconds % 60}s`
+}

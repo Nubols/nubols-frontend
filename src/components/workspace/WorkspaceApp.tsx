@@ -25,6 +25,7 @@ import { SettingsShell, type SettingsSection } from '#nubols/components/workspac
 import { useChats } from '#nubols/hooks/useChats'
 import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { useChat, type ChatMessage } from '#nubols/hooks/useChat'
+import { recallSettings, rememberSettings, sessionSecurityOverride, settingsFromSession, type ExplicitSecurityMode, type SessionSettings } from '#nubols/lib/sessionSettings'
 import { fetchChat, forkChat } from '#nubols/lib/api'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { persistRemembered } from '#nubols/lib/remembered'
@@ -37,6 +38,7 @@ import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
 import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
 import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runtime/transport'
 import { FileLinkContext } from '#nubols/lib/fileLinks'
+import { settleViewport } from '#nubols/lib/iosViewport'
 import { workspaceFileLink } from '#nubols/lib/workspacePath'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
@@ -50,6 +52,9 @@ function settingsFocusTarget(): HTMLElement | null {
   // A settings menu item disappears with its popover; return to its trigger instead.
   return (popover?.id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(popover.id)}"]`) : null) ?? active
 }
+
+/** How many chats, from the top of the list, have their settings loaded ahead. */
+const SETTINGS_PREFETCH = 16
 
 function generateChatName() {
   const suffix = typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -70,20 +75,10 @@ function inheritedModel(agents: AgentInfo[], agentName: string | null): string {
   return selected?.model ?? globalDefault?.model ?? ''
 }
 
-type ExplicitSecurityMode = Exclude<SecurityMode, 'default'>
-
 function inheritedSecurityMode(agents: AgentInfo[], agentName: string | null): SecurityMode {
   const selected = agents.find(agent => agent.name === (agentName ?? 'Default'))
   const globalDefault = agents.find(agent => agent.name === 'Default')
   return selected?.security_mode ?? globalDefault?.security_mode ?? 'default'
-}
-
-function sessionSecurityOverride(session: SessionInfo): ExplicitSecurityMode | null {
-  if (session.security_mode_override !== undefined)
-    return session.security_mode_override
-  // Compatibility with runtimes predating security_mode_override. Those
-  // exposed only the effective value, so preserve a non-default selection.
-  return session.security_mode === 'default' ? null : session.security_mode
 }
 
 export interface RuntimeNavigationItem {
@@ -222,12 +217,15 @@ export default function WorkspaceApp({
   })
   const [welcomeOpen, setWelcomeOpen] = useState(() => enableWelcome && !profile.welcomeComplete)
 
-  const { chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats(undefined, runtimeDirectory?.id)
+  const { connection, chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats(undefined, runtimeDirectory?.id)
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null)
   const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>('default')
   const [securityModeOverride, setSecurityModeOverride] = useState<ExplicitSecurityMode | null>(null)
   const [sessionInfo, setSessionInfo]     = useState<SessionInfo | null>(null)
+  // The chat whose settings the composer shows. Until they are known, its
+  // controls stay hidden instead of showing the previous chat's.
+  const [settingsChat, setSettingsChat]   = useState<string | null>(null)
   const [pendingCwd, setPendingCwd]       = useState(profile.workspace)
   const [sessionReasoningEffort, setReasoningEffort] = useState<ReasoningEffort>(profile.defaultEffort ?? 'medium')
   const [reasoningEffortOverride, setReasoningEffortOverride] = useState<ReasoningEffort | null>(profile.defaultEffort)
@@ -292,7 +290,7 @@ export default function WorkspaceApp({
 
   const activeRun = chats.find(chat => chat.name === activeChat)?.run ?? null
   const activeChatSession = chats.find(chat => chat.name === activeChat) ?? null
-  const { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy, queue, terminals, terminalsKnown, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult)
+  const { messages, synced, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy, queue, terminals, terminalsKnown, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult)
   // An agent terminal the user asked to see; the host's terminal panel opens it as a tab.
   const [agentTerminal, setAgentTerminal] = useState<AgentTerminalRequest | null>(null)
   const agentTerminalIdRef = useRef(0)
@@ -375,6 +373,20 @@ export default function WorkspaceApp({
   const securityMode = !activeChat && securityModeOverride === null
     ? inheritedSecurityMode(agents, selectedAgent) : sessionSecurityMode
 
+  const applySettings = useCallback((chat: string, settings: SessionSettings) => {
+    setSettingsChat(chat)
+    setSessionInfo(settings.session)
+    setSelectedAgent(settings.agent)
+    setPendingCwd(settings.cwd)
+    setSecurityMode(settings.securityMode)
+    setSecurityModeOverride(settings.securityModeOverride)
+    setReasoningEffort(settings.reasoningEffort)
+    setReasoningEffortOverride(settings.reasoningEffortOverride)
+    setModel(settings.model)
+    setModelOverride(settings.modelOverride)
+  }, [])
+  const offline = connection === 'offline'
+  useEffect(() => settleViewport(), [])
   useEffect(() => {
     if (!activeChat) return
     if (newChatRef.current === activeChat) {
@@ -383,21 +395,38 @@ export default function WorkspaceApp({
     }
     let active = true
     void fetchSession(activeChat)
-      .then(session => {
-        if (!active) return
-        setSessionInfo(session)
-        setSelectedAgent(session.agent ?? null)
-        setPendingCwd(session.cwd ?? session.workspace_root ?? '.')
-        setSecurityMode(session.security_mode ?? 'default')
-        setSecurityModeOverride(sessionSecurityOverride(session))
-        setReasoningEffort(session.reasoning_effort ?? 'medium')
-        setReasoningEffortOverride(session.reasoning_effort_override ?? null)
-        setModel(session.model)
-        setModelOverride(session.model_override ?? null)
-      })
-      .catch(() => { /* keep the last selected mode while offline */ })
+      .then(session => { if (active) applySettings(activeChat, settingsFromSession(session)) })
+      .catch(() => { /* asked again when the connection is back */ })
     return () => { active = false }
-  }, [activeChat])
+  }, [activeChat, applySettings, offline])
+
+  // Kept as they change, so coming back to the chat shows them at once.
+  useEffect(() => {
+    if (!activeChat || settingsChat !== activeChat) return
+    rememberSettings(activeTransport, activeChat, {
+      session: sessionInfo, agent: selectedAgent, cwd: pendingCwd, securityMode: sessionSecurityMode, securityModeOverride,
+      reasoningEffort: sessionReasoningEffort, reasoningEffortOverride, model: sessionModel, modelOverride,
+    })
+  }, [activeTransport, activeChat, settingsChat, sessionInfo, selectedAgent, pendingCwd, sessionSecurityMode, securityModeOverride,
+    sessionReasoningEffort, reasoningEffortOverride, sessionModel, modelOverride])
+
+  // The chats most likely to be opened next are ready before the first click.
+  const prefetched = useRef(new Set<string>())
+  useEffect(() => {
+    if (chatsLoading || offline) return
+    let active = true
+    const timer = window.setTimeout(() => void (async () => {
+      for (const { name } of chats.slice(0, SETTINGS_PREFETCH)) {
+        if (!active) return
+        if (prefetched.current.has(name) || recallSettings(activeTransport, name)) continue
+        prefetched.current.add(name)
+        const session = await fetchSession(name).catch(() => null)
+        if (!session) prefetched.current.delete(name)
+        else if (!recallSettings(activeTransport, name)) rememberSettings(activeTransport, name, settingsFromSession(session))
+      }
+    })(), 400)
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [activeTransport, chats, chatsLoading, offline])
 
   // ── Navigation ────────────────────────────────────────────────────────────────
 
@@ -422,10 +451,16 @@ export default function WorkspaceApp({
     const selected = chats.find(chat => chat.name === name)
     setActiveView('sessions')
     setActiveChat(name)
-    setSelectedAgent(selected?.agent ?? null)
-    setSessionInfo(null)
-    setPendingCwd(selected?.cwd ?? selected?.workspace_root ?? '.')
-  }, [chats])
+    const known = recallSettings(activeTransport, name)
+    if (known) applySettings(name, known)
+    else {
+      setSettingsChat(null)
+      setSelectedAgent(selected?.agent ?? null)
+      setSessionInfo(null)
+    }
+    // The sidebar's folder is the newer one if the chat was moved from there.
+    setPendingCwd(selected?.cwd ?? selected?.workspace_root ?? known?.cwd ?? '.')
+  }, [activeTransport, applySettings, chats])
 
   const handleNewInProject = useCallback((path: string) => {
     handleNew()
@@ -718,6 +753,7 @@ export default function WorkspaceApp({
         cwd_updated_at_ms: initialSession.cwd_updated_at_ms,
       })
       setActiveChat(name)
+      setSettingsChat(name)
       return send(text, name, selectedAgent ?? undefined, securityModeOverride ?? undefined,
         reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
     }
@@ -730,6 +766,7 @@ export default function WorkspaceApp({
       newChatRef.current = name
       add(name, 'configurer')
       setActiveChat(name)
+      setSettingsChat(name)
       setSelectedAgent('configurer')
       send(text, name, 'configurer', securityModeOverride ?? undefined,
         reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
@@ -933,6 +970,8 @@ export default function WorkspaceApp({
               messages={messages}
               older={{ hasMore: hasOlderMessages, loading: loadingOlder, load: loadOlderMessages }}
               loading={loading}
+              connection={connection === 'online' && !synced ? 'connecting' : connection}
+              settingsPending={Boolean(activeChat) && settingsChat !== activeChat}
               streaming={streaming}
               busy={busy}
               queue={queue}

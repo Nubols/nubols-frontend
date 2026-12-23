@@ -3,6 +3,8 @@ import { hiddenAppCommands } from '#nubols/lib/commandPalette'
 import { FileLinkContext } from '#nubols/lib/fileLinks'
 import { ConfigurationSnapshot, ContextSnapshot, UsageSnapshot } from './RuntimeCommandSnapshot'
 import { noticeHeadline } from '../../lib/noticeHeadline'
+import { RunningText } from '#nubols/components/ui/running-text'
+import { keepFileLinks } from '#nubols/lib/fileLinks'
 import { cn } from '#nubols/lib/utils'
 import { type ChatMessage, type ContentBlock } from '#nubols/hooks/useChat'
 import { LiveToolGroup, ToolCallCard } from '#nubols/components/chat/ToolCallCard'
@@ -16,7 +18,7 @@ import { Children, createElement, isValidElement, memo, useContext, useEffect, u
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
 import { CHUNK_SPREAD_MS, createFadeTimeline, rehypeWordFade, startWordFade, WORD_FADE_MS, type FadeTimeline } from '#nubols/lib/streamReveal'
-import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
+import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
@@ -484,7 +486,7 @@ function CompactionDivider({ loading = false }: { loading?: boolean }) {
       <div className="h-px flex-1 bg-white/[0.07]" />
       <div className="flex shrink-0 items-center gap-1.5 text-ui-lg leading-7 text-white/45">
         {!loading && <Minimize2 size={14} aria-hidden="true" />}
-        <span className={cn(loading && 'tool-activity-running')}>{loading ? 'Compacting context...' : 'Context compacted'}</span>
+        {loading ? <RunningText text="Compacting context..." /> : <span>Context compacted</span>}
       </div>
       <div className="h-px flex-1 bg-white/[0.07]" />
     </div>
@@ -628,11 +630,6 @@ function TextBlock({ content, streaming, replayUntil = 0 }: { content: string; s
   return <MarkdownContent content={content} timeline={timeline} epoch={settled} />
 }
 
-// "file:///abs/path" and "src/app.ts:42" read to react-markdown's defaultUrlTransform
-// as disallowed/unknown schemes and get stripped to "" (which navigates to the current page).
-const keepFileLinks = (url: string) =>
-  /^file:\/\//i.test(url) || /^[\w.~/-]+(:\d+){1,2}$/.test(url) ? url : defaultUrlTransform(url)
-
 // Single-dollar math stays off so prices read as text; see normalizeMathDelimiters.
 const remarkPlugins = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]] as React.ComponentProps<typeof ReactMarkdown>['remarkPlugins']
 
@@ -669,7 +666,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
   const [open, setOpen] = useState(false)
   const { header, details } = splitThinkingContent(content)
   if (!details) {
-    return <div data-thinking-line className={cn('py-0.5 text-sm leading-7 max-sm:text-base text-white/45', streaming && 'tool-activity-running')}>{header}</div>
+    return <div data-thinking-line className={cn('py-0.5 text-sm leading-7 max-sm:text-base text-white/45')}>{streaming ? <RunningText text={header} /> : header}</div>
   }
   return (
     <div>
@@ -679,7 +676,7 @@ function ThinkingBlock({ content, streaming }: { content: string; streaming: boo
         aria-expanded={open}
         className="group/thinking inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-sm leading-7 max-sm:text-base max-sm:text-base text-white/45 transition-colors hover:text-white/65 select-none"
       >
-        <span className={cn('min-w-0 truncate', streaming && 'tool-activity-running')}>{header}</span>
+        <span className="min-w-0 truncate">{streaming ? <RunningText text={header} /> : header}</span>
         {open
           ? <ChevronDown aria-hidden="true" className="size-[13px] shrink-0 opacity-0 group-hover/thinking:opacity-100 group-focus-visible/thinking:opacity-100" />
           : <ChevronRight aria-hidden="true" className="size-[13px] shrink-0 opacity-0 group-hover/thinking:opacity-100 group-focus-visible/thinking:opacity-100" />}
@@ -740,7 +737,7 @@ const CodeBlock = memo(function CodeBlock({ language, code }: { language: string
 function ThinkingIndicator({ label = 'Thinking' }: { label?: string }) {
   return (
     <div role="status" aria-label={label} className="py-0.5 text-sm leading-7 max-sm:text-base">
-      <span className="tool-activity-running">{label}</span>
+      <RunningText text={label} />
     </div>
   )
 }

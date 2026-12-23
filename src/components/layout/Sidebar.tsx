@@ -10,6 +10,7 @@ import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
+import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { cn } from '#nubols/lib/utils'
 import { displayChatTitle, isGeneratedChatName } from '#nubols/lib/chatTitle'
 import { NebulaMark } from '#nubols/components/ui/NebulaMark'
@@ -441,7 +442,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                         return next
                       })}
                       aria-expanded={!closed}
-                      className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl p-0 text-left text-ui-sm max-sm:text-base text-white/70 hover:bg-transparent hover:text-white/90"
+                      className="h-full min-w-0 flex-1 items-center justify-start gap-2 rounded-xl p-0 text-left text-ui-md max-sm:text-base text-white/70 hover:bg-transparent hover:text-white/90"
                     >
                       {closed
                         ? <Folder size={13} className="shrink-0 text-white/45" />
@@ -592,6 +593,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
   // The icon rail is a desktop layout; a phone drawer always shows its full content.
   const rail = collapsed && !mobile
   const sessionsArea = useRef<HTMLDivElement>(null)
+  const sessionsFade = useEdgeFade<HTMLDivElement>('y')
   const scrollKey = directory?.id ?? 'current'
   useLayoutEffect(() => {
     const viewport = sessionsArea.current?.querySelector<HTMLElement>('[data-scroll-viewport]')
@@ -975,9 +977,9 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
         {!rail ? (
           // The bottom spacing scrolls with the list (the end spacer below): on the
           // clipping box it would cut rows off above the footer's line.
-          <ScrollArea ref={sessionsArea} className="flex-1 px-2">
+          <ScrollArea ref={sessionsArea} viewportRef={sessionsFade} viewportClassName={cn('group/sessions', directory && !reordering && 'edge-fade-top')} className="flex-1 px-2">
               {/* With runtime headers, they title the list instead of this bar. */}
-              <div className={cn('sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none', directory && !reordering && 'hidden')}>
+              <div className={cn('sticky top-0 z-10 flex items-center justify-between bg-[var(--color-surface-sidebar)] px-3 py-1.5 select-none after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-5 after:bg-linear-to-b after:from-[var(--color-surface-sidebar)] after:to-transparent after:opacity-0 after:transition-opacity group-data-[fade-start]/sessions:after:opacity-100', directory && !reordering && 'hidden')}>
               {directory ? <span /> : <p className="text-ui-2xs font-semibold text-white/35 uppercase tracking-widest truncate">Sessions</p>}
               {reordering && (
                 <button

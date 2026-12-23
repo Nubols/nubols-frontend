@@ -33,7 +33,7 @@ async function successJson(response: Response): Promise<Record<string, unknown>>
   const body = await response.json().catch(() => null) as Record<string, unknown> | null
   if (!response.ok || !body || typeof body !== 'object' || Array.isArray(body)) {
     const error = typeof body?.error === 'string' ? body.error : `HTTP ${response.status}`
-    throw new Error(error)
+    throw Object.assign(new Error(error), { status: response.status })
   }
   return body
 }
@@ -145,7 +145,7 @@ export type SSEEvent =
   | { type: 'error'; message: string }
   | { type: 'text';        content: string }
   | { type: 'thinking';    content: string }
-  | { type: 'tool_call';   id?: string; item_id?: string; name: string; args: Record<string, unknown>; display?: ToolDisplay }
+  | { type: 'tool_call';   id?: string; item_id?: string; name: string; args: Record<string, unknown>; display?: ToolDisplay; created_at_ms?: number }
   | { type: 'tool_result'; id?: string; item_id?: string; name: string; result: Record<string, unknown>; display?: ToolDisplay }
   | { type: 'user_input';  id: string; prompt: string; options: string[] }
   | { type: 'status';       status: 'stopped' }
@@ -539,6 +539,14 @@ export async function saveMcp(input: NewMcpInput, expectedRevision: string): Pro
   if (!res.ok) await configurationWriteError(res, 'save connection')
 }
 
+export interface OutlineEntry { index: number; prompt: string; reply: string }
+
+/** Every prompt of a chat with the start of its answer. Empty on runtimes without it (they answer with a one-message page). */
+export async function fetchChatOutline(chatName: string): Promise<OutlineEntry[]> {
+  const body = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}?view=outline&limit=1`)) as { outline?: OutlineEntry[] }
+  return Array.isArray(body.outline) ? body.outline : []
+}
+
 export async function fetchSession(chatName: string): Promise<SessionInfo> {
   return await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/session`)) as unknown as SessionInfo
 }
@@ -665,8 +673,10 @@ export async function fetchChat(name: string): Promise<Message[]> {
   return Array.isArray(data.messages) ? data.messages as Message[] : []
 }
 
-/** Messages per page of chat history. */
-export const CHAT_PAGE_SIZE = 80
+/** Messages in the first page of a chat: about what a reader sees at once. */
+export const CHAT_PAGE_SIZE = 20
+/** Messages in each older page, loaded while the reader scrolls up. */
+export const OLDER_PAGE_SIZE = 40
 
 /** One page of a chat's history: its latest messages, or those before `before`. */
 export interface ChatPage {
@@ -683,7 +693,7 @@ export interface ChatPage {
  * A runtime without paging returns the whole history: a page with nothing more.
  */
 export async function fetchChatPage(name: string, options: { limit?: number; before?: number } = {}): Promise<ChatPage> {
-  const query = new URLSearchParams({ limit: String(options.limit ?? CHAT_PAGE_SIZE) })
+  const query = new URLSearchParams({ limit: String(options.limit ?? (options.before === undefined ? CHAT_PAGE_SIZE : OLDER_PAGE_SIZE)) })
   if (options.before !== undefined) query.set('before', String(options.before))
   const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(name)}?${query}`))
   const messages = Array.isArray(data.messages) ? data.messages as Message[] : []
@@ -1048,7 +1058,8 @@ export function streamRunStatus(
 ): () => void {
   const subscription = owner.reconnectingStream<RunStatusEvent>('/runs/events', {
     retryDelayMs: 1000,
-    maxRetryDelayMs: 30000,
+    // The app shows "No connection" from this stream: notice a recovery soon.
+    maxRetryDelayMs: 5000,
     retryBackoffFactor: 2,
     onEvent,
     onError,

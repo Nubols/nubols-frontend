@@ -81,8 +81,8 @@ describe('assistant Markdown', () => {
     expect(markup).toContain('>−1</span>')
     expect(markup).toContain('min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1')
     expect(markup).toContain('leading-6 font-mono text-white/40 select-none')
-    expect(markup).toContain('font-mono text-xs text-[var(--color-status-success)]')
-    expect(markup).toContain('font-mono text-xs text-[var(--color-status-danger)]')
+    expect(markup).toContain('font-mono text-ui-xs text-[var(--color-status-success)]')
+    expect(markup).toContain('font-mono text-ui-xs text-[var(--color-status-danger)]')
     expect(markup).not.toContain('border-[var(--color-border-subtle)]')
     expect(markup).not.toContain('divide-y divide-[var(--color-border-subtle)]')
     expect(markup).not.toContain('old version')
@@ -152,7 +152,7 @@ describe('assistant Markdown', () => {
     const running = renderCompaction(true)
     const completed = renderCompaction(false)
 
-    expect(running).toContain('Compacting context...')
+    expect(running.replace(/<[^>]+>/g, '')).toContain('Compacting context...')
     expect(completed).toContain('Context compacted')
     for (const markup of [running, completed]) {
       expect(markup).toContain('text-ui-lg leading-7')

@@ -8,7 +8,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
   Check, ChevronDown, ChevronRight, Eye, File, FileCode2, Folder,
-  History, LoaderCircle, PanelRightClose, PanelRightOpen, Pencil, Redo2, RefreshCw, Save, Undo2,
+  History, LoaderCircle, PanelRightClose, PanelRightOpen, Pencil, Redo2, RefreshCw, Save, Undo2, WrapText,
 } from 'lucide-react'
 import { createElement as createSyntaxElement, type createElementProps } from 'react-syntax-highlighter'
 import { refractor } from 'refractor/all'
@@ -21,7 +21,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/p
 import { cn } from '#nubols/lib/utils'
 import { menuItemVariants } from '../ui/floating-variants'
 import { chooseOption } from '../ui/selection'
-import { DEFAULT_WORKSPACE_ROOT, initialWorkspaceDirectory, resolveWorkspaceDirectory, type ResolvedWorkspaceDirectory } from '#nubols/lib/workspacePath'
+import { headingSlug, keepFileLinks } from '#nubols/lib/fileLinks'
+import { openExternalLink } from '#nubols/lib/externalLink'
+import { useStoredState } from '#nubols/hooks/useStoredState'
+import { DEFAULT_WORKSPACE_ROOT, initialWorkspaceDirectory, resolveWorkspaceDirectory, workspaceFileLink, type ResolvedWorkspaceDirectory } from '#nubols/lib/workspacePath'
 import { useThemePreference } from '#nubols/theme/theme'
 import {
   fetchSystemPrompt, fetchWorkspaceChange, fetchWorkspaceChanges, fetchWorkspaceFile,
@@ -41,11 +44,13 @@ import { changeTree, type ChangeFolder } from '#nubols/lib/changeTree'
 const FileIcon = lazy(() => import('@react-symbols/icons/utils').then(module => ({ default: module.FileIcon })))
 const explorerLayoutStyle = { '--workbench-explorer-width': 'min(18rem, max(0px, calc(100% - var(--workbench-content-reserve, 7rem))))' } as CSSProperties
 
-function FileAction({ label, onClick, disabled, children }: { label: string; onClick?: () => void; disabled?: boolean; children: ReactNode }) {
+const decodeLink = (value: string) => { try { return decodeURIComponent(value) } catch { return value } }
+
+function FileAction({ label, onClick, disabled, pressed, children }: { label: string; onClick?: () => void; disabled?: boolean; pressed?: boolean; children: ReactNode }) {
   return <Tooltip>
     <TooltipTrigger asChild><span className="inline-flex shrink-0">
-      <button type="button" aria-label={label} disabled={disabled} onClick={onClick}
-        className="grid size-(--control-height-md) place-items-center rounded text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40">{children}</button>
+      <button type="button" aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}
+        className="grid aria-pressed:bg-[var(--color-surface-selected)] size-(--control-height-md) place-items-center rounded text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40">{children}</button>
     </span></TooltipTrigger>
     <TooltipContent side="bottom">{label}</TooltipContent>
   </Tooltip>
@@ -830,6 +835,25 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
 
   const ext = selectedPath.split('.').at(-1)?.toLowerCase()
   const markdown = ['md', 'mdx', 'markdown'].includes(ext ?? '')
+  const editing = !markdown || previewPath !== selectedPath
+  const [wrapLines, setWrapLines] = useStoredState('nubols.editor.wrap', false)
+  // A document's links: other files open here, headings scroll, the Web opens outside.
+  const openDocumentLink = (event: MouseEvent<HTMLAnchorElement>, href: string | undefined) => {
+    if (href?.startsWith('#')) {
+      event.preventDefault()
+      const slug = headingSlug(decodeLink(href.slice(1)))
+      const headings = event.currentTarget.closest('article')?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? []
+      ;[...headings].find(heading => headingSlug(heading.textContent ?? '') === slug)?.scrollIntoView({ block: 'start' })
+      return
+    }
+    const root = workspaceRoot || DEFAULT_WORKSPACE_ROOT
+    const folder = selectedPath.includes('/') ? `${root}/${selectedPath.slice(0, selectedPath.lastIndexOf('/'))}` : root
+    const path = href ? workspaceFileLink(href, folder, root) : null
+    if (path) { event.preventDefault(); void selectFile(path) }
+    else if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(href ?? '')) openExternalLink(event, message => setError(message))
+    // Anything else (a folder, a file outside the workspace) would replace the app.
+    else { event.preventDefault(); setError(`Cannot open ${href || 'this link'}: it is not a file in the workspace.`) }
+  }
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex h-(--control-height-lg) shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
@@ -844,7 +868,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
             else if (event.key === 'Escape') { setPathDraft(rootDirectory.absolutePath); setPathError('') }
           }}
           placeholder={rootDirectory.absolutePath}
-          className="h-(--control-height-sm) min-w-0 flex-1 rounded border-0 bg-transparent px-1 font-mono text-ui-xs text-[var(--color-text-muted)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
+          className="h-(--control-height-sm) min-w-0 flex-1 rounded border-0 bg-transparent px-1 text-ui-md text-[var(--color-text-secondary)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
         />
         {rootLoading && <LoaderCircle size={13} className="shrink-0 animate-spin text-[var(--color-text-subtle)]" aria-label="Loading directory" />}
         <button type="button" aria-label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)} className="grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"><RefreshCw size={14} /></button>
@@ -862,7 +886,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
         ...explorerLayoutStyle,
         // The file actions' width: 36px buttons 4px apart, the bar's 4px padding and
         // border, and its 12px margin on each side.
-        '--workbench-content-reserve': `${Math.max(128, 30 + 40 * (2 + Number(markdown) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
+        '--workbench-content-reserve': `${Math.max(128, 30 + 40 * (2 + Number(editing) + Number(markdown) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
       } as CSSProperties}>
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Tabs
@@ -909,6 +933,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
               {dirty && <FileAction label="Discard unsaved changes" onClick={() => setDrafts(current => ({ ...current, [selectedPath]: file.content }))}><Undo2 size={14} /></FileAction>}
               <FileAction label="Reload file" onClick={() => { void reloadFile() }}><RefreshCw size={14} /></FileAction>
               <FileAction label={saving ? 'Saving file' : dirty ? 'Save unsaved changes' : 'Save file'} disabled={!dirty || saving} onClick={() => { void saveFile() }}>{saving ? <LoaderCircle size={14} className="animate-spin" /> : <Save size={14} />}</FileAction>
+              {editing && <FileAction label={wrapLines ? 'Stop wrapping lines' : 'Wrap lines'} pressed={wrapLines} onClick={() => setWrapLines(value => !value)}><WrapText size={14} /></FileAction>}
               {markdown && <FileAction label={previewPath === selectedPath ? 'Edit file' : 'Preview markdown'} onClick={() => setPreviewPath(current => current === selectedPath ? '' : selectedPath)}>{previewPath === selectedPath ? <Pencil size={14} /> : <Eye size={14} />}</FileAction>}
             </div></TooltipProvider>}
             <div className={cn('h-full', file && !file.binary && (!markdown || previewPath !== selectedPath) ? 'overflow-hidden' : 'overflow-auto')}>
@@ -917,9 +942,11 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
                 : !file ? <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">Select a file to preview it.</div>
                   : file.binary ? <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-[var(--color-text-muted)]"><File size={22} />This file cannot be previewed as text.</div>
                     : markdown && previewPath === selectedPath ? <article className="workspace-markdown min-w-0 max-w-full px-8 py-6">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{draft}</ReactMarkdown>
+                      <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={keepFileLinks} components={{
+                        a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer" onClick={event => openDocumentLink(event, href)}>{children}</a>,
+                      }}>{draft}</ReactMarkdown>
                     </article>
-                      : <WorkspaceCodeEditor key={selectedPath} content={draft} path={selectedPath} readOnly={saving} onChange={content => setDrafts(current => ({ ...current, [selectedPath]: content }))} onSave={content => { void saveFile(content) }} />}
+                      : <WorkspaceCodeEditor key={selectedPath} content={draft} path={selectedPath} readOnly={saving} wrap={wrapLines} onChange={content => setDrafts(current => ({ ...current, [selectedPath]: content }))} onSave={content => { void saveFile(content) }} />}
             </div>
           </div>
         </main>

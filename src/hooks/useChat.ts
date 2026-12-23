@@ -23,6 +23,7 @@ export interface ToolCallBlock {
   args: Record<string, unknown>
   result?: Record<string, unknown>
   display?: ToolDisplay
+  startedAtMs?: number
 }
 
 export interface CompactionBlock {
@@ -78,6 +79,8 @@ export interface ChatMessage {
   event?: string
   blocks: ContentBlock[]
   streaming?: boolean
+  /** A live reply as it was when the chat was left: shown until the runtime's own rows arrive. */
+  cachedLive?: boolean
   /** After a reconnect: text arriving before this performance.now() time is a replay and shows without fading. */
   replayUntilMs?: number
   queued?: boolean
@@ -139,6 +142,7 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
       args:   tc.args,
       result: tc.result,
       display: tc.display,
+      startedAtMs: tc.created_at_ms,
     }))
     const role = m.role === 'assistant' || m.event === 'run_error' ? 'assistant' : m.role === 'event' ? 'event' : m.role === 'command' ? 'command' : 'user'
     return {
@@ -194,7 +198,7 @@ export function reconcileChatHistory(previous: ChatMessage[], history: import('#
   // Attach only the durable fork anchor, retaining the live presentation.
   if (sameTurn && live?.role === 'assistant' && lastAssistant >= 0) {
     const anchor = saved[lastAssistant]
-    return previous.map(message => message.id !== live.id ? message : {
+    return withoutCachedLive(previous).map(message => message.id !== live.id ? message : {
       ...message, streaming: false,
       historyStartIndex: anchor.historyStartIndex, historyEndIndex: anchor.historyEndIndex, historyRevision: anchor.historyRevision,
       forkContent: anchor.blocks.filter(block => block.type === 'text').map(block => block.content).join('\n\n'),
@@ -226,9 +230,17 @@ export function reconcileChatWindow(previous: ChatMessage[], page: import('#nubo
   let split = 0
   while (split < previous.length && previous[split].historyStartIndex !== undefined && previous[split].historyStartIndex! < firstIndex) split++
   const older = previous.slice(0, split)
+  // Every row is older than the page: the chat went on by more than a page
+  // while it was away. The messages between are missing, so start from the page.
+  if (split > 0 && split === withoutCachedLive(previous).length) return reconcileChatHistory([], page.messages, liveAssistantId)
   if (older.some(message => message.historyRevision !== undefined && page.revision !== undefined && message.historyRevision !== page.revision))
     return reconcileChatHistory(previous.slice(split), page.messages, liveAssistantId)
   return [...older, ...reconcileChatHistory(previous.slice(split), page.messages, liveAssistantId)]
+}
+
+/** Drops the reply kept from the last visit, once the chat's real rows arrive. */
+function withoutCachedLive(rows: ChatMessage[]): ChatMessage[] {
+  return rows.some(row => row.cachedLive) ? rows.filter(row => !row.cachedLive) : rows
 }
 
 /**
@@ -295,7 +307,7 @@ function applyContentEvent(blocks: ContentBlock[], event: SSEEvent): ContentBloc
     case 'tool_call':
       return [...blocks, {
         type: 'tool_call', id: event.id, itemId: event.item_id,
-        name: event.name, args: event.args, display: event.display,
+        name: event.name, args: event.args, display: event.display, startedAtMs: event.created_at_ms ?? Date.now(),
       }]
     case 'tool_result': {
       const copy = [...blocks]
@@ -469,7 +481,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     const firstIndex = page.firstIndex
     const olderRows = firstIndex === undefined ? [] : messagesRef.current.filter(message =>
       message.historyStartIndex !== undefined && message.historyStartIndex < firstIndex)
-    const kept = page.hasMore && olderRows.length > 0 && !olderRows.some(message =>
+    const kept = page.hasMore && olderRows.length > 0 && olderRows.length < messagesRef.current.filter(message => !message.cachedLive).length && !olderRows.some(message =>
       message.historyRevision !== undefined && page.revision !== undefined && message.historyRevision !== page.revision)
     if (!kept) setOlder({ chat, hasMore: page.hasMore, before: firstIndex })
   }, [])
@@ -570,6 +582,11 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   // fresh page reconciles them in place, instead of a skeleton every switch.
   // Per hook instance: a different runtime mounts a new workspace.
   const [chatCache] = useState(() => new Map<string, { messages: ChatMessage[]; older: { chat: string | null; hasMore: boolean; before?: number } }>())
+  // What the panel over the composer showed for each chat, so a running
+  // command is there at once on the way back.
+  const [panelCache] = useState(() => new Map<string, { queue: QueueItem[]; terminals: TerminalItem[] }>())
+  // The rows on screen are from the last visit until the runtime answers.
+  const [syncedChat, setSyncedChat] = useState<string | null>(null)
   const [historyChat, setHistoryChat] = useState(chatName)
   if (historyChat !== chatName) {
     setHistoryChat(chatName)
@@ -580,12 +597,25 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     // keep the previous chat's rows, and they showed above the new chat's.
     setMessages(previous => chatName && streamingOwner === chatName && previous.some(message => message.streaming) ? previous : cached?.messages ?? [])
     setLoading(Boolean(chatName) && !cached)
+    setSyncedChat(null)
+    const panel = chatName ? panelCache.get(chatName) : undefined
+    if (panel) {
+      setQueueState({ chat: chatName, items: panel.queue })
+      setTerminalState({ chat: chatName, items: panel.terminals })
+    }
   }
+  useEffect(() => {
+    if (!chatName || (queueState.chat !== chatName && terminalState.chat !== chatName)) return
+    panelCache.delete(chatName)
+    panelCache.set(chatName, { queue, terminals })
+    while (panelCache.size > CHAT_CACHE_LIMIT) panelCache.delete(panelCache.keys().next().value as string)
+  }, [panelCache, chatName, queueState, terminalState, queue, terminals])
   useEffect(() => {
     if (!chatName || loading || historyChat !== chatName) return
     const cache = chatCache
-    // Live rows are replayed by the runtime when the chat reattaches.
-    const saved = messages.filter(message => !message.streaming)
+    // The runtime replays a live reply when the chat reattaches; until then
+    // the chat shows it as it was, marked so the real rows replace it.
+    const saved = messages.map(message => message.streaming ? { ...message, streaming: false, cachedLive: true } : message)
     cache.delete(chatName)
     if (!saved.length) return
     cache.set(chatName, { messages: saved, older: older.chat === chatName ? older : { chat: chatName, hasMore: false } })
@@ -644,18 +674,27 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     setBusyChat(null)
     hm('clear2', String(hookMsgRef.current)); hookMsgRef.current = null
     hookEventRef.current = null
-    setMessages(previous => previous.map(message => message.streaming ? { ...message, streaming: false } : message))
+    setMessages(previous => previous.map(message => message.streaming ? { ...message, streaming: false, cachedLive: true } : message))
+    setSyncedChat(null)
     setResumeCount(count => count + 1)
   }), [setStreamOwner])
 
+  // A page that could not be fetched is asked for again, sooner at first.
+  // The app often comes back before the phone's network does.
+  const [historyRetry, setHistoryRetry] = useState(0)
+  const historyFailures = useRef(0)
   useEffect(() => {
     if (!chatName) return
 
     let cancelled = false
+    let retry: number | undefined
 
     fetchChatPage(chatName)
       .then(page => {
         if (cancelled) return
+        setSyncedChat(chatName)
+        setLoading(false)
+        historyFailures.current = 0
         if (!messagesRef.current.some(m => m.streaming)) noteLatestPage(chatName, page)
         setMessages(prev => {
           // A background run's replay can arrive before this page (after
@@ -697,7 +736,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
               gotFirstEvent = true
               setStreamOwner(chatName)
               setStreaming(true)
-              setMessages(prev => dropSavedRunRows([...prev, {
+              setMessages(prev => dropSavedRunRows([...withoutCachedLive(prev), {
                 id: assistantId,
                 role: 'assistant',
                 blocks: [],
@@ -762,14 +801,31 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
           abortRef.current = abort
         }
       })
-      .catch(() => { if (!cancelled) setMessages(prev => prev.some(m => m.streaming) ? prev : []) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .catch((error: Error & { status?: number }) => {
+        if (cancelled) return
+        // The runtime says there is no such chat: it is empty. Anything else is
+        // a connection problem: keep what is on screen (or its skeleton) and
+        // ask again. Clearing it showed the new-chat screen until then.
+        if (error.status === 404) {
+          setSyncedChat(chatName)
+          setLoading(false)
+          setMessages(prev => prev.some(m => m.streaming) ? prev : [])
+          return
+        }
+        // Its own reply may already be arriving (a new chat's first message).
+        if (messagesRef.current.length) setLoading(false)
+        retry = window.setTimeout(() => setHistoryRetry(count => count + 1), Math.min(8000, 500 * 2 ** historyFailures.current++))
+      })
 
-    return () => { cancelled = true }
-  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage, noteLatestPage])
+    return () => { cancelled = true; window.clearTimeout(retry) }
+  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage, noteLatestPage, historyRetry])
 
+  const [eventsRetry, setEventsRetry] = useState(0)
+  const eventsFailures = useRef(0)
   useEffect(() => {
     if (!chatName) return
+    const subscribedAt = performance.now()
+    let retry: number | undefined
     void fetchQueue(chatName).then(items => {
       if (chatNameRef.current === chatName) setQueueState({ chat: chatName, items: withoutSteered(items) })
     }).catch(() => {})
@@ -779,6 +835,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     hm('clear3', String(hookMsgRef.current)); hookMsgRef.current = null
     hookEventRef.current = null
     const abort = streamHookEvents(chatName, (event) => {
+      eventsFailures.current = 0
       if (event.type !== 'text') hm('event', event.type, String(hookMsgRef.current))
       if (chatNameRef.current !== chatName) return
       if (event.type === 'queue') {
@@ -803,7 +860,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         hookEventRef.current = null
         stopRequestedRef.current = false
         setBusyChat(chatName)
-        setMessages(prev => [...dropPendingSteer(prev, message.display_content ?? message.content), {
+        setMessages(prev => [...dropPendingSteer(withoutCachedLive(prev), message.display_content ?? message.content), {
           id: uid(), role: 'user', createdAtMs: startedAtMs,
           blocks: [{ type: 'text', content: message.display_content ?? message.content }],
         }, { id: replyId, role: 'assistant', blocks: [], streaming: true, createdAtMs: startedAtMs }])
@@ -820,7 +877,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
           queued: event.phase === 'queued', streaming: true,
           blocks: content ? [{ type: 'text', content }] : [],
         }
-        setMessages(prev => {
+        setMessages(rows => {
+          const prev = withoutCachedLive(rows)
           if (prev.some(m => m.id === id)) return prev.map(m => m.id === id ? hookMessage : m)
           const responseIndex = prev.findIndex(m => m.id === hookMsgRef.current)
           const next = responseIndex < 0 ? [...prev, hookMessage]
@@ -883,7 +941,9 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         const id = uid()
         hookMsgRef.current = id
         setBusyChat(chatName)
-        setMessages(prev => [...prev, { id, role: 'assistant', blocks: [], streaming: true, createdAtMs: Date.now() }])
+        // Right after opening the chat this is a replay of what already ran.
+        const replayUntilMs = performance.now() - subscribedAt < REPLAY_WINDOW_MS ? subscribedAt + REPLAY_WINDOW_MS : undefined
+        setMessages(prev => [...withoutCachedLive(prev), { id, role: 'assistant', blocks: [], streaming: true, replayUntilMs, createdAtMs: activeRunRef.current?.started_at_ms ?? Date.now() }])
       }
       const id = hookMsgRef.current!
       const eventId = hookEventRef.current
@@ -901,9 +961,12 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       if (chatName) void fetchChatPage(chatName).then(page => {
         if (chatNameRef.current === chatName && !streamingForRef.current && !hookMsgRef.current) applyLatestPage(chatName, page, () => id)
       }).catch(() => {})
+      // The stream does not reconnect by itself: without this, a chat whose
+      // connection dropped showed nothing new until it was opened again.
+      retry = window.setTimeout(() => setEventsRetry(count => count + 1), Math.min(15000, 1000 * 2 ** eventsFailures.current++))
     })
-    return () => { hookMsgRef.current = null; hookEventRef.current = null; abort() }
-  }, [chatName, handleUserInput, setStreamOwner, resumeCount, applyLatestPage, withoutSteered])
+    return () => { window.clearTimeout(retry); hookMsgRef.current = null; hookEventRef.current = null; abort() }
+  }, [chatName, handleUserInput, setStreamOwner, resumeCount, eventsRetry, applyLatestPage, withoutSteered])
 
   const send = useCallback(async (text: string, targetName?: string, targetAgent?: string, securityMode?: SecurityMode, reasoningEffort?: ReasoningEffort, model?: string, replaceLastUser?: string, editIdentity?: { index: number; createdAtMs?: number; requestId?: string }) => {
     const name = targetName ?? chatName
@@ -1143,5 +1206,5 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   }, [pendingInput])
 
   const hasOlderMessages = older.chat === chatName && older.hasMore
-  return { messages, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
+  return { messages, synced: !chatName || syncedChat === chatName || streaming, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
 }

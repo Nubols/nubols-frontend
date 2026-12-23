@@ -1,6 +1,9 @@
 import { createElement, memo, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bot, ChevronDown, ChevronRight, FileDiff, FilePenLine, FileSearch, FileText, Globe2, List, Loader2, Redo2, Search, Terminal, Undo2, Wrench, type LucideIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { RunningText } from '#nubols/components/ui/running-text'
+import { RunningFor } from './RunningFor'
+import { CommandText } from './CommandText'
 import { cn } from '#nubols/lib/utils'
 import { DiffCodeContent } from '../ui/DiffCodeContent'
 import { Switch } from '#nubols/components/ui/switch'
@@ -157,8 +160,8 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
   const toolView = (
     <div className="min-w-0 font-mono text-ui-xs leading-5">
       {command && (
-        <div className="whitespace-pre-wrap break-all px-3 pb-2 text-[var(--color-text-primary)]">
-          <span className="select-none text-[var(--color-text-subtle)]">$ </span>{command}
+        <div className="whitespace-pre-wrap [overflow-wrap:anywhere] px-3 pb-2 text-[var(--color-text-primary)]">
+          <span className="select-none text-[var(--color-text-subtle)]">$ </span><CommandText command={command} />
         </div>
       )}
       {pending
@@ -211,13 +214,14 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
       >
         <ToolActivityIcon name={toolCall.name} failed={failed} />
         <span className={cn(
-          'min-w-0 text-sm max-sm:text-base',
+          'flex min-w-0 text-sm max-sm:text-base',
           failed
             ? 'text-[var(--color-status-danger)] transition-colors group-hover/tool:text-[var(--color-status-danger-strong)]'
             : 'text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]',
         )}>
-          <ActivityText text={activity} swapKey={toolCall.id ?? toolCall.name}
-            className={cn(pending && 'tool-activity-running', labelIsCommandText(toolCall.name, toolCall.args) && 'font-mono text-ui-md')} />
+          <ActivityText text={activity} running={pending} swapKey={toolCall.id ?? toolCall.name}
+            className={cn(labelIsCommandText(toolCall.name, toolCall.args) && 'font-mono text-ui-md')} />
+          {pending && display.kind === 'command' && permissionTool !== toolCall && toolCall.startedAtMs !== undefined && <RunningFor since={toolCall.startedAtMs} />}
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
@@ -372,7 +376,7 @@ function ToolOutput({
   const output = formatResult(result)
   if (!output) return <EmptyToolOutput />
   return (
-    <pre className="min-w-max bg-transparent px-3 pb-3 font-mono text-[var(--color-text-muted)] whitespace-pre">
+    <pre className="bg-transparent px-3 pb-3 font-mono text-[var(--color-text-muted)] whitespace-pre-wrap [overflow-wrap:anywhere]">
       {output}
     </pre>
   )
@@ -380,7 +384,7 @@ function ToolOutput({
 
 function SkillOutput({ content }: { content: string }) {
   return (
-    <pre className="min-w-max bg-transparent px-3 pb-3 font-mono text-ui-xs leading-5 text-[var(--color-text-muted)] whitespace-pre">
+    <pre className="bg-transparent px-3 pb-3 font-mono text-ui-xs leading-5 text-[var(--color-text-muted)] whitespace-pre-wrap [overflow-wrap:anywhere]">
       {content}
     </pre>
   )
@@ -445,7 +449,7 @@ function formatResult(result: Record<string, unknown>): string {
  * "Read") changes in place; a different subject fades out, then the new one
  * fades in on the same line, so two labels never overlap.
  */
-function ActivityText({ text, swapKey, className }: { text: string; swapKey?: string; className?: string }) {
+function ActivityText({ text, running = false, swapKey, className }: { text: string; running?: boolean; swapKey?: string; className?: string }) {
   return (
     <span className="grid min-w-0">
       <AnimatePresence initial={false} mode="wait">
@@ -456,7 +460,7 @@ function ActivityText({ text, swapKey, className }: { text: string; swapKey?: st
           exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeIn' } }}
           className={cn('min-w-0 truncate [grid-area:1/1]', className)}
         >
-          {text}
+          {running ? <RunningText text={text} /> : text}
         </motion.span>
       </AnimatePresence>
     </span>
