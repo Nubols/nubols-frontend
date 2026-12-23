@@ -1504,7 +1504,7 @@ function SessionItem({
                     onClick={e => { e.stopPropagation(); setConfirmOpen(false); setMenuOpen(value => !value) }}
                     className="h-5 w-5 p-0 text-white/45 hover:bg-white/[0.08] hover:text-white/90"
                   >
-                    <MoreHorizontal size={ICON_SIZE} />
+                    <MoreHorizontal size={14} />
                   </IconButton>
                 </PopoverTrigger>
               </TooltipTrigger>

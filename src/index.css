@@ -1295,11 +1295,13 @@ html[data-theme='light'] .nubols-static-image {
   &::before { content: ''; position: absolute; inset-inline: 0; bottom: 100%; height: var(--gap-above, 0px); }
 }
 
-:is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] {
+/* A cut-off name scrolls under the mouse, or while the keyboard is on it. A click
+   on the row's menu leaves focus there too, and must not keep it scrolling. */
+:is(.session-row, .overflow-text-row):is(:hover, :focus-visible, :has(:is([data-session-select], .overflow-text-row *):focus-visible)) .overflow-text-viewport[data-overflow='true'] {
   animation: overflow-text-left-fade 1ms step-end 240ms both;
 }
 
-:is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] .overflow-text-track {
+:is(.session-row, .overflow-text-row):is(:hover, :focus-visible, :has(:is([data-session-select], .overflow-text-row *):focus-visible)) .overflow-text-viewport[data-overflow='true'] .overflow-text-track {
   animation: overflow-text-marquee var(--overflow-text-scroll-duration) linear 240ms infinite;
 }
 
@@ -1319,11 +1321,11 @@ html[data-theme='light'] .nubols-static-image {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] {
+  :is(.session-row, .overflow-text-row):is(:hover, :focus-visible, :has(:is([data-session-select], .overflow-text-row *):focus-visible)) .overflow-text-viewport[data-overflow='true'] {
     animation: none;
   }
 
-  :is(.session-row, .overflow-text-row):is(:hover, :focus-within) .overflow-text-viewport[data-overflow='true'] .overflow-text-track {
+  :is(.session-row, .overflow-text-row):is(:hover, :focus-visible, :has(:is([data-session-select], .overflow-text-row *):focus-visible)) .overflow-text-viewport[data-overflow='true'] .overflow-text-track {
     animation: none;
   }
 }
