@@ -132,10 +132,11 @@ export function RuntimeModelSelector({
     )
   }
   return (
-    <TooltipProvider>
-      {' '}
+    // Its own provider, as settings and onboarding have none around it. In the
+    // composer it appears at once, like the tooltips of the controls beside it.
+    <TooltipProvider delayDuration={appearance === 'compact' ? 0 : 250} disableHoverableContent>
       <Popover modal open={runtimeOpen} onOpenChange={setRuntimeOpen}>
-        <Tooltip>
+        <Tooltip open={runtimeOpen ? false : undefined}>
           <TooltipTrigger asChild>
             <PopoverTrigger asChild>
               <button
