@@ -145,7 +145,7 @@ export type SSEEvent =
   | { type: 'error'; message: string }
   | { type: 'text';        content: string }
   | { type: 'thinking';    content: string }
-  | { type: 'tool_call';   id?: string; item_id?: string; name: string; args: Record<string, unknown>; display?: ToolDisplay }
+  | { type: 'tool_call';   id?: string; item_id?: string; name: string; args: Record<string, unknown>; display?: ToolDisplay; created_at_ms?: number }
   | { type: 'tool_result'; id?: string; item_id?: string; name: string; result: Record<string, unknown>; display?: ToolDisplay }
   | { type: 'user_input';  id: string; prompt: string; options: string[] }
   | { type: 'status';       status: 'stopped' }
@@ -537,6 +537,14 @@ export async function saveMcp(input: NewMcpInput, expectedRevision: string): Pro
     body: JSON.stringify({ ...input, expected_revision: expectedRevision }),
   })
   if (!res.ok) await configurationWriteError(res, 'save connection')
+}
+
+export interface OutlineEntry { index: number; prompt: string; reply: string }
+
+/** Every prompt of a chat with the start of its answer. Empty on runtimes without it (they answer with a one-message page). */
+export async function fetchChatOutline(chatName: string): Promise<OutlineEntry[]> {
+  const body = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}?view=outline&limit=1`)) as { outline?: OutlineEntry[] }
+  return Array.isArray(body.outline) ? body.outline : []
 }
 
 export async function fetchSession(chatName: string): Promise<SessionInfo> {

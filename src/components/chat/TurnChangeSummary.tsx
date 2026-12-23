@@ -62,12 +62,14 @@ export function TurnChangeSummary({
               aria-label={`View diff for ${file.path}`}
               className="group/changed-file block w-full min-w-0 text-left transition-colors hover:bg-[var(--color-surface-hover)] disabled:cursor-default"
             >
-              <span className="flex min-h-10 min-w-0 items-center gap-2 px-3 py-2">
-                <FileCode2 size={14} className="shrink-0 text-[var(--color-text-subtle)]" />
+              <span className="flex min-h-10 min-w-0 items-center px-3 py-2">
+              <span className="icon-row flex w-full min-w-0 gap-2 text-ui-sm">
+                <FileCode2 className="shrink-0 text-[var(--color-text-subtle)]" />
                 <FilePathLabel path={file.path} />
-                <span className="shrink-0 font-mono text-xs text-[var(--color-status-success)]">+{file.additions}</span>
-                <span className="shrink-0 font-mono text-xs text-[var(--color-status-danger)]">−{file.removals}</span>
-                <ChevronRight size={14} className="shrink-0 text-[var(--color-text-disabled)]" />
+                <span className="shrink-0 font-mono text-ui-xs text-[var(--color-status-success)]">+{file.additions}</span>
+                <span className="shrink-0 font-mono text-ui-xs text-[var(--color-status-danger)]">−{file.removals}</span>
+                <ChevronRight className="shrink-0 text-[var(--color-text-disabled)]" />
+              </span>
               </span>
             </button>
           )
@@ -86,7 +88,7 @@ function FilePathLabel({ path }: { path: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="flex min-w-0 flex-1 text-xs text-[var(--color-text-secondary)] group-hover/changed-file:text-[var(--color-text-primary)]">
+        <span className="flex min-w-0 flex-1 text-[var(--color-text-secondary)] group-hover/changed-file:text-[var(--color-text-primary)]">
           {directory && (
             <span className="min-w-0 shrink truncate text-[var(--color-text-subtle)] [direction:rtl]">
               <bdi>{directory}</bdi>

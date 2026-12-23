@@ -23,6 +23,7 @@ export interface ToolCallBlock {
   args: Record<string, unknown>
   result?: Record<string, unknown>
   display?: ToolDisplay
+  startedAtMs?: number
 }
 
 export interface CompactionBlock {
@@ -141,6 +142,7 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
       args:   tc.args,
       result: tc.result,
       display: tc.display,
+      startedAtMs: tc.created_at_ms,
     }))
     const role = m.role === 'assistant' || m.event === 'run_error' ? 'assistant' : m.role === 'event' ? 'event' : m.role === 'command' ? 'command' : 'user'
     return {
@@ -305,7 +307,7 @@ function applyContentEvent(blocks: ContentBlock[], event: SSEEvent): ContentBloc
     case 'tool_call':
       return [...blocks, {
         type: 'tool_call', id: event.id, itemId: event.item_id,
-        name: event.name, args: event.args, display: event.display,
+        name: event.name, args: event.args, display: event.display, startedAtMs: event.created_at_ms ?? Date.now(),
       }]
     case 'tool_result': {
       const copy = [...blocks]
@@ -810,6 +812,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
           setMessages(prev => prev.some(m => m.streaming) ? prev : [])
           return
         }
+        // Its own reply may already be arriving (a new chat's first message).
+        if (messagesRef.current.length) setLoading(false)
         retry = window.setTimeout(() => setHistoryRetry(count => count + 1), Math.min(8000, 500 * 2 ** historyFailures.current++))
       })
 

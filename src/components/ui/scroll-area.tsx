@@ -1,5 +1,5 @@
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area'
-import { forwardRef, type ComponentPropsWithoutRef, type ComponentRef } from 'react'
+import { forwardRef, type Ref, type ComponentPropsWithoutRef, type ComponentRef } from 'react'
 import { cn } from '#nubols/lib/utils'
 import { scrollAreaScrollbarClassName, scrollAreaThumbClassName } from './scroll-area-variants'
 
@@ -7,6 +7,7 @@ export interface ScrollAreaProps extends ComponentPropsWithoutRef<typeof ScrollA
   scrollbarClassName?: string
   thumbClassName?: string
   viewportClassName?: string
+  viewportRef?: Ref<HTMLDivElement>
 }
 
 export const ScrollArea = forwardRef<
@@ -18,6 +19,7 @@ export const ScrollArea = forwardRef<
   scrollbarClassName,
   thumbClassName,
   viewportClassName,
+  viewportRef,
   ...props
 }, ref) {
   return (
@@ -27,6 +29,7 @@ export const ScrollArea = forwardRef<
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
+        ref={viewportRef}
         data-scroll-viewport
         className={cn('h-full w-full rounded-[inherit]', viewportClassName)}
       >

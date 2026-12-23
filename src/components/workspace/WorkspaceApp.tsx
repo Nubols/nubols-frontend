@@ -38,6 +38,7 @@ import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
 import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
 import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runtime/transport'
 import { FileLinkContext } from '#nubols/lib/fileLinks'
+import { settleViewport } from '#nubols/lib/iosViewport'
 import { workspaceFileLink } from '#nubols/lib/workspacePath'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
@@ -385,6 +386,7 @@ export default function WorkspaceApp({
     setModelOverride(settings.modelOverride)
   }, [])
   const offline = connection === 'offline'
+  useEffect(() => settleViewport(), [])
   useEffect(() => {
     if (!activeChat) return
     if (newChatRef.current === activeChat) {

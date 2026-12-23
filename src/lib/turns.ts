@@ -25,14 +25,14 @@ export function startsHookTurn(messages: ChatMessage[], index: number): boolean 
 export interface TurnReplies {
   /** Each message's turn: the id of the user message that opened it. */
   keyOf: Map<string, string>
-  /** Each turn's last reply with text, which carries the turn's actions. */
+  /** The last reply of each turn that has text, which carries the turn's actions. */
   lastReply: Map<string, string>
   /** What that last reply's copy action takes: every reply's text in the turn. */
   copyText: Map<string, string>
 }
 
 /** A turn runs until the user's next (not steered) message, notice replies included. */
-export function turnReplies(messages: ChatMessage[]): TurnReplies {
+export function turnReplies(messages: ChatMessage[], working = false): TurnReplies {
   const keyOf = new Map<string, string>()
   const lastReply = new Map<string, string>()
   const copyText = new Map<string, string>()
@@ -63,8 +63,14 @@ export function turnReplies(messages: ChatMessage[]): TurnReplies {
     const text = message.blocks
       .flatMap(block => block.type === 'text' && block.content.trim() ? [block.content] : [])
       .join('\n\n')
-    if (text) { texts.push(text); last = message.id }
+    if (text) texts.push(text)
+    // A last reply with only tool calls (a notice's run that wrote nothing)
+    // still ends the turn: its actions belong under it, not in the middle.
+    if (texts.length) last = message.id
   }
+  // A notice woke the agent and its reply has not started: the reply before it
+  // is no longer the turn's end.
+  if (working && hookRow(messages.at(-1))) last = undefined
   close()
   return { keyOf, lastReply, copyText }
 }

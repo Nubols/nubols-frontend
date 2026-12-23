@@ -89,7 +89,7 @@ test('compaction divider shows progress and completion separately', () => {
     id: 'compact', role: 'event', event: 'compaction',
     blocks: [{ type: 'compaction', content: 'Context compacted' }],
   }} />)
-  expect(pending).toContain('Compacting context...')
+  expect(pending.replace(/<[^>]+>/g, '')).toContain('Compacting context...')
   expect(pending).toContain('tool-activity-running')
   expect(complete).toContain('Context compacted')
   expect(complete).not.toContain('tool-activity-running')

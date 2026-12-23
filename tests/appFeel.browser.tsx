@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ChatPanel } from '../src/components/layout/ChatPanel'
 import type { ChatMessage } from '../src/hooks/useChat'
@@ -17,11 +17,12 @@ const compacting: ChatMessage[] = [...history,
   { id: 'live', role: 'assistant', streaming: true, blocks: [] }]
 const terminal = { name: 'bash-130', command: 'make test', description: 'Repeat the full regression', started_at_ms: now - 200000, running: true }
 
-let update: (next: Partial<State>) => void
 interface State { messages: ChatMessage[]; terminals: (typeof terminal)[]; busy: boolean; connection: Connection }
+const setter: { current: (next: Partial<State>) => void } = { current: noop }
+const update = (next: Partial<State>) => setter.current(next)
 export function App() {
   const [state, setState] = useState<State>({ messages: history, terminals: [], busy: false, connection: 'online' })
-  update = next => setState(current => ({ ...current, ...next }))
+  useEffect(() => { setter.current = next => setState(current => ({ ...current, ...next })) }, [])
   return <div className="flex h-screen w-full"><ChatPanel chatName="demo" messages={state.messages} loading={false} streaming={state.busy} busy={state.busy}
     connection={state.connection} terminals={state.terminals} pendingInput={null} session={null} agents={[]} pendingAgent={null}
     onSend={noop} onAbort={noop} onRespond={noop} onSwitchAgent={noop} /></div>
@@ -62,6 +63,49 @@ async function run() {
   const divider = document.querySelector('[role="separator"][aria-label="Compacting context"]')!.getBoundingClientRect()
   const panel = [...document.querySelectorAll('p')].find(node => node.textContent === 'Running')!.closest('.ui-border-chat-input')!.getBoundingClientRect()
   check('compaction keeps a margin to the running panel', panel.top - divider.bottom >= 20, [panel.top, divider.bottom, gap()])
+
+  // The prompt rail: ticks for each prompt, a preview on hover, a click goes there.
+  update({ messages: history, terminals: [], busy: false })
+  await pause(900)
+  const ticks = () => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Prompts in this session"] button')]
+  check('the rail has a tick per prompt', ticks().length === 14, ticks().length)
+  const lit = ticks().filter(tick => tick.ariaCurrent)
+  check('only the prompts on screen are lit', lit.length > 0 && lit.length < 8 && lit.at(-1) === ticks().at(-1), lit.length)
+  ticks()[2].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+  await pause(250)
+  const preview = document.querySelector('[data-prompt-preview]')?.textContent ?? ''
+  check('hovering shows the prompt and its answer', preview.startsWith('Question 2:') && preview.includes('The composer keeps'), preview)
+  ticks()[2].click()
+  await pause(1200)
+  const row = document.querySelector('[data-message-id="u2"]')!.getBoundingClientRect()
+  const view = viewport.getBoundingClientRect()
+  check('clicking goes to the prompt and stays there', Math.abs(row.top - view.top - 32) < 4, [row.top, view.top])
+
+  // A running command counts its time; its command and output wrap alike.
+  const command = 'cd /srv && for f in $(ls *.log); do grep -n "error" "$f" | sort -u; done && echo ' + 'x'.repeat(200)
+  const call = { type: 'tool_call' as const, id: 'c1', name: 'bash', args: { cmd: command, description: 'Running fibonacci.py' }, startedAtMs: Date.now() - 10872000 }
+  update({ messages: [text('cu', 'user', 'run it'), { id: 'ca', role: 'assistant', streaming: true, blocks: [call] }], busy: true })
+  await pause(700)
+  const timer = document.querySelector('[data-running-for]')?.textContent ?? ''
+  check('a running command shows how long it has run', /^ · 3h 1m 1[2-5]s$/.test(timer), timer)
+  await pause(1200)
+  check('the time counts', document.querySelector('[data-running-for]')?.textContent !== timer)
+  update({ messages: [text('cu', 'user', 'run it'), { id: 'ca', role: 'assistant', blocks: [{ ...call, result: { output: 'word '.repeat(120) + 'y'.repeat(300), exit_code: 0 } }] }], busy: false })
+  await pause(500)
+  document.querySelector<HTMLElement>('.group\\/tool')!.click()
+  await pause(600)
+  const scroller = document.querySelector<HTMLElement>('.tool-output-scroller')!
+  check('command output wraps', scroller.scrollWidth <= scroller.clientWidth, [scroller.scrollWidth, scroller.clientWidth])
+  check('the command is highlighted', scroller.querySelectorAll('span[style*="color"]').length > 5)
+
+  // A message that wakes the agent sits right under the reply before it.
+  const notice: ChatMessage = { id: 'n1', role: 'event', event: 'message', blocks: [{ type: 'notice', event: 'message', content: 'Message from Math Research\nhello', ok: true }] }
+  update({ messages: [text('hu', 'user', 'go'), text('ha', 'assistant', 'All done.'), notice], busy: true })
+  await pause(700)
+  const top = (id: string) => document.querySelector(`[data-message-id="${id}"]`)!.getBoundingClientRect()
+  const textEnd = [...document.querySelectorAll('[data-message-id="ha"] p')].at(-1)!.getBoundingClientRect().bottom
+  check('a notice sits close under the reply it follows', top('n1').top - textEnd < 16, [top('n1').top, textEnd])
+  await pause(100)
 
   update({ connection: 'offline' })
   await pause()

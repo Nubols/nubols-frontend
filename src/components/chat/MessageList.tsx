@@ -5,7 +5,7 @@ import { hookRow, startsHookTurn, turnReplies } from '#nubols/lib/turns'
 import { MessageBubble } from './MessageBubble'
 import { cn } from '#nubols/lib/utils'
 import { completedTurnWorkspaceChanges } from '#nubols/lib/turnWorkspaceChanges'
-import { FOLLOW_BOTTOM_EVENT } from './ScrollToBottomButton'
+import { DETACH_BOTTOM_EVENT, FOLLOW_BOTTOM_EVENT } from './ScrollToBottomButton'
 
 /** Older messages of a long chat, loaded a page at a time as the user scrolls up. */
 export interface OlderMessages {
@@ -18,6 +18,8 @@ interface Props {
   older?: OlderMessages
   /** Height of what covers the end of the chat (composer, panel): a chat at its end stays there when it changes. */
   bottomInset?: number
+  /** A turn is running or about to: a hook row at the end is waiting for its reply. */
+  working?: boolean
   chatName?: string
   cwd?: string
   onFork?: (message: ChatMessage) => Promise<void>
@@ -30,7 +32,7 @@ interface Props {
 const FOLLOW_STIFFNESS = 256
 const FOLLOW_DAMPING = 32
 
-export function MessageList({ messages, older, bottomInset = 0, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
+export function MessageList({ messages, older, bottomInset = 0, working = false, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<number | null>(null)
@@ -41,6 +43,8 @@ export function MessageList({ messages, older, bottomInset = 0, chatName, cwd, o
   const lastUserIdRef = useRef<string | undefined>(undefined)
   const pinnedToBottomRef = useRef(true)
   const userDetachedRef = useRef(false)
+  // Older pages load only once the user has scrolled the chat.
+  const userScrolledRef = useRef(false)
   // A finger is on the chat. Phones stretch the view past its end while one is
   // (and spring it back after): writing scrollTop then cuts the stretch short.
   const touchingRef = useRef(false)
@@ -65,7 +69,7 @@ export function MessageList({ messages, older, bottomInset = 0, chatName, cwd, o
   // Only a turn's last reply has the actions and the time: a turn runs until
   // the user's next message, notice replies included. Its copy takes every
   // reply's text, and hovering any reply in the turn shows them.
-  const turns = useMemo(() => turnReplies(messages), [messages])
+  const turns = useMemo(() => turnReplies(messages, working), [messages, working])
   const [hoveredTurn, setHoveredTurn] = useState<string | null>(null)
 
   const viewport = useCallback(() =>
@@ -73,6 +77,7 @@ export function MessageList({ messages, older, bottomInset = 0, chatName, cwd, o
   [])
 
   const stopFollowing = useCallback(() => {
+    userScrolledRef.current = true
     userDetachedRef.current = true
     pinnedToBottomRef.current = false
     if (frameRef.current !== null) {
@@ -161,6 +166,7 @@ export function MessageList({ messages, older, bottomInset = 0, chatName, cwd, o
     const element = viewport()
     const current = olderRef.current
     if (!element || !current?.hasMore || current.loading) return
+    if (!userScrolledRef.current && element.scrollHeight > element.clientHeight + 1) return
     if (element.scrollTop < Math.max(600, element.clientHeight)) void current.load()
   }, [viewport])
 
@@ -272,6 +278,7 @@ export function MessageList({ messages, older, bottomInset = 0, chatName, cwd, o
 
     updatePinnedState()
     element.addEventListener(FOLLOW_BOTTOM_EVENT, resumeFollowing)
+    element.addEventListener(DETACH_BOTTOM_EVENT, stopFollowing)
     element.addEventListener('scroll', updatePinnedState, { passive: true })
     element.addEventListener('wheel', takeUpwardWheelControl, { passive: true })
     element.addEventListener('touchstart', startTouch, { passive: true })
@@ -285,6 +292,7 @@ export function MessageList({ messages, older, bottomInset = 0, chatName, cwd, o
         element.style.overflowY = ''
       }
       element.removeEventListener(FOLLOW_BOTTOM_EVENT, resumeFollowing)
+      element.removeEventListener(DETACH_BOTTOM_EVENT, stopFollowing)
       element.removeEventListener('scroll', updatePinnedState)
       element.removeEventListener('wheel', takeUpwardWheelControl)
       element.removeEventListener('touchstart', startTouch)

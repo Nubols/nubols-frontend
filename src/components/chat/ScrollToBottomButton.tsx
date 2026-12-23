@@ -4,6 +4,8 @@ import { ArrowDown } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 
 /** MessageList listens for this on its scroll viewport and follows the bottom again. */
+/** Sent to the viewport when something else scrolls the chat, so it stops following its end. */
+export const DETACH_BOTTOM_EVENT = 'nubols:detach-bottom'
 export const FOLLOW_BOTTOM_EVENT = 'nubols:follow-bottom'
 
 /** Shown once the reader is this far above the latest message. */

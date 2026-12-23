@@ -8,6 +8,7 @@ import { chatMessagesFromHistory } from '#nubols/hooks/useChat'
 const PLACEHOLDER_MESSAGES = chatMessagesFromHistory(PLACEHOLDER_HISTORY)
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
+import { PromptRail } from '#nubols/components/chat/PromptRail'
 import { ConnectionNotice } from '#nubols/components/chat/ConnectionNotice'
 import type { Connection } from '#nubols/hooks/useConnection'
 import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
@@ -130,7 +131,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
               The scroll track extends behind the composer to the panel edge, while
               equivalent content padding keeps the final message above the input.  */}
       <div
-        className="relative min-h-0 overflow-hidden"
+        className="@container relative min-h-0 overflow-hidden"
         style={{
           flexGrow: showEmptyState ? 0 : 1,
           flexShrink: 1,
@@ -158,7 +159,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
               {!visibleLoading && (
                 <div className="relative z-10">
                   <ToolPermissionContext.Provider value={permissionTool?.type === 'tool_call' ? permissionTool : null}>
-                    <MessageList key={chatName ?? ''} messages={visibleMessages} older={chatName ? older : undefined} bottomInset={composerHeight + panelReserve} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
+                    <MessageList key={chatName ?? ''} messages={visibleMessages} older={chatName ? older : undefined} bottomInset={composerHeight + panelReserve} working={busy} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
                   </ToolPermissionContext.Provider>
                 </div>
               )}
@@ -174,6 +175,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
               )}
             </div>
           </div>
+          {chatName && !visibleLoading && overlapComposer && <PromptRail key={chatName} chatName={chatName} messages={visibleMessages} older={older} viewportRef={viewportRef} />}
         </div>
       </div>
 

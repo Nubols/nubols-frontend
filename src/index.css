@@ -1203,8 +1203,7 @@ html[data-theme='light'] .nubols-static-image {
 }
 
 ::selection {
-  background: var(--color-control-primary);
-  color: var(--color-control-on-primary);
+  background: color-mix(in srgb, var(--color-control-primary) 26%, transparent);
 }
 
 @keyframes hook-listening {
@@ -1335,27 +1334,12 @@ html[data-theme='light'] .nubols-static-image {
 }
 
 @keyframes tool-activity-sheen {
-  from { background-position: 100% 50%; }
-  to { background-position: -100% 50%; }
+  0%, 40%, 100% { color: var(--color-text-muted); }
+  20% { color: var(--color-text-primary); }
 }
 
-.tool-activity-running {
-  color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--color-text-muted) 0%,
-    var(--color-text-muted) 30%,
-    var(--color-text-primary) 50%,
-    var(--color-text-muted) 70%,
-    var(--color-text-muted) 100%
-  );
-  background-position: 100% 50%;
-  background-size: 190% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  animation: tool-activity-sheen 1.65s linear infinite;
-  will-change: background-position;
-}
+.tool-activity-running { color: var(--color-text-muted); }
+.tool-activity-running > span { animation: tool-activity-sheen 1.65s linear infinite; }
 
 .workspace-markdown {
   color: var(--color-text-secondary);
@@ -1971,6 +1955,16 @@ html[data-software-renderer] .modal-backdrop {
 }
 :is(.edge-fade, .edge-fade-y)[data-fade-start] { --fade-start: 2rem; }
 :is(.edge-fade, .edge-fade-y)[data-fade-end] { --fade-end: 2rem; }
+
+/* Only the top edge fades (the sidebar's sessions, whose end has its own line). */
+.edge-fade-top {
+  --fade-start: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start));
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start));
+  transition: --fade-start 90ms ease-out;
+}
+.edge-fade-top[data-fade-start] { --fade-start: 1.75rem; }
+@media (prefers-reduced-motion: reduce) { .edge-fade-top { transition: none; } }
 
 /* A sideways row of attached images (ImageStrip). Its scrollbar sits under
    the images, outside the fade: the second mask layer keeps that strip whole. */
