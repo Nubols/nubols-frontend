@@ -547,8 +547,9 @@ export async function fetchChatOutline(chatName: string): Promise<OutlineEntry[]
   return Array.isArray(body.outline) ? body.outline : []
 }
 
+/** Without the log of every model request, which grows with the chat; older runtimes send it anyway. */
 export async function fetchSession(chatName: string): Promise<SessionInfo> {
-  return await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/session`)) as unknown as SessionInfo
+  return await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/session?view=settings`)) as unknown as SessionInfo
 }
 
 export async function setSessionSecurityMode(chatName: string, mode: SecurityMode): Promise<SessionInfo> {

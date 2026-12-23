@@ -24,7 +24,8 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { normalizeMathDelimiters } from '../../lib/mathDelimiters'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
-import { CodeBlock as SharedCodeBlock } from '#nubols/components/ui/code-block'
+import { CodeBlock as SharedCodeBlock, CopyButton } from '#nubols/components/ui/code-block'
+import { tableMarkdown } from '#nubols/lib/tableMarkdown'
 import { UserMessageContent, UserMessageEditor } from './UserMessageContent'
 import { Split, Pencil } from 'lucide-react'
 import { openExternalLink } from '#nubols/lib/externalLink'
@@ -552,6 +553,9 @@ function MarkdownLink({ href, children }: { href?: string; children?: React.Reac
   )
 }
 
+const copyTable = (button: HTMLElement) => tableMarkdown(
+  Array.from(button.closest('[data-markdown-table]')?.querySelectorAll('tr') ?? [], row => Array.from(row.cells, cell => cell.textContent)))
+
 // Table cells wrap at these widths and the table scrolls sideways beyond
 // them. The cap sits on a block inside the cell: browsers disagree on
 // max-width on table cells themselves.
@@ -595,8 +599,15 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
   hr:  () => <hr className="border-white/[0.08] my-4" />,
   a: MarkdownLink,
   table: ({ children }) => (
-    <div className="my-3 w-full min-w-0 max-w-full overflow-x-auto overscroll-x-none rounded-xl border border-white/[0.08] bg-white/[0.015]">
-      <table className="ui-type-desktop w-max min-w-full border-separate border-spacing-0 text-ui-md [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
+    <div data-markdown-table className="group/table relative my-3 w-full min-w-0 max-w-full">
+      <div className="w-full max-w-full overflow-x-auto overscroll-x-none rounded-xl border border-white/[0.08] bg-white/[0.015]">
+        <table className="ui-type-desktop w-max min-w-full border-separate border-spacing-0 text-ui-md [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
+      </div>
+      {/* Over the table's corner. The padding joins it to the table, so the pointer can reach it. */}
+      <div className="pointer-events-none absolute bottom-full right-0 z-10 pb-1 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/table:pointer-events-auto group-hover/table:opacity-100">
+        <CopyButton text={copyTable} label="Copy table" iconSize={13}
+          className="ui-border-floating size-(--control-height-xs) bg-[var(--color-surface-overlay)] shadow-[var(--shadow-surface)] hover:bg-[color-mix(in_srgb,var(--color-text-primary)_10%,var(--color-surface-overlay))]" />
+      </div>
     </div>
   ),
   th: ({ children }) => (

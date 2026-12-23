@@ -590,6 +590,8 @@ function PeerSessions({ peer, tree, onOpen }: {
 // it, and it must stay put.
 let sidebarEntered = false
 
+// Kept across the remount of a runtime switch. With runtime headers every
+// runtime is in the one list, so its position holds whichever is current.
 const sidebarScroll = new Map<string, number>()
 
 export function Sidebar({ directory, chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
@@ -599,7 +601,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
   const rail = collapsed && !mobile
   const sessionsArea = useRef<HTMLDivElement>(null)
   const sessionsFade = useEdgeFade<HTMLDivElement>('y')
-  const scrollKey = directory?.id ?? 'current'
+  const scrollKey = directory ? 'runtimes' : 'current'
   useLayoutEffect(() => {
     const viewport = sessionsArea.current?.querySelector<HTMLElement>('[data-scroll-viewport]')
     if (!viewport) return

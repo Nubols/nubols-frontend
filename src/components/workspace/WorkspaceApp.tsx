@@ -290,7 +290,7 @@ export default function WorkspaceApp({
 
   const activeRun = chats.find(chat => chat.name === activeChat)?.run ?? null
   const activeChatSession = chats.find(chat => chat.name === activeChat) ?? null
-  const { messages, synced, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy, queue, terminals, terminalsKnown, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult)
+  const { messages, synced, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy, queue, terminals, terminalsKnown, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult, runtimeDirectory?.id)
   // An agent terminal the user asked to see; the host's terminal panel opens it as a tab.
   const [agentTerminal, setAgentTerminal] = useState<AgentTerminalRequest | null>(null)
   const agentTerminalIdRef = useRef(0)

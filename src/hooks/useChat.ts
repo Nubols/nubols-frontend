@@ -498,8 +498,24 @@ export function isForegroundRun(run: RunInfo | null | undefined): boolean {
 
 const CHAT_CACHE_LIMIT = 24
 
+interface KeptChats {
+  /** The rows each chat last showed. */
+  chats: Map<string, { messages: ChatMessage[]; older: { chat: string | null; hasMore: boolean; before?: number } }>
+  /** What the panel over the composer showed, so a running command is there at once on the way back. */
+  panels: Map<string, { queue: QueueItem[]; terminals: TerminalItem[] }>
+}
+
+// Each runtime's opened chats, by runtime id. Switching runtime remounts the
+// workspace; with this its chats show at once on the way back.
+const keptChats = new Map<string, KeptChats>()
+function keptChatsOf(cacheKey?: string): KeptChats {
+  const kept = (cacheKey !== undefined && keptChats.get(cacheKey)) || { chats: new Map(), panels: new Map() }
+  if (cacheKey !== undefined) keptChats.set(cacheKey, kept)
+  return kept
+}
+
 export function useChat(chatName: string | null, activeRun: RunInfo | null = null,
-  onCommandResult?: (name: string, command: string) => void) {
+  onCommandResult?: (name: string, command: string) => void, cacheKey?: string) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const pendingEditRef = useRef<(() => void) | null>(null)
   const [loading, setLoading]   = useState(Boolean(chatName))
@@ -635,11 +651,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
 
   // Chats opened before show their last rows at once on the way back, and the
   // fresh page reconciles them in place, instead of a skeleton every switch.
-  // Per hook instance: a different runtime mounts a new workspace.
-  const [chatCache] = useState(() => new Map<string, { messages: ChatMessage[]; older: { chat: string | null; hasMore: boolean; before?: number } }>())
-  // What the panel over the composer showed for each chat, so a running
-  // command is there at once on the way back.
-  const [panelCache] = useState(() => new Map<string, { queue: QueueItem[]; terminals: TerminalItem[] }>())
+  const [{ chats: chatCache, panels: panelCache }] = useState(() => keptChatsOf(cacheKey))
   // A replay rebuilds the running turn from its start. The turn as it was
   // last seen stays on screen until the replay has caught up with it.
   const [held, setHeld] = useState<{ chat: string; rows: ChatMessage[]; size: number } | null>(null)
@@ -663,7 +675,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     ? [...messages.slice(0, unsavedStart(messages)), ...held.rows] : messages, [replaying, held, messages])
   // The rows on screen are from the last visit until the runtime answers.
   const [syncedChat, setSyncedChat] = useState<string | null>(null)
-  const [historyChat, setHistoryChat] = useState(chatName)
+  // A chat kept from before a runtime switch is taken from the cache on mount too.
+  const [historyChat, setHistoryChat] = useState<string | null | undefined>(() => chatName && chatCache.has(chatName) ? undefined : chatName)
   if (historyChat !== chatName) {
     setHistoryChat(chatName)
     const cached = chatName ? chatCache.get(chatName) : undefined

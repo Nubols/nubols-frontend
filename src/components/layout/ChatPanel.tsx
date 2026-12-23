@@ -27,7 +27,7 @@ interface Props {
   /** Long chats load in pages: older messages exist and load on scroll-up. */
   older?: OlderMessages
   loading: boolean
-  /** Shown at the top of the chat while it is not 'online'. */
+  /** Shown over the composer while it is not 'online'. */
   connection?: Connection
   /** The chat's agent, model and security are not known yet. */
   settingsPending?: boolean
@@ -124,7 +124,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
       compactEmpty && 'pointer-events-none',
     )}>
 
-      <ConnectionNotice connection={connection} />
+      {!overlapComposer && <ConnectionNotice connection={connection} className="absolute inset-x-0 top-[calc(var(--caption-scroll-inset,0px)+env(safe-area-inset-top)+0.75rem)] z-30" />}
 
       {/* ── Full-screen gradient — only in empty state ── */}
       {/* ── Messages region — grows to flex-1 when messages arrive, 0 when empty ──
@@ -245,7 +245,14 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
             )}
           </AnimatePresence>
 
-          {!showEmptyState && <ScrollToBottomButton viewportRef={viewportRef} working={visibleStreaming || busy} panelHeight={approvalHeight} />}
+          {!showEmptyState && (
+            // Over the composer and its panel, whose last 0.5rem sits behind the composer.
+            <div style={{ bottom: approvalHeight > 0 ? `calc(100% + ${approvalHeight}px - 0.5rem)` : '100%' }}
+              className="pointer-events-none absolute inset-x-0 mb-3 flex flex-col items-center gap-2 transition-[bottom] duration-[260ms]">
+              {overlapComposer && <ConnectionNotice connection={connection} />}
+              <ScrollToBottomButton viewportRef={viewportRef} working={visibleStreaming || busy} />
+            </div>
+          )}
           <ChatInput
             runtime={runtime}
             onPriorityPanelHeightChange={setApprovalHeight}
