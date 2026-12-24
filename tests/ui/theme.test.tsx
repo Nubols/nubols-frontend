@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { AppearanceSettings } from '../../src/components/workspace/AppearanceSettings'
+import { configureRuntimeHostServices } from '../../src/runtime/hostServices'
 import { ThemeModePicker } from '../../src/components/ui/theme-mode-picker'
 import { getBorderPreference, getThemePreference, resolveTheme } from '../../src/theme/theme'
 
@@ -12,6 +13,15 @@ describe('color mode', () => {
     expect(markup).toContain('role="radiogroup"')
     for (const label of ['System', 'Light', 'Dark']) expect(markup).toContain(`aria-label="${label}"`)
     expect(markup.match(/role="radio" aria-checked="true"/g)?.length).toBe(1)
+  })
+
+  test('zoom is offered where the app can scale its window, with the saved level', () => {
+    expect(renderToStaticMarkup(<AppearanceSettings />)).not.toContain('Zoom')
+    configureRuntimeHostServices({ zoom: { get: () => 1.1, set: async () => {} } })
+    const markup = renderToStaticMarkup(<AppearanceSettings />)
+    configureRuntimeHostServices({})
+    expect(markup).toContain('aria-label="Zoom"')
+    expect(markup).toContain('110%')
   })
 
   test('the shared picker selects each supported mode', () => {

@@ -554,9 +554,10 @@ export async function fetchChatOutline(chatName: string): Promise<OutlineEntry[]
   return Array.isArray(body.outline) ? body.outline : []
 }
 
-/** Without the log of every model request, which grows with the chat; older runtimes send it anyway. */
-export async function fetchSession(chatName: string): Promise<SessionInfo> {
-  return await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/session?view=settings`)) as unknown as SessionInfo
+/** Without the log of every model request, which grows with the chat; older runtimes send it anyway.
+ *  `opened`: the chat is on screen, so the runtime may get its model ready for the next message. */
+export async function fetchSession(chatName: string, opened = false): Promise<SessionInfo> {
+  return await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/session?view=settings${opened ? '&opened=1' : ''}`)) as unknown as SessionInfo
 }
 
 export async function setSessionSecurityMode(chatName: string, mode: SecurityMode): Promise<SessionInfo> {

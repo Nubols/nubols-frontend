@@ -26,6 +26,8 @@ export interface RuntimeHostServices {
   fileManagerName?: string
   /** Asks where to save a file. Without it the browser downloads it. */
   saveFile?: (name: string, content: Blob) => Promise<void>
+  /** Scales the whole window (1 is 100%). Browsers have their own zoom, so only native apps supply it. */
+  zoom?: { get: () => number; set: (factor: number) => Promise<void> }
   /** Native apps show the workspace's own menu wherever the web view would show its default one. */
   replaceContextMenu?: boolean
   preferences?: Pick<Storage, 'getItem' | 'setItem'>
