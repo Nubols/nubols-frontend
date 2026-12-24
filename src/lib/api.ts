@@ -299,7 +299,8 @@ export interface ModelInfo {
 
 export interface ModelCatalog {
   models: ModelInfo[]
-  providers?: { id: string; display_name?: string; configured: boolean }[]
+  /** `type` is set for providers the user added. */
+  providers?: { id: string; display_name?: string; type?: string; configured: boolean }[]
   default_model: string
   warning?: string | null
 }
