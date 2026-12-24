@@ -339,12 +339,15 @@ function splitPrompt(prompt: string): { heading: string | null; body: string } {
 
 function ApprovalCallout({ prompt, className }: { prompt: string; className?: string }) {
   const { heading, body } = splitPrompt(prompt)
+  // A question starts beside the title; what follows its first line goes below.
+  const [question, ...details] = heading ? [''] : body.trim().split('\n')
   return (
-    <PanelCallout className={className} title={heading ?? 'Needs your answer'}
+    <PanelCallout className={className}
+      title={heading ?? <>Needs your answer<span className="ml-[0.75em] font-normal text-[var(--color-text-secondary)]">{question}</span></>}
       // The shield tapers to a point, so centred it reads high; 0.08em (1px
       // at 13px) down lines its top up with the capitals'.
       icon={heading ? <ShieldAlert className="translate-y-[0.08em]" /> : <CircleHelp />}>
-      {body}
+      {heading ? body : details.join('\n').trim()}
     </PanelCallout>
   )
 }

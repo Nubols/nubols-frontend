@@ -1239,10 +1239,11 @@ html[data-theme='light'] .nubols-static-image {
 
 /* A reply not seen yet, where the spinner was while it ran. */
 .unread-dot {
-  width: 8px;
-  height: 8px;
+  width: 5px;
+  height: 5px;
   border-radius: 9999px;
   background: var(--color-data-series-1);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-data-series-1) 30%, transparent);
 }
 
 .hook-paused {
