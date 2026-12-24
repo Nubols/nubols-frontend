@@ -18,6 +18,7 @@ import { Tabs, TabsList } from '#nubols/components/ui/tabs'
 import { WorkspaceTab } from '#nubols/components/ui/workspace-tab'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
+import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { cn } from '#nubols/lib/utils'
 import { menuItemVariants } from '../ui/floating-variants'
 import { chooseOption } from '../ui/selection'
@@ -630,6 +631,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
   const selectedFileRef = useRef('')
   const [fileLoading, setFileLoading] = useState(false)
   const [error, setError] = useState('')
+  const pathFade = useEdgeFade<HTMLInputElement>()
   const treeContainer = useRef<HTMLDivElement>(null)
   const tree = useRef<TreeApi<FileTreeNode>>(null)
   const rootRequest = useRef(0)
@@ -883,6 +885,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
       <PanelHeader>
         <Folder size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
         <input
+          ref={pathFade}
           aria-label="Workspace directory"
           aria-invalid={Boolean(pathError)}
           value={pathDraft}
@@ -892,7 +895,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
             else if (event.key === 'Escape') { setPathDraft(rootDirectory.absolutePath); setPathError('') }
           }}
           placeholder={rootDirectory.absolutePath}
-          className="h-(--control-height-sm) min-w-0 flex-1 rounded border-0 bg-transparent px-1 text-ui-md text-[var(--color-text-secondary)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
+          className="edge-fade h-(--control-height-sm) min-w-0 flex-1 rounded border-0 bg-transparent px-1 text-ui-md text-[var(--color-text-secondary)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
         />
         {rootLoading && <LoaderCircle size={13} className="shrink-0 animate-spin text-[var(--color-text-subtle)]" aria-label="Loading directory" />}
         <PanelHeaderButton label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)}><RefreshCw size={14} /></PanelHeaderButton>
