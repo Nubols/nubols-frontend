@@ -88,7 +88,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
       )}>
         {isUser ? (
           editing && onEdit ? <UserMessageEditor chat={chatName} content={copyContent} cwd={cwd} allowed={canEdit} onCancel={() => setEditing(false)} onSubmit={content => onEdit(message, content)} />
-            : <UserMessageContent chat={chatName} content={copyContent} />
+            : <UserMessageContent chat={chatName} content={copyContent} steered={message.steered} />
         ) : (
           // Assistant: render blocks in order
           // popLayout: a row that leaves (the thinking indicator, a finished

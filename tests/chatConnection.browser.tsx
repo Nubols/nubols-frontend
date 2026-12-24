@@ -9,6 +9,8 @@ import { configureRuntimeTransport } from '../src/lib/api'
 
 let failing = false
 let hold: Promise<void> | null = null
+let terminals: 'answer' | 'lost' = 'answer'
+let terminalsHold: Promise<void> | null = null
 let eventStreams = 0
 let dropEvents = () => {}
 let emitEvent: (event: unknown) => void = () => {}
@@ -23,6 +25,11 @@ const lastStep = { role: 'assistant', content: 'Step one. Step two. Step three.'
 configureRuntimeTransport({
   request: async path => {
     if (failing) throw new TypeError('Failed to fetch')
+    if (path.endsWith('/a/terminals')) {
+      await terminalsHold
+      if (terminals === 'lost') throw new TypeError('Failed to fetch')
+      return Response.json({ items: [{ name: 'bash-6', command: 'sleep 60', interactive: false, started_at_ms: 1, running: true }] })
+    }
     const name = /^\/chat\/([^/?]+)\?/.exec(path)?.[1]
     if (!name) return Response.json(path.includes('/queue') || path.includes('/terminals') ? { items: [] } : [])
     await hold
@@ -94,6 +101,16 @@ async function run() {
   assert(text().includes('Answer a') && !chat().loading && !chat().synced, 'an opened chat shows at once and says it is still connecting')
   hold = null; release()
   await until(() => chat().synced, 'the runtime\'s answer ends connecting')
+
+  go.current('b'); await until(() => chat().synced, 'the second chat again')
+  terminalsHold = new Promise(resolve => { release = resolve })
+  go.current('a'); await pause()
+  assert(text().includes('Answer a') && !chat().synced, 'still connecting while its running commands are unknown')
+  terminals = 'lost'; terminalsHold = null; release(); await pause()
+  assert(!chat().synced, 'a lost request for them is not an answer')
+  terminals = 'answer'
+  await until(() => chat().synced, 'it is asked for again')
+  assert(chat().terminals.length === 1, 'and they show when connecting ends')
 
   const reply = () => chat().messages.filter(row => row.role === 'assistant').map(row => row.blocks.map(block => 'content' in block ? block.content : '').join('')).join('|')
   go.current('c')

@@ -2,7 +2,7 @@ import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffec
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil, Server } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
-import { matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
+import { isCommandMessage, matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
 import { cn } from '#nubols/lib/utils'
 import { fitTextarea } from '#nubols/lib/fitTextarea'
@@ -713,6 +713,8 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
               'placeholder:text-white/40 focus:outline-none',
               'leading-relaxed min-h-[56px] max-h-[240px]',
               'px-4 pb-2',
+              // It runs as a command when sent; attached files make it a message.
+              !files.length && isCommandMessage(value, commands) && 'text-[var(--color-data-series-1)] caret-white',
               'pt-4',
               'disabled:opacity-50',
             )}
