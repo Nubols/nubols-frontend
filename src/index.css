@@ -108,6 +108,9 @@
   --color-surface-raised: #202020;
   --color-surface-recessed: #0d0d0d;
   --color-surface-input: #1d1d1d;
+  /* The panel behind the composer's top edge (commands, queue, hooks). */
+  --color-surface-composer-drawer: #1f1f1f;
+  --composer-drawer-overlap: 0.75rem;
   --color-effort-step: rgb(255 255 255 / 35%);
   --color-effort-thumb: #fff;
   --shadow-effort-thumb: 0 1px 4px rgb(0 0 0 / 35%);
@@ -307,6 +310,10 @@ html[data-borders='off'] {
   border-color: var(--color-border-focus);
 }
 
+.composer-drawer {
+  background: var(--color-surface-composer-drawer);
+}
+
 .ui-border-control {
   border: var(--ui-border-width) solid var(--ui-border-color, var(--color-border-subtle));
 }
@@ -407,6 +414,7 @@ html[data-theme='light'] {
   --color-surface-raised: #f0f0f0;
   --color-surface-recessed: #e9e9e9;
   --color-surface-input: #e5e5e5;
+  --color-surface-composer-drawer: #e9e9e8;
   --color-effort-step: #535a62;
   --color-effort-thumb: #fff;
   --shadow-effort-thumb: 0 0 0 1px rgb(20 25 31 / 48%), 0 1px 3px rgb(20 25 31 / 22%);
@@ -1227,6 +1235,14 @@ html[data-theme='light'] .nubols-static-image {
   background: currentColor;
   display: inline-block;
   animation: hook-listening 1500ms ease-in-out infinite;
+}
+
+/* A reply not seen yet, where the spinner was while it ran. */
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-data-series-1);
 }
 
 .hook-paused {

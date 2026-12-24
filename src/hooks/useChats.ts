@@ -6,6 +6,7 @@ import {
   fetchTerminals,
   deleteChat,
   setChatHooksPaused,
+  markChatRead,
   setChatPinned,
   setChatTitle,
   setSessionCwd,
@@ -140,6 +141,11 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
         return
       }
 
+      if (event.type === 'chat_unread') {
+        setChats(prev => prev.map(chat => chat.name === event.chat ? { ...chat, unread: event.unread } : chat))
+        return
+      }
+
       if (event.type === 'chat_renamed') {
         setChats(prev => prev.map(chat =>
           chat.name === event.previous
@@ -245,6 +251,11 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
     setChats(prev => prev.map(chat => chat.name === name ? { ...chat, pinned_at_ms: at } : chat))
   }, [owner])
 
+  const markRead = useCallback(async (name: string) => {
+    await markChatRead(name, owner)
+    setChats(prev => prev.map(chat => chat.name === name ? { ...chat, unread: false } : chat))
+  }, [owner])
+
   /** Shows the new order at once; a failed save puts the saved one back. */
   const reorder = useCallback(async (next: SidebarOrder) => {
     setOrder(next)
@@ -267,5 +278,5 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
     : chats.map(chat => terminalChats.has(chat.name) ? { ...chat, background_terminals: true } : chat),
   [chats, terminalChats])
 
-  return { connection, chats: shownChats, loading, order, refresh, remove, removeMany, add, toggleHooks, rename, pin, reorder, move, noteTerminals }
+  return { connection, chats: shownChats, loading, order, refresh, remove, removeMany, add, toggleHooks, rename, pin, markRead, reorder, move, noteTerminals }
 }

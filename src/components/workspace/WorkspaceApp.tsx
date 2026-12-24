@@ -215,7 +215,7 @@ export default function WorkspaceApp({
   })
   const [welcomeOpen, setWelcomeOpen] = useState(() => enableWelcome && !profile.welcomeComplete)
 
-  const { connection, chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats(undefined, runtimeDirectory?.id)
+  const { connection, chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, markRead, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats(undefined, runtimeDirectory?.id)
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   // Switching runtime mounts this workspace again with a chat already open.
   const [first] = useState(() => initialChat ? recallSettings(activeTransport, initialChat) : undefined)
@@ -289,6 +289,16 @@ export default function WorkspaceApp({
 
   const activeRun = chats.find(chat => chat.name === activeChat)?.run ?? null
   const activeChatSession = chats.find(chat => chat.name === activeChat) ?? null
+  // The open chat is read once the user can see it: not behind another view,
+  // nor while the app is hidden.
+  const unreadOnScreen = activeExternalView === null && activeChatSession?.unread ? activeChatSession.name : null
+  useEffect(() => {
+    if (!unreadOnScreen) return
+    const read = () => { if (document.visibilityState === 'visible') void markRead(unreadOnScreen).catch(() => {}) }
+    read()
+    document.addEventListener('visibilitychange', read)
+    return () => document.removeEventListener('visibilitychange', read)
+  }, [unreadOnScreen, markRead])
   const { messages, synced, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy, queue, terminals, terminalsKnown, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult, runtimeDirectory?.id)
   // An agent terminal the user asked to see; the host's terminal panel opens it as a tab.
   const [agentTerminal, setAgentTerminal] = useState<AgentTerminalRequest | null>(null)

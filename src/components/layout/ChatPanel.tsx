@@ -257,8 +257,8 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
           </AnimatePresence>
 
           {!showEmptyState && (
-            // Over the composer and its panel, whose last 0.5rem sits behind the composer.
-            <div style={{ bottom: approvalHeight > 0 ? `calc(100% + ${approvalHeight}px - 0.5rem)` : '100%' }}
+            // Over the composer and its panel, whose lower edge sits behind the composer.
+            <div style={{ bottom: approvalHeight > 0 ? `calc(100% + ${approvalHeight}px - var(--composer-drawer-overlap))` : '100%' }}
               className="pointer-events-none absolute inset-x-0 mb-3 flex flex-col items-center gap-2 transition-[bottom] duration-[260ms]">
               {overlapComposer && <ConnectionNotice connection={connection} />}
               <ScrollToBottomButton viewportRef={viewportRef} working={visibleStreaming || busy} />

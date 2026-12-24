@@ -126,7 +126,7 @@ export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
               className="flex h-2.5 w-10 shrink-0 cursor-pointer items-center pl-3 outline-none">
               <span style={{ width: WIDTHS[distance] ?? REST }} className={cn(
                 'h-0.5 rounded-full transition-[width,background-color] duration-150 ease-out motion-reduce:transition-none',
-                distance === 0 ? 'bg-[var(--color-text-primary)]' : onScreen.has(entry.key) ? 'bg-white/55' : 'bg-white/20',
+                distance === 0 ? 'bg-[var(--color-text-primary)]' : onScreen.has(entry.key) ? 'bg-(--color-text-primary)/55' : 'bg-(--color-text-primary)/20',
               )} />
             </button>
           )

@@ -1419,6 +1419,8 @@ function SessionItem({
       <span className="sidebar-icon-slot">
         {chat.run || chat.background_terminals
           ? <RunIndicator chat={chat} onSelect={onSelect} />
+          : chat.unread && !active
+          ? <span role="img" aria-label="Unread" className="unread-dot" />
           : chat.has_hooks
             ? <HookIndicator chat={chat} onToggleHooks={onToggleHooks} />
             : null}
