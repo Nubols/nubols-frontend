@@ -1,6 +1,6 @@
 // Which logo represents a model: its company (who made it) and its source
 // (how it is reached: a subscription product, an API key, a router...).
-import { Cloud, Globe2, Server, Sparkles } from 'lucide-react'
+import { Globe2, Server, Sparkles } from 'lucide-react'
 import companyClaude from '#nubols/assets/model-icons/companies/claude.svg'
 import companyDeepseek from '#nubols/assets/model-icons/companies/deepseek.svg'
 import companyGemini from '#nubols/assets/model-icons/companies/gemini.svg'
@@ -20,12 +20,15 @@ import companyXiaomi from '#nubols/assets/model-icons/companies/xiaomi.svg'
 import companyZai from '#nubols/assets/model-icons/companies/zai.svg'
 import sourceAnthropic from '#nubols/assets/model-icons/sources/anthropic.svg'
 import sourceAntigravity from '#nubols/assets/model-icons/sources/antigravity.svg'
+import sourceAzure from '#nubols/assets/model-icons/sources/azure.svg'
+import sourceBedrock from '#nubols/assets/model-icons/sources/bedrock.svg'
 import sourceClaudeCode from '#nubols/assets/model-icons/sources/claude-code.svg'
 import sourceCodex from '#nubols/assets/model-icons/sources/codex.svg'
 import sourceFirecrawl from '#nubols/assets/model-icons/sources/firecrawl.svg'
 import sourceOllama from '#nubols/assets/model-icons/sources/ollama.svg'
 import sourceOpenCode from '#nubols/assets/model-icons/sources/opencode.svg'
 import sourceOpenRouter from '#nubols/assets/model-icons/sources/openrouter.svg'
+import sourceVertex from '#nubols/assets/model-icons/sources/vertex.svg'
 
 export type IconPresentation = {
   asset?: string
@@ -56,11 +59,11 @@ export function sourcePresentation(provider: string | undefined, model: string):
     case 'custom':
       return { icon: Server, label: 'Custom server' }
     case 'azure':
-      return { icon: Cloud, label: 'Azure OpenAI' }
+      return { asset: sourceAzure, label: 'Azure OpenAI' }
     case 'amazon-bedrock':
-      return { icon: Cloud, label: 'Amazon Bedrock' }
+      return { asset: sourceBedrock, label: 'Amazon Bedrock' }
     case 'google-vertex':
-      return { asset: companyGemini, label: 'Vertex AI' }
+      return { asset: sourceVertex, label: 'Vertex AI' }
     case 'claude-agent':
     case 'claude-code':
       return { asset: sourceClaudeCode, label: 'Claude Code' }

@@ -17,6 +17,8 @@ their original copyright and license terms.
 - **KaTeX stylesheet and fonts**: MIT, copyright Khan Academy and other
   contributors. Bundled into the library CSS to render math. See
   `licenses/KaTeX-MIT.txt`.
+- **Azure, Amazon Bedrock and Vertex AI icons from OpenCode**: MIT, copyright 2025
+  opencode. See `licenses/OpenCode-MIT.txt` and the individual provenance records.
 - **Meituan icon from Simple Icons**: CC0-1.0. See
   `licenses/SimpleIcons-CC0.txt` and the individual provenance record.
 
