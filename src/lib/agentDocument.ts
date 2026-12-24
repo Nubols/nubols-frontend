@@ -9,6 +9,8 @@ export interface AgentDraft {
   description: string
   icon: string
   prompt: string
+  /** Nubols' own instructions come before the prompt; otherwise the prompt takes their place. */
+  baseInstructions: boolean
   model: string
   reasoningEffort: string
   thinking: boolean
@@ -29,7 +31,7 @@ export interface AgentDraft {
 }
 
 export function emptyDraft(): AgentDraft {
-  return { name: '', description: '', icon: '', prompt: '', model: '', reasoningEffort: 'default', thinking: false, mcps: [], tools: {}, skills: [], hooks: [], rules: [], commands: [], securityMode: 'default', contextLimit: '', autoSummarize: false, temperature: '', maxTokens: '', inheritSkills: false, emptyLists: [] }
+  return { name: '', description: '', icon: '', prompt: '', baseInstructions: true, model: '', reasoningEffort: 'default', thinking: false, mcps: [], tools: {}, skills: [], hooks: [], rules: [], commands: [], securityMode: 'default', contextLimit: '', autoSummarize: false, temperature: '', maxTokens: '', inheritSkills: false, emptyLists: [] }
 }
 
 export function draftFromAgent(agent: AgentInfo): AgentDraft {
@@ -42,6 +44,7 @@ export function draftFromAgent(agent: AgentInfo): AgentDraft {
     description: source.description ?? '',
     icon: source.icon ?? '',
     prompt: source.prompt ?? '',
+    baseInstructions: source.base_instructions !== false,
     model: source.model ?? '',
     reasoningEffort: source.reasoning_effort ?? (source.thinking ? 'medium' : 'default'),
     thinking: source.thinking ?? false,
@@ -61,6 +64,20 @@ export function draftFromAgent(agent: AgentInfo): AgentDraft {
   }
 }
 
+type Instructions = Pick<AgentDraft, 'prompt' | 'baseInstructions'>
+
+/** The whole text the Default agent works by: Nubols' own instructions, with what its file adds, or the text that replaces them. */
+export function defaultInstructions(saved: Instructions, shipped: string): string {
+  return saved.baseInstructions ? [shipped.trim(), saved.prompt.trim()].filter(Boolean).join('\n\n') : saved.prompt
+}
+
+/** How the Default agent's file keeps an edited text. The shipped text is not copied into it, so it keeps updating with Nubols. */
+export function savedInstructions(text: string, saved: Instructions, shipped: string): Instructions {
+  if (text.trim() === shipped.trim()) return { prompt: '', baseInstructions: true }
+  if (text === defaultInstructions(saved, shipped)) return { prompt: saved.prompt, baseInstructions: saved.baseInstructions }
+  return { prompt: text, baseInstructions: false }
+}
+
 const toolLines = (tools: ToolPolicies) => {
   const listed = Object.entries(tools).filter(([, policy]) => policy)
   return listed.length ? ['tools:', ...listed.map(([name, policy]) => `  ${name}: ${policy}`)] : []
@@ -76,6 +93,7 @@ export function toMarkdown(draft: AgentDraft) {
   if (draft.securityMode !== 'default') lines.push(`security_mode: ${draft.securityMode}`)
   if (draft.contextLimit.trim()) lines.push(`context_limit: ${draft.contextLimit.trim()}`)
   if (draft.autoSummarize) lines.push('auto_summarize: true')
+  if (!draft.baseInstructions) lines.push('base_instructions: false')
   if (draft.temperature.trim()) lines.push(`temperature: ${draft.temperature.trim()}`)
   if (draft.maxTokens.trim()) lines.push(`max_tokens: ${draft.maxTokens.trim()}`)
   const addList = (key: string, values: string[], includeEmpty = draft.emptyLists.includes(key)) => {

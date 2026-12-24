@@ -252,6 +252,10 @@ export interface AgentInfo {
   security_mode?: SecurityMode
   is_default?: boolean
   profile?: Partial<AgentInfo>
+  /** false when its prompt takes the place of Nubols' own instructions, instead of following them. */
+  base_instructions?: boolean
+  /** Default only: Nubols' own instructions; undefined on runtimes from before v0.4.0. */
+  instructions?: string
   /** Default only: the tools it gives without a tool list of its own. */
   ordinary_tools?: Record<string, string>
 }

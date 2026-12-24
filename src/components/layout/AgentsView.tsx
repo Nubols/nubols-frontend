@@ -2,7 +2,7 @@ import { EffortSlider } from '../ui/effort-slider'
 import { useModelAccent } from '#nubols/hooks/useModelAccent'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ChevronDown, ChevronsUpDown, Plus, Save, Wrench, X } from 'lucide-react'
+import { ChevronDown, ChevronsUpDown, Plus, Save, Wrench, X, RotateCcw } from 'lucide-react'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { chooseOption } from '../ui/selection'
@@ -11,7 +11,7 @@ import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
-import { draftFromAgent, emptyDraft, isBuiltInAgent, toMarkdown, type AgentDraft } from '#nubols/lib/agentDocument'
+import { defaultInstructions, savedInstructions, draftFromAgent, emptyDraft, isBuiltInAgent, toMarkdown, type AgentDraft } from '#nubols/lib/agentDocument'
 import { useAgentEdits } from '#nubols/hooks/useAgentEdits'
 import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/toolPolicy'
 import { AgentCard } from './AgentCard'
@@ -75,6 +75,8 @@ export function AgentsView({
   const editorRequest = useRef(0)
   const [editingName, setEditingName] = useState<string | null>(null)
   const [draft, setDraft] = useState<AgentDraft>(emptyDraft)
+  /** How Default's file keeps its instructions; the draft has the whole text. */
+  const [savedText, setSavedText] = useState<Pick<AgentDraft, 'prompt' | 'baseInstructions'>>(emptyDraft)
   const [originalDraft, setOriginalDraft] = useState<AgentDraft | null>(null)
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -106,6 +108,8 @@ export function AgentsView({
   const profile = agents.find(agent => agent.name === 'Default')
   // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
   const currentRuntime = profile?.icon !== undefined
+  // Default's editor shows Nubols' own instructions as its text.
+  const shipped = editingName === 'Default' ? profile?.instructions : undefined
   const defaults = {
     model: profile?.model || models[0]?.slug || '',
     effort: profile?.reasoning_effort ?? 'medium' as const,
@@ -133,6 +137,8 @@ export function AgentsView({
       const source = doc.agent ? { ...doc.agent, name: agent.name,
         ...(agent.name === 'Default' ? { profile: doc.agent } : {}) } : agent
       const nextDraft = draftFromAgent(source)
+      setSavedText({ prompt: nextDraft.prompt, baseInstructions: nextDraft.baseInstructions })
+      if (agent.name === 'Default' && profile?.instructions !== undefined) nextDraft.prompt = defaultInstructions(nextDraft, profile.instructions)
       setDocumentRevision(doc.revision)
       showEditor(); setCreating(true); setEditingName(agent.name)
       setDraft(nextDraft); setOriginalDraft(nextDraft); setFeedback(null)
@@ -165,7 +171,7 @@ export function AgentsView({
     setSaving(true)
     setFeedback(null)
     try {
-      await saveAgent(name, toMarkdown({ ...draft, name }), documentRevision)
+      await saveAgent(name, toMarkdown({ ...draft, ...(shipped !== undefined ? savedInstructions(draft.prompt, savedText, shipped) : {}), name }), documentRevision)
       await onRefreshAgents()
       setFeedback(`${editingName ? 'Saved changes to' : 'Saved'} ${formatName(name)}.`)
       setDraft(emptyDraft())
@@ -251,6 +257,8 @@ export function AgentsView({
               ordinaryTools={ordinaryTools}
               editingName={editingName}
               currentRuntime={currentRuntime}
+              variables={profile?.instructions !== undefined}
+              shipped={shipped}
             />
           ) : (
             <>
@@ -312,7 +320,7 @@ export function AgentsView({
 }
 
 function AgentBuilder({
-  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, currentRuntime, onUpdate,
+  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, currentRuntime, variables, shipped, onUpdate,
 }: {
   draft: AgentDraft
   mcps: McpInfo[]
@@ -326,6 +334,10 @@ function AgentBuilder({
   ordinaryTools?: ToolPolicies
   onUpdate: <K extends keyof AgentDraft>(key: K, value: AgentDraft[K]) => void
   currentRuntime: boolean
+  /** The runtime fills in {{date}} and {{model}}, and can leave its own instructions out. */
+  variables: boolean
+  /** Default only: the instructions Nubols ships, to go back to. */
+  shipped?: string
 }) {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const selectedModel = draft.model || defaultModel
@@ -407,7 +419,7 @@ function AgentBuilder({
         >
           <span>
             <span className="block text-ui-sm font-medium text-[var(--color-text-primary)]">Runtime overrides</span>
-            <span className="mt-0.5 block text-ui-xs text-[var(--color-text-subtle)]">{draft.temperature || draft.maxTokens || draft.contextLimit || draft.autoSummarize ? 'Customized' : 'Using defaults'}</span>
+            <span className="mt-0.5 block text-ui-xs text-[var(--color-text-subtle)]">{draft.temperature || draft.maxTokens || draft.contextLimit || draft.autoSummarize || (shipped === undefined && !draft.baseInstructions) ? 'Customized' : 'Using defaults'}</span>
           </span>
           <ChevronDown size={13} className={cn('shrink-0 text-[var(--color-text-disabled)] transition-transform duration-[var(--motion-duration-deliberate)] ease-[var(--motion-ease-emphasized)]', advancedOpen && 'rotate-180')} />
         </button>
@@ -426,6 +438,7 @@ function AgentBuilder({
               <Field label="Maximum output tokens"><input value={draft.maxTokens} onChange={e => onUpdate('maxTokens', e.target.value.replace(/\D/g, ''))} placeholder="Use configured default" className={inputClass} /></Field>
               <Field label="Context limit"><input value={draft.contextLimit} onChange={e => onUpdate('contextLimit', e.target.value.replace(/\D/g, ''))} placeholder="Use configured default" className={inputClass} /></Field>
               <Checkbox appearance="field" className="!bg-[var(--color-surface-input)] hover:!bg-[var(--color-surface-input)]" checked={draft.autoSummarize} onChange={e => onUpdate('autoSummarize', e.target.checked)} label="Summarize long sessions" />
+              {variables && shipped === undefined && <Checkbox appearance="field" className="!bg-[var(--color-surface-input)] hover:!bg-[var(--color-surface-input)]" checked={draft.baseInstructions} onChange={e => onUpdate('baseInstructions', e.target.checked)} label="Start with Nubols’ own instructions" />}
             </div>
           </div>
         </div>
@@ -442,10 +455,17 @@ function AgentBuilder({
           description={draft.description}
           nameDisabled={Boolean(editingName)}
           onNameChange={value => onUpdate('name', value)}
+          descriptionPlaceholder="What is this agent for?"
           onDescriptionChange={value => onUpdate('description', value)}
         />
-        <DocumentSection title="Instructions" className="flex flex-1 flex-col">
-          <DocumentBody value={draft.prompt} onChange={event => onUpdate('prompt', event.target.value)} placeholder="Describe the agent's role, goals, and boundaries." />
+        <DocumentSection title="Instructions" className="flex flex-1 flex-col"
+          description={variables ? <><code>{'{{date}}'}</code> and <code>{'{{model}}'}</code> are filled in when a message is sent.</> : undefined}
+          action={shipped !== undefined && draft.prompt.trim() !== shipped.trim() && (
+            <Button variant="ghost" size="compact" className="-my-1 shrink-0 gap-1.5 text-ui-xs" onClick={() => onUpdate('prompt', shipped.trim())}>
+              <RotateCcw size={13} /> Reset to original
+            </Button>
+          )}>
+          <DocumentBody value={draft.prompt} onChange={event => onUpdate('prompt', event.target.value)} placeholder="What should this agent always know, and how should it behave? Add its role, knowledge, rules and limits." />
         </DocumentSection>
         {feedback && <p className="mt-5 text-ui-sm text-[var(--color-status-danger)]">{feedback}</p>}
       </DocumentLayout>

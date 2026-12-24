@@ -59,13 +59,18 @@ export function DocumentIdentity({
 interface DocumentSectionProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   title: ReactNode
   description?: ReactNode
+  /** At the right of the title. */
+  action?: ReactNode
 }
 
-export function DocumentSection({ className, title, description, children, ...props }: DocumentSectionProps) {
+export function DocumentSection({ className, title, description, action, children, ...props }: DocumentSectionProps) {
   return (
     <div className={cn('mt-7', className)} {...props}>
       <div className="mb-2.5">
-        <h2 className="text-ui-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">{title}</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-ui-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">{title}</h2>
+          {action}
+        </div>
         {description && <p className="mt-1 text-ui-sm leading-5 text-[var(--color-text-subtle)]">{description}</p>}
       </div>
       {children}
