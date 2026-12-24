@@ -15,7 +15,7 @@ import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { Pagination } from '#nubols/components/ui/pagination'
 import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalLink } from '../lib/externalLink'
-import { apiUsage, byUsage, costSourceSummary, missingLimitsNote, planColor, planRows, usedPercentLabel, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
+import { apiUsage, byUsage, costSourceSummary, currentWindow, missingLimitsNote, planColor, planRows, usedPercentLabel, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
 import {
   Button,
   ContentContainer,
@@ -132,6 +132,7 @@ function PlanWindowMeter({ plan, window }: { plan: string; window: PlanWindow })
   const label = planWindowLabel(window)
   // A weekday is not enough for a reset more than a week away.
   const [now] = useState(() => Date.now())
+  const { usedPercent, started } = currentWindow(window, now)
   const far = window.resetsAt * 1000 - now > 6 * 86_400_000
   const resets = new Date(window.resetsAt * 1000).toLocaleString(undefined, far
     ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' })
@@ -140,12 +141,12 @@ function PlanWindowMeter({ plan, window }: { plan: string; window: PlanWindow })
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
         <dt className="text-[var(--color-text-secondary)]">{label}</dt>
         <dd className="tabular-nums text-[var(--color-text-muted)]">
-          {typeof window.usedPercent === 'number' && <span className={window.usedPercent >= 90 ? 'text-[var(--color-status-danger)]' : undefined}>{usedPercentLabel(window.usedPercent)} used</span>}
-          {typeof window.usedPercent === 'number' && ' · '}Resets {resets}
+          {typeof usedPercent === 'number' && <span className={usedPercent >= 90 ? 'text-[var(--color-status-danger)]' : undefined}>{usedPercentLabel(usedPercent)} used</span>}
+          {typeof usedPercent === 'number' && ' · '}{started ? `Resets ${resets}` : 'Not started'}
         </dd>
       </div>
-      {typeof window.usedPercent === 'number' && <dd className="mt-2">
-        <UsageMeter percent={window.usedPercent} color={planColor(plan, window.group)} label={[plan, window.group, label].filter(Boolean).join(' ')} className="block w-full" />
+      {typeof usedPercent === 'number' && <dd className="mt-2">
+        <UsageMeter percent={usedPercent} color={planColor(plan, window.group)} label={[plan, window.group, label].filter(Boolean).join(' ')} className="block w-full" />
       </dd>}
     </div>
   )

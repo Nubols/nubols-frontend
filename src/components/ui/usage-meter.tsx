@@ -11,7 +11,7 @@ export function UsageMeter({ percent, label, color = 'var(--color-meter-fill)', 
       className={`relative inline-block h-3.5 shrink-0 overflow-hidden rounded-[4px] ${className}`}
       style={{ background: `color-mix(in srgb, ${color} 18%, transparent)` }}
     >
-      <span className="absolute inset-y-0 left-0 rounded-[4px] transition-[width] duration-300" style={{ width: `${used}%`, background: color }} />
+      <span className="absolute inset-y-0 left-0 rounded-[4px] transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${used}%`, background: color }} />
     </span>
   )
 }
