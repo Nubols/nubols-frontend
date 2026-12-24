@@ -37,7 +37,7 @@ export function ContextSelect<T extends string>({
         <ChevronDown size={13} className={cn('text-[var(--color-text-disabled)] transition-transform duration-[var(--motion-duration-fast)]', open && 'rotate-180')} />
       </button>
     </PopoverTrigger>
-    <PopoverContent side={side} align="end" className={cn(contentWidth, 'p-1')}>
+    <PopoverContent side={side} align="end" className={contentWidth}>
       <div role="listbox" aria-label={ariaLabel}>
         {options.map(option => <button key={option.value} type="button" role="option" aria-selected={option.value === value} onClick={() => chooseOption({ selected: option.value === value, select: () => onChange(option.value), close: () => setOpen(false) })} className={cn(menuItemVariants({ selected: option.value === value }), 'justify-between')}>
           <span className="flex min-w-0 items-center gap-2">

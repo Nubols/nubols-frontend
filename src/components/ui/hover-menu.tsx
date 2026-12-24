@@ -280,7 +280,8 @@ function Flyout({ ref, align, scroll, children }: { ref: RefObject<HTMLDivElemen
         // would clip their own flyouts.
         scroll && 'max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain',
         side === 'right' ? 'left-full ml-2' : 'right-full mr-2',
-        align === 'bottom' ? 'bottom-0' : 'top-0',
+        // Its padding hangs over, so its rows line up with the item's.
+        align === 'bottom' ? '-bottom-1.5' : '-top-1.5',
       )}
     >
       {children}

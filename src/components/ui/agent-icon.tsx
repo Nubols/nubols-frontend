@@ -32,7 +32,7 @@ export function AgentIconPicker({ agent, onChange, className }: {
         </TooltipTrigger>
         <TooltipContent side="top">Change icon</TooltipContent>
       </Tooltip>
-      <PopoverContent side="bottom" align="start" className="p-1.5">
+      <PopoverContent side="bottom" align="start">
         <div role="listbox" aria-label="Icon" className="grid grid-cols-6 gap-0.5">
           {Object.keys(agentIcons).map(name => (
             <button key={name} type="button" role="option" aria-selected={name === current} aria-label={name}

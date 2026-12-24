@@ -115,7 +115,7 @@ export default function ComponentGallery() {
             <div className="flex flex-wrap items-center gap-3">
               <Popover open={menuOpen} onOpenChange={setMenuOpen}>
                 <PopoverTrigger asChild><Button><MoreHorizontal size={15} /> Contextual actions</Button></PopoverTrigger>
-                <PopoverContent aria-label="Contextual actions" className="min-w-40 p-1">
+                <PopoverContent aria-label="Contextual actions" className="min-w-40">
                   <HoverMenu onDone={() => setMenuOpen(false)} items={[
                     { label: 'Rename', icon: <FileText size={14} />, onSelect: () => setMenuResult('Rename selected') },
                     { label: 'Move to', submenu: [{ label: 'Archive', onSelect: () => setMenuResult('Archive selected') }] },

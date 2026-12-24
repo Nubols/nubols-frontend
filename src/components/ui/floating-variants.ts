@@ -6,7 +6,8 @@ export const floatingSurfaceVariants = cva(
     variants: {
       kind: {
         tooltip: 'max-w-xs rounded-[var(--radius-control)] px-2.5 py-1.5 text-xs',
-        popover: 'min-w-40 rounded-[var(--radius-surface)] p-1',
+        // Lists of rows use this padding; popups of text and fields use p-2.
+        popover: 'min-w-40 rounded-[var(--radius-surface)] p-1.5',
       },
     },
     defaultVariants: { kind: 'popover' },

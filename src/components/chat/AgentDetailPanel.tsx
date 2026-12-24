@@ -1,20 +1,15 @@
+import { createElement } from 'react'
 import type { AgentInfo, ModelInfo } from '#nubols/lib/api'
-import { cn } from '#nubols/lib/utils'
+import { shownPolicy } from '#nubols/lib/toolPolicy'
 import { InlineCapabilityCount, ModelIdentity, SecurityModeIcon } from '../ui/runtime-metadata'
 import { modelForSlug, securityModeLabel } from '../ui/runtime-metadata-utils'
+import { toolIconFor } from '../ui/tool-icons'
 
-const permissionOrder = ['allow', 'ask', 'deny'] as const
-const permissionStyle: Record<string, { label: string; dot: string }> = {
-  allow: { label: 'allowed', dot: 'bg-[var(--color-status-success)]' },
-  ask: { label: 'ask first', dot: 'bg-[var(--color-status-warning)]' },
-  deny: { label: 'denied', dot: 'bg-[var(--color-status-danger)]' },
-}
-const readable = (name: string) => name.replace(/[-_]+/g, ' ')
+const readable = (name: string) => name.replace(/[-_]+/g, ' ').replace(/^\w/, letter => letter.toUpperCase())
 
 /**
- * The agent picker's flyout: the body of the agent's card on the Agents page
- * (description, model, security and capability counts), then the tools it
- * may use, by permission. The menu item beside it already names the agent.
+ * The agent picker's flyout: what the agent runs with and the tools it may
+ * use. The menu item beside it already names the agent.
  */
 export function AgentDetailPanel({ agent, fallback, models = [] }: {
   agent?: AgentInfo
@@ -22,13 +17,17 @@ export function AgentDetailPanel({ agent, fallback, models = [] }: {
   fallback?: AgentInfo
   models?: ModelInfo[]
 }) {
-  const tools = Object.entries(agent?.tools ?? {})
-  const byPermission = permissionOrder
-    .map(permission => ({ permission, names: tools.filter(([, value]) => value === permission).map(([name]) => name).sort() }))
-    .filter(group => group.names.length > 0)
   const model = agent?.model ?? fallback?.model
   const modelInfo = model ? modelForSlug(models, model) : undefined
   const securityMode = agent?.security_mode ?? fallback?.security_mode ?? 'default'
+  const tools = Object.entries(agent?.tools ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  const named = (policy: 'allow' | 'ask') => tools.filter(([, value]) => shownPolicy(value) === policy).map(([name]) => name)
+  // Full access never asks, so there both kinds are the same.
+  const full = securityMode === 'full'
+  const groups = [
+    { label: 'Tools', names: full ? tools.filter(([, value]) => shownPolicy(value)).map(([name]) => name) : named('allow') },
+    { label: 'Tools that ask first', names: full ? [] : named('ask') },
+  ].filter(group => group.names.length > 0)
   const counts = [
     { kind: 'mcps' as const, count: agent?.mcp?.length ?? 0 },
     { kind: 'skills' as const, count: agent?.skills?.length ?? 0 },
@@ -38,40 +37,46 @@ export function AgentDetailPanel({ agent, fallback, models = [] }: {
   ].filter(item => item.count > 0)
 
   return (
-    <div data-agent-detail className="max-h-[min(28rem,70vh)] w-72 max-w-full overflow-y-auto p-3">
-      <p className="mobile-menu-description break-words text-ui-sm leading-relaxed text-white/48">
-        {agent?.description || (agent ? 'No description provided.' : "Uses the workspace's default configuration.")}
+    // With the flyout's own padding, the same margin as other popups of text.
+    <div data-agent-detail className="max-h-[min(28rem,70vh)] w-72 max-w-full space-y-3 overflow-y-auto p-0.5">
+      <p className="mobile-menu-description break-words text-ui-xs leading-relaxed text-[var(--color-text-muted)]">
+        {agent?.description || (agent ? 'No description.' : "Uses the workspace's default configuration.")}
       </p>
       {agent && (
-        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-ui-xs text-[var(--color-text-muted)]">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-ui-xs text-[var(--color-text-secondary)]">
           {model && (
             <span className="inline-flex min-w-0 max-w-full items-center gap-1">
               <ModelIdentity model={model} name={modelInfo?.display_name} provider={modelInfo?.provider}
                 effort={agent.reasoning_effort ?? fallback?.reasoning_effort} />
-              {!agent.model && <span className="shrink-0 text-[var(--color-text-subtle)]">(Default)</span>}
+              {(!agent.model || agent.name === 'Default') && <span className="shrink-0 text-[var(--color-text-subtle)]">(Default)</span>}
             </span>
           )}
           <span aria-label={`Security mode: ${securityModeLabel(securityMode)}`} className="inline-flex shrink-0 items-center gap-1">
             <SecurityModeIcon mode={securityMode} size={13} />
             <span>{securityModeLabel(securityMode)}</span>
           </span>
-          {tools.length > 0 && <InlineCapabilityCount kind="tools" count={tools.length} />}
-          {counts.map(({ kind, count }) => <InlineCapabilityCount key={kind} kind={kind} count={count} />)}
+          {counts.length > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-3">
+              {counts.map(({ kind, count }) => <InlineCapabilityCount key={kind} kind={kind} count={count} />)}
+            </span>
+          )}
         </div>
       )}
-      {byPermission.length > 0 && (
-        <div className="mt-3 space-y-2 border-t border-[var(--color-border-subtle)] pt-3">
-          {byPermission.map(group => (
-            <div key={group.permission} className="space-y-0.5">
-              <div className="flex items-center gap-1.5 text-ui-xs text-[var(--color-text-secondary)]">
-                <span aria-hidden="true" className={cn('size-1.5 rounded-full', permissionStyle[group.permission].dot)} />
-                {group.names.length} {permissionStyle[group.permission].label}
-              </div>
-              <p className="text-ui-xs leading-5 text-[var(--color-text-muted)]">{group.names.map(readable).join(', ')}</p>
-            </div>
-          ))}
+      {groups.map(group => (
+        <div key={group.label}>
+          <p className="text-ui-xs font-medium text-[var(--color-text-secondary)]">
+            {group.label} <span className="font-normal text-[var(--color-text-subtle)]">{group.names.length}</span>
+          </p>
+          <ul className="mt-1.5 flex flex-wrap gap-1">
+            {group.names.map(name => (
+              <li key={name} className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-ui-xs text-[var(--color-text-secondary)]">
+                {createElement(toolIconFor(name), { size: 11, 'aria-hidden': true, className: 'shrink-0 text-[var(--color-text-muted)]' })}
+                {readable(name)}
+              </li>
+            ))}
+          </ul>
         </div>
-      )}
+      ))}
     </div>
   )
 }

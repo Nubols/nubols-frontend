@@ -34,7 +34,7 @@ export function ToolPolicyPicker({ names, tools, ordinary, onChange, side = 'bot
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent side={side} align={align} collisionPadding={8} className="w-[22rem] max-w-[calc(100vw-1rem)] p-0" onOpenAutoFocus={event => event.preventDefault()}>
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-3 py-2.5">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] p-2">
           <div className="min-w-0">
             <p className="text-ui-sm font-medium text-white/90">Tools <span className="font-normal text-[var(--color-text-muted)]">{on} of {all.length} on</span></p>
             <p className="text-ui-xs text-[var(--color-text-muted)]">Full access skips Ask.</p>
@@ -46,11 +46,11 @@ export function ToolPolicyPicker({ names, tools, ordinary, onChange, side = 'bot
             </button>
           )}
         </div>
-        <div className="max-h-72 overflow-y-auto py-1.5">
+        <div className="max-h-72 overflow-y-auto py-1">
           {all.map(name => {
             const value = shownPolicy(shown[name])
             return (
-              <div key={name} className="flex items-center justify-between gap-3 px-3 py-1">
+              <div key={name} className="flex items-center justify-between gap-3 px-2 py-1">
                 <span className={cn('min-w-0 truncate text-ui-sm', value ? 'text-white/85' : 'text-[var(--color-text-muted)]')}>{formatTool(name)}</span>
                 <div role="radiogroup" aria-label={formatTool(name)} className="flex shrink-0 rounded-lg bg-[var(--color-surface-input)] p-0.5">
                   {policies.map(policy => (
