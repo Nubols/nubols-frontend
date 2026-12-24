@@ -83,7 +83,7 @@ export function LocalSettings({
     return (
       <SettingsPage title="Models">
         <SettingsSection>
-          <SettingsRow label="Default model" description="New chats start with this model and effort. Existing chats keep theirs.">
+          <SettingsRow label="Default model" description="New chats start with this model and effort, those of the Default agent. Existing chats keep theirs.">
             <div className="w-full sm:w-64">
               <RuntimeModelSelector
                 appearance="field"

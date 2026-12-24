@@ -5,6 +5,8 @@ import { isBuiltInAgent, type AgentChange } from '#nubols/lib/agentDocument'
 import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/toolPolicy'
 import { AgentIconPicker } from '../ui/agent-icon'
 import { IconButton } from '../ui/button'
+import { ConfirmPopover } from '../ui/confirm-popover'
+import { AGENT_DELETE_DESCRIPTION } from './agentDelete'
 import type { CapabilityKind } from '../ui/capability-metadata'
 import { InlineCapabilityCount } from '../ui/runtime-metadata'
 import { modelForSlug } from '../ui/runtime-metadata-utils'
@@ -68,10 +70,11 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
           </h2>
           {isDefault && <span className="rounded-[var(--radius-pill)] bg-white/[0.08] px-2 py-0.5 text-ui-2xs text-white/45">Default</span>}
           {current && !isBuiltInAgent(agent.name) && (
-            <IconButton variant="ghost" size="compact" label={`Delete ${formatName(agent.name)}`} onClick={onDelete}
-              className="relative z-10 -mr-1.5 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100 [@media(hover:none)]:opacity-100">
-              <Trash2 size={14} />
-            </IconButton>
+            <ConfirmPopover tooltip="Delete agent" title={`Delete ${formatName(agent.name)}?`} description={AGENT_DELETE_DESCRIPTION} onConfirm={onDelete} side="bottom" align="end"
+              trigger={<IconButton variant="ghost" size="compact" label={`Delete ${formatName(agent.name)}`}
+                className="relative z-10 opacity-0 transition-opacity hover:bg-[var(--color-status-danger-surface-muted)] hover:text-[var(--color-status-danger)] focus-visible:opacity-100 aria-expanded:bg-[var(--color-status-danger-surface-muted)] aria-expanded:text-[var(--color-status-danger)] aria-expanded:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100 [@media(hover:none)]:opacity-100">
+                <Trash2 size={14} />
+              </IconButton>} />
           )}
         </div>
         <p className={`mt-4 line-clamp-3 min-h-[54px] text-ui-sm leading-relaxed ${agent.description ? 'text-white/48' : 'text-[var(--color-text-disabled)]'}`}>
@@ -85,7 +88,7 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
               model={isDefault ? agent.model ?? defaults.model : defaults.model}
               inheritedModel={isDefault ? agent.model ?? defaults.model : defaults.model}
               modelOverride={isDefault ? null : agent.model ?? null}
-              inherits={!isDefault && !agent.model}
+              inherits={isDefault || !agent.model}
               reasoningEffort={agent.reasoning_effort ?? defaults.effort}
               reasoningEffortOverride={isDefault ? null : agent.reasoning_effort ?? null}
               inheritedReasoningEffort={isDefault ? agent.reasoning_effort ?? defaults.effort : defaults.effort}

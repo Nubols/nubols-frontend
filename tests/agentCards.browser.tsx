@@ -74,7 +74,7 @@ const check = async () => {
   await until(() => card('Freehand'), 'cards')
   await wait(700)
   assert(/Claude Haiku 5\.5.*Medium.*\(Default\)/.test(card('Configurer').textContent!), `the inherited model is named: ${card('Configurer').textContent}`)
-  assert(!card('Default').textContent!.includes('(Default)') && !card('Freehand').textContent!.includes('(Default)'), 'own models are not marked as the default')
+  assert(card('Default').textContent!.includes('(Default)') && !card('Freehand').textContent!.includes('(Default)'), 'the Default agent has the default model, an agent with its own does not')
   assert(card('Freehand').textContent!.includes('Add a description'), 'an agent without a description invites one')
   assert(!card('Default').querySelector('[aria-label^="Delete"]') && !card('Configurer').querySelector('[aria-label^="Delete"]'), 'built-in agents cannot be deleted')
   assert(card('Configurer').querySelector('[aria-label="Security mode: Full access"]'), 'inherited security is shown')
@@ -110,9 +110,9 @@ const check = async () => {
   const panel = document.querySelector('.document-panel')!.getBoundingClientRect(), title = document.querySelector('.document-panel h3')!
   const range = document.createRange(); range.selectNodeContents(title)
   const text = range.getBoundingClientRect()
-  press([...document.querySelectorAll('button')].find(item => item.textContent === 'Delete agent'), 'Delete agent'); await wait(250)
+  press([...document.querySelectorAll('button')].find(item => item.textContent === 'Delete'), 'Delete'); await wait(250)
   assert(files.freehand, 'deleting asks first')
-  press([...document.querySelectorAll('[role=alertdialog] button')].find(item => item.textContent === 'Delete'), 'confirm')
+  press([...document.querySelectorAll('[role=dialog] button')].find(item => item.textContent === 'Delete'), 'confirm')
   await until(() => !files.freehand && !card('Freehand') && card('Default'), 'the agent is deleted and the list is back')
   return `PASS: cards save tools, icon, security and model; deleting asks; panel gap ${Math.round(text.top - panel.top)} above, ${Math.round(text.left - panel.left)} beside; ${saves.length} saves`
 }
