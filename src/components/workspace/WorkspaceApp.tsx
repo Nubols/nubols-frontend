@@ -314,7 +314,12 @@ export default function WorkspaceApp({
   const reviewRevision = workspaceRefreshRevision(messages)
 
   const refreshAgents = useCallback(async () => {
-    try { setAgents(await fetchAgents()) } catch { /* keep the last known catalog */ }
+    try {
+      const next = await fetchAgents()
+      setAgents(next)
+      // A chat whose agent was deleted goes on with Default.
+      setSelectedAgent(current => next.some(agent => agent.name === current) ? current : null)
+    } catch { /* keep the last known catalog */ }
   }, [])
 
   const refreshMcps = useCallback(async () => {

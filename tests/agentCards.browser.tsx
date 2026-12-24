@@ -1,0 +1,120 @@
+// Serve with `bun run dev`, then open /tests/agentCards.browser.html.
+import { createRoot } from 'react-dom/client'
+import { useCallback, useState } from 'react'
+import { AgentsView } from '../src/components/layout/AgentsView'
+import { configureRuntimeTransport, fetchAgents, type AgentInfo, type ModelInfo } from '../src/lib/api'
+import type { RuntimeTransport } from '../src/runtime/transport'
+import '../src/index.css'
+
+// The agents as files, as the runtime keeps them.
+const files: Record<string, string> = {
+  Default: '---\nmodel: anthropic/claude-haiku-5-5\nreasoning_effort: low\nsecurity_mode: full\n---\n\nBe brief.\n',
+  configurer: '---\ndescription: Inspect, explain, configure, and verify Nubols settings and capabilities\nreasoning_effort: medium\ntools:\n  configure: allow\n  read_file: allow\n---\n\nHelp.\n',
+  freehand: '---\ncustom: kept\nmodel: anthropic/claude-opus-5-6\nmcp: []\ntools:\n  bash: ask\n  web_search: allow\n---\n\nWork freely.\n',
+}
+const parse = (name: string): AgentInfo => {
+  const [, head, prompt] = /^---\n([\s\S]*?)\n---\n\n?([\s\S]*)$/.exec(files[name])!
+  const agent: Record<string, unknown> = { name, prompt, icon: '' }
+  let tools: Record<string, string> | null = null
+  for (const line of head.split('\n')) {
+    const [key, value] = line.trim().split(/:\s*(.*)/)
+    if (line.startsWith(' ')) { if (tools) tools[key] = value; continue }
+    tools = key === 'tools' ? agent.tools = {} as Record<string, string> : null
+    if (['description', 'icon', 'model', 'reasoning_effort', 'security_mode'].includes(key)) agent[key] = value
+  }
+  return agent as unknown as AgentInfo
+}
+const ordinary = { bash: 'allow', read_file: 'allow', web_search: 'allow' }
+const revision = (name: string) => files[name] ? `r${files[name].length}-${files[name].slice(4, 40)}` : 'missing'
+const saves: string[] = []
+const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
+configureRuntimeTransport({ request: async (path: string, init?: RequestInit) => {
+  await new Promise(resolve => setTimeout(resolve, 30))
+  const name = decodeURIComponent(path.split('/').at(-1)!)
+  if (path === '/agents') {
+    const profile = parse('Default')
+    return json({ default: { tools: ordinary, ...profile, description: 'Default session configuration', ordinary_tools: ordinary, profile },
+      agents: Object.keys(files).filter(key => key !== 'Default').map(parse) })
+  }
+  if (path.startsWith('/configuration/documents/agents/')) return files[name]
+    ? json({ content: files[name], revision: revision(name), exists: true, source: '', agent: parse(name) }) : json({ content: '', revision: 'missing', exists: false, source: '' })
+  if (path.startsWith('/agents/')) {
+    const body = JSON.parse(String(init?.body)) as { agent_md: string; expected_revision: string }
+    if (body.expected_revision !== revision(name)) return json({ error: 'stale' }, 409)
+    files[name] = body.agent_md; saves.push(name)
+    return json({ ok: true }, 201)
+  }
+  if (path.startsWith('/capabilities/agents/') && init?.method === 'DELETE') { delete files[name]; return json({ ok: true }) }
+  if (path === '/capabilities') return json({ mcps: [], skills: [], commands: [], hooks: [], rules: [], tools: [] })
+  return json({}, 404)
+} } as unknown as RuntimeTransport)
+
+const models = [['anthropic/claude-haiku-5-5', 'Claude Haiku 5.5'], ['anthropic/claude-opus-5-6', 'Claude Opus 5.6'], ['anthropic/claude-sonnet-5-6', 'Claude Sonnet 5.6']]
+  .map(([slug, display_name]) => ({ slug, display_name, provider: 'anthropic', reasoning_efforts: ['low', 'medium', 'high'] })) as unknown as ModelInfo[]
+const nothing = () => {}
+// eslint-disable-next-line react-refresh/only-export-components
+function Page({ first }: { first: AgentInfo[] }) {
+  const [agents, setAgents] = useState(first)
+  const refresh = useCallback(async () => setAgents(await fetchAgents()), [])
+  return <div className="flex h-screen bg-[var(--color-surface-page)]"><AgentsView agents={agents} mcps={[]} chatName={null} messages={[]} loading={false} streaming={false} pendingInput={null}
+    onSend={nothing} onAbort={nothing} onRespond={nothing} onRefreshAgents={refresh} reasoningEffort="low" reasoningEffortOverride={null} inheritedReasoningEffort="low"
+    onSwitchReasoningEffort={nothing} models={models} model="" modelOverride={null} inheritedModel="" onSwitchModel={nothing} /></div>
+}
+createRoot(document.getElementById('root')!).render(<Page first={await fetchAgents()} />)
+
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const assert = (value: unknown, label: string) => { if (!value) throw new Error(label) }
+const until = async (value: () => unknown, label: string) => { for (let i = 0; i < 60; i++) { if (value()) return; await wait(50) } throw new Error(label) }
+const card = (name: string) => [...document.querySelectorAll('article')].find(item => item.querySelector('h2')?.textContent === name)!
+const press = (element: Element | null | undefined, label: string) => { if (!element) throw new Error(`missing: ${label}`); (element as HTMLElement).click() }
+const option = (text: string) => [...document.querySelectorAll('[role=option]')].find(item => item.textContent?.includes(text) || item.getAttribute('aria-label') === text)
+const settled = async () => { press(document.body, 'body'); document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(250) }
+
+const check = async () => {
+  await until(() => card('Freehand'), 'cards')
+  await wait(700)
+  assert(/Claude Haiku 5\.5.*Medium.*\(Default\)/.test(card('Configurer').textContent!), `the inherited model is named: ${card('Configurer').textContent}`)
+  assert(!card('Default').textContent!.includes('(Default)') && !card('Freehand').textContent!.includes('(Default)'), 'own models are not marked as the default')
+  assert(card('Freehand').textContent!.includes('Add a description'), 'an agent without a description invites one')
+  assert(!card('Default').querySelector('[aria-label^="Delete"]') && !card('Configurer').querySelector('[aria-label^="Delete"]'), 'built-in agents cannot be deleted')
+  assert(card('Configurer').querySelector('[aria-label="Security mode: Full access"]'), 'inherited security is shown')
+
+  const stop = new URLSearchParams(location.search).get('stop')
+  if (stop === 'cards') return 'PASS: stopped at the cards'
+  press(card('Freehand').querySelector('[aria-label^="Tools"]'), 'tools'); await wait(250)
+  if (stop === 'tools') return 'PASS: stopped at the tools'
+  const bash = document.querySelector('[role=radiogroup][aria-label="Bash"]')!
+  press([...bash.querySelectorAll('button')].find(item => item.textContent === 'Allow'), 'Allow'); await wait(20)
+  press([...document.querySelector('[role=radiogroup][aria-label="Read File"]')!.querySelectorAll('button')].find(item => item.textContent === 'Ask'), 'Ask')
+  await until(() => files.freehand.includes('bash: allow') && files.freehand.includes('read_file: ask'), 'both quick tool changes are saved')
+  assert(files.freehand.includes('custom: kept') && files.freehand.includes('mcp: []') && files.freehand.includes('web_search: allow'), 'the rest of the file is kept')
+  assert(!document.querySelector('[aria-label="Edit your agent"]') && card('Freehand'), 'using a control does not open the agent')
+  await settled()
+
+  press(card('Freehand').querySelector('[aria-label="Change icon"]'), 'icon'); await wait(200); press(option('rocket'), 'rocket')
+  await until(() => files.freehand.includes('icon: rocket'), 'the icon is saved')
+  await until(() => card('Freehand').querySelector('.lucide-rocket'), 'the icon is shown')
+  press(card('Freehand').querySelector('[aria-label^="Security mode"]'), 'security'); await wait(200); press(option('Sandbox'), 'Sandbox')
+  await until(() => files.freehand.includes('security_mode: sandbox'), 'security is saved')
+  press(card('Configurer').querySelector('[aria-label^="Model and"]'), 'model'); await wait(200); press(option('Claude Sonnet 5.6'), 'Sonnet')
+  await until(() => files.configurer.includes('model: anthropic/claude-sonnet-5-6'), 'the model is saved')
+  assert(files.configurer.includes('reasoning_effort: medium'), 'the effort stays')
+  await until(() => !card('Configurer').textContent!.includes('(Default)'), 'the chosen model is not marked')
+  press(option('Claude Haiku 5.5'), 'Haiku')
+  await until(() => !files.configurer.includes('\nmodel:'), 'choosing the default model inherits it again')
+  await settled()
+
+  press(card('Freehand').querySelector('h2 button'), 'open')
+  await until(() => document.querySelector('.document-panel'), 'a click on the card opens its editor'); await wait(400)
+  if (stop === 'editor') return 'PASS: stopped at the editor'
+  const panel = document.querySelector('.document-panel')!.getBoundingClientRect(), title = document.querySelector('.document-panel h3')!
+  const range = document.createRange(); range.selectNodeContents(title)
+  const text = range.getBoundingClientRect()
+  press([...document.querySelectorAll('button')].find(item => item.textContent === 'Delete agent'), 'Delete agent'); await wait(250)
+  assert(files.freehand, 'deleting asks first')
+  press([...document.querySelectorAll('[role=alertdialog] button')].find(item => item.textContent === 'Delete'), 'confirm')
+  await until(() => !files.freehand && !card('Freehand') && card('Default'), 'the agent is deleted and the list is back')
+  return `PASS: cards save tools, icon, security and model; deleting asks; panel gap ${Math.round(text.top - panel.top)} above, ${Math.round(text.left - panel.left)} beside; ${saves.length} saves`
+}
+const results = document.getElementById('results')!
+void check().then(text => { results.textContent = text }, error => { results.textContent = 'FAIL: ' + error.message })

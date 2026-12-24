@@ -16,13 +16,19 @@ const readable = (name: string) => name.replace(/[-_]+/g, ' ')
  * (description, model, security and capability counts), then the tools it
  * may use, by permission. The menu item beside it already names the agent.
  */
-export function AgentDetailPanel({ agent, models = [] }: { agent?: AgentInfo; models?: ModelInfo[] }) {
+export function AgentDetailPanel({ agent, fallback, models = [] }: {
+  agent?: AgentInfo
+  /** The Default agent, which gives the model and security an agent leaves out. */
+  fallback?: AgentInfo
+  models?: ModelInfo[]
+}) {
   const tools = Object.entries(agent?.tools ?? {})
   const byPermission = permissionOrder
     .map(permission => ({ permission, names: tools.filter(([, value]) => value === permission).map(([name]) => name).sort() }))
     .filter(group => group.names.length > 0)
-  const modelInfo = agent?.model ? modelForSlug(models, agent.model) : undefined
-  const securityMode = agent?.security_mode ?? 'default'
+  const model = agent?.model ?? fallback?.model
+  const modelInfo = model ? modelForSlug(models, model) : undefined
+  const securityMode = agent?.security_mode ?? fallback?.security_mode ?? 'default'
   const counts = [
     { kind: 'mcps' as const, count: agent?.mcp?.length ?? 0 },
     { kind: 'skills' as const, count: agent?.skills?.length ?? 0 },
@@ -38,9 +44,12 @@ export function AgentDetailPanel({ agent, models = [] }: { agent?: AgentInfo; mo
       </p>
       {agent && (
         <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-ui-xs text-[var(--color-text-muted)]">
-          {agent.model && (
-            <ModelIdentity model={agent.model} name={modelInfo?.display_name} provider={modelInfo?.provider}
-              effort={agent.reasoning_effort} className="max-w-full" />
+          {model && (
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+              <ModelIdentity model={model} name={modelInfo?.display_name} provider={modelInfo?.provider}
+                effort={agent.reasoning_effort ?? fallback?.reasoning_effort} />
+              {!agent.model && <span className="shrink-0 text-[var(--color-text-subtle)]">(Default)</span>}
+            </span>
           )}
           <span aria-label={`Security mode: ${securityModeLabel(securityMode)}`} className="inline-flex shrink-0 items-center gap-1">
             <SecurityModeIcon mode={securityMode} size={13} />

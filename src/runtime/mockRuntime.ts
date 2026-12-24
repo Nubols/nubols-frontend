@@ -125,6 +125,7 @@ const agents: AgentInfo[] = [
   {
     name: 'Frontend',
     description: 'Builds and reviews Nubols product interfaces.',
+    icon: 'palette',
     model: 'gpt-5.2-codex',
     reasoning_effort: 'medium',
     security_mode: 'sandbox',
@@ -139,6 +140,7 @@ const agents: AgentInfo[] = [
   {
     name: 'Runtime',
     description: 'Works on the local C++ runtime and HTTP API.',
+    icon: 'terminal',
     model: 'gpt-5.2-codex',
     reasoning_effort: 'high',
   },
@@ -575,6 +577,7 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       default: {
         name: 'Default',
         description: 'General-purpose local operator.',
+        icon: '',
         model: models.default_model,
         reasoning_effort: 'medium',
         is_default: true,

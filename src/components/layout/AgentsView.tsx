@@ -2,7 +2,7 @@ import { EffortSlider } from '../ui/effort-slider'
 import { useModelAccent } from '#nubols/hooks/useModelAccent'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Bot, Check, ChevronDown, ChevronsUpDown, Plus, Save, Wrench, X } from 'lucide-react'
+import { ChevronDown, ChevronsUpDown, Plus, Save, Trash2, Wrench, X } from 'lucide-react'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { chooseOption } from '../ui/selection'
@@ -11,21 +11,26 @@ import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
-import { ordinaryPolicies, shownPolicy, withToolPolicy, type ToolPolicies, type ToolPolicy } from '#nubols/lib/toolPolicy'
+import { draftFromAgent, emptyDraft, isBuiltInAgent, toMarkdown, type AgentDraft } from '#nubols/lib/agentDocument'
+import { useAgentEdits } from '#nubols/hooks/useAgentEdits'
+import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/toolPolicy'
+import { AgentCard } from './AgentCard'
+import { AgentIconPicker } from '../ui/agent-icon'
+import { ToolPolicyPicker } from '../ui/tool-policy-picker'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog'
 import { wheelThrough } from '#nubols/lib/wheelThrough'
 import { DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, DocumentLayout, DocumentPanel, DocumentPanelGroup, DocumentSection } from '#nubols/components/ui/document-editor'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
-import { WorkspaceCard } from '#nubols/components/ui/workspace-card'
-import { capabilityMetadata, type CapabilityKind } from '../ui/capability-metadata'
-import { InlineCapabilityCount, ModelIdentity, ModelOption, SecurityModeIcon } from '../ui/runtime-metadata'
-import { effortLabel, filterModels, MODEL_SEARCH_THRESHOLD, modelDisplayName, modelForSlug, securityModeLabel, shortModelName } from '../ui/runtime-metadata-utils'
+import { capabilityMetadata } from '../ui/capability-metadata'
+import { ModelIdentity, ModelOption } from '../ui/runtime-metadata'
+import { effortLabel, filterModels, MODEL_SEARCH_THRESHOLD, modelDisplayName, modelForSlug, shortModelName } from '../ui/runtime-metadata-utils'
 import { ModelSearchEmpty, ModelSearchField } from '../ui/model-select'
 import { Checkbox } from '../ui/form'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_AGENTS } from '#nubols/lib/placeholders'
 import { useRemembered } from '#nubols/hooks/useRemembered'
-import { fetchConfigurationDocument, fetchCapabilities, isCapabilityCatalog, runtimeTransport, type AgentInfo, type CapabilityCatalog, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, saveAgent } from '#nubols/lib/api'
+import { deleteCapability, fetchConfigurationDocument, fetchCapabilities, isCapabilityCatalog, runtimeTransport, type AgentInfo, type CapabilityCatalog, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, saveAgent } from '#nubols/lib/api'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { cn } from '#nubols/lib/utils'
 
@@ -67,94 +72,9 @@ function formatName(name: string) {
   return name.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 }
 
-function toMarkdown(draft: AgentDraft) {
-  const lines = ['---']
-  if (draft.description.trim()) lines.push(`description: ${draft.description.trim().replace(/\n/g, ' ')}`)
-  if (draft.model.trim()) lines.push(`model: ${draft.model.trim()}`)
-  if (draft.reasoningEffort !== 'default') lines.push(`reasoning_effort: ${draft.reasoningEffort}`)
-  if (draft.thinking) lines.push('thinking: true')
-  if (draft.securityMode !== 'default') lines.push(`security_mode: ${draft.securityMode}`)
-  if (draft.contextLimit.trim()) lines.push(`context_limit: ${draft.contextLimit.trim()}`)
-  if (draft.autoSummarize) lines.push('auto_summarize: true')
-  if (draft.temperature.trim()) lines.push(`temperature: ${draft.temperature.trim()}`)
-  if (draft.maxTokens.trim()) lines.push(`max_tokens: ${draft.maxTokens.trim()}`)
-  if (draft.mcps.length) {
-    lines.push('mcp:')
-    draft.mcps.forEach(name => lines.push(`  - ${name}`))
-  }
-  const addList = (key: string, values: string[], includeEmpty = false) => {
-    if (!values.length) { if (includeEmpty) lines.push(`${key}: []`); return }
-    lines.push(`${key}:`)
-    values.forEach(value => lines.push(`  - ${value}`))
-  }
-  if (!draft.inheritSkills) addList('skills', draft.skills, true)
-  addList('hooks', draft.hooks)
-  addList('rules', draft.rules)
-  addList('commands', draft.commands)
-  const tools = Object.entries(draft.tools).filter(([, policy]) => policy)
-  if (tools.length) {
-    lines.push('tools:')
-    tools.forEach(([name, policy]) => lines.push(`  ${name}: ${policy}`))
-  }
-  lines.push('---', '', draft.prompt.trim())
-  return lines.join('\n') + '\n'
-}
-
-interface AgentDraft {
-  name: string
-  description: string
-  prompt: string
-  model: string
-  reasoningEffort: string
-  thinking: boolean
-  mcps: string[]
-  tools: ToolPolicies
-  skills: string[]
-  hooks: string[]
-  rules: string[]
-  commands: string[]
-  securityMode: SecurityMode
-  contextLimit: string
-  autoSummarize: boolean
-  temperature: string
-  maxTokens: string
-  inheritSkills: boolean
-}
-
-function emptyDraft(): AgentDraft {
-  return { name: '', description: '', prompt: '', model: '', reasoningEffort: 'default', thinking: false, mcps: [], tools: {}, skills: [], hooks: [], rules: [], commands: [], securityMode: 'default', contextLimit: '', autoSummarize: false, temperature: '', maxTokens: '', inheritSkills: false }
-}
-
-function draftFromAgent(agent: AgentInfo): AgentDraft {
-  const defaultProfile = agent.name === 'Default' ? agent.profile : undefined
-  const source: AgentInfo = agent.name === 'Default' && agent.profile
-    ? { name: agent.name, ...agent.profile }
-    : agent
-  return {
-    name: source.name,
-    description: source.description ?? '',
-    prompt: source.prompt ?? '',
-    model: source.model ?? '',
-    reasoningEffort: source.reasoning_effort ?? (source.thinking ? 'medium' : 'default'),
-    thinking: source.thinking ?? false,
-    mcps: [...(source.mcp ?? [])],
-    tools: { ...(source.tools ?? {}) } as AgentDraft['tools'],
-    skills: [...(defaultProfile && !Object.prototype.hasOwnProperty.call(defaultProfile, 'skills') ? (agent.skills ?? []) : (source.skills ?? []))],
-    hooks: [...(source.hooks ?? [])],
-    rules: [...(source.rules ?? [])],
-    commands: [...(source.commands ?? [])],
-    securityMode: source.security_mode ?? 'default',
-    contextLimit: source.context_limit?.toString() ?? '',
-    autoSummarize: source.auto_summarize ?? false,
-    temperature: source.temperature?.toString() ?? '',
-    maxTokens: source.max_tokens?.toString() ?? '',
-    inheritSkills: Boolean(defaultProfile && !Object.prototype.hasOwnProperty.call(defaultProfile, 'skills')),
-  }
-}
-
 export function AgentsView({
   initialCreating = false,
-  agents, agentsLoading = false, mcps, chatName, messages, loading, streaming, pendingInput,
+  agents: savedAgents, agentsLoading = false, mcps, chatName, messages, loading, streaming, pendingInput,
   onSend, onAbort, onRespond, onRefreshAgents, reasoningEffort,
   onFork, onEdit,
   reasoningEffortOverride, inheritedReasoningEffort, onSwitchReasoningEffort,
@@ -168,6 +88,10 @@ export function AgentsView({
   const [originalDraft, setOriginalDraft] = useState<AgentDraft | null>(null)
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
+  /** What went wrong on the catalog: opening, saving a card, deleting. */
+  const [problem, setProblem] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<{ name: string; open: boolean } | null>(null)
+  const { agents, edit } = useAgentEdits(savedAgents, onRefreshAgents, setProblem)
   const scrollRef = useRef<HTMLDivElement>(null)
   const catalogScrollTop = useRef(0)
   const reduceMotion = useReducedMotion()
@@ -190,8 +114,11 @@ export function AgentsView({
   // Only Default has ordinary tools: any other agent has just the ones it lists.
   const defaultAgent = editingName === 'Default' ? agents.find(agent => agent.name === 'Default') : undefined
   const ordinaryTools = defaultAgent && ordinaryPolicies(defaultAgent.ordinary_tools ?? defaultAgent.tools ?? {})
-  const setTool = (name: string, policy: ToolPolicy) => {
-    update('tools', withToolPolicy(draft.tools, name, policy, ordinaryTools))
+  const profile = agents.find(agent => agent.name === 'Default')
+  const defaults = {
+    model: profile?.model || models[0]?.slug || '',
+    effort: profile?.reasoning_effort ?? 'medium' as const,
+    securityMode: profile?.security_mode ?? 'default' as const,
   }
 
   const showEditor = () => {
@@ -208,6 +135,7 @@ export function AgentsView({
 
   const openAgent = async (agent: AgentInfo) => {
     const request = ++editorRequest.current
+    setProblem(null)
     try {
       const doc = await fetchConfigurationDocument('agents', agent.name)
       if (request !== editorRequest.current) return
@@ -218,7 +146,22 @@ export function AgentsView({
       showEditor(); setCreating(true); setEditingName(agent.name)
       setDraft(nextDraft); setOriginalDraft(nextDraft); setFeedback(null)
     } catch (error) {
-      if (request === editorRequest.current) setFeedback(error instanceof Error ? error.message : 'Failed to load agent.')
+      if (request === editorRequest.current) setProblem(error instanceof Error ? error.message : 'Failed to load agent.')
+    }
+  }
+
+  const removeAgent = async (name: string) => {
+    setProblem(null)
+    try {
+      const document = await fetchConfigurationDocument('agents', name)
+      if (!document.exists) throw new Error('its file is in another folder. Delete it there.')
+      await deleteCapability('agents', name, document.revision)
+      if (editingName === name) closeEditor()
+      await onRefreshAgents()
+    } catch (error) {
+      const message = `Could not delete ${formatName(name)}: ${error instanceof Error ? error.message : String(error)}`
+      setProblem(message)
+      setFeedback(message)
     }
   }
 
@@ -311,14 +254,21 @@ export function AgentsView({
               defaultModel={inheritedModel || model || models[0]?.slug || ''}
               inheritedReasoningEffort={inheritedReasoningEffort}
               onUpdate={update}
-              onSetTool={setTool}
               ordinaryTools={ordinaryTools}
               editingName={editingName}
+              // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
+              currentRuntime={profile?.icon !== undefined}
+              onDelete={editingName && !isBuiltInAgent(editingName) ? () => setDeleting({ name: editingName, open: true }) : undefined}
             />
           ) : (
+            <>
+            {problem && <p role="alert" className="mb-3 rounded-[var(--radius-control)] bg-[var(--color-surface-panel)] px-3 py-2 text-ui-sm text-[var(--color-status-danger)]">{problem}</p>}
             <SkeletonWhen loading={agentsLoading} label="Loading agents">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {(agentsLoading ? PLACEHOLDER_AGENTS : agents).map((agent, index) => <AgentCard key={agent.name} agent={agent} models={models} index={index} reduceMotion={Boolean(reduceMotion)} onClick={() => { void openAgent(agent) }} />)}
+              {(agentsLoading ? PLACEHOLDER_AGENTS : agents).map((agent, index) => <AgentCard key={agent.name} agent={agent} defaults={defaults} models={models} toolNames={availableToolNames} index={index} reduceMotion={Boolean(reduceMotion)}
+                onOpen={() => { void openAgent(agent) }}
+                onChange={change => { void edit(agent, change) }}
+                onDelete={() => setDeleting({ name: agent.name, open: true })} />)}
               {!agentsLoading && agents.length === 0 && (
                 <div className="col-span-full flex min-h-[170px] items-center justify-center rounded-[var(--radius-surface)] bg-black/20 p-10 text-center text-xs font-medium text-[var(--color-text-secondary)] backdrop-blur-md">
                   No agents are configured yet.
@@ -326,6 +276,7 @@ export function AgentsView({
               )}
             </div>
             </SkeletonWhen>
+            </>
           )}
         </motion.main>
         </ContentContainer>
@@ -365,82 +316,24 @@ export function AgentsView({
       </div>
       </div>
     </div>
+    <AlertDialog open={deleting?.open ?? false} onOpenChange={open => setDeleting(current => current && { ...current, open })}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete {deleting && formatName(deleting.name)}?</AlertDialogTitle>
+          <AlertDialogDescription>Its instructions and settings are deleted for good. Chats that use it are kept and change to Default.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => { if (deleting) void removeAgent(deleting.name) }}>Delete</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     </TooltipProvider>
   )
 }
 
-function AgentCard({ agent, models, onClick, index, reduceMotion }: { agent: AgentInfo; models: ModelInfo[]; onClick: () => void; index: number; reduceMotion: boolean }) {
-  const isDefault = agent.name === 'Default'
-  const toolCount = Object.keys(agent.tools ?? {}).length
-  const capabilityCounts: Array<{ kind: CapabilityKind; count: number }> = [
-    { kind: 'mcps', count: agent.mcp?.length ?? 0 },
-    { kind: 'skills', count: agent.skills?.length ?? 0 },
-    { kind: 'commands', count: agent.commands?.length ?? 0 },
-    { kind: 'hooks', count: agent.hooks?.length ?? 0 },
-    { kind: 'rules', count: agent.rules?.length ?? 0 },
-  ]
-  const modelInfo = modelForSlug(models, agent.model ?? '')
-  const securityMode = agent.security_mode ?? 'default'
-  return (
-    <WorkspaceCard asChild>
-      <motion.article
-        initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.985, filter: 'blur(3px)' }}
-        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-        transition={reduceMotion
-          ? { duration: 0 }
-          : { duration: 0.42, delay: Math.min(index, 8) * 0.045, ease: [0.22, 1, 0.36, 1] }}
-        role="button"
-        tabIndex={0}
-        onClick={onClick}
-        onKeyDown={e => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() }
-        }}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.07]">
-            <Bot size={15} className="text-white/60" />
-          </div>
-          <h2 className="text-ui-lg font-semibold text-white/85 truncate">{formatName(agent.name)}</h2>
-        </div>
-        {isDefault && <span className="rounded-[var(--radius-pill)] bg-white/[0.08] px-2 py-0.5 text-ui-2xs text-white/45">Default</span>}
-      </div>
-      <p className="text-ui-sm leading-relaxed text-white/48 mt-4 line-clamp-3 min-h-[54px]">
-        {agent.description || 'No description provided.'}
-      </p>
-      <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-ui-xs text-[var(--color-text-muted)]">
-        {agent.model && (
-          <ModelIdentity
-            model={agent.model}
-            name={modelInfo?.display_name}
-            provider={modelInfo?.provider}
-            effort={agent.reasoning_effort}
-            className="max-w-[13rem]"
-          />
-        )}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              aria-label={`Security mode: ${securityModeLabel(securityMode)}`}
-              className="inline-flex shrink-0 items-center"
-            >
-              <SecurityModeIcon mode={securityMode} size={13} />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="top">Security: {securityModeLabel(securityMode)}</TooltipContent>
-        </Tooltip>
-        {toolCount > 0 && <InlineCapabilityCount kind="tools" count={toolCount} />}
-        {capabilityCounts.map(({ kind, count }) => {
-          if (count === 0) return null
-          return <InlineCapabilityCount key={kind} kind={kind} count={count} />
-        })}
-      </div>
-      </motion.article>
-    </WorkspaceCard>
-  )
-}
-
 function AgentBuilder({
-  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, onUpdate, onSetTool,
+  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, currentRuntime, onUpdate, onDelete,
 }: {
   draft: AgentDraft
   mcps: McpInfo[]
@@ -453,7 +346,9 @@ function AgentBuilder({
   toolNames: string[]
   ordinaryTools?: ToolPolicies
   onUpdate: <K extends keyof AgentDraft>(key: K, value: AgentDraft[K]) => void
-  onSetTool: (name: string, policy: ToolPolicy) => void
+  currentRuntime: boolean
+  /** Missing for a new agent and for those that cannot be deleted. */
+  onDelete?: () => void
 }) {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const selectedModel = draft.model || defaultModel
@@ -461,6 +356,8 @@ function AgentBuilder({
   const effortOptions = selectedModelInfo?.reasoning_efforts?.length
     ? selectedModelInfo.reasoning_efforts
     : FALLBACK_EFFORTS
+  const toolCount = Object.values(draft.tools).filter(shownPolicy).length
+  const toolSummary = ordinaryTools && !Object.keys(draft.tools).length ? 'Default tools' : `${toolCount || 'No'} ${toolCount === 1 ? 'tool' : 'tools'}`
   const McpIcon = capabilityMetadata.mcps.icon
   const SkillIcon = capabilityMetadata.skills.icon
   const HookIcon = capabilityMetadata.hooks.icon
@@ -514,7 +411,11 @@ function AgentBuilder({
           <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<RuleIcon size={14} />} options={(capabilities?.rules ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: 'Reusable workspace rule' }))} value={draft.rules} onChange={value => onUpdate('rules', value)} placeholder="None" /></SkeletonWhen>
         </DocumentField>
         <DocumentField title="Tools" description="Native actions exposed to the model.">
-          <ToolPolicyPicker names={toolNames} tools={draft.tools} ordinary={ordinaryTools} onSetTool={onSetTool} onClear={() => onUpdate('tools', {})} />
+          <ToolPolicyPicker names={toolNames} tools={draft.tools} ordinary={ordinaryTools} onChange={tools => onUpdate('tools', tools)}>
+            <button type="button" className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-ui-sm font-medium text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1">
+              <span className="flex min-w-0 items-center gap-2"><Wrench size={14} className="shrink-0 text-[var(--color-text-muted)]" /><span className="truncate">{toolSummary}</span></span><ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />
+            </button>
+          </ToolPolicyPicker>
         </DocumentField>
       </DocumentPanelGroup>
 
@@ -557,6 +458,7 @@ function AgentBuilder({
   return (
     <DocumentEditor>
       <DocumentLayout aside={settings}>
+        {currentRuntime && <AgentIconPicker agent={draft} onChange={icon => onUpdate('icon', icon)} className="mb-4" />}
         <DocumentIdentity
           name={draft.name}
           description={draft.description}
@@ -568,69 +470,9 @@ function AgentBuilder({
           <DocumentBody value={draft.prompt} onChange={event => onUpdate('prompt', event.target.value)} placeholder="Describe the agent's role, goals, and boundaries." />
         </DocumentSection>
         {feedback && <p className="mt-5 text-ui-sm text-[var(--color-status-danger)]">{feedback}</p>}
+        {currentRuntime && onDelete && <div className="mt-5"><Button variant="danger" onClick={onDelete}><Trash2 size={13} />Delete agent</Button></div>}
       </DocumentLayout>
     </DocumentEditor>
-  )
-}
-
-function ToolPolicyPicker({ names, tools, ordinary, onSetTool, onClear }: {
-  names: string[]; tools: ToolPolicies; ordinary?: ToolPolicies; onSetTool: (name: string, policy: ToolPolicy) => void; onClear: () => void
-}) {
-  const [open, setOpen] = useState(false)
-  const inherits = Boolean(ordinary) && Object.keys(tools).length === 0
-  const shown = inherits ? ordinary! : tools
-  const selected = Object.values(tools).filter(shownPolicy).length
-  return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><button type="button" className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-ui-sm font-medium text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 sm:w-52">
-      <span className="flex min-w-0 items-center gap-2"><Wrench size={14} className="shrink-0 text-[var(--color-text-muted)]" /><span className="truncate">{inherits ? 'Default tools' : selected ? `${selected} tools configured` : 'Configure tool access'}</span></span><ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />
-    </button></PopoverTrigger>
-    <PopoverContent side="bottom" align="end" className="w-[360px] p-2">
-      <div className="mb-2 flex items-center justify-between px-1"><div><p className="text-ui-sm font-medium text-white/80">Native tools</p><p className="text-ui-2xs text-white/35">{ordinary ? 'Ask is skipped with Full access.' : 'Unavailable tools are hidden from the model.'}</p></div>{!inherits && <button onClick={onClear} className="pr-1 text-ui-2xs text-white/40 hover:text-white/70">{ordinary ? 'Reset' : 'Clear'}</button>}</div>
-      <div className="max-h-72 space-y-1 overflow-y-auto pr-1">{names.map(name => <div key={name} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"><span className="min-w-0 truncate text-ui-xs text-white/60">{formatName(name)}</span><PolicySelect value={shownPolicy(shown[name])} onChange={policy => onSetTool(name, policy)} /></div>)}</div>
-    </PopoverContent>
-  </Popover>
-}
-
-function PolicySelect({ value, onChange }: { value: '' | 'allow' | 'ask'; onChange: (value: '' | 'allow' | 'ask') => void }) {
-  const [open, setOpen] = useState(false)
-  const options: Array<{ value: '' | 'allow' | 'ask'; label: string }> = [
-    { value: '', label: 'Unavailable' },
-    { value: 'allow', label: 'Allow' },
-    { value: 'ask', label: 'Ask' },
-  ]
-  const selected = options.find(option => option.value === value) ?? options[0]
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          className="flex h-(--control-height-xs) min-w-[104px] items-center justify-between gap-2 rounded-lg border border-transparent bg-[var(--color-surface-input)] px-2.5 text-ui-xs text-white/65 outline-none transition-colors hover:bg-[var(--color-surface-raised)] hover:text-white/90 focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
-        >
-          <span>{selected.label}</span>
-          <ChevronDown size={12} className={cn('text-white/35 transition-transform', open && 'rotate-180')} />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent side="top" align="end" className="w-32 p-1">
-        <div role="listbox" aria-label="Tool policy">
-          {options.map(option => (
-            <button
-              key={option.value || 'unavailable'}
-              type="button"
-              role="option"
-              aria-selected={option.value === value}
-              onClick={() => chooseOption({ selected: option.value === value, select: () => onChange(option.value), close: () => setOpen(false) })}
-              className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-ui-xs text-white/65 hover:bg-white/[0.08] hover:text-white/90 transition-colors"
-            >
-              {option.label}
-              <Check size={12} className={cn('text-white/80', option.value === value ? 'opacity-100' : 'opacity-0')} />
-            </button>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
   )
 }
 
