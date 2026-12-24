@@ -23,7 +23,8 @@ function keptOutlines() {
 /**
  * One tick per prompt at the chat's left edge. The prompts on screen are
  * lighter; hovering shows a prompt with the start of its answer, and clicking
- * goes to it, loading older messages first when it is further up.
+ * goes to it, loading older messages first when it is further up. It shows
+ * while the margin beside the text (index.css, --content-width-reading) fits it.
  */
 export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
   chatName: string
@@ -111,7 +112,7 @@ export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
   }
   return (
     <nav ref={railRef} aria-label="Prompts in this session" onMouseLeave={() => setHovered(null)}
-      className="absolute left-0 top-1/2 z-20 hidden max-h-[60%] -translate-y-1/2 @min-[58rem]:flex">
+      className="absolute left-0 top-1/2 z-20 hidden max-h-[60%] -translate-y-1/2 @min-[51rem]:flex">
       <div className="scrollbar-none flex flex-col overflow-y-auto py-1">
         {entries.map((entry, index) => {
           const distance = hovered ? Math.abs(hovered.index - index) : Infinity

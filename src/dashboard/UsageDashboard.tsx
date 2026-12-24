@@ -15,7 +15,7 @@ import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { Pagination } from '#nubols/components/ui/pagination'
 import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalLink } from '../lib/externalLink'
-import { apiUsage, byUsage, costSourceSummary, missingLimitsNote, planRows, usedPercentLabel, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
+import { apiUsage, byUsage, costSourceSummary, missingLimitsNote, planColor, planRows, usedPercentLabel, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
 import {
   Button,
   ContentContainer,
@@ -90,8 +90,13 @@ function PlansSection({ personal, headingId }: { personal: PersonalUsageResponse
           const note = groups.length === 0 && missingLimitsNote(row, limits)
           return <li key={name} className="py-3 text-sm">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h3 className="flex flex-wrap items-baseline gap-x-3 font-medium text-[var(--color-text-primary)]">
-                {name}
+              <h3 className="flex flex-wrap items-center gap-x-3 font-medium text-[var(--color-text-primary)]">
+                <span className="inline-flex items-center gap-2">
+                  {name === 'ChatGPT' || name === 'Claude'
+                    ? <ModelCompanyIcon provider={name === 'ChatGPT' ? 'openai' : 'claude'} model="" />
+                    : <ModelSourceIcon provider={row.provider} model="" />}
+                  {name}
+                </span>
                 {name === 'ChatGPT' && (
                   <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer"
                     onClick={event => openExternalLink(event, message => console.error(message))}
@@ -135,11 +140,12 @@ function PlanWindowMeter({ plan, window }: { plan: string; window: PlanWindow })
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
         <dt className="text-[var(--color-text-secondary)]">{label}</dt>
         <dd className="tabular-nums text-[var(--color-text-muted)]">
-          {typeof window.usedPercent === 'number' && `${usedPercentLabel(window.usedPercent)} used · `}Resets {resets}
+          {typeof window.usedPercent === 'number' && <span className={window.usedPercent >= 90 ? 'text-[var(--color-status-danger)]' : undefined}>{usedPercentLabel(window.usedPercent)} used</span>}
+          {typeof window.usedPercent === 'number' && ' · '}Resets {resets}
         </dd>
       </div>
       {typeof window.usedPercent === 'number' && <dd className="mt-2">
-        <UsageMeter percent={window.usedPercent} label={[plan, window.group, label].filter(Boolean).join(' ')} className="block w-full" />
+        <UsageMeter percent={window.usedPercent} color={planColor(plan, window.group)} label={[plan, window.group, label].filter(Boolean).join(' ')} className="block w-full" />
       </dd>}
     </div>
   )

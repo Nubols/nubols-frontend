@@ -1341,12 +1341,33 @@ html[data-theme='light'] .nubols-static-image {
 }
 
 @keyframes tool-activity-sheen {
-  0%, 40%, 100% { color: var(--color-text-muted); }
-  20% { color: var(--color-text-primary); }
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to { -webkit-mask-position: -100% 0; mask-position: -100% 0; }
 }
 
-.tool-activity-running { color: var(--color-text-muted); }
-.tool-activity-running > span { animation: tool-activity-sheen 1.65s linear infinite; }
+.tool-activity-running {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  color: var(--color-text-muted);
+}
+
+.tool-activity-running::after {
+  content: attr(data-text);
+  content: attr(data-text) / '';
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  color: var(--color-text-primary);
+  -webkit-mask: linear-gradient(90deg, transparent 32%, #000 50%, transparent 68%) 100% 0 / 200% 100%;
+  mask: linear-gradient(90deg, transparent 32%, #000 50%, transparent 68%) 100% 0 / 200% 100%;
+  animation: tool-activity-sheen 1.65s linear infinite;
+}
 
 .workspace-markdown {
   color: var(--color-text-secondary);
@@ -1454,11 +1475,7 @@ html[data-theme='light'] .nubols-static-image {
     animation: none;
   }
 
-  .tool-activity-running {
-    color: var(--color-text-muted);
-    background: none;
-    animation: none;
-  }
+  .tool-activity-running::after { content: none; }
 }
 
 /* Subagent tree: each level is a 14px column with its line 6px in. A last

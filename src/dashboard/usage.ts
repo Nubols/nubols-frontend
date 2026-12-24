@@ -62,6 +62,13 @@ export function planRows(summary: Pick<UsageSummary, 'subscriptions' | 'planWind
   return [...rows.values()].sort((a, b) => Number(b.groups.length > 0) - Number(a.groups.length > 0))
 }
 
+/** The bar color of a plan's models: the one of their logo. */
+export function planColor(plan: string, group = ''): string {
+  if (/gemini/i.test(group)) return '#3186ff'
+  // OpenAI's logo is white, black on the light theme; also for mixed groups.
+  return plan === 'Claude' ? '#d97757' : 'var(--color-text-primary)'
+}
+
 /** A started window never reads as unused, nor a nearly full one as full. */
 export function usedPercentLabel(percent: number): string {
   if (percent > 0 && percent < 1) return '<1%'

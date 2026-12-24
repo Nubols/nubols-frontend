@@ -8,6 +8,7 @@ import { chatMessagesFromHistory } from '#nubols/hooks/useChat'
 const PLACEHOLDER_MESSAGES = chatMessagesFromHistory(PLACEHOLDER_HISTORY)
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
+import { RunningTerminalsContext } from '#nubols/lib/runningTerminalsContext'
 import { PromptRail } from '#nubols/components/chat/PromptRail'
 import { ConnectionNotice } from '#nubols/components/chat/ConnectionNotice'
 import type { Connection } from '#nubols/hooks/useConnection'
@@ -71,6 +72,8 @@ interface Props {
   onEntranceComplete?: () => void
   onOpenReviewChange?: (changeId: string) => void
 }
+
+const NO_TERMINALS: TerminalItem[] = []
 
 export function ChatPanel({ runtime, chatName, messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
@@ -165,7 +168,9 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
               {!visibleLoading && (
                 <div className="relative z-10">
                   <ToolPermissionContext.Provider value={permissionTool?.type === 'tool_call' ? permissionTool : null}>
-                    <MessageList key={chatName ?? ''} messages={visibleMessages} older={chatName ? older : undefined} bottomInset={composerHeight + panelReserve} working={busy} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
+                    <RunningTerminalsContext.Provider value={terminals ?? NO_TERMINALS}>
+                      <MessageList key={chatName ?? ''} messages={visibleMessages} older={chatName ? older : undefined} bottomInset={composerHeight + panelReserve} working={busy} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
+                    </RunningTerminalsContext.Provider>
                   </ToolPermissionContext.Provider>
                 </div>
               )}
