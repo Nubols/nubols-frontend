@@ -340,11 +340,11 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
               type="button"
               onClick={() => { void changeStatus() }}
               disabled={changing}
-              className="flex h-(--control-height-md) shrink-0 items-center gap-1.5 rounded-md px-2 text-ui-xs text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
+              className="flex h-(--control-height-md) shrink-0 items-center gap-3 rounded-md px-2 text-ui-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
             >
               {changing
-                ? <LoaderCircle size={11} className="animate-spin" />
-                : selectedChange.status === 'reverted' ? <Redo2 size={11} /> : <Undo2 size={11} />}
+                ? <LoaderCircle size={13} className="animate-spin" />
+                : selectedChange.status === 'reverted' ? <Redo2 size={13} /> : <Undo2 size={13} />}
               {changing ? 'Updating…' : selectedChange.status === 'reverted' ? 'Unrevert' : 'Revert'}
             </button>
         )}
@@ -601,7 +601,7 @@ const readFile = async (path: string): Promise<WorkspaceFileContent> =>
 function PictureView({ path, revision, right }: { path: string; revision: string; right: string }) {
   const { url, size, error } = useWorkspaceImage(path, revision)
   const [shape, setShape] = useState({ url: '', text: '' })
-  if (error) return <WorkbenchError error={error} />
+  if (error) return <WorkbenchError error={error} right={right} />
   if (!url) return <WorkbenchLoading label="Loading image" className="h-full" />
   const weight = size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${Math.round(size / 1024)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`
   return (
@@ -1085,10 +1085,10 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
             </div></TooltipProvider>}
             <div className={cn('h-full', file && !file.binary && !previewing ? 'overflow-hidden' : 'overflow-auto')}>
             {fileLoading ? <WorkbenchLoading label="Loading file" className="h-full" />
-              : error && !file ? <WorkbenchError error={error} />
-                : !file ? <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]"><SelectPrompt rest="a file to preview it." listOpen={explorerOpen} onOpenList={() => setExplorerOpen(true)} /></div>
+              : error && !file ? <WorkbenchError error={error} right={besideExplorer} />
+                : !file ? <div style={{ paddingRight: besideExplorer }} className="flex h-full items-center justify-center pl-4 text-center text-sm text-[var(--color-text-muted)] transition-[padding] duration-300 motion-reduce:transition-none"><SelectPrompt rest="a file to preview it." listOpen={explorerOpen} onOpenList={() => setExplorerOpen(true)} /></div>
                   : picture ? <PictureView key={selectedPath} path={selectedPath} revision={`${refreshRevision}:${manualRevision}`} right={besideExplorer} />
-                  : file.binary ? <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-[var(--color-text-muted)]"><File size={22} />This file cannot be previewed as text.</div>
+                  : file.binary ? <div style={{ paddingRight: besideExplorer }} className="flex h-full flex-col items-center justify-center gap-2 pl-4 text-center text-sm text-[var(--color-text-muted)] transition-[padding] duration-300 motion-reduce:transition-none"><File size={22} />This file cannot be previewed as text.</div>
                     : svg && previewing ? <div className="flex h-full items-center justify-center p-4" style={{ paddingRight: besideExplorer }}>
                       <img src={`data:image/svg+xml,${encodeURIComponent(draft)}`} alt={baseName(selectedPath)} className="max-h-full min-w-24 max-w-full object-contain" />
                     </div>
@@ -1113,7 +1113,6 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
           <div className="flex h-full min-w-0 w-full flex-col">
             <SearchField value={filter} onChange={setFilter} placeholder="Search files" label="Search workspace files" className="m-2" />
             {pathError && <div role="alert" className="px-3 pb-2 text-ui-2xs text-[var(--color-status-danger)]">{pathError}</div>}
-            {error && !file && <div className="px-3 pb-2 text-ui-2xs text-[var(--color-status-danger)]">{error}</div>}
             <div className="min-h-0 flex-1 px-2 pb-2">
               <div ref={treeContainer} className="h-full overflow-hidden">
                 {treeSize.height > 100 && (
@@ -1255,7 +1254,12 @@ function WorkbenchEmpty({ children }: { children: ReactNode }) {
   return <div className="flex flex-1 items-center justify-center text-sm text-[var(--color-text-muted)]">{children}</div>
 }
 
-function WorkbenchError({ error }: { error: string }) {
-  return <div role="alert" className="m-auto max-w-lg px-6 py-8 text-center text-sm text-[var(--color-status-danger)]">{error}</div>
+/** `right`: the space a list covers beside it, so it is centered in what shows. */
+function WorkbenchError({ error, right }: { error: string; right?: string }) {
+  return (
+    <div role="alert" style={{ paddingRight: right }} className="flex h-full min-w-0 flex-1 items-center justify-center px-4 py-8 text-center text-sm text-[var(--color-status-danger)] transition-[padding] duration-300 motion-reduce:transition-none">
+      <p className="max-w-lg min-w-0 break-words">{error}</p>
+    </div>
+  )
 }
 
