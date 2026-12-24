@@ -1984,6 +1984,31 @@ html[data-software-renderer] .modal-backdrop {
 @media (prefers-reduced-motion: reduce) {
   .edge-fade { transition: none; }
 }
+/* One line of text that does not fit (`truncate`) fades out instead of ending
+   in "…". Its own scroll timeline is active only while there is more text than
+   room, so text that fits gets no mask. Browsers without it keep the "…". */
+@supports (animation-timeline: scroll(self x)) {
+  .truncate, .tool-activity-running {
+    text-overflow: clip;
+    animation: text-cut-fade linear both;
+    animation-timeline: scroll(self x);
+  }
+  .tool-activity-running::after { text-overflow: clip; }
+  /* A folder path cut at its start. */
+  .truncate[class*='direction:rtl'] { animation-name: text-cut-fade-start; }
+}
+@keyframes text-cut-fade {
+  from, to {
+    -webkit-mask-image: linear-gradient(to left, transparent, #000 min(1.5rem, 40%));
+    mask-image: linear-gradient(to left, transparent, #000 min(1.5rem, 40%));
+  }
+}
+@keyframes text-cut-fade-start {
+  from, to {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 min(1.5rem, 40%));
+    mask-image: linear-gradient(to right, transparent, #000 min(1.5rem, 40%));
+  }
+}
 /* The same, top and bottom, for a list that scrolls down. */
 .edge-fade-y {
   --fade-start: 0px;
