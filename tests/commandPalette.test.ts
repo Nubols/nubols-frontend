@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { matchingCommands, slashCommandToken } from '../src/lib/commandPalette'
+import { isCommandMessage, matchingCommands, slashCommandToken } from '../src/lib/commandPalette'
 
 const commands = [
   { name: 'compact', description: 'Compact context' },
@@ -15,4 +15,10 @@ test('finds slash commands only at the start or after whitespace', () => {
 
 test('matches commands by contained text like the TUI finder', () => {
   expect(matchingCommands(commands, 'co').map(command => command.name)).toEqual(['compact', 'context'])
+})
+
+test('only a whole message that starts with a known command is one', () => {
+  const known = [{ name: 'usage', description: '' }, { name: 'review', description: '' }]
+  for (const text of ['/usage', '/usage 350d', '  /usage costs ', '/review the diff']) expect(isCommandMessage(text, known)).toBe(true)
+  for (const text of ['', '/', '/usag', '/usages', '/Usage', 'see /usage', '/usage\nplease', '/ usage', '/home/jorge']) expect(isCommandMessage(text, known)).toBe(false)
 })

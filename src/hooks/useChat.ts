@@ -675,6 +675,9 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     ? [...messages.slice(0, unsavedStart(messages)), ...held.rows] : messages, [replaying, held, messages])
   // The rows on screen are from the last visit until the runtime answers.
   const [syncedChat, setSyncedChat] = useState<string | null>(null)
+  // The same for its running commands, which are a request of their own: the
+  // chat counts as connected once both have answered.
+  const [syncedTerminals, setSyncedTerminals] = useState<string | null>(null)
   // A chat kept from before a runtime switch is taken from the cache on mount too.
   const [historyChat, setHistoryChat] = useState<string | null | undefined>(() => chatName && chatCache.has(chatName) ? undefined : chatName)
   if (historyChat !== chatName) {
@@ -687,6 +690,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     setMessages(previous => chatName && streamingOwner === chatName && previous.some(message => message.streaming) ? previous : cached?.messages ?? [])
     setLoading(Boolean(chatName) && !cached)
     setSyncedChat(null)
+    setSyncedTerminals(null)
     const panel = chatName ? panelCache.get(chatName) : undefined
     if (panel) {
       setQueueState({ chat: chatName, items: panel.queue })
@@ -765,6 +769,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     hookEventRef.current = null
     setMessages(previous => previous.map(message => message.streaming ? { ...message, streaming: false, cachedLive: true } : message))
     setSyncedChat(null)
+    setSyncedTerminals(null)
     setResumeCount(count => count + 1)
   }), [setStreamOwner])
 
@@ -928,9 +933,22 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     void fetchQueue(chatName).then(items => {
       if (chatNameRef.current === chatName) setQueueState({ chat: chatName, items: withoutSteered(items) })
     }).catch(() => {})
-    void fetchTerminals(chatName).then(items => {
-      if (chatNameRef.current === chatName) setTerminalState({ chat: chatName, items: items.filter(item => item.running) })
-    }).catch(() => {})
+    let left = false
+    let terminalsRetry: number | undefined
+    const loadTerminals = (attempt: number) => {
+      fetchTerminals(chatName).then(items => {
+        if (left) return
+        setTerminalState({ chat: chatName, items: items.filter(item => item.running) })
+        setSyncedTerminals(chatName)
+      }).catch((error: Error & { status?: number }) => {
+        if (left) return
+        // An answer, only not a list (a new chat, an older runtime): nothing to
+        // wait for. A lost request is asked again.
+        if (error.status !== undefined && error.status < 500) setSyncedTerminals(chatName)
+        else terminalsRetry = window.setTimeout(() => loadTerminals(attempt + 1), Math.min(8000, 500 * 2 ** attempt))
+      })
+    }
+    loadTerminals(0)
     hm('clear3', String(hookMsgRef.current)); hookMsgRef.current = null
     hookEventRef.current = null
     const abort = streamHookEvents(chatName, (event) => {
@@ -943,6 +961,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       }
       if (event.type === 'terminals') {
         setTerminalState({ chat: chatName, items: event.items.filter(item => item.running) })
+        setSyncedTerminals(chatName)
         return
       }
       if (event.type === 'queued_turn_start' || event.type === 'user_message') {
@@ -1067,7 +1086,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       // connection dropped showed nothing new until it was opened again.
       retry = window.setTimeout(() => setEventsRetry(count => count + 1), Math.min(15000, 1000 * 2 ** eventsFailures.current++))
     })
-    return () => { window.clearTimeout(retry); hookMsgRef.current = null; hookEventRef.current = null; abort() }
+    return () => { left = true; window.clearTimeout(terminalsRetry); window.clearTimeout(retry); hookMsgRef.current = null; hookEventRef.current = null; abort() }
   }, [chatName, handleUserInput, setStreamOwner, resumeCount, eventsRetry, applyLatestPage, withoutSteered, holdKeptTurn, keptReplyId])
 
   const send = useCallback(async (text: string, targetName?: string, targetAgent?: string, securityMode?: SecurityMode, reasoningEffort?: ReasoningEffort, model?: string, replaceLastUser?: string, editIdentity?: { index: number; createdAtMs?: number; requestId?: string }) => {
@@ -1308,5 +1327,5 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   }, [pendingInput])
 
   const hasOlderMessages = older.chat === chatName && older.hasMore
-  return { messages: shownMessages, synced: !chatName || syncedChat === chatName || streaming, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
+  return { messages: shownMessages, synced: !chatName || (syncedChat === chatName && syncedTerminals === chatName) || streaming, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
 }

@@ -21,3 +21,15 @@ export function matchingCommands(commands: RuntimeCommand[], query: string): Run
   const normalized = query.toLowerCase()
   return commands.filter(command => !hiddenAppCommands.has(command.name) && command.name.toLowerCase().includes(normalized))
 }
+
+/**
+ * Whether the runtime would run this message as a command instead of sending
+ * it to the model: the whole message is one line that starts with a command it
+ * knows. A command in the middle of a sentence is only text.
+ */
+export function isCommandMessage(text: string, commands: readonly RuntimeCommand[]): boolean {
+  const line = text.trim()
+  if (!line.startsWith('/') || line.includes('\n')) return false
+  const name = line.slice(1).split(/\s/, 1)[0]
+  return commands.some(command => command.name === name)
+}
