@@ -14,26 +14,28 @@ const files: Record<string, string> = {
 }
 const parse = (name: string): AgentInfo => {
   const [, head, prompt] = /^---\n([\s\S]*?)\n---\n\n?([\s\S]*)$/.exec(files[name])!
-  const agent: Record<string, unknown> = { name, prompt, icon: '' }
+  const agent: Record<string, unknown> = { name, prompt: prompt.trim(), icon: '' }
   let tools: Record<string, string> | null = null
   for (const line of head.split('\n')) {
     const [key, value] = line.trim().split(/:\s*(.*)/)
     if (line.startsWith(' ')) { if (tools) tools[key] = value; continue }
     tools = key === 'tools' ? agent.tools = {} as Record<string, string> : null
     if (['description', 'icon', 'model', 'reasoning_effort', 'security_mode'].includes(key)) agent[key] = value
+    if (key === 'base_instructions') agent[key] = value === 'true'
   }
   return agent as unknown as AgentInfo
 }
 const ordinary = { bash: 'allow', read_file: 'allow', web_search: 'allow' }
 const revision = (name: string) => files[name] ? `r${files[name].length}-${files[name].slice(4, 40)}` : 'missing'
 const saves: string[] = []
+const shipped = 'You are Nubols. Today is {{date}}.\n\n## Working Style\n\n- Read the relevant code before editing.\n'
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 configureRuntimeTransport({ request: async (path: string, init?: RequestInit) => {
   await new Promise(resolve => setTimeout(resolve, 30))
   const name = decodeURIComponent(path.split('/').at(-1)!)
   if (path === '/agents') {
     const profile = parse('Default')
-    return json({ default: { tools: ordinary, ...profile, description: 'Default session configuration', ordinary_tools: ordinary, profile },
+    return json({ default: { tools: ordinary, ...profile, description: 'Default session configuration', ordinary_tools: ordinary, instructions: shipped, profile },
       agents: Object.keys(files).filter(key => key !== 'Default').map(parse) })
   }
   if (path.startsWith('/configuration/documents/agents/')) return files[name]
@@ -103,9 +105,33 @@ const check = async () => {
   await until(() => !files.configurer.includes('\nmodel:'), 'choosing the default model inherits it again')
   await settled()
 
+  press(card('Default').querySelector('h2 button'), 'open Default')
+  await until(() => document.querySelector('.document-panel'), 'the Default editor')
+  const field = () => [...document.querySelectorAll('textarea')].find(item => item.value.includes('Nubols') || item.value.includes('Bob'))!
+  const type = (text: string) => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field(), text); field().dispatchEvent(new Event('input', { bubbles: true })) }
+  const button = (text: string) => [...document.querySelectorAll('button')].find(item => item.textContent?.includes(text))
+  assert(field().value === `${shipped.trim()}\n\nBe brief.`, `Default shows the shipped text and what its file adds: ${field().value}`)
+  assert(button('Reset to original'), 'a changed text can be reset')
+  if (stop === 'default') { await wait(500); return 'PASS: stopped at Default' }
+  type('You are Bob.'); await wait(50); press(button('Save changes'), 'save')
+  await until(() => files.Default.includes('base_instructions: false') && files.Default.endsWith('\n\nYou are Bob.\n'), 'an edited text replaces the shipped one')
+  await until(() => card('Default'), 'back at the cards'); await wait(400)
+  press(card('Default').querySelector('h2 button'), 'open Default again')
+  await until(() => document.querySelector('.document-panel') && field()?.value === 'You are Bob.', 'the edited text is shown')
+  press(button('Reset to original'), 'reset'); await wait(50)
+  assert(field().value === shipped.trim() && !button('Reset to original'), 'reset brings the shipped text back')
+  press(button('Save changes'), 'save the reset')
+  await until(() => !files.Default.includes('base_instructions') && !files.Default.includes('You are'), 'the shipped text is not copied into the file')
+  assert(files.Default.includes('model: anthropic/claude-haiku-5-5'), 'reset keeps the model')
+  await until(() => card('Freehand'), 'cards again'); await wait(400)
+
   press(card('Freehand').querySelector('h2 button'), 'open')
   await until(() => document.querySelector('.document-panel'), 'a click on the card opens its editor'); await wait(400)
+  assert(!button('Reset to original'), 'only Default has shipped instructions to go back to')
+  press(button('Runtime overrides'), 'overrides'); await wait(350)
   if (stop === 'editor') return 'PASS: stopped at the editor'
+  press([...document.querySelectorAll('label')].find(item => item.textContent?.includes('own instructions')), 'own instructions'); await wait(50)
+  assert(button('Runtime overrides')!.textContent!.includes('Customized'), 'leaving out the shipped instructions counts as an override')
   const panel = document.querySelector('.document-panel')!.getBoundingClientRect(), title = document.querySelector('.document-panel h3')!
   const range = document.createRange(); range.selectNodeContents(title)
   const text = range.getBoundingClientRect()

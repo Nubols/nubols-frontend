@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { changeAgentMarkdown, draftFromAgent, isBuiltInAgent, toMarkdown, withAgentChange } from '../src/lib/agentDocument'
+import { changeAgentMarkdown, defaultInstructions, savedInstructions, draftFromAgent, isBuiltInAgent, toMarkdown, withAgentChange } from '../src/lib/agentDocument'
 
 const file = `---
 description: Reviews: carefully
@@ -54,4 +54,17 @@ test('the editor keeps the icon and lists left empty on purpose', () => {
 
 test('built-in agents', () => {
   expect(['Default', 'configurer', 'reviewer'].map(isBuiltInAgent)).toEqual([true, true, false])
+})
+
+test("Default's instructions are kept in its file only once they differ from the shipped ones", () => {
+  const shipped = 'You are Nubols.\n', none = { prompt: '', baseInstructions: true }, added = { prompt: 'Be brief.', baseInstructions: true }
+  expect(defaultInstructions(none, shipped)).toBe('You are Nubols.')
+  expect(savedInstructions('You are Nubols.', none, shipped)).toEqual(none)
+  expect(defaultInstructions(added, shipped)).toBe('You are Nubols.\n\nBe brief.')
+  expect(savedInstructions('You are Nubols.\n\nBe brief.', added, shipped)).toEqual(added)
+  const own = savedInstructions('You are Bob.', added, shipped)
+  expect(own).toEqual({ prompt: 'You are Bob.', baseInstructions: false })
+  expect(defaultInstructions(own, shipped)).toBe('You are Bob.')
+  expect(savedInstructions('You are Nubols.', own, shipped)).toEqual(none)
+  expect(toMarkdown({ ...draftFromAgent({ name: 'Default' }), ...own })).toBe('---\nbase_instructions: false\nskills: []\n---\n\nYou are Bob.\n')
 })
