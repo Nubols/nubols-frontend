@@ -6,6 +6,8 @@ export function DocumentEditor({ className, ...props }: HTMLAttributes<HTMLEleme
 }
 
 interface DocumentIdentityProps extends HTMLAttributes<HTMLDivElement> {
+  /** Shown to the left of the name. */
+  icon?: ReactNode
   name: string
   description: string
   namePlaceholder?: string
@@ -18,6 +20,7 @@ interface DocumentIdentityProps extends HTMLAttributes<HTMLDivElement> {
 
 export function DocumentIdentity({
   className,
+  icon,
   name,
   description,
   namePlaceholder = 'Title',
@@ -30,14 +33,17 @@ export function DocumentIdentity({
 }: DocumentIdentityProps) {
   return (
     <div className={cn('mb-8', className)} {...props}>
-      <input
-        aria-label="Name"
-        value={name}
-        disabled={nameDisabled}
-        onChange={event => onNameChange(event.target.value)}
-        placeholder={namePlaceholder}
-        className="block w-full border-0 bg-transparent p-0 text-[clamp(1.85rem,4vw,2.65rem)] font-semibold leading-tight tracking-[-0.035em] text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-disabled)] disabled:cursor-not-allowed disabled:opacity-55"
-      />
+      <div className="flex items-center gap-3">
+        {icon}
+        <input
+          aria-label="Name"
+          value={name}
+          disabled={nameDisabled}
+          onChange={event => onNameChange(event.target.value)}
+          placeholder={namePlaceholder}
+          className="block w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(1.85rem,4vw,2.65rem)] font-semibold leading-tight tracking-[-0.035em] text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-disabled)] disabled:cursor-not-allowed disabled:opacity-55"
+        />
+      </div>
       {showDescription && <textarea
         aria-label="Description"
         value={description}

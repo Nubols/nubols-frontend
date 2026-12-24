@@ -17,8 +17,8 @@ import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/to
 import { AgentCard } from './AgentCard'
 import { AgentIconPicker } from '../ui/agent-icon'
 import { ToolPolicyPicker } from '../ui/tool-policy-picker'
-import { ConfirmPopover } from '../ui/confirm-popover'
-import { AGENT_DELETE_DESCRIPTION } from './agentDelete'
+import { AgentDeleteButton } from './AgentDeleteButton'
+import { formatName } from './formatName'
 import { wheelThrough } from '#nubols/lib/wheelThrough'
 import { DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, DocumentLayout, DocumentPanel, DocumentPanelGroup, DocumentSection } from '#nubols/components/ui/document-editor'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
@@ -63,10 +63,6 @@ const FALLBACK_TOOL_NAMES = [
   'update_subagent', 'web_fetch', 'web_search', 'workspace_changes',
 ]
 
-function formatName(name: string) {
-  return name.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-}
-
 export function AgentsView({
   initialCreating = false,
   agents: savedAgents, agentsLoading = false, mcps,
@@ -108,6 +104,8 @@ export function AgentsView({
   const defaultAgent = editingName === 'Default' ? agents.find(agent => agent.name === 'Default') : undefined
   const ordinaryTools = defaultAgent && ordinaryPolicies(defaultAgent.ordinary_tools ?? defaultAgent.tools ?? {})
   const profile = agents.find(agent => agent.name === 'Default')
+  // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
+  const currentRuntime = profile?.icon !== undefined
   const defaults = {
     model: profile?.model || models[0]?.slug || '',
     effort: profile?.reasoning_effort ?? 'medium' as const,
@@ -194,6 +192,7 @@ export function AgentsView({
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
+          <div className={creating ? 'document-layout-frame' : undefined}>
           <PageHeader
             title={creating
               ? <span className="flex min-w-0 items-center gap-1.5 max-sm:text-xl"><span className="truncate">{`${editingName ? 'Edit' : 'Create'} Agent`}</span><HelpHint label={capabilityHelp.agents.question}>{capabilityHelp.agents.text}</HelpHint></span>
@@ -202,7 +201,8 @@ export function AgentsView({
             withBackdrop={!creating}
             responsive={creating ? false : undefined}
             action={creating ? (
-              <div className="flex items-center gap-2">
+              <div className="document-header-actions flex items-center gap-2">
+                {currentRuntime && editingName && !isBuiltInAgent(editingName) && <AgentDeleteButton name={editingName} onDelete={() => { void removeAgent(editingName) }} className="mr-auto" />}
                 <Button
                   onClick={submit}
                   variant="primary"
@@ -234,6 +234,7 @@ export function AgentsView({
               </Button>
             )}
           />
+          </div>
 
           {creating ? (
             <AgentBuilder
@@ -249,9 +250,7 @@ export function AgentsView({
               onUpdate={update}
               ordinaryTools={ordinaryTools}
               editingName={editingName}
-              // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
-              currentRuntime={profile?.icon !== undefined}
-              onDelete={editingName && !isBuiltInAgent(editingName) ? () => { void removeAgent(editingName) } : undefined}
+              currentRuntime={currentRuntime}
             />
           ) : (
             <>
@@ -313,7 +312,7 @@ export function AgentsView({
 }
 
 function AgentBuilder({
-  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, currentRuntime, onUpdate, onDelete,
+  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, currentRuntime, onUpdate,
 }: {
   draft: AgentDraft
   mcps: McpInfo[]
@@ -327,8 +326,6 @@ function AgentBuilder({
   ordinaryTools?: ToolPolicies
   onUpdate: <K extends keyof AgentDraft>(key: K, value: AgentDraft[K]) => void
   currentRuntime: boolean
-  /** Missing for a new agent and for those that cannot be deleted. */
-  onDelete?: () => void
 }) {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const selectedModel = draft.model || defaultModel
@@ -433,25 +430,14 @@ function AgentBuilder({
           </div>
         </div>
       </DocumentPanelGroup>
-
-      {currentRuntime && onDelete && (
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
-          <div className="min-w-0">
-            <p className="text-ui-sm font-medium text-[var(--color-text-primary)]">Delete agent</p>
-            <p className="mt-0.5 text-ui-xs text-[var(--color-text-subtle)]">Its chats change to Default.</p>
-          </div>
-          <ConfirmPopover title={`Delete ${formatName(draft.name)}?`} description={AGENT_DELETE_DESCRIPTION} onConfirm={onDelete} side="top" align="end"
-            trigger={<Button variant="danger" size="compact" className="shrink-0">Delete</Button>} />
-        </div>
-      )}
     </DocumentPanel>
   )
 
   return (
     <DocumentEditor>
       <DocumentLayout aside={settings}>
-        {currentRuntime && <AgentIconPicker agent={draft} onChange={icon => onUpdate('icon', icon)} className="mb-4" />}
         <DocumentIdentity
+          icon={currentRuntime && <AgentIconPicker agent={draft} onChange={icon => onUpdate('icon', icon)} className="size-10 [&>svg]:size-[18px]" />}
           name={draft.name}
           description={draft.description}
           nameDisabled={Boolean(editingName)}

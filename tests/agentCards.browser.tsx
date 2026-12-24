@@ -109,7 +109,9 @@ const check = async () => {
   const panel = document.querySelector('.document-panel')!.getBoundingClientRect(), title = document.querySelector('.document-panel h3')!
   const range = document.createRange(); range.selectNodeContents(title)
   const text = range.getBoundingClientRect()
-  press([...document.querySelectorAll('button')].find(item => item.textContent === 'Delete'), 'Delete'); await wait(250)
+  const bin = document.querySelector('.document-header-actions [aria-label="Delete Freehand"]')!
+  assert(Math.abs(bin.getBoundingClientRect().left - panel.left) < 1, `the bin starts where the settings card does: ${bin.getBoundingClientRect().left} and ${panel.left}`)
+  press(bin, 'Delete'); await wait(250)
   assert(files.freehand, 'deleting asks first')
   press([...document.querySelectorAll('[role=dialog] button')].find(item => item.textContent === 'Delete'), 'confirm')
   await until(() => !files.freehand && !card('Freehand') && card('Default'), 'the agent is deleted and the list is back')
