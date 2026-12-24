@@ -56,6 +56,33 @@ function FileAction({ label, onClick, disabled, pressed, children }: { label: st
   </Tooltip>
 }
 
+/**
+ * The row above the files or the diff. Its 36px buttons have the same 4px above,
+ * below and at the panel's edge, which puts them under the desktop app's 44px
+ * window buttons. The line is drawn inside the row, so it adds no height.
+ */
+function PanelHeader({ children }: { children: ReactNode }) {
+  return <TooltipProvider delayDuration={400}>
+    <div data-panel-header className="relative flex h-(--control-height-lg) shrink-0 items-center gap-2 pl-3 pr-1 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)]">{children}</div>
+  </TooltipProvider>
+}
+
+function PanelHeaderButton({ label, expanded, onClick, className, children }: { label: string; expanded?: boolean; onClick: () => void; className?: string; children: ReactNode }) {
+  return <Tooltip>
+    <TooltipTrigger asChild>
+      <button type="button" aria-label={label} aria-expanded={expanded} onClick={onClick}
+        className={cn('grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]', className)}>{children}</button>
+    </TooltipTrigger>
+    <TooltipContent side="bottom">{label}</TooltipContent>
+  </Tooltip>
+}
+
+/** "Select a file…": while the list is hidden, "Select" opens it. */
+function SelectPrompt({ rest, listOpen, onOpenList }: { rest: string; listOpen: boolean; onOpenList: () => void }) {
+  return <p>{listOpen ? 'Select' : <button type="button" onClick={onOpenList}
+    className="cursor-pointer rounded-sm text-[var(--color-text-primary)] underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]">Select</button>} {rest}</p>
+}
+
 export type { WorkbenchView } from '#nubols/components/workspace/WorkbenchMenu'
 import type { WorkbenchView } from '#nubols/components/workspace/WorkbenchMenu'
 
@@ -287,7 +314,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-(--control-height-lg) shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
+      <PanelHeader>
         <ReviewTurnSelector
           value={selectedTurnId}
           label={selectedTurnOption?.label ?? turnPlaceholder}
@@ -314,16 +341,10 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
               {changing ? 'Updating…' : selectedChange.status === 'reverted' ? 'Unrevert' : 'Revert'}
             </button>
         )}
-        <button
-          type="button"
-          aria-label={explorerOpen ? 'Collapse changed files' : 'Expand changed files'}
-          aria-expanded={explorerOpen}
-          onClick={() => setExplorerOpen(open => !open)}
-          className="ml-auto grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
-        >
+        <PanelHeaderButton label={explorerOpen ? 'Collapse changed files' : 'Expand changed files'} expanded={explorerOpen} onClick={() => setExplorerOpen(open => !open)} className="ml-auto">
           {explorerOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
-        </button>
-      </div>
+        </PanelHeaderButton>
+      </PanelHeader>
       <div className="relative flex min-h-0 min-w-0 flex-1" style={explorerLayoutStyle}>
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Tabs value={selectedId} onValueChange={openChange} className="min-w-0">
@@ -366,7 +387,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
             {detailLoading || (loading && turnChanges.length === 0) ? <WorkbenchLoading label="Loading diff" className="py-4" />
               : selectedChange && diff.length > 0 ? <DiffCodeContent lines={diff} path={selectedChange.path} className="py-4" />
                 : <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">
-                  {loading ? 'Loading workspace changes…' : turnChanges.length === 0 ? 'No tracked file changes for this turn.' : selectedChange ? 'No diff content for this file.' : 'Select a changed file to inspect its diff.'}
+                  {loading ? 'Loading workspace changes…' : turnChanges.length === 0 ? 'No tracked file changes for this turn.' : selectedChange ? 'No diff content for this file.' : <SelectPrompt rest="a changed file to inspect its diff." listOpen={explorerOpen} onOpenList={() => setExplorerOpen(true)} />}
                 </div>}
           </div>
         </main>
@@ -435,10 +456,10 @@ function ReviewTurnSelector({
           aria-label={`Review turn: ${label}`}
           aria-haspopup="listbox"
           aria-expanded={open}
-          className="flex h-(--control-height-md) min-w-0 max-w-[min(18rem,60vw)] items-center gap-1.5 rounded-md px-2 text-left text-ui-xs text-[var(--color-text-muted)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
+          className="-ml-2 flex h-(--control-height-md) min-w-0 max-w-[min(18rem,60vw)] items-center gap-1.5 rounded-md px-2 text-left text-ui-md text-[var(--color-text-secondary)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
         >
           <History size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
-          <span className="truncate">{label}</span>
+          <span className="ml-1.5 truncate">{label}</span>
           <ChevronDown size={12} className={cn('shrink-0 text-[var(--color-text-disabled)] transition-transform', open && 'rotate-180')} />
         </button>
       </PopoverTrigger>
@@ -856,7 +877,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
   }
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-(--control-height-lg) shrink-0 items-center gap-2 border-b border-[var(--color-border-subtle)] px-3">
+      <PanelHeader>
         <Folder size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
         <input
           aria-label="Workspace directory"
@@ -871,17 +892,11 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
           className="h-(--control-height-sm) min-w-0 flex-1 rounded border-0 bg-transparent px-1 text-ui-md text-[var(--color-text-secondary)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
         />
         {rootLoading && <LoaderCircle size={13} className="shrink-0 animate-spin text-[var(--color-text-subtle)]" aria-label="Loading directory" />}
-        <button type="button" aria-label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)} className="grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"><RefreshCw size={14} /></button>
-        <button
-          type="button"
-          aria-label={explorerOpen ? 'Collapse file explorer' : 'Expand file explorer'}
-          aria-expanded={explorerOpen}
-          onClick={() => setExplorerOpen(open => !open)}
-          className="grid size-(--control-height-md) shrink-0 place-items-center rounded-md text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]"
-        >
+        <PanelHeaderButton label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)}><RefreshCw size={14} /></PanelHeaderButton>
+        <PanelHeaderButton label={explorerOpen ? 'Collapse file explorer' : 'Expand file explorer'} expanded={explorerOpen} onClick={() => setExplorerOpen(open => !open)}>
           {explorerOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
-        </button>
-      </div>
+        </PanelHeaderButton>
+      </PanelHeader>
       <div className="relative flex min-h-0 min-w-0 flex-1" style={{
         ...explorerLayoutStyle,
         // The file actions' width: 36px buttons 4px apart, the bar's 4px padding and
@@ -939,7 +954,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
             <div className={cn('h-full', file && !file.binary && (!markdown || previewPath !== selectedPath) ? 'overflow-hidden' : 'overflow-auto')}>
             {fileLoading ? <WorkbenchLoading label="Loading file" className="h-full" />
               : error && !file ? <WorkbenchError error={error} />
-                : !file ? <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">Select a file to preview it.</div>
+                : !file ? <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]"><SelectPrompt rest="a file to preview it." listOpen={explorerOpen} onOpenList={() => setExplorerOpen(true)} /></div>
                   : file.binary ? <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-[var(--color-text-muted)]"><File size={22} />This file cannot be previewed as text.</div>
                     : markdown && previewPath === selectedPath ? <article className="workspace-markdown min-w-0 max-w-full px-8 py-6">
                       <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={keepFileLinks} components={{

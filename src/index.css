@@ -887,6 +887,10 @@ html[data-runtime-workspace] .overflow-x-auto {
   outline: none;
 }
 
+/* The hover stops above the line under the row. Clipped rather than made
+   shorter, so the icons stay level with the tools beside them. */
+.desktop-window-button:not(:focus-visible) { clip-path: inset(0 0 1px); }
+
 .desktop-window-button:hover {
   background: rgb(255 255 255 / 10%);
   color: var(--color-text-primary);
