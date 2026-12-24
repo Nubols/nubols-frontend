@@ -543,31 +543,20 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
     }
   }
 
-  const removeFile = async (idx: number) => {
+  const removeFile = (idx: number) => {
     if (attachmentOperation.current) return
     const file = files[idx]
     const path = uploadedPaths.current.get(file)
-    setUploading(true)
+    // The file is deleted in the background: on a slow connection the message
+    // would otherwise wait for it.
+    if (path && !localFiles.current.has(file)) void deleteAttachment(path).catch(() => {})
+    uploadedPaths.current.delete(file)
+    localFiles.current.delete(file)
+    const label = pastedImages.current.get(file)
+    if (label) setValue(current => current.replace(label, ''))
+    pastedImages.current.delete(file); clipboardFiles.current.delete(file)
     setAttachmentError('')
-    const operation = new AbortController()
-    attachmentOperation.current = operation
-    try {
-      if (path && !localFiles.current.has(file)) await deleteAttachment(path, operation.signal)
-      if (attachmentOperation.current !== operation) return
-      uploadedPaths.current.delete(file)
-      localFiles.current.delete(file)
-      const label = pastedImages.current.get(file)
-      if (label) setValue(current => current.replace(label, ''))
-      pastedImages.current.delete(file); clipboardFiles.current.delete(file)
-      setFiles(prev => prev.filter(f => f !== file))
-    } catch (error) {
-      if (attachmentOperation.current === operation) setAttachmentError(error instanceof Error ? error.message : String(error))
-    } finally {
-      if (attachmentOperation.current === operation) {
-        attachmentOperation.current = null
-        setUploading(false)
-      }
-    }
+    setFiles(prev => prev.filter(f => f !== file))
   }
 
   // Attachment operations hold uploading until every retained file has a path.
@@ -667,7 +656,7 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
           {showAttachmentStatus && <motion.div key="attachment-status" initial={reduceMotion ? false : { height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.15 }} className="overflow-hidden">
-            <div role="status" className="flex items-center gap-2 px-4 pt-3 text-xs text-muted-foreground"><LoaderCircle size={16} className="animate-spin" />Updating attachments…<button type="button" onClick={() => attachmentOperation.current?.abort()} className="ml-auto underline">Cancel</button></div>
+            <div role="status" className="flex items-center gap-2 px-4 pt-3 text-xs text-muted-foreground"><LoaderCircle size={16} className="animate-spin" />Uploading attachments…<button type="button" onClick={() => attachmentOperation.current?.abort()} className="ml-auto underline">Cancel</button></div>
           </motion.div>}
           </AnimatePresence>
           {sendError && <FormMessage role="alert" tone="danger" className="px-4 pt-3">{sendError}</FormMessage>}
@@ -675,7 +664,7 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
           {files.length > 0 && (
             <ImageStrip className="px-4 pb-1.5 pt-4 [--strip-inset:1rem]">
               {files.map((f, i) => (
-                <StripItem key={fileKey(f)}><AttachmentPreview file={f} disabled={uploading} onRemove={() => void removeFile(i)} /></StripItem>
+                <StripItem key={fileKey(f)}><AttachmentPreview file={f} disabled={uploading} onRemove={() => removeFile(i)} /></StripItem>
               ))}
             </ImageStrip>
           )}
