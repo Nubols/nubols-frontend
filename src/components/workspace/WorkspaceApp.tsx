@@ -11,6 +11,7 @@ import { WorkbenchMenu, type WorkbenchView } from '#nubols/components/workspace/
 import { AgentsView } from '#nubols/components/layout/AgentsView'
 import { ConnectionsView } from '#nubols/components/layout/ConnectionsView'
 import { SearchView } from '#nubols/components/layout/SearchView'
+import { setAddedProviders } from '../ui/model-icon-presentation'
 import { ProviderSettings, type ProviderSettingsProps } from '#nubols/components/workspace/ProviderSettings'
 import { AppearanceSettings } from '#nubols/components/workspace/AppearanceSettings'
 import { WelcomeSetup } from './WelcomeSetup'
@@ -321,6 +322,7 @@ export default function WorkspaceApp({
   const refreshModels = useCallback(async () => {
     try {
       const catalog = await fetchModels()
+      setAddedProviders(catalog.providers ?? [])
       const configured = catalog.providers
         ? new Set(catalog.providers.filter(provider => provider.configured).map(provider => provider.id))
         : null
@@ -354,6 +356,7 @@ export default function WorkspaceApp({
     }).catch(() => {})
     void fetchModels().then(catalog => {
       if (!active) return
+      setAddedProviders(catalog.providers ?? [])
       const configured = catalog.providers
         ? new Set(catalog.providers.filter(provider => provider.configured).map(provider => provider.id))
         : null

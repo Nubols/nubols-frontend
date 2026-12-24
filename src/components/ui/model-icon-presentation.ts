@@ -1,6 +1,6 @@
 // Which logo represents a model: its company (who made it) and its source
 // (how it is reached: a subscription product, an API key, a router...).
-import { Globe2, Sparkles } from 'lucide-react'
+import { Cloud, Globe2, Server, Sparkles } from 'lucide-react'
 import companyClaude from '#nubols/assets/model-icons/companies/claude.svg'
 import companyDeepseek from '#nubols/assets/model-icons/companies/deepseek.svg'
 import companyGemini from '#nubols/assets/model-icons/companies/gemini.svg'
@@ -36,6 +36,13 @@ export type IconPresentation = {
   themeClassName?: string
 }
 
+// Providers the user added have their own ids; their type decides the icon.
+let addedProviders = new Map<string, { type: string; name: string }>()
+export function setAddedProviders(providers: { id: string; display_name?: string; type?: string }[]) {
+  addedProviders = new Map(providers.flatMap(provider => provider.type
+    ? [[provider.id, { type: provider.type, name: provider.display_name ?? provider.id }]] : []))
+}
+
 // Where a model runs, decided by the provider the runtime reports: a
 // subscription sign-in (/auth claude, /auth chatgpt) shows that product, a
 // direct API key shows the company. The model name is only a fallback for
@@ -43,7 +50,17 @@ export type IconPresentation = {
 export function sourcePresentation(provider: string | undefined, model: string): IconPresentation {
   const providerIdentity = provider?.trim().toLowerCase() ?? ''
   const modelIdentity = model.trim().toLowerCase()
+  const added = addedProviders.get(providerIdentity)
+  if (added) return { ...sourcePresentation(added.type, model), label: added.name }
   switch (providerIdentity) {
+    case 'custom':
+      return { icon: Server, label: 'Custom server' }
+    case 'azure':
+      return { icon: Cloud, label: 'Azure OpenAI' }
+    case 'amazon-bedrock':
+      return { icon: Cloud, label: 'Amazon Bedrock' }
+    case 'google-vertex':
+      return { asset: companyGemini, label: 'Vertex AI' }
     case 'claude-agent':
     case 'claude-code':
       return { asset: sourceClaudeCode, label: 'Claude Code' }

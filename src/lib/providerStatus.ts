@@ -33,6 +33,31 @@ export function savedKeyState(payload: ApiKeyStatus | null): SavedKeyState | 'un
   return { connected, stored: payload.stored ?? connected }
 }
 
+/** One field of a provider's form, as the runtime describes it. */
+export interface ProviderField {
+  id: string
+  label: string
+  kind: 'text' | 'key' | 'choice' | 'models' | 'number'
+  placeholder: string
+  required: boolean
+  options?: { value: string; label: string }[]
+  /** Shown only while these other fields have these values. */
+  when?: Record<string, string>
+}
+export interface ProviderType { id: string; title: string; description: string; fields: ProviderField[] }
+export interface AddedProvider {
+  id: string
+  name: string
+  type: string
+  base_url: string
+  has_key: boolean
+  models: string[]
+  [field: string]: unknown
+}
+export interface AddedProviders { providers: AddedProvider[]; types: ProviderType[] }
+export const isKnownAddedProviders = (value: unknown): value is AddedProviders =>
+  typeof value === 'object' && value !== null && Array.isArray((value as AddedProviders).providers) && Array.isArray((value as AddedProviders).types)
+
 type Payload = Record<string, unknown> | null
 const keyStatus = { parse: (payload: Payload): unknown => savedKeyState(payload), known: isKnownKeyState }
 const cliStatus = { parse: (payload: Payload): unknown => payload ? payload.status : 'unavailable', known: isKnownCliState }
@@ -48,6 +73,7 @@ const statuses: Record<string, { parse: (payload: Payload) => unknown; known: (v
   '/auth/openrouter': keyStatus,
   '/auth/ollama': { parse: payload => payload ?? 'unsupported', known: isKnownOllamaStatus },
   '/auth/firecrawl': keyStatus,
+  '/providers': { parse: payload => payload ?? undefined, known: isKnownAddedProviders },
 }
 
 /** Loads provider statuses for Settings to show at once when it opens them. */

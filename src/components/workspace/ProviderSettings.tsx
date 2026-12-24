@@ -1,17 +1,18 @@
 import { settingsFieldClassName } from '../ui/settings-field'
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { ExternalLink, Eye, EyeOff, LogOut } from 'lucide-react'
+import { ExternalLink, Eye, EyeOff, LogOut, Plus } from 'lucide-react'
 import { Button } from '#nubols/components/ui/button'
 import { Skeleton } from '#nubols/components/ui/skeleton'
 import { Surface } from '#nubols/components/ui/surface'
 import { ModelSourceIcon } from '#nubols/components/ui/model-icon'
+import { ContextSelect } from '../ui/context-select'
 import { fieldControlVariants } from '../ui/form-variants'
 import { cn } from '#nubols/lib/utils'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { recall } from '#nubols/lib/remembered'
 import {
-  isKnownChatGptState, isKnownCliState, isKnownKeyState, isKnownOllamaStatus, savedKeyState,
-  type ApiKeyStatus, type KnownChatGptState, type KnownCliState, type OllamaStatus, type SavedKeyState,
+  isKnownAddedProviders, isKnownChatGptState, isKnownCliState, isKnownKeyState, isKnownOllamaStatus, savedKeyState,
+  type AddedProvider, type AddedProviders, type ApiKeyStatus, type KnownChatGptState, type KnownCliState, type OllamaStatus, type ProviderType, type SavedKeyState,
 } from '#nubols/lib/providerStatus'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 import { openExternalLink, openExternalUrl } from '#nubols/lib/externalLink'
@@ -86,8 +87,9 @@ function ProviderFrame({ appearance, children }: { appearance: 'settings' | 'set
  * current" is focused, so Enter or Escape keeps it; cancelling a later step
  * never removes the existing credential either.
  */
-function ReauthConfirm({ message, confirmLabel, onKeep, onConfirm }: {
+function ReauthConfirm({ message, confirmLabel, keepLabel = 'Keep current', onKeep, onConfirm }: {
   message: string
+  keepLabel?: string
   confirmLabel: string
   onKeep: () => void
   onConfirm: () => void
@@ -106,7 +108,7 @@ function ReauthConfirm({ message, confirmLabel, onKeep, onConfirm }: {
       <p className="text-ui-xs leading-5 text-[var(--color-text-muted)]">{message}</p>
       <div className="flex items-center gap-2">
         <Button size="small" variant="secondary" autoFocus onClick={onKeep}>
-          Keep current
+          {keepLabel}
         </Button>
         <Button size="small" variant="secondary" onClick={onConfirm}>
           {confirmLabel}
@@ -548,10 +550,265 @@ function OllamaCard({ transport, cliEnvironment, appearance, onAvailableChange, 
   )
 }
 
+type ProviderValues = Record<string, string>
+
+const providerValues = (provider: AddedProvider | undefined, type: ProviderType): ProviderValues => {
+  const values: ProviderValues = { name: provider?.name ?? '' }
+  for (const field of type.fields) {
+    const value = provider?.[field.id]
+    values[field.id] = Array.isArray(value) ? value.join(', ') : value === undefined || value === null ? '' : String(value)
+    if (field.kind === 'choice' && !values[field.id]) values[field.id] = field.options?.[0]?.value ?? ''
+  }
+  return values
+}
+
+/** A key sent to another computer over plain http can be read on the way. */
+function sendsKeyUnencrypted(address: string, key: string): boolean {
+  if (!key || /^https:/i.test(address)) return false
+  const host = address.replace(/^http:\/\//i, '').split(/[/:]/)[0].toLowerCase()
+  return host !== '' && host !== 'localhost' && !host.startsWith('127.') && !address.includes('[::1]')
+}
+
+/** The fields of a provider, new or saved. The runtime says which ones each type has. */
+function ProviderForm({ transport, types, provider, environment, onCancel, onSaved }: {
+  transport: RuntimeTransport
+  types: ProviderType[]
+  provider?: AddedProvider
+  environment: 'local' | 'remote'
+  onCancel: () => void
+  onSaved: (provider: AddedProvider) => void
+}) {
+  const [type, setType] = useState(() => types.find(item => item.id === provider?.type) ?? types[0])
+  const [values, setValues] = useState(() => providerValues(provider, type))
+  const [busy, setBusy] = useState<'test' | 'save' | null>(null)
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+
+  const fields = type.fields.filter(field => Object.entries(field.when ?? {}).every(([key, value]) => values[key] === value))
+  const change = (id: string, value: string) => { setResult(null); setValues(current => ({ ...current, [id]: value })) }
+  const complete = fields.every(field => !field.required || values[field.id]?.trim() || (field.kind === 'key' && provider?.has_key))
+
+  const send = async (action: 'test' | 'save') => {
+    const body: Record<string, string> = provider ? { id: provider.id } : { type: type.id }
+    // Only what is on screen; an empty key keeps the saved one.
+    for (const [id, value] of Object.entries(values)) {
+      const field = type.fields.find(item => item.id === id)
+      if (id !== 'name' && !fields.includes(field!)) continue
+      if (field?.kind === 'key' && !value.trim()) continue
+      if (id === 'name' && !value.trim()) continue
+      body[id] = value
+    }
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    setBusy(action)
+    setResult(null)
+    try {
+      const response = await transport.request(action === 'test' ? '/providers/test' : provider ? `/providers/${provider.id}` : '/providers', {
+        method: action === 'save' && provider ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      })
+      const payload = await response.json().catch(() => null) as { ok?: boolean; error?: string; model?: string; models?: string[]; milliseconds?: number } | null
+      if (controller.signal.aborted) return
+      if (!response.ok || !payload) throw new Error(payload?.error || `The runtime answered ${response.status}.`)
+      if (action === 'save') { onSaved(payload as unknown as AddedProvider); return }
+      const count = payload.models?.length ?? 0
+      setResult(payload.ok
+        ? { ok: true, text: `${payload.model} answered in ${((payload.milliseconds ?? 0) / 1000).toFixed(1)} s. ${count} ${count === 1 ? 'model' : 'models'} available.` }
+        : { ok: false, text: payload.error ?? 'The test failed.' })
+    } catch (reason) {
+      if (controller.signal.aborted) return
+      setResult({ ok: false, text: reason instanceof Error ? reason.message : 'Could not reach the runtime.' })
+    } finally {
+      if (!controller.signal.aborted) setBusy(null)
+    }
+  }
+
+  const label = 'mb-1 block text-ui-xs text-[var(--color-text-muted)]'
+  return (
+    <form
+      className="mt-3 border-t border-[var(--color-border-subtle)] pt-3"
+      onSubmit={event => { event.preventDefault(); if (complete && !busy) void send('save') }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {!provider && (
+          <div className="min-w-0">
+            <span className={label}>Type</span>
+            <ContextSelect ariaLabel="Provider type" side="bottom" contentWidth="w-64" value={type.id}
+              options={types.map(item => ({ value: item.id, label: item.title, icon: <ModelSourceIcon model="" provider={item.id} /> }))}
+              onChange={id => {
+                const next = types.find(item => item.id === id)!
+                setType(next)
+                setValues(current => ({ ...providerValues(undefined, next), name: current.name }))
+                setResult(null)
+              }} />
+          </div>
+        )}
+        <label className={cn('min-w-0', provider && 'sm:col-span-2')}>
+          <span className={label}>Name</span>
+          <input value={values.name} onChange={event => change('name', event.target.value)} placeholder={type.title}
+            maxLength={60} spellCheck={false} autoComplete="off" className={fieldControlVariants({ size: 'default' })} />
+        </label>
+        {fields.map(field => field.kind === 'choice' ? (
+          <div key={field.id} className="min-w-0">
+            <span className={label}>{field.label}</span>
+            <ContextSelect ariaLabel={field.label} side="bottom" contentWidth="w-60" value={values[field.id]}
+              options={field.options ?? []} onChange={value => change(field.id, value)} />
+          </div>
+        ) : (
+          <label key={field.id} className="min-w-0">
+            <span className={label}>{field.label}{!field.required && ' (optional)'}</span>
+            <input
+              type={field.kind === 'key' ? 'password' : 'text'}
+              inputMode={field.kind === 'number' ? 'numeric' : undefined}
+              value={values[field.id]}
+              onChange={event => change(field.id, event.target.value)}
+              placeholder={field.kind === 'key' && provider?.has_key ? 'Saved. Leave empty to keep it.' : field.placeholder}
+              spellCheck={false}
+              autoComplete="off"
+              className={fieldControlVariants({ size: 'default' })}
+            />
+          </label>
+        ))}
+      </div>
+      {type.id === 'custom' && environment === 'remote' && (
+        <p className="mt-2 text-ui-xs leading-5 text-[var(--color-text-muted)]">
+          Nubols runs on another computer here, so localhost is that computer, not yours.
+        </p>
+      )}
+      {type.id === 'custom' && sendsKeyUnencrypted(values.url ?? '', values.api_key || (provider?.has_key ? 'saved' : '')) && (
+        <p className="mt-2 text-ui-xs leading-5 text-[var(--color-status-warning)]">
+          This address is not encrypted: others on the network could read the key. Use https if the server has it.
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:flex-1">
+        <p role="status" className={cn('min-w-0 flex-1 basis-48 break-words text-ui-xs leading-5 max-sm:basis-full',
+          result && (result.ok ? 'text-[var(--color-status-success)]' : 'text-[var(--color-status-danger)]'))}>
+          {result?.text}
+        </p>
+        <Button size="small" type="button" variant="secondary" onClick={onCancel}>Cancel</Button>
+        <Button size="small" type="button" variant="secondary" disabled={!complete || busy !== null} onClick={() => { void send('test') }}>
+          {busy === 'test' ? 'Testing…' : 'Test'}
+        </Button>
+        <Button size="small" type="submit" variant="secondary" disabled={!complete || busy !== null}>
+          {busy === 'save' ? 'Saving…' : 'Save'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/**
+ * Providers the user added (a local server, Azure OpenAI, Vertex AI, Bedrock,
+ * an OpenAI or Anthropic key), then the row that adds one. Hidden on runtimes
+ * without /providers.
+ */
+function AddedProviderRows({ transport, environment, appearance, onChanged, onConnectedChange }: {
+  transport: RuntimeTransport
+  environment: 'local' | 'remote'
+  appearance: 'settings' | 'setup'
+  onChanged?: () => void
+  onConnectedChange: (ids: string[]) => void
+}) {
+  const [known, setKnown] = useRemembered<AddedProviders | null, AddedProviders>(transport, '/providers', null, isKnownAddedProviders, true)
+  // The provider whose form is open ('' for a new one), or being removed.
+  const [editing, setEditing] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<string | null>(null)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const response = await transport.request('/providers', { signal })
+    if (!response.ok) return
+    const payload: unknown = await response.json()
+    if (!signal?.aborted && isKnownAddedProviders(payload)) setKnown(payload)
+  }, [transport, setKnown])
+  useEffect(() => {
+    const controller = new AbortController()
+    void load(controller.signal).catch(() => { /* the last known list stays */ })
+    return () => controller.abort()
+  }, [load])
+
+  const ids = known?.providers.map(provider => provider.id).join('\n') ?? ''
+  useEffect(() => { onConnectedChange(ids ? ids.split('\n') : []) }, [ids, onConnectedChange])
+
+  if (!known || known.types.length === 0) return null
+  const saved = (provider: AddedProvider) => {
+    const exists = known.providers.some(item => item.id === provider.id)
+    setKnown({ ...known, providers: exists ? known.providers.map(item => item.id === provider.id ? provider : item) : [...known.providers, provider] })
+    setEditing(null)
+    onChanged?.()
+  }
+  const remove = async (provider: AddedProvider) => {
+    setRemoving(null)
+    setError('')
+    try {
+      const response = await transport.request(`/providers/${provider.id}`, { method: 'DELETE' })
+      if (!response.ok && response.status !== 404) throw new Error(`Could not remove ${provider.name}.`)
+      setKnown({ ...known, providers: known.providers.filter(item => item.id !== provider.id) })
+      onChanged?.()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : `Could not remove ${provider.name}.`)
+    }
+  }
+  const row = 'flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4'
+  const title = 'flex min-w-0 items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]'
+  const detail = 'mt-1 mobile-secondary break-words text-ui-sm leading-5 text-[var(--color-text-muted)]'
+  return <>
+    {known.providers.map(provider => (
+      <ProviderFrame key={provider.id} appearance={appearance}>
+        <div className={row}>
+          <div className="min-w-0 flex-1">
+            <p className={title}>
+              <ModelSourceIcon model="" provider={provider.type} />
+              <span className="min-w-0 break-words">{provider.name}</span>
+            </p>
+            <p className={detail}>
+              {known.types.find(type => type.id === provider.type)?.title ?? provider.type}
+              {provider.type === 'custom' ? ` at ${provider.base_url}` : ''}
+            </p>
+          </div>
+          {editing !== provider.id && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>button]:flex-1">
+              <Button size="small" variant="secondary" onClick={() => { setRemoving(null); setEditing(provider.id) }}>Edit</Button>
+              <Button size="small" variant="secondary" onClick={() => { setEditing(null); setRemoving(provider.id) }}>Remove</Button>
+            </div>
+          )}
+        </div>
+        {removing === provider.id && (
+          <ReauthConfirm message={`Remove ${provider.name} and its key? Chats that use it will need another model.`} confirmLabel="Remove"
+            keepLabel="Keep" onKeep={() => setRemoving(null)} onConfirm={() => { void remove(provider) }} />
+        )}
+        {editing === provider.id && (
+          <ProviderForm transport={transport} types={known.types} provider={provider} environment={environment}
+            onCancel={() => setEditing(null)} onSaved={saved} />
+        )}
+      </ProviderFrame>
+    ))}
+    <ProviderFrame appearance={appearance}>
+      <div className={row}>
+        <div className="min-w-0 flex-1">
+          <p className={title}><Plus size={16} aria-hidden="true" />Add provider</p>
+          <p className={detail}>A local or custom server, Azure OpenAI, Vertex AI, Amazon Bedrock, or an OpenAI or Anthropic API key.</p>
+        </div>
+        {editing !== '' && (
+          <Button size="small" variant="secondary" className="shrink-0" onClick={() => { setRemoving(null); setEditing('') }}>Add</Button>
+        )}
+      </div>
+      {editing === '' && (
+        <ProviderForm transport={transport} types={known.types} environment={environment} onCancel={() => setEditing(null)} onSaved={saved} />
+      )}
+      {error && <p role="alert" className="mt-2 text-ui-2xs leading-4 text-[var(--color-status-danger)]">{error}</p>}
+    </ProviderFrame>
+  </>
+}
+
 /**
  * Organization-neutral provider connection panel. Talks to the runtime through
- * the neutral /auth/chatgpt, /auth/claude, /auth/opencode, /auth/openrouter, /auth/ollama and
- * /auth/firecrawl endpoints, which a local
+ * the neutral /auth/chatgpt, /auth/claude, /auth/opencode, /auth/openrouter, /auth/ollama,
+ * /auth/firecrawl and /providers endpoints, which a local
  * standalone shell or the authenticated cloud gateway can both serve.
  * Provider credentials are persisted by the runtime (NUBOLS_DIR/oauth) and
  * existing stored credentials are never returned to this panel. A new API
@@ -731,6 +988,7 @@ export function ProviderSettings({
   const [opencodeConnected, setOpenCodeConnected] = useState(false)
   const [openrouterConnected, setOpenRouterConnected] = useState(false)
   const [ollamaConnected, setOllamaConnected] = useState(false)
+  const [addedConnected, setAddedConnected] = useState<string[]>([])
 
   useEffect(() => {
     onConnectionsChange?.([
@@ -740,8 +998,9 @@ export function ProviderSettings({
       ...(opencodeConnected ? ['opencode-go'] : []),
       ...(openrouterConnected ? ['openrouter'] : []),
       ...(ollamaConnected ? ['ollama'] : []),
+      ...addedConnected,
     ])
-  }, [chatGptState, claudeConnected, antigravityConnected, opencodeConnected, openrouterConnected, ollamaConnected, onConnectionsChange])
+  }, [chatGptState, claudeConnected, antigravityConnected, opencodeConnected, openrouterConnected, ollamaConnected, addedConnected, onConnectionsChange])
 
   return (
     <TooltipProvider delayDuration={250}><div className={appearance === 'setup' ? 'space-y-3' : 'divide-y divide-[var(--color-border-subtle)]'}>
@@ -938,6 +1197,14 @@ export function ProviderSettings({
         environmentVariable="NUBOLS_FIRECRAWL_API_KEY"
         appearance={appearance}
         hideWhenUnsupported
+      />
+
+      <AddedProviderRows
+        transport={transport}
+        environment={environment}
+        appearance={appearance}
+        onChanged={onProviderConnected}
+        onConnectedChange={setAddedConnected}
       />
     </div></TooltipProvider>
   )
