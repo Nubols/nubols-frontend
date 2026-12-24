@@ -17,7 +17,7 @@ configureRuntimeTransport({
   request: async (path, init) => {
     const method = init?.method ?? 'GET'
     requests.push({ path, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
-    if (path === '/chat/q') return Response.json({ messages: [] })
+    if (path === '/chat/q' || path.startsWith('/chat/q?')) return Response.json({ messages: [] })
     if (path === '/chat/q/queue' && method === 'GET') return Response.json({ items: [] })
     if (path === '/chat/q/queue') {
       if (String(init?.body).includes('Rejected draft')) {
@@ -72,7 +72,7 @@ const until = async (check: () => boolean, label: string) => {
 async function run() {
   await pause()
   document.getElementById('start')!.click(); await pause()
-  assert(document.body.textContent?.includes('Working on it'), 'the reply is running')
+  await until(() => Boolean(document.body.textContent?.includes('Working on it')), 'the reply is running')
   assert(composer().placeholder === 'Queue a message…', 'a busy chat invites queueing')
   assert(document.querySelector('[aria-label="Stop response"]'), 'with no text the button stops the reply')
 
@@ -105,11 +105,17 @@ async function run() {
   assert(rows[0].querySelectorAll('button').length === 2 && rows[1].querySelectorAll('button').length === 0,
     'only the user\'s own messages can be steered or taken back')
 
-  ;[...rows[0].querySelectorAll('button')].find(button => button.textContent === 'Steer')!.click(); await pause()
+  rows[0].querySelector<HTMLElement>('button[aria-label^="Steer"]')!.click(); await pause()
   assert(requests.some(entry => entry.path === '/chat/q/queue/m1/steer' && entry.method === 'POST'), 'Steer asks the runtime')
 
-  ;[...queuePanel()!.querySelectorAll('button')].find(button => button.textContent === 'Edit')!.click(); await pause()
-  assert(requests.some(entry => entry.path === '/chat/q/queue/m1' && entry.method === 'DELETE'), 'Edit takes it back')
+  // A steered message leaves the queue; one still waiting can be edited.
+  assert(!queuePanel()?.querySelector('button[aria-label="Edit"]'), 'a steered message can no longer be edited')
+  chatEvents({ type: 'queue', items: [
+    { id: 'm2', kind: 'message', label: 'Second thought', content: 'Second thought', steer: false },
+    { id: 'h1', kind: 'hook', label: 'ping', content: 'ping arrived', steer: false },
+  ] }); await pause()
+  queuePanel()!.querySelector<HTMLElement>('button[aria-label="Edit"]')!.click(); await pause()
+  assert(requests.some(entry => entry.path === '/chat/q/queue/m2' && entry.method === 'DELETE'), 'Edit takes it back')
   assert(composer().value === 'Second thought', 'and puts it in the composer')
 
   chatEvents({ type: 'queue', items: [] })

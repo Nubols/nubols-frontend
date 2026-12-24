@@ -61,7 +61,7 @@ async function run() {
   update({ messages: compacting, terminals: [terminal], busy: true })
   await pause(900)
   const divider = document.querySelector('[role="separator"][aria-label="Compacting context"]')!.getBoundingClientRect()
-  const panel = [...document.querySelectorAll('p')].find(node => node.textContent === 'Running')!.closest('.ui-border-chat-input')!.getBoundingClientRect()
+  const panel = document.querySelector('[role="group"][aria-label*="running"]')!.getBoundingClientRect()
   check('compaction keeps a margin to the running panel', panel.top - divider.bottom >= 20, [panel.top, divider.bottom, gap()])
 
   // The prompt rail: ticks for each prompt, a preview on hover, a click goes there.
