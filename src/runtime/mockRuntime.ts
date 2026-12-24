@@ -102,6 +102,7 @@ const chats: ChatSession[] = [
   {
     name: 'preview-runtime-api',
     display_name: 'Document the Runtime API',
+    unread: true,
     agent: 'Default',
     cwd: '/workspace/nubols-agent',
     workspace_root: '/workspace',
@@ -666,6 +667,12 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       return json({ ...sessionFor(name), cwd })
     }
     if (route === '/usage/limits') return json({ windows: planWindows, askable: ['codex'] })
+    const readMatch = route.match(/^\/chat\/([^/]+)\/read$/)
+    if (readMatch && method === 'PUT') {
+      const chat = chats.find(item => item.name === decodeURIComponent(readMatch[1]))
+      if (chat) chat.unread = false
+      return json({ ok: true })
+    }
     const pinMatch = route.match(/^\/chat\/([^/]+)\/pin$/)
     if (pinMatch && method === 'PUT') {
       const pinned = Boolean(JSON.parse(String(init?.body ?? '{}')).pinned)

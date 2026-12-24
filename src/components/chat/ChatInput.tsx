@@ -604,12 +604,12 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
               aria-label={panel === 'commands' ? 'Available commands' : undefined}
               onMouseLeave={panel === 'commands' ? () => setCommandIndex(-1) : undefined}
               className={cn(
-                'ui-border-chat-input absolute inset-x-2 bottom-[calc(100%-0.5rem)] z-0 rounded-t-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface)] sm:inset-x-3',
+                // As wide as the composer, which sits on its lower edge: the
+                // composer's rounded corners show this surface behind them.
+                'composer-drawer absolute inset-x-0 bottom-[calc(100%-var(--composer-drawer-overlap))] z-0 rounded-t-xl',
                 panel === 'commands'
-                  ? 'scrollbar-menu max-h-56 overflow-y-auto pb-3 pt-2'
-                  // pb-2 (not em): the panel's last 8px sit behind the
-                  // composer, a fixed overlap set by bottom-[calc(100%-0.5rem)].
-                  : cn('overflow-hidden pb-2', panelType),
+                  ? 'scrollbar-menu max-h-56 overflow-y-auto pb-[calc(var(--composer-drawer-overlap)+0.25rem)] pt-2'
+                  : cn('overflow-hidden pb-[var(--composer-drawer-overlap)]', panelType),
               )}
             >
               {panel !== 'commands'

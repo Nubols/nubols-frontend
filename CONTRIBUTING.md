@@ -27,6 +27,7 @@ The following browser fixtures should report `PASS:`:
 | --- | --- |
 | `/tests/chatStreaming.browser.html` | Streaming, tool cards, links and transcript layout |
 | `/tests/composerPanel.browser.html` | Room for the panel above the composer |
+| `/tests/unreadChats.browser.html` | The unread dot, and reading a chat by opening it |
 | `/tests/messageEditing.browser.html` | Image previews, message editing and draft cleanup |
 | `/tests/chatLifecycle.browser.html` | Session changes, approvals, cancellation, history isolation and unmount cleanup |
 | `/tests/settingsFocus.browser.html` | Settings focus containment, nested Escape, dismissal and focus restoration |

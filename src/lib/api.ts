@@ -340,6 +340,7 @@ export type RunStatusEvent =
   | { type: 'run_status'; action: 'started' | 'updated' | 'finished'; run: RunInfo }
   | { type: 'chat_title'; chat: string; display_name: string }
   | { type: 'chat_renamed'; previous: string; chat: string }
+  | { type: 'chat_unread'; chat: string; unread: boolean }
 
 export interface ChatSession {
   name: string
@@ -350,6 +351,8 @@ export interface ChatSession {
   hooks_paused?: boolean
   /** When the chat was pinned; 0 or absent when it is not. */
   pinned_at_ms?: number
+  /** A reply ended here and no client has shown it since. Absent on older runtimes. */
+  unread?: boolean
   kind?: string
   parent_chat?: string | null
   purpose?: string
@@ -1010,6 +1013,11 @@ export async function setChatPinned(chatName: string, pinned: boolean, owner: Ru
   if (!res.ok) throw new Error(`Failed to ${pinned ? 'pin' : 'unpin'} chat (${res.status})`)
   const body = await res.json().catch(() => ({})) as { pinned_at_ms?: number }
   return body.pinned_at_ms ?? (pinned ? Date.now() : 0)
+}
+
+export async function markChatRead(chatName: string, owner: RuntimeTransport = transport): Promise<void> {
+  const res = await owner.request(`/chat/${encodeURIComponent(chatName)}/read`, { method: 'PUT' })
+  if (!res.ok) throw new Error(`Failed to mark the chat as read (${res.status})`)
 }
 
 export async function setChatHooksPaused(chatName: string, paused: boolean, owner: RuntimeTransport = transport): Promise<void> {
