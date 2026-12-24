@@ -1243,7 +1243,7 @@ html[data-theme='light'] .nubols-static-image {
   height: 6px;
   border-radius: 9999px;
   background: var(--color-data-series-1);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-data-series-1) 30%, transparent);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--color-data-series-1) 30%, transparent);
 }
 
 .hook-paused {

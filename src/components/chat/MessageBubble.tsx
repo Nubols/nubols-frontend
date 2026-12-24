@@ -17,12 +17,13 @@ import { Loader2, Copy, Check, ChevronDown, ChevronRight, ThumbsUp, ThumbsDown, 
 import { Children, createElement, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
-import { CHUNK_SPREAD_MS, createFadeTimeline, rehypeWordFade, startWordFade, WORD_FADE_MS, type FadeTimeline } from '#nubols/lib/streamReveal'
+import { CHUNK_SPREAD_MS, continueFadeTimeline, createFadeTimeline, rehypeWordFade, startWordFade, WORD_FADE_MS, type FadeTimeline } from '#nubols/lib/streamReveal'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { normalizeMathDelimiters } from '../../lib/mathDelimiters'
+import { splitMarkdown } from '../../lib/markdownChunks'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { CodeBlock as SharedCodeBlock, CopyButton } from '#nubols/components/ui/code-block'
 import { tableMarkdown } from '#nubols/lib/tableMarkdown'
@@ -625,46 +626,63 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
  */
 function TextBlock({ content, streaming, replayUntil = 0 }: { content: string; streaming: boolean; replayUntil?: number }) {
   const reduceMotion = useReducedMotion()
-  const [fades] = useState(streaming)
-  const active = fades && !reduceMotion
-  // When each word starts fading; filled in by the fade plugin as words arrive.
-  // Replayed text (after a reload) is already written and shows at once.
-  const [timeline] = useState(() => createFadeTimeline(replayUntil))
-  // One more render once the last fade ends, so finished words are plain text.
-  const [settled, settle] = useReducer((count: number) => count + 1, 0)
-  useEffect(() => {
-    if (!active) return
-    const timer = window.setTimeout(settle, WORD_FADE_MS + CHUNK_SPREAD_MS + 50)
-    return () => window.clearTimeout(timer)
-  }, [active, content])
-  if (!active) return <MarkdownContent content={content} />
-  return <MarkdownContent content={content} timeline={timeline} epoch={settled} />
+  // Text that streamed stays in pieces until it unmounts, so its end does not rebuild it.
+  const [streamed] = useState(streaming)
+  const markdown = normalizeMathDelimiters(content)
+  const containerRef = useRef<HTMLDivElement>(null)
+  // Before paint: start the fade of each word span that is new (or was recreated).
+  useLayoutEffect(() => {
+    if (!streamed || !containerRef.current) return
+    for (const word of containerRef.current.querySelectorAll<HTMLElement>('span.stream-word')) startWordFade(word)
+  }, [streamed, markdown])
+  return (
+    <div ref={containerRef} className="min-w-0 max-w-full overflow-x-hidden text-ui-lg">
+      {streamed ? <StreamedMarkdown markdown={markdown} fades={!reduceMotion} replayUntil={replayUntil} /> : <Markdown markdown={markdown} />}
+    </div>
+  )
 }
 
 // Single-dollar math stays off so prices read as text; see normalizeMathDelimiters.
 const remarkPlugins = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]] as React.ComponentProps<typeof ReactMarkdown>['remarkPlugins']
 
-const MarkdownContent = memo(function MarkdownContent({ content, timeline, epoch }: { content: string; timeline?: FadeTimeline; epoch?: number }) {
-  // A new plugin per content or settle pass, so fades are recomputed each render that matters.
+const settledRehypePlugins = [rehypeKatex]
+
+const Markdown = memo(function Markdown({ markdown, rehypePlugins = settledRehypePlugins }: { markdown: string; rehypePlugins?: React.ComponentProps<typeof ReactMarkdown>['rehypePlugins'] }) {
+  return (
+    <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={mdComponents} urlTransform={keepFileLinks}>
+      {markdown}
+    </ReactMarkdown>
+  )
+})
+
+/** A growing reply. Only its last piece renders again as words arrive (see splitMarkdown). */
+function StreamedMarkdown({ markdown, fades, replayUntil }: { markdown: string; fades: boolean; replayUntil: number }) {
+  // The timeline of the newest piece, which the next one continues.
+  const [latest] = useState<{ timeline: FadeTimeline }>(() => ({ timeline: createFadeTimeline(replayUntil) }))
+  // Pieces are only ever added at the end, so their position identifies them.
+  return splitMarkdown(markdown).map((piece, index) => fades
+    ? <FadingMarkdown key={index} markdown={piece} latest={latest} />
+    : <Markdown key={index} markdown={piece} />)
+}
+
+const FadingMarkdown = memo(function FadingMarkdown({ markdown, latest }: { markdown: string; latest: { timeline: FadeTimeline } }) {
+  // When each word starts fading; filled in by the fade plugin as words arrive.
+  // Replayed text (after a reload) is already written and shows at once.
+  const [timeline] = useState(() => (latest.timeline = continueFadeTimeline(latest.timeline)))
+  // One more render once the last fade ends, so finished words are plain text.
+  const [settled, settle] = useReducer((count: number) => count + 1, 0)
+  useEffect(() => {
+    const timer = window.setTimeout(settle, WORD_FADE_MS + CHUNK_SPREAD_MS + 50)
+    return () => window.clearTimeout(timer)
+  }, [markdown])
+  // A new plugin per text or settle pass, so fades are recomputed each render that matters.
   // KaTeX runs after the fade plugin, which treats inline math like inline code.
   const rehypePlugins = useMemo(
-    () => (timeline ? [rehypeWordFade({ timeline }), rehypeKatex] : [rehypeKatex]),
+    () => [rehypeWordFade({ timeline }), rehypeKatex],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [timeline, content, epoch],
+    [timeline, markdown, settled],
   )
-  const containerRef = useRef<HTMLDivElement>(null)
-  // Before paint: start the fade of each word span that is new (or was recreated).
-  useLayoutEffect(() => {
-    if (!timeline || !containerRef.current) return
-    for (const word of containerRef.current.querySelectorAll<HTMLElement>('span.stream-word')) startWordFade(word)
-  }, [timeline, content, epoch])
-  return (
-    <div ref={containerRef} className="min-w-0 max-w-full overflow-x-hidden text-ui-lg">
-      <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={mdComponents} urlTransform={keepFileLinks}>
-        {normalizeMathDelimiters(content)}
-      </ReactMarkdown>
-    </div>
-  )
+  return <Markdown markdown={markdown} rehypePlugins={rehypePlugins} />
 })
 
 // ── Thinking block ────────────────────────────────────────────────────────────
