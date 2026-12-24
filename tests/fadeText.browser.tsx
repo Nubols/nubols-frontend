@@ -13,6 +13,8 @@ export function App() {
     <p id="start" className="truncate [direction:rtl]">{'src/components/workspace/panels/files'}</p>
     <div className="truncate"><RunningText text={long} /></div>
     <div className="truncate"><RunningText text="Short label" /></div>
+    <p id="lines" className="line-clamp-3 leading-5">{`${long}. `.repeat(4)}</p>
+    <p id="two" className="line-clamp-3 leading-5">{long}</p>
     <button id="grows" className="block w-full truncate text-left">{long}</button>
   </div>
 }
@@ -29,6 +31,8 @@ async function run() {
   assert(mask(at('fits')) === 'none', `text that fits does not: ${mask(at('fits'))}`)
   const [running, short] = document.querySelectorAll('.tool-activity-running')
   assert(mask(running) !== 'none' && mask(short) === 'none', 'the same for a running label')
+  assert(at('lines').clientHeight === 60 && mask(at('lines')).includes('to left'), `the third line of a longer text fades: ${at('lines').clientHeight} ${mask(at('lines'))}`)
+  assert(mask(at('two')) === 'none', 'a text that fits in three lines does not')
   at('grows').style.width = '600px'
   await pause()
   assert(mask(at('grows')) === 'none', 'the fade goes when the text gets room')
