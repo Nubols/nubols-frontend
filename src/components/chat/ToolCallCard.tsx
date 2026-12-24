@@ -25,6 +25,7 @@ import {
 const toolResultFailed = toolCallFailed
 
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
+import { RunningTerminalsContext, terminalLeftRunning } from '#nubols/lib/runningTerminalsContext'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
 import { editsByFile, singleTarget, splitLiveGroup, toolCallFailed, toolGroupSummary, type ToolGroupKind } from '#nubols/lib/toolGroups'
 
@@ -33,6 +34,7 @@ export type GroupNoteRenderer = (block: ContentBlock) => ReactNode
 
 export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall: ToolCallBlockType }) {
   const permissionTool = useContext(ToolPermissionContext)
+  const leftRunning = terminalLeftRunning(toolCall, useContext(RunningTerminalsContext))
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<'tool' | 'raw'>('tool')
   const [viewTransitioning, setViewTransitioning] = useState(false)
@@ -219,9 +221,10 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
             ? 'text-[var(--color-status-danger)] transition-colors group-hover/tool:text-[var(--color-status-danger-strong)]'
             : 'text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]',
         )}>
-          <ActivityText text={activity} running={pending} swapKey={toolCall.id ?? toolCall.name}
+          <ActivityText text={activity} running={pending || leftRunning !== undefined} swapKey={toolCall.id ?? toolCall.name}
             className={cn(labelIsCommandText(toolCall.name, toolCall.args) && 'font-mono text-ui-md')} />
           {pending && display.kind === 'command' && permissionTool !== toolCall && toolCall.startedAtMs !== undefined && <RunningFor since={toolCall.startedAtMs} />}
+          {leftRunning && <RunningFor since={leftRunning.started_at_ms} />}
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
