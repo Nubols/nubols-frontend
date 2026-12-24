@@ -1583,6 +1583,8 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
 @container (min-width: 40rem) {
   .document-layout { grid-template-columns: minmax(0, 1fr) minmax(15rem, min(21rem, 42%)); }
   .document-layout > aside { align-self: start; }
+  /* The editor's buttons span the settings card below them: delete at its left edge, save and close at its right. */
+  .document-header-actions { width: min(21rem, 42cqi); justify-content: flex-end; }
   .document-panel,
   html[data-theme='light'] .document-panel {
     border: var(--ui-border-width) solid var(--ui-border-color, var(--color-border-default));

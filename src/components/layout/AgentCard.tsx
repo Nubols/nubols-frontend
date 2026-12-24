@@ -1,12 +1,11 @@
 import { motion } from 'framer-motion'
-import { Trash2, Wrench } from 'lucide-react'
+import { Wrench } from 'lucide-react'
 import type { AgentInfo, ModelInfo, ReasoningEffort, SecurityMode } from '#nubols/lib/api'
 import { isBuiltInAgent, type AgentChange } from '#nubols/lib/agentDocument'
 import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/toolPolicy'
 import { AgentIconPicker } from '../ui/agent-icon'
-import { IconButton } from '../ui/button'
-import { ConfirmPopover } from '../ui/confirm-popover'
-import { AGENT_DELETE_DESCRIPTION } from './agentDelete'
+import { AgentDeleteButton } from './AgentDeleteButton'
+import { formatName } from './formatName'
 import type { CapabilityKind } from '../ui/capability-metadata'
 import { InlineCapabilityCount } from '../ui/runtime-metadata'
 import { modelForSlug } from '../ui/runtime-metadata-utils'
@@ -14,8 +13,6 @@ import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { SecurityModeSelect } from '../ui/security-mode-select'
 import { ToolPolicyPicker } from '../ui/tool-policy-picker'
 import { WorkspaceCard } from '../ui/workspace-card'
-
-const formatName = (name: string) => name.replace(/[-_]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
 
 /** An agent. Its icon, model, security and tools change right here; the rest of the card opens its editor. */
 export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange, onDelete, index, reduceMotion }: {
@@ -70,11 +67,8 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
           </h2>
           {isDefault && <span className="rounded-[var(--radius-pill)] bg-white/[0.08] px-2 py-0.5 text-ui-2xs text-white/45">Default</span>}
           {current && !isBuiltInAgent(agent.name) && (
-            <ConfirmPopover tooltip="Delete agent" title={`Delete ${formatName(agent.name)}?`} description={AGENT_DELETE_DESCRIPTION} onConfirm={onDelete} side="bottom" align="end"
-              trigger={<IconButton variant="ghost" size="compact" label={`Delete ${formatName(agent.name)}`}
-                className="relative z-10 opacity-0 transition-opacity hover:bg-[var(--color-status-danger-surface-muted)] hover:text-[var(--color-status-danger)] focus-visible:opacity-100 aria-expanded:bg-[var(--color-status-danger-surface-muted)] aria-expanded:text-[var(--color-status-danger)] aria-expanded:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100 [@media(hover:none)]:opacity-100">
-                <Trash2 size={14} />
-              </IconButton>} />
+            <AgentDeleteButton name={agent.name} onDelete={onDelete} size="compact"
+              className="relative z-10 opacity-0 transition-opacity focus-visible:opacity-100 aria-expanded:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100 [@media(hover:none)]:opacity-100" />
           )}
         </div>
         <p className={`mt-4 line-clamp-3 min-h-[54px] text-ui-sm leading-relaxed ${agent.description ? 'text-white/48' : 'text-[var(--color-text-disabled)]'}`}>
