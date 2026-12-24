@@ -204,9 +204,17 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
 
   // The composer grew a line or its panel opened: a chat at its end follows at
   // once, in the same frame, so its last lines are not covered.
+  // So does one that only stopped following, because of a click in it, and
+  // still showed its end before the room grew.
+  const insetRef = useRef(bottomInset)
   useLayoutEffect(() => {
-    if (mountedRef.current && pinnedToBottomRef.current) followBottom(true)
-  }, [bottomInset, followBottom])
+    const grown = bottomInset - insetRef.current
+    insetRef.current = bottomInset
+    const element = viewport()
+    if (!mountedRef.current || !element) return
+    const distance = element.scrollHeight - element.clientHeight - element.scrollTop
+    if (pinnedToBottomRef.current || (grown > 0 && distance - grown <= 2)) followBottom(true)
+  }, [bottomInset, followBottom, viewport])
 
   useEffect(() => {
     const element = viewport()

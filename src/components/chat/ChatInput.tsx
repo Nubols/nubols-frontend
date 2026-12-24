@@ -181,16 +181,18 @@ export interface ComposerRuntime {
 
 export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
-  const priorityPanelRef = useRef<HTMLDivElement>(null)
+  const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
   // room under the last message; the slash-command list is a passing popup.
   const reservedPanel = priorityPanel ? 'priority' : queue.length || terminals.length ? 'queue' : null
   useEffect(() => {
-    const panel = priorityPanelRef.current
-    if (!reservedPanel || !panel) {
+    const panel = panelElement
+    if (!reservedPanel) {
       onPriorityPanelHeightChange?.(0)
       return
     }
+    // Behind the command list: its room stays until it is back.
+    if (!panel) return
     // The height the panel is heading for, not its animated height: the
     // chat moves once when a row comes or goes, instead of re-rendering and
     // scrolling on every frame of the panel's resize (and against a message
@@ -208,7 +210,7 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
     const content = panel.querySelector('[data-panel-swap]')?.firstElementChild
     if (content) observer.observe(content)
     return () => observer.disconnect()
-  }, [reservedPanel, onPriorityPanelHeightChange])
+  }, [reservedPanel, panelElement, onPriorityPanelHeightChange])
   const [value, setValue]     = useState('')
   const [files, setFiles]     = useState<File[]>([])
   const filesRef = useRef(files)
@@ -589,7 +591,7 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
         <AnimatePresence>
           {panel && (
             <motion.div
-              ref={panel === reservedPanel ? priorityPanelRef : undefined}
+              ref={panel === 'commands' ? undefined : setPanelElement}
               // Terminals/queue and an approval share one surface: swapping
               // between them resizes it in place (PanelSwap) instead of
               // sliding one panel out over the other.

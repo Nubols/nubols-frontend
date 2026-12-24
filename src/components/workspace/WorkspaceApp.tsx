@@ -1,8 +1,6 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { SettingsPage } from '#nubols/components/ui/settings-layout'
-import { PlanUsagePanel } from './PlanUsagePanel'
-import { PLAN_PROVIDERS } from './planUsage'
-import { ModelSourceIcon } from '#nubols/components/ui/model-icon'
+import { UsageRequestContext } from '../../dashboard/dashboardRequest'
 import type { HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
@@ -236,7 +234,6 @@ export default function WorkspaceApp({
   const [models, setModels]                 = useState<ModelInfo[]>(cachedCatalog.models)
   const [catalogDefaultModel, setCatalogDefaultModel] = useState(cachedCatalog.defaultModel)
   const [catalogLoaded, setCatalogLoaded]   = useState(false)
-  const [connectedProviders, setConnectedProviders] = useState<string[]>([])
   const [agents, setAgents]               = useState<AgentInfo[]>([])
   const [agentsLoaded, setAgentsLoaded]   = useState(false)
   // The runtime's subagents setting (off by default); null until loaded.
@@ -315,7 +312,6 @@ export default function WorkspaceApp({
       const configured = catalog.providers
         ? new Set(catalog.providers.filter(provider => provider.configured).map(provider => provider.id))
         : null
-      setConnectedProviders(configured ? [...configured] : [])
       setModels(catalog.models.filter(model => !configured || !model.provider || configured.has(model.provider)))
       setCatalogDefaultModel(catalog.default_model ?? '')
       setCatalogLoaded(true)
@@ -349,7 +345,6 @@ export default function WorkspaceApp({
       const configured = catalog.providers
         ? new Set(catalog.providers.filter(provider => provider.configured).map(provider => provider.id))
         : null
-      setConnectedProviders(configured ? [...configured] : [])
       setModels(catalog.models.filter(model => !configured || !model.provider || configured.has(model.provider)))
       setCatalogDefaultModel(catalog.default_model ?? '')
       setCatalogLoaded(true)
@@ -663,19 +658,20 @@ export default function WorkspaceApp({
     }
   }
 
-  // The account menu: usage per subscription, providers and settings, then the host's own entries.
+  // The host's dashboard, opened on its Usage page.
+  const [usageRequest, setUsageRequest] = useState(0)
+  const hasDashboard = externalNavigation.some(item => item.id === 'dashboard' && item.content !== undefined)
+  const openUsage = useMemo(() => hasDashboard ? () => {
+    setActiveWorkbenchView(null)
+    setWorkbenchOpen(false)
+    setActiveExternalView('dashboard')
+    setUsageRequest(current => current + 1)
+  } : undefined, [hasDashboard])
+
+  // The account menu: usage, providers and settings, then the host's own entries.
   const accountMenuItems = useMemo<RuntimeIdentityMenuItem[]>(() => {
-    const plans = PLAN_PROVIDERS.filter(plan => connectedProviders.includes(plan.id))
     const builtIn: RuntimeIdentityMenuItem[] = [
-      ...(plans.length > 0 ? [{
-        label: 'Usage',
-        icon: <Gauge size={14} />,
-        submenu: plans.map(plan => ({
-          label: plan.name,
-          icon: <ModelSourceIcon model={plan.id} provider={plan.id} />,
-          panel: <PlanUsagePanel provider={plan.id} name={plan.name} />,
-        })),
-      }] : []),
+      ...(openUsage ? [{ label: 'Usage', icon: <Gauge size={14} />, onSelect: openUsage }] : []),
       { label: 'Providers', icon: <PlugZap size={14} />, onSelect: handleConfigureProvider },
       { label: 'Settings', icon: <Settings size={14} />, onSelect: handleShowSettings },
       ...additionalSettingsSections.flatMap(({ id, accountMenuLabel, icon }) => accountMenuLabel
@@ -683,7 +679,7 @@ export default function WorkspaceApp({
     ]
     const hostItems = identityMenuItems.filter(item => item.label.toLowerCase() !== 'settings')
     return [...builtIn, ...hostItems.map((item, index) => index === 0 ? { ...item, separated: true } : item)]
-  }, [connectedProviders, handleConfigureProvider, handleShowSettings, openSettingsSection, additionalSettingsSections, identityMenuItems])
+  }, [openUsage, handleConfigureProvider, handleShowSettings, openSettingsSection, additionalSettingsSections, identityMenuItems])
 
   const updateSubagents = useCallback((enabled: boolean) => {
     const previous = subagents
@@ -796,6 +792,7 @@ export default function WorkspaceApp({
       if (item.content !== undefined) {
         setActiveWorkbenchView(null)
         setWorkbenchOpen(false)
+        setUsageRequest(0)
         setActiveExternalView(item.id)
         if (item.keepMounted) {
           setMountedExternalViews(current => {
@@ -917,8 +914,10 @@ export default function WorkspaceApp({
                 className={active ? 'contents' : 'hidden'}
                 aria-hidden={!active}
               >
-                <ExternalViewContent content={item.content} close={closeExternalView}
-                  active={active} openChat={handleSelect} newChat={handleNew} />
+                <UsageRequestContext.Provider value={usageRequest}>
+                  <ExternalViewContent content={item.content} close={closeExternalView}
+                    active={active} openChat={handleSelect} newChat={handleNew} />
+                </UsageRequestContext.Provider>
               </div>
             )
           })}
