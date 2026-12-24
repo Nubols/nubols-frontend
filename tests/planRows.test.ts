@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { planRows } from '../src/dashboard/usage'
+import { apiUsage, missingLimitsNote, planRows, usedPercentLabel } from '../src/dashboard/usage'
 import { planWindowLabel } from '../src/components/workspace/planUsage'
 
 const usage = { provider: 'openai-chatgpt', requests: 3, measuredRequests: 3, missingUsageRequests: 0, inputTokens: 1, outputTokens: 1, cachedTokens: 0, totalTokens: 2 }
@@ -26,4 +26,23 @@ test('limits asked for just now replace those of the summary, and keep their gro
 test('older runtimes report only Claude windows', () => {
   expect(planRows({ claudeUsageWindows: [{ id: 'five_hour', resetsAt: 1 }] }).map(row => row.name)).toEqual(['Claude'])
   expect(planRows({})).toEqual([])
+})
+
+test('a plan without limits says why', () => {
+  const [row] = planRows({ subscriptions: [usage] })
+  expect(missingLimitsNote(row, null)).toBe('Checking limits…')
+  expect(missingLimitsNote(row, { windows: [] })).toContain('too old')
+  expect(missingLimitsNote(row, { windows: [], askable: [] })).toContain('Manage usage')
+  const [agy] = planRows({ subscriptions: [{ ...usage, provider: 'antigravity' }] })
+  expect(missingLimitsNote(agy, { windows: [], askable: [] })).toContain('Not signed in')
+  expect(missingLimitsNote(agy, { windows: [], askable: ['antigravity'] })).toBe('It reported no limits.')
+})
+
+test('Antigravity is never listed as API use', () => {
+  const totals = { modelTurns: 14, inputTokens: 0, outputTokens: 0, cachedTokens: 0, reasoningTokens: 0, totalTokens: 0, estimatedCostMicrousd: 0, cacheSavingsMicrousd: 0 }
+  expect(apiUsage({ models: [{ ...totals, provider: 'antigravity', model: 'gemini' }] })).toEqual([])
+})
+
+test('a barely started window is not shown as unused', () => {
+  expect([0, 0.3, 50.4, 99.6, 100].map(usedPercentLabel)).toEqual(['0%', '<1%', '50%', '99%', '100%'])
 })

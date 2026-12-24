@@ -1,4 +1,4 @@
-import type { PlanWindow } from '../lib/api'
+import type { PlanLimits, PlanWindow } from '../lib/api'
 export type UsageRange = 7 | 30 | 90
 
 export interface UsageTotals {
@@ -30,6 +30,7 @@ const PLAN_NAMES: Record<string, string> = {
 
 export interface PlanRow {
   name: string
+  provider: string
   usage?: SubscriptionUsage
   /** The plan's limits, shortest window first; one group unless it has several sets. */
   groups: { name: string; windows: PlanWindow[] }[]
@@ -42,7 +43,7 @@ export function planRows(summary: Pick<UsageSummary, 'subscriptions' | 'planWind
   const rows = new Map<string, PlanRow>()
   const row = (provider: string) => {
     const name = PLAN_NAMES[provider] ?? provider
-    if (!rows.has(name)) rows.set(name, { name, groups: [] })
+    if (!rows.has(name)) rows.set(name, { name, provider, groups: [] })
     return rows.get(name)!
   }
   for (const usage of summary.subscriptions ?? []) row(usage.provider).usage = usage
@@ -61,12 +62,31 @@ export function planRows(summary: Pick<UsageSummary, 'subscriptions' | 'planWind
   return [...rows.values()].sort((a, b) => Number(b.groups.length > 0) - Number(a.groups.length > 0))
 }
 
+/** A started window never reads as unused, nor a nearly full one as full. */
+export function usedPercentLabel(percent: number): string {
+  if (percent > 0 && percent < 1) return '<1%'
+  if (percent > 99 && percent < 100) return '99%'
+  return `${Math.round(percent)}%`
+}
+
+/** Why a plan shows no limits. `limits` is null while the runtime asks for them. */
+export function missingLimitsNote(row: PlanRow, limits: PlanLimits | null | 'failed'): string {
+  if (limits === null) return 'Checking limits…'
+  if (row.name === 'Claude') return 'Reports its limits while it answers.'
+  if (!Object.hasOwn(PLAN_NAMES, row.provider)) return ''
+  if (limits === 'failed') return 'Could not check its limits.'
+  if (!limits.askable) return 'This runtime is too old to check its limits. Restart it to update.'
+  if (row.name === 'ChatGPT') return 'OpenAI does not share ChatGPT limits with other apps. See them under Manage usage.'
+  const connected = limits.askable.some(provider => PLAN_NAMES[provider] === row.name)
+  return connected ? 'It reported no limits.' : 'Not signed in, so its limits can’t be read. Connect it in Settings > Providers.'
+}
+
 /** Usage outside any plan, by provider, most expensive first. */
 export function apiUsage(summary: Pick<UsageSummary, 'models' | 'subscriptions'>): ApiUsage[] {
   const plans = new Set(summary.subscriptions?.map(plan => plan.provider))
   const providers = new Map<string, ApiUsage>()
   for (const model of summary.models) {
-    if (plans.has(model.provider)) continue
+    if (plans.has(model.provider) || model.provider === 'antigravity') continue
     const row = providers.get(model.provider) ?? { provider: model.provider, model: model.model, requests: 0, totalTokens: 0, costMicrousd: 0 }
     row.requests += model.modelTurns
     row.totalTokens += model.totalTokens

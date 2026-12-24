@@ -11,6 +11,7 @@ import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
+import { ordinaryPolicies, shownPolicy, withToolPolicy, type ToolPolicies, type ToolPolicy } from '#nubols/lib/toolPolicy'
 import { wheelThrough } from '#nubols/lib/wheelThrough'
 import { DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, DocumentLayout, DocumentPanel, DocumentPanelGroup, DocumentSection } from '#nubols/components/ui/document-editor'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
@@ -107,7 +108,7 @@ interface AgentDraft {
   reasoningEffort: string
   thinking: boolean
   mcps: string[]
-  tools: Record<string, '' | 'allow' | 'ask'>
+  tools: ToolPolicies
   skills: string[]
   hooks: string[]
   rules: string[]
@@ -178,6 +179,7 @@ export function AgentsView({
     : true
   const availableToolNames = Array.from(new Set([
     ...FALLBACK_TOOL_NAMES,
+    ...(capabilities?.tools ?? []).map(tool => tool.name).filter(name => !name.startsWith('mcp:')),
     ...agents.flatMap(agent => Object.keys(agent.tools ?? {})),
     ...Object.keys(draft.tools),
   ])).sort()
@@ -185,8 +187,11 @@ export function AgentsView({
   const update = <K extends keyof AgentDraft>(key: K, value: AgentDraft[K]) =>
     setDraft(prev => ({ ...prev, [key]: value }))
 
-  const setTool = (name: string, policy: '' | 'allow' | 'ask') => {
-    update('tools', { ...draft.tools, [name]: policy })
+  // Only Default has ordinary tools: any other agent has just the ones it lists.
+  const defaultAgent = editingName === 'Default' ? agents.find(agent => agent.name === 'Default') : undefined
+  const ordinaryTools = defaultAgent && ordinaryPolicies(defaultAgent.ordinary_tools ?? defaultAgent.tools ?? {})
+  const setTool = (name: string, policy: ToolPolicy) => {
+    update('tools', withToolPolicy(draft.tools, name, policy, ordinaryTools))
   }
 
   const showEditor = () => {
@@ -307,6 +312,7 @@ export function AgentsView({
               inheritedReasoningEffort={inheritedReasoningEffort}
               onUpdate={update}
               onSetTool={setTool}
+              ordinaryTools={ordinaryTools}
               editingName={editingName}
             />
           ) : (
@@ -434,7 +440,7 @@ function AgentCard({ agent, models, onClick, index, reduceMotion }: { agent: Age
 }
 
 function AgentBuilder({
-  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, onUpdate, onSetTool,
+  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, onUpdate, onSetTool,
 }: {
   draft: AgentDraft
   mcps: McpInfo[]
@@ -445,8 +451,9 @@ function AgentBuilder({
   feedback: string | null
   editingName: string | null
   toolNames: string[]
+  ordinaryTools?: ToolPolicies
   onUpdate: <K extends keyof AgentDraft>(key: K, value: AgentDraft[K]) => void
-  onSetTool: (name: string, policy: '' | 'allow' | 'ask') => void
+  onSetTool: (name: string, policy: ToolPolicy) => void
 }) {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const selectedModel = draft.model || defaultModel
@@ -507,7 +514,7 @@ function AgentBuilder({
           <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<RuleIcon size={14} />} options={(capabilities?.rules ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: 'Reusable workspace rule' }))} value={draft.rules} onChange={value => onUpdate('rules', value)} placeholder="None" /></SkeletonWhen>
         </DocumentField>
         <DocumentField title="Tools" description="Native actions exposed to the model.">
-          <ToolPolicyPicker names={toolNames} tools={draft.tools} onSetTool={onSetTool} />
+          <ToolPolicyPicker names={toolNames} tools={draft.tools} ordinary={ordinaryTools} onSetTool={onSetTool} onClear={() => onUpdate('tools', {})} />
         </DocumentField>
       </DocumentPanelGroup>
 
@@ -566,16 +573,20 @@ function AgentBuilder({
   )
 }
 
-function ToolPolicyPicker({ names, tools, onSetTool }: { names: string[]; tools: AgentDraft['tools']; onSetTool: (name: string, policy: '' | 'allow' | 'ask') => void }) {
+function ToolPolicyPicker({ names, tools, ordinary, onSetTool, onClear }: {
+  names: string[]; tools: ToolPolicies; ordinary?: ToolPolicies; onSetTool: (name: string, policy: ToolPolicy) => void; onClear: () => void
+}) {
   const [open, setOpen] = useState(false)
-  const selected = Object.values(tools).filter(Boolean).length
+  const inherits = Boolean(ordinary) && Object.keys(tools).length === 0
+  const shown = inherits ? ordinary! : tools
+  const selected = Object.values(tools).filter(shownPolicy).length
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><button type="button" className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-ui-sm font-medium text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 sm:w-52">
-      <span className="flex min-w-0 items-center gap-2"><Wrench size={14} className="shrink-0 text-[var(--color-text-muted)]" /><span className="truncate">{selected ? `${selected} tools configured` : 'Configure tool access'}</span></span><ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />
+      <span className="flex min-w-0 items-center gap-2"><Wrench size={14} className="shrink-0 text-[var(--color-text-muted)]" /><span className="truncate">{inherits ? 'Default tools' : selected ? `${selected} tools configured` : 'Configure tool access'}</span></span><ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />
     </button></PopoverTrigger>
     <PopoverContent side="bottom" align="end" className="w-[360px] p-2">
-      <div className="mb-2 flex items-center justify-between px-1"><div><p className="text-ui-sm font-medium text-white/80">Native tools</p><p className="text-ui-2xs text-white/35">Unavailable tools are hidden from the model.</p></div><button onClick={() => names.forEach(name => onSetTool(name, ''))} className="pr-1 text-ui-2xs text-white/40 hover:text-white/70">Clear</button></div>
-      <div className="max-h-72 space-y-1 overflow-y-auto pr-1">{names.map(name => <div key={name} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"><span className="min-w-0 truncate text-ui-xs text-white/60">{formatName(name)}</span><PolicySelect value={tools[name] ?? ''} onChange={policy => onSetTool(name, policy)} /></div>)}</div>
+      <div className="mb-2 flex items-center justify-between px-1"><div><p className="text-ui-sm font-medium text-white/80">Native tools</p><p className="text-ui-2xs text-white/35">{ordinary ? 'Ask is skipped with Full access.' : 'Unavailable tools are hidden from the model.'}</p></div>{!inherits && <button onClick={onClear} className="pr-1 text-ui-2xs text-white/40 hover:text-white/70">{ordinary ? 'Reset' : 'Clear'}</button>}</div>
+      <div className="max-h-72 space-y-1 overflow-y-auto pr-1">{names.map(name => <div key={name} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-white/[0.04]"><span className="min-w-0 truncate text-ui-xs text-white/60">{formatName(name)}</span><PolicySelect value={shownPolicy(shown[name])} onChange={policy => onSetTool(name, policy)} /></div>)}</div>
     </PopoverContent>
   </Popover>
 }

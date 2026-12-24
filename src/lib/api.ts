@@ -249,6 +249,8 @@ export interface AgentInfo {
   security_mode?: SecurityMode
   is_default?: boolean
   profile?: Partial<AgentInfo>
+  /** Default only: the tools it gives without a tool list of its own. */
+  ordinary_tools?: Record<string, string>
 }
 
 export interface CapabilityFileInfo {
@@ -602,12 +604,21 @@ export interface PlanWindow {
   reportedAt?: number
 }
 
-/** Asks every connected plan for its windows (seconds, at most once a minute); empty on runtimes without the route. */
-export async function fetchPlanLimits(): Promise<PlanWindow[]> {
+export interface PlanLimits {
+  windows: PlanWindow[]
+  /** Providers the runtime could ask; absent on runtimes that only know what turns reported. */
+  askable?: string[]
+}
+
+/** Asks every connected plan for its windows (seconds, at most once a minute). */
+export async function fetchPlanLimits(): Promise<PlanLimits> {
   const res = await runtimeRequest('/usage/limits?refresh=1')
-  if (res.status === 404) return []
+  if (res.status === 404) return { windows: [] }
   const data = await successJson(res)
-  return Array.isArray(data.windows) ? data.windows as PlanWindow[] : []
+  return {
+    windows: Array.isArray(data.windows) ? data.windows as PlanWindow[] : [],
+    askable: Array.isArray(data.askable) ? data.askable as string[] : undefined,
+  }
 }
 
 export async function fetchModels(): Promise<ModelCatalog> {
