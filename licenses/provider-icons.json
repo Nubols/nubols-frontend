@@ -103,6 +103,24 @@
       "source": "https://github.com/lobehub/lobe-icons/blob/8a1b2821bb768c484fe8da20c5e1838b6bf551a9/packages/static-svg/icons/openrouter.svg",
       "sha256": "17bede1b89166f824ee06753dc526a3f5e18b769706deaab09d04a3a98de1a78",
       "comparison": "matching SVG path geometry; display attributes may differ"
+    },
+    "src/assets/model-icons/sources/azure.svg": {
+      "source": "https://github.com/anomalyco/opencode/blob/cb61b682e4dbf264cbb9c0a080d58e6bb149b4e4/packages/ui/src/assets/icons/provider/azure.svg",
+      "sha256": "f4db3b33fc4e4d89384d93d27e8fab217e59cc33bebde56bdfc2b4866d329d4f",
+      "comparison": "matching SVG path geometry; brand colour added and view box trimmed",
+      "license": "licenses/OpenCode-MIT.txt"
+    },
+    "src/assets/model-icons/sources/bedrock.svg": {
+      "source": "https://github.com/anomalyco/opencode/blob/cb61b682e4dbf264cbb9c0a080d58e6bb149b4e4/packages/ui/src/assets/icons/provider/amazon-bedrock.svg",
+      "sha256": "a92e87bac56f18d9308ba53db31c02bf3fcc8774a47b1d8626be16569ab737c9",
+      "comparison": "matching SVG path geometry; brand colour added and view box trimmed",
+      "license": "licenses/OpenCode-MIT.txt"
+    },
+    "src/assets/model-icons/sources/vertex.svg": {
+      "source": "https://github.com/anomalyco/opencode/blob/cb61b682e4dbf264cbb9c0a080d58e6bb149b4e4/packages/ui/src/assets/icons/provider/google-vertex.svg",
+      "sha256": "269795e1dcd9ec52c32784a1055b7f3dd600e4bfc021d1c0ea452676931932ac",
+      "comparison": "matching SVG path geometry; brand colour added and view box trimmed",
+      "license": "licenses/OpenCode-MIT.txt"
     }
   }
 }
