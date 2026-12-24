@@ -36,8 +36,10 @@ suite('a rejoined run', () => {
       await page.send('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', clickCount: 1 })
     await sleep(1200)
   }
-  /** Types into the composer and sends, as the user does. */
-  const send = (message: string) => page.evaluate(`(() => {
+  /** Types into the composer and sends, as the user does, once the last reply has ended. */
+  const send = async (message: string) => {
+    await waitFor('the last reply to end', () => page.evaluate('document.querySelector("textarea")?.placeholder === "Send a message…"'))
+    return page.evaluate(`(() => {
     const textarea = document.querySelector('textarea')
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(textarea, ${JSON.stringify(message)})
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
@@ -46,6 +48,7 @@ suite('a rejoined run', () => {
       done(true)
     }))
   })()`)
+  }
   /** The app going to the background and coming back (phone lock, tab switch). */
   const reopen = async () => {
     await page.evaluate(`(() => {
