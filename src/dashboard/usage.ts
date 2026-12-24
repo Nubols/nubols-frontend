@@ -1,3 +1,4 @@
+import type { PlanWindow } from '../lib/api'
 export type UsageRange = 7 | 30 | 90
 
 export interface UsageTotals {
@@ -22,6 +23,43 @@ export const byUsage = <T extends UsageTotals>(models: readonly T[], metric: 'co
   [...models].sort((a, b) => (metric === 'cost' ? usageCost(b) - usageCost(a) : 0) || b.totalTokens - a.totalTokens)
 
 export interface ApiUsage { provider: string; model: string; requests: number; totalTokens: number; costMicrousd: number }
+
+const PLAN_NAMES: Record<string, string> = {
+  codex: 'ChatGPT', 'openai-chatgpt': 'ChatGPT', 'claude-agent': 'Claude', 'opencode-go': 'OpenCode Go', antigravity: 'Google Antigravity',
+}
+
+export interface PlanRow {
+  name: string
+  usage?: SubscriptionUsage
+  /** The plan's limits, shortest window first; one group unless it has several sets. */
+  groups: { name: string; windows: PlanWindow[] }[]
+}
+
+/** One row per plan: what this runtime used of it, and the limits its provider reported. */
+export function planRows(summary: Pick<UsageSummary, 'subscriptions' | 'planWindows' | 'claudeUsageWindows'>, latest?: PlanWindow[] | null): PlanRow[] {
+  const windows: PlanWindow[] = latest?.length ? latest
+    : summary.planWindows ?? (summary.claudeUsageWindows ?? []).map(window => ({ provider: 'claude-agent', ...window }))
+  const rows = new Map<string, PlanRow>()
+  const row = (provider: string) => {
+    const name = PLAN_NAMES[provider] ?? provider
+    if (!rows.has(name)) rows.set(name, { name, groups: [] })
+    return rows.get(name)!
+  }
+  for (const usage of summary.subscriptions ?? []) row(usage.provider).usage = usage
+  for (const window of windows) {
+    const { groups } = row(window.provider)
+    let group = groups.find(entry => entry.name === (window.group ?? ''))
+    if (!group) groups.push(group = { name: window.group ?? '', windows: [] })
+    group.windows.push(window)
+  }
+  const length = (window: PlanWindow) => window.windowMinutes || (window.id === 'five_hour' ? 300 : 10_080)
+  for (const { groups } of rows.values()) {
+    groups.sort((a, b) => Number(Boolean(a.name)) - Number(Boolean(b.name)))
+    for (const group of groups) group.windows.sort((a, b) => length(a) - length(b))
+  }
+  // Plans with limits first: those are what one looks for here.
+  return [...rows.values()].sort((a, b) => Number(b.groups.length > 0) - Number(a.groups.length > 0))
+}
 
 /** Usage outside any plan, by provider, most expensive first. */
 export function apiUsage(summary: Pick<UsageSummary, 'models' | 'subscriptions'>): ApiUsage[] {
@@ -97,11 +135,9 @@ export interface UsageSummary {
   modelTimeline: UsageModelDaySummary[]
   completeness?: UsageCompleteness
   subscriptions?: SubscriptionUsage[]
-  claudeUsageWindows?: {
-    id: 'five_hour' | 'seven_day'
-    usedPercent?: number
-    resetsAt: number
-  }[]
+  planWindows?: PlanWindow[]
+  /** From runtimes older than `planWindows`. */
+  claudeUsageWindows?: Pick<PlanWindow, 'id' | 'usedPercent' | 'resetsAt'>[]
 }
 /** Optional host-provided comparison: no organization or account identifiers. */
 export interface UsageComparison {

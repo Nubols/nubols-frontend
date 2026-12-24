@@ -1,10 +1,11 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { BarChart3, BookOpen } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ContentContainer, PageHeader } from './components'
 import { WorkspaceCard } from '../components/ui/workspace-card'
 import { Badge } from '../components/ui/badge'
 import { UsageDashboard } from './UsageDashboard'
+import { UsageRequestContext } from './dashboardRequest'
 import { openExternalUrl } from '../lib/externalLink'
 import type { UsageDataSource } from './usage'
 
@@ -21,7 +22,13 @@ export interface PersonalDashboardProps {
 }
 
 export function PersonalDashboard({ active = true, dataSource, description = 'Your activity and usage.', onBackgroundChange, documentationUrl = 'https://nubols.com/docs', additionalCards = [] }: PersonalDashboardProps) {
-  const [view, setView] = useState<'overview' | 'usage'>('overview')
+  const usageRequest = useContext(UsageRequestContext)
+  const [handledRequest, setHandledRequest] = useState(usageRequest)
+  const [view, setView] = useState<'overview' | 'usage'>(usageRequest ? 'usage' : 'overview')
+  if (usageRequest !== handledRequest) {
+    setHandledRequest(usageRequest)
+    if (usageRequest) setView('usage')
+  }
   const [error, setError] = useState('')
   const reducedMotion = useReducedMotion()
   useEffect(() => { onBackgroundChange?.(view === 'overview') }, [onBackgroundChange, view])

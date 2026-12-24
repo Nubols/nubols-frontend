@@ -98,7 +98,13 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
   // Queued messages count too: between two of them the turn is briefly not busy.
   const holdPanel = busy || queue.length > 0
   const panelReserve = holdPanel ? Math.max(heldPanelHeight, approvalHeight) : approvalHeight
-  if (heldPanelHeight !== panelReserve) setHeldPanelHeight(panelReserve)
+  // Only giving room back is animated: new room is there at once, so a chat at
+  // its end can move up with the panel instead of ending up behind it.
+  const [reserveShrinks, setReserveShrinks] = useState(false)
+  if (heldPanelHeight !== panelReserve) {
+    setHeldPanelHeight(panelReserve)
+    setReserveShrinks(panelReserve < heldPanelHeight)
+  }
 
   useEffect(() => {
     const composer = composerRef.current
@@ -169,7 +175,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
                   data-panel-reserve
                   style={{
                     height: panelReserve,
-                    transition: holdPanel || reduceMotion ? 'none' : 'height 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    transition: !reserveShrinks || holdPanel || reduceMotion ? 'none' : 'height 240ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 />
               )}

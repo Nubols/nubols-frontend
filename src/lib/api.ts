@@ -593,16 +593,18 @@ export async function setSessionReasoningEffort(
 /** A subscription plan window as its provider last reported it. */
 export interface PlanWindow {
   provider: string
-  id: string // five_hour, seven_day, or <minutes>m
+  id: string // five_hour, seven_day, or <minutes>m; after "<group>:" in a group
+  /** The models it covers, when a plan has several sets of limits. */
+  group?: string
   usedPercent?: number
   resetsAt: number // Unix seconds
   windowMinutes?: number
   reportedAt?: number
 }
 
-/** Plan windows of every provider; empty on runtimes without the route. */
+/** Asks every connected plan for its windows (seconds, at most once a minute); empty on runtimes without the route. */
 export async function fetchPlanLimits(): Promise<PlanWindow[]> {
-  const res = await runtimeRequest('/usage/limits')
+  const res = await runtimeRequest('/usage/limits?refresh=1')
   if (res.status === 404) return []
   const data = await successJson(res)
   return Array.isArray(data.windows) ? data.windows as PlanWindow[] : []
@@ -823,11 +825,23 @@ const shellSessions = new WeakMap<RuntimeTransport, Promise<string>>()
 // replaces the finished terminal instead of keeping its output around.
 const shellNames = new WeakMap<RuntimeTransport, Set<string>>()
 
-function shellSession(owner: RuntimeTransport, fresh = false): Promise<string> {
+/** Where a host's shells open and what they may write; the runtime's defaults apply otherwise. */
+export interface RuntimeShellOptions {
+  cwd?: string
+  securityMode?: SecurityMode
+}
+
+function shellSession(owner: RuntimeTransport, options: RuntimeShellOptions, fresh = false): Promise<string> {
   let session = fresh ? undefined : shellSessions.get(owner)
   if (!session) {
-    session = owner.request('/chats/transient', { method: 'POST' }).then(successJson).then(created => {
+    session = owner.request('/chats/transient', { method: 'POST' }).then(successJson).then(async created => {
       if (typeof created.chat !== 'string' || !created.chat) throw new Error('The runtime did not open a session for the shell.')
+      const set = async (path: string, body: object) => successJson(await owner.request(`/chat/${encodeURIComponent(created.chat as string)}/${path}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      }))
+      if (options.securityMode) await set('security-mode', { mode: options.securityMode })
+      // A folder that is gone leaves the shell in the runtime's own.
+      if (options.cwd) await set('cwd', { path: options.cwd }).catch(() => {})
       return created.chat
     })
     shellSessions.set(owner, session)
@@ -838,9 +852,10 @@ function shellSession(owner: RuntimeTransport, fresh = false): Promise<string> {
 
 /**
  * Opens a shell on the current runtime, for a host's terminal panel. It
- * belongs to no chat and writes no transcript; `close` stops it.
+ * belongs to no chat and writes no transcript; `close` stops it, and so does
+ * losing the stream that shows it. `options` count for the runtime's first shell.
  */
-export async function openRuntimeShell(rows: number, columns: number): Promise<{ chat: string; name: string; close: () => Promise<void> }> {
+export async function openRuntimeShell(rows: number, columns: number, options: RuntimeShellOptions = {}): Promise<{ chat: string; name: string; close: () => Promise<void> }> {
   const owner = transport
   const used = shellNames.get(owner) ?? new Set<string>()
   shellNames.set(owner, used)
@@ -851,14 +866,14 @@ export async function openRuntimeShell(rows: number, columns: number): Promise<{
   const start = async (chat: string) => owner.request(`/chat/${encodeURIComponent(chat)}/terminals`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, command: '', rows, columns }),
+    body: JSON.stringify({ name, command: '', user_shell: true, rows, columns }),
   })
   try {
-    let chat = await shellSession(owner)
+    let chat = await shellSession(owner, options)
     let response = await start(chat)
     // The runtime restarted and lost the session: open another.
     if (response.status === 404) {
-      chat = await shellSession(owner, true)
+      chat = await shellSession(owner, options, true)
       response = await start(chat)
     }
     await successJson(response)

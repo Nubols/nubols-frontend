@@ -1,5 +1,5 @@
 import type { UsageRange, UsageSummary, UsageTotals } from '../dashboard/usage'
-import type { AgentInfo, CapabilityCatalog, ChatSearchResult, ChatSession, Message, ModelInfo, PlanWindow, WorkspaceChange, WorkspaceFileEntry } from '#nubols/lib/api'
+import type { AgentInfo, CapabilityCatalog, ChatSearchResult, ChatSession, Message, ModelInfo, WorkspaceChange, WorkspaceFileEntry } from '#nubols/lib/api'
 
 // Placeholder data for skeletons (components/ui/skeleton.tsx). A skeleton is
 // the real view rendered with this data, so it only needs the shape and the
@@ -59,12 +59,6 @@ export const PLACEHOLDER_CHANGES: WorkspaceChange[] = ['src/components/layout/Si
 export const PLACEHOLDER_FILES: WorkspaceFileEntry[] = [
   ['src', 'directory'], ['tests', 'directory'], ['docs', 'directory'], ['README.md', 'file'], ['package.json', 'file'], ['tsconfig.json', 'file'],
 ].map(([name, type]) => ({ name, path: name, type: type as WorkspaceFileEntry['type'], size: 0 }))
-
-/** A plan's five-hour and weekly windows. */
-export const PLACEHOLDER_PLAN_WINDOWS: PlanWindow[] = [
-  { provider: 'placeholder', id: 'five_hour', windowMinutes: 300, usedPercent: 40, resetsAt: 1_800_000_000 },
-  { provider: 'placeholder', id: 'seven_day', windowMinutes: 10_080, usedPercent: 20, resetsAt: 1_800_000_000 },
-]
 
 /** A model with a name of typical length. */
 export const PLACEHOLDER_MODEL: ModelInfo = { slug: 'placeholder/model', display_name: 'Model name 5', reasoning_efforts: ['medium'] }

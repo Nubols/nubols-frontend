@@ -1,6 +1,8 @@
 import { chatRowTitle, isGeneratedChatName } from '../lib/chatTitle'
 import { sourcePresentation } from '../components/ui/model-icon-presentation'
 import { planWindowLabel } from '../components/workspace/planUsage'
+import { fetchPlanLimits, runtimeTransport, type PlanWindow } from '../lib/api'
+import { useRemembered } from '#nubols/hooks/useRemembered'
 import { UsageMeter } from '#nubols/components/ui/usage-meter'
 import { Skeleton } from '../components/ui/skeleton'
 import { placeholderUsage } from '../lib/placeholders'
@@ -13,7 +15,7 @@ import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { Pagination } from '#nubols/components/ui/pagination'
 import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalLink } from '../lib/externalLink'
-import { apiUsage, byUsage, costSourceSummary, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
+import { apiUsage, byUsage, costSourceSummary, planRows, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
 import {
   Button,
   ContentContainer,
@@ -61,68 +63,79 @@ const OpenCodeIcon: IconType = props => (
 )
 
 
-const PLAN_NAMES: Record<string, string> = {
-  codex: 'ChatGPT', 'openai-chatgpt': 'ChatGPT', 'claude-agent': 'Claude', 'opencode-go': 'OpenCode Go', antigravity: 'Google Antigravity',
-}
+const isPlanWindows = (value: unknown): value is PlanWindow[] => Array.isArray(value)
 
 /** One row per subscription: what this runtime used of it, and its limits when the provider reports them. */
 function PlansSection({ personal, headingId }: { personal: PersonalUsageResponse; headingId: string }) {
-  const windows = personal.claudeUsageWindows ?? []
-  const plans = [...personal.subscriptions ?? []]
-  const claudeOnlyLimits = windows.length > 0 && !plans.some(plan => plan.provider === 'claude-agent')
-  const rows = [...claudeOnlyLimits ? [{ provider: 'claude-agent', usage: undefined }] : [], ...plans.map(plan => ({ provider: plan.provider, usage: plan }))]
+  // The summary has the limits as last reported; the providers are asked for
+  // today's while those show.
+  const [latest, setLatest] = useRemembered<PlanWindow[] | null, PlanWindow[]>(runtimeTransport(), 'plan-limits', null, isPlanWindows)
+  useEffect(() => {
+    let active = true
+    void fetchPlanLimits().then(windows => { if (active) setLatest(windows) }).catch(() => {})
+    return () => { active = false }
+  }, [personal, setLatest])
+  const rows = planRows(personal, latest)
   if (rows.length === 0) return null
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className="text-base font-semibold text-[var(--color-text-primary)]">Plans</h2>
-      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Used through this runtime, with the limits each provider last reported.</p>
+      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Used through this runtime. Limits cover everything on the account.</p>
       <ul className="mt-3 divide-y divide-[var(--color-border-subtle)]">
-        {rows.map(({ provider, usage }) => {
-          const name = PLAN_NAMES[provider] ?? provider
-          return (
-            <li key={provider} className="py-3 text-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h3 className="flex flex-wrap items-baseline gap-x-3 font-medium text-[var(--color-text-primary)]">
-                  {name}
-                  {name === 'ChatGPT' && (
-                    <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer"
-                      onClick={event => openExternalLink(event, message => console.error(message))}
-                      className="text-xs font-normal text-[var(--color-text-muted)] underline underline-offset-2">
-                      Manage usage
-                    </a>
-                  )}
-                </h3>
-                {usage && <p className="tabular-nums text-[var(--color-text-muted)]">
-                  {formatNumber(usage.requests)} {plural(usage.requests, 'request', 'requests')} · {' '}
-                  {usage.measuredRequests > 0 ? `${formatNumber(usage.totalTokens)} tokens` : 'Tokens not reported'}
-                  {Boolean(usage.pricedRequests) && ` · ${formatCurrencyMicrousd((usage.estimatedApiCost ?? 0) * 1_000_000)} at API prices`}
-                  {usage.measuredRequests > 0 && usage.missingUsageRequests > 0 && ` · ${formatNumber(usage.missingUsageRequests)} without usage`}
-                </p>}
-              </div>
-              {provider === 'claude-agent' && windows.length > 0 && (
-                <dl className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-                  {windows.map(window => {
-                    const label = planWindowLabel(window)
-                    return (
-                      <div key={window.id}>
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
-                          <dt className="text-[var(--color-text-secondary)]">{label}</dt>
-                          <dd className="tabular-nums text-[var(--color-text-muted)]">
-                            {typeof window.usedPercent === 'number' && `${Math.round(window.usedPercent)}% used · `}
-                            Resets {new Date(window.resetsAt * 1000).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}
-                          </dd>
-                        </div>
-                        {typeof window.usedPercent === 'number' && <dd className="mt-2"><UsageMeter percent={window.usedPercent} label={`${name} ${label}`} className="block w-full" /></dd>}
-                      </div>
-                    )
-                  })}
+        {rows.map(({ name, usage, groups }) => (
+          <li key={name} className="py-3 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="flex flex-wrap items-baseline gap-x-3 font-medium text-[var(--color-text-primary)]">
+                {name}
+                {name === 'ChatGPT' && (
+                  <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer"
+                    onClick={event => openExternalLink(event, message => console.error(message))}
+                    className="text-xs font-normal text-[var(--color-text-muted)] underline underline-offset-2">
+                    Manage usage
+                  </a>
+                )}
+              </h3>
+              {usage && <p className="tabular-nums text-[var(--color-text-muted)]">
+                {formatNumber(usage.requests)} {plural(usage.requests, 'request', 'requests')} · {' '}
+                {usage.measuredRequests > 0 ? `${formatNumber(usage.totalTokens)} tokens` : 'Tokens not reported'}
+                {Boolean(usage.pricedRequests) && ` · ${formatCurrencyMicrousd((usage.estimatedApiCost ?? 0) * 1_000_000)} at API prices`}
+                {usage.measuredRequests > 0 && usage.missingUsageRequests > 0 && ` · ${formatNumber(usage.missingUsageRequests)} without usage`}
+              </p>}
+            </div>
+            {groups.map(group => (
+              <div key={group.name} className="mt-3">
+                {group.name && <h4 className="mb-2 text-xs font-medium text-[var(--color-text-secondary)]">{group.name}</h4>}
+                <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                  {group.windows.map(window => <PlanWindowMeter key={window.id} plan={name} window={window} />)}
                 </dl>
-              )}
-            </li>
-          )
-        })}
+              </div>
+            ))}
+          </li>
+        ))}
       </ul>
     </section>
+  )
+}
+
+function PlanWindowMeter({ plan, window }: { plan: string; window: PlanWindow }) {
+  const label = planWindowLabel(window)
+  // A weekday is not enough for a reset more than a week away.
+  const [now] = useState(() => Date.now())
+  const far = window.resetsAt * 1000 - now > 6 * 86_400_000
+  const resets = new Date(window.resetsAt * 1000).toLocaleString(undefined, far
+    ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+        <dt className="text-[var(--color-text-secondary)]">{label}</dt>
+        <dd className="tabular-nums text-[var(--color-text-muted)]">
+          {typeof window.usedPercent === 'number' && `${Math.round(window.usedPercent)}% used · `}Resets {resets}
+        </dd>
+      </div>
+      {typeof window.usedPercent === 'number' && <dd className="mt-2">
+        <UsageMeter percent={window.usedPercent} label={[plan, window.group, label].filter(Boolean).join(' ')} className="block w-full" />
+      </dd>}
+    </div>
   )
 }
 
