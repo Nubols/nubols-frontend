@@ -8,6 +8,9 @@ import { createContext } from 'react'
  */
 export const FileLinkContext = createContext<((href: string) => boolean) | null>(null)
 
+/** The workspace path a link or name in a reply points at, or null. */
+export const WorkspacePathContext = createContext<((written: string) => string | null) | null>(null)
+
 // "file:///abs/path" and "src/app.ts:42" read to react-markdown's defaultUrlTransform
 // as disallowed/unknown schemes and get stripped to "" (which navigates to the current page).
 export const keepFileLinks = (url: string) =>
@@ -16,3 +19,11 @@ export const keepFileLinks = (url: string) =>
 /** The id GitHub gives a heading, which a document's own `#links` point at. */
 export const headingSlug = (text: string) =>
   text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-')
+
+/** What the Files panel should open; a new id asks again. */
+export interface FileOpenRequest {
+  id: number
+  path: string
+  /** Also shows it in the file list, opening the folders above it. */
+  reveal?: 'file' | 'directory'
+}

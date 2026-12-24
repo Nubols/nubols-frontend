@@ -10,8 +10,10 @@ function currentViewport() {
 }
 
 /** Shared image viewer for sent messages, the composer and the inline editor. */
-export function ImagePreview({ src, label, className, onError }: {
+export function ImagePreview({ src, label, className, onError, filePath }: {
   src: string; label: string; className: string; onError?: () => void
+  /** The workspace file it shows, for the file menu. */
+  filePath?: string
 }) {
   const [open, setOpen] = useState(false)
   const [size, setSize] = useState({ width: 1, height: 1 })
@@ -51,8 +53,8 @@ export function ImagePreview({ src, label, className, onError }: {
     setOpen(value)
   }}>
     <Dialog.Trigger asChild>
-      <button ref={thumbnail} type="button" aria-label={`Expand ${label}`} className={`${className} block cursor-zoom-in overflow-hidden focus-visible:outline-2 focus-visible:outline-[var(--color-text-primary)]`}>
-        <img src={src} alt={label} onError={onError} onLoad={event => {
+      <button ref={thumbnail} type="button" data-file-path={filePath} aria-label={`Expand ${label}`} className={`${className} block cursor-zoom-in overflow-hidden focus-visible:outline-2 focus-visible:outline-[var(--color-text-primary)]`}>
+        <img data-image-preview="" src={src} alt={label} onError={onError} onLoad={event => {
           setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })
         }} className="size-full object-cover" />
       </button>
@@ -69,7 +71,7 @@ export function ImagePreview({ src, label, className, onError }: {
           }}>
             <motion.div className="fixed z-[120] overflow-hidden outline-none" initial={reducedMotion ? expanded : collapsed} animate={expanded} exit={reducedMotion ? { opacity: 0 } : collapsed} transition={transition}>
               <Dialog.Title className="sr-only">{label}</Dialog.Title>
-              <img src={src} alt={label} className="size-full object-cover" />
+              <img data-image-preview="" data-file-path={filePath} src={src} alt={label} className="size-full object-cover" />
             </motion.div>
           </Dialog.Content>
         </>}

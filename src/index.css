@@ -1390,6 +1390,10 @@ html[data-theme='light'] .nubols-static-image {
   animation: tool-activity-sheen 1.65s linear infinite;
 }
 
+/* Files have their own menu, also by holding them: no text selection or link preview then. */
+[data-file-path] { -webkit-touch-callout: none; }
+@media (hover: none) { [data-file-path] { -webkit-user-select: none; user-select: none; } }
+
 .workspace-markdown {
   color: var(--color-text-secondary);
   line-height: 1.7;

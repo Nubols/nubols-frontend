@@ -8,6 +8,8 @@ import { Bot, Cpu, Gauge, Palette, PlugZap, Settings, Settings2 } from 'lucide-r
 import { Sidebar } from '#nubols/components/layout/Sidebar'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
 import { WorkbenchMenu, type WorkbenchView } from '#nubols/components/workspace/WorkbenchMenu'
+import { ContextMenuHost } from '#nubols/components/workspace/ContextMenuHost'
+import type { FileOpenRequest } from '#nubols/lib/fileLinks'
 import { AgentsView } from '#nubols/components/layout/AgentsView'
 import { ConnectionsView } from '#nubols/components/layout/ConnectionsView'
 import { SearchView } from '#nubols/components/layout/SearchView'
@@ -15,7 +17,7 @@ import { setAddedProviders } from '../ui/model-icon-presentation'
 import { ProviderSettings, type ProviderSettingsProps } from '#nubols/components/workspace/ProviderSettings'
 import { AppearanceSettings } from '#nubols/components/workspace/AppearanceSettings'
 import { WelcomeSetup } from './WelcomeSetup'
-import { ModelCatalogContext, ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
+import { ModelCatalogContext, ModelCatalogPendingContext, ProviderConfigurationContext, UnavailableProvidersContext, unavailableProviders } from '#nubols/lib/providerConfigurationContext'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { LocalSettings } from './LocalSettings'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
@@ -36,7 +38,7 @@ import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChan
 import { workspaceRefreshRevision } from '#nubols/lib/reviewTurns'
 import { preventIosInputZoom } from '#nubols/lib/iosInputZoom'
 import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runtime/transport'
-import { FileLinkContext } from '#nubols/lib/fileLinks'
+import { FileLinkContext, WorkspacePathContext } from '#nubols/lib/fileLinks'
 import { settleViewport } from '#nubols/lib/iosViewport'
 import { workspaceFileLink } from '#nubols/lib/workspacePath'
 
@@ -319,10 +321,12 @@ export default function WorkspaceApp({
     try { setMcps(await fetchMcps()) } catch { /* keep the last known catalog */ }
   }, [])
 
+  const [unavailable, setUnavailable] = useState<ReadonlyMap<string, string>>(() => new Map())
   const refreshModels = useCallback(async () => {
     try {
       const catalog = await fetchModels()
       setAddedProviders(catalog.providers ?? [])
+      setUnavailable(unavailableProviders(catalog))
       const configured = catalog.providers
         ? new Set(catalog.providers.filter(provider => provider.configured).map(provider => provider.id))
         : null
@@ -334,6 +338,8 @@ export default function WorkspaceApp({
         : agent))
     } catch { /* keep the last known catalog */ }
   }, [])
+
+  const availability = useMemo(() => ({ reasons: unavailable, refresh: () => { void refreshModels() } }), [unavailable, refreshModels])
 
   // Focusing a small field on iOS would zoom the page in and leave it there.
   useEffect(() => preventIosInputZoom(), [])
@@ -357,6 +363,7 @@ export default function WorkspaceApp({
     void fetchModels().then(catalog => {
       if (!active) return
       setAddedProviders(catalog.providers ?? [])
+      setUnavailable(unavailableProviders(catalog))
       const configured = catalog.providers
         ? new Set(catalog.providers.filter(provider => provider.configured).map(provider => provider.id))
         : null
@@ -843,17 +850,22 @@ export default function WorkspaceApp({
     setAgentTerminal({ id: ++agentTerminalIdRef.current, chat: activeChat, name: item.name, label: terminalLabel(item) })
     selectWorkbench('terminal')
   }, [activeChat, selectWorkbench])
-  const [fileOpenRequest, setFileOpenRequest] = useState<{ id: number; path: string } | null>(null)
+  const [fileOpenRequest, setFileOpenRequest] = useState<FileOpenRequest | null>(null)
   const fileOpenIdRef = useRef(0)
   const chatFolder = sessionInfo?.cwd ?? activeChatSession?.cwd ?? pendingCwd
   const chatWorkspaceRoot = sessionInfo?.workspace_root ?? activeChatSession?.workspace_root ?? runtimeFolder
+  const resolveFile = useCallback((written: string) => workspaceFileLink(written, chatFolder, chatWorkspaceRoot), [chatFolder, chatWorkspaceRoot])
+  const showFile = useCallback((path: string, directory: boolean) => {
+    setFileOpenRequest({ id: ++fileOpenIdRef.current, path, reveal: directory ? 'directory' : 'file' })
+    selectWorkbench('files')
+  }, [selectWorkbench])
   const openFileLink = useCallback((href: string) => {
-    const path = workspaceFileLink(href, chatFolder, chatWorkspaceRoot)
+    const path = resolveFile(href)
     if (!path) return false
     setFileOpenRequest({ id: ++fileOpenIdRef.current, path })
     selectWorkbench('files')
     return true
-  }, [chatFolder, chatWorkspaceRoot, selectWorkbench])
+  }, [resolveFile, selectWorkbench])
   const openReviewChange = useCallback((changeId: string) => {
     if (!activeChat) return
     setReviewSelectionRequest({
@@ -887,6 +899,7 @@ export default function WorkspaceApp({
     <ProviderConfigurationContext.Provider value={handleConfigureProvider}>
     <ModelCatalogPendingContext.Provider value={!catalogLoaded}>
     <ModelCatalogContext.Provider value={models}>
+    <UnavailableProvidersContext.Provider value={availability}>
     <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
         <Sidebar
@@ -973,6 +986,7 @@ export default function WorkspaceApp({
             <ConnectionsView mcps={mcps} onRefresh={refreshMcps} />
           ) : (
             <FileLinkContext.Provider value={openFileLink}>
+            <WorkspacePathContext.Provider value={resolveFile}>
             <ChatPanel
               runtime={runtimeDirectory && {
                 label: runtimeDirectory.label,
@@ -1026,6 +1040,7 @@ export default function WorkspaceApp({
               onEntranceComplete={() => setWorkspaceEntered(true)}
               onOpenReviewChange={openReviewChange}
             />
+            </WorkspacePathContext.Provider>
             </FileLinkContext.Provider>
           ))}
           </div>
@@ -1068,6 +1083,8 @@ export default function WorkspaceApp({
           )}
         </LayoutGroup>
       </div>
+
+      <ContextMenuHost workspaceRoot={chatWorkspaceRoot} chatFolder={chatFolder} onShowFile={showFile} />
 
       <DialogPrimitive.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
       <DialogPrimitive.Portal forceMount>
@@ -1143,6 +1160,7 @@ export default function WorkspaceApp({
         }} />}
 
     </div>
+    </UnavailableProvidersContext.Provider>
     </ModelCatalogContext.Provider>
     </ModelCatalogPendingContext.Provider>
     </ProviderConfigurationContext.Provider>

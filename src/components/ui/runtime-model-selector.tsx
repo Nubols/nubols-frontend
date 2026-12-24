@@ -21,7 +21,7 @@ import { effortLabel } from './runtime-metadata-utils'
 
 import { Skeleton } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_MODEL } from '#nubols/lib/placeholders'
-import { ModelCatalogPendingContext, ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
+import { ModelCatalogPendingContext, ProviderConfigurationContext, UnavailableProvidersContext } from '#nubols/lib/providerConfigurationContext'
 
 export function RuntimeModelSelector({
   models = [],
@@ -54,11 +54,14 @@ export function RuntimeModelSelector({
   // Effort options follow the selected model's reasoning_efforts when the
   // runtime advertises them; otherwise fall back to the standard levels.
   const preferredModel = inheritedModel || model
-  const defaultModel = models.some((item) => item.slug === preferredModel)
-    ? preferredModel
-    : models[0]?.slug || ''
-  const hasModelOverride = models.some((item) => item.slug === modelOverride)
+  // The chat's real model, also when its provider is off and the catalog does
+  // not list it: another name here would hide why the chat cannot answer.
+  const defaultModel = preferredModel || models[0]?.slug || ''
+  const hasModelOverride = Boolean(modelOverride)
   const selectedModel = hasModelOverride ? modelOverride! : defaultModel
+  const { reasons, refresh } = useContext(UnavailableProvidersContext)
+  const whyUnavailable = (slug: string) => models.some((item) => item.slug === slug) ? undefined : reasons.get(slug.split('/')[0])
+  const unavailable = whyUnavailable(selectedModel)
   const usingDefaultModel =
     !hasModelOverride || modelOverride === defaultModel
   const activeModel = models.find((m) => m.slug === selectedModel)
@@ -135,14 +138,18 @@ export function RuntimeModelSelector({
     // Its own provider, as settings and onboarding have none around it. In the
     // composer it appears at once, like the tooltips of the controls beside it.
     <TooltipProvider delayDuration={appearance === 'compact' ? 0 : 250} disableHoverableContent>
-      <Popover modal open={runtimeOpen} onOpenChange={setRuntimeOpen}>
+      <Popover modal open={runtimeOpen} onOpenChange={next => {
+        setRuntimeOpen(next)
+        // It may be running by now.
+        if (next && unavailable) refresh()
+      }}>
         <Tooltip open={runtimeOpen ? false : undefined}>
           <TooltipTrigger asChild>
             <PopoverTrigger asChild>
               <button
                 type="button"
                 disabled={streaming || !selectedModel}
-                aria-label={`Model and reasoning: ${selectedModel}, ${effortLabel(effectiveEffort)}`}
+                aria-label={`Model and reasoning: ${selectedModel}, ${effortLabel(effectiveEffort)}${unavailable ? `. ${unavailable}` : ''}`}
                 className={cn(
                   appearance === 'field'
                     ? 'mobile-control flex h-(--control-height-sm) w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-control)] px-2.5 text-left text-ui-sm text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-surface-control-hover)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:opacity-40'
@@ -155,6 +162,7 @@ export function RuntimeModelSelector({
                   name={activeModel?.display_name}
                   provider={selectedProvider}
                   effort={effectiveEffort}
+                  unavailable={Boolean(unavailable)}
                   className={appearance === 'field' ? 'min-w-0 flex-1' : 'max-sm:[&>span:not(:first-child)]:hidden'}
                 />
                 <ChevronDown
@@ -169,7 +177,7 @@ export function RuntimeModelSelector({
             </PopoverTrigger>
           </TooltipTrigger>
           <TooltipContent side="top">
-            Select model and reasoning effort
+            {unavailable ? `${unavailable}. Start it or choose another model.` : 'Select model and reasoning effort'}
           </TooltipContent>
         </Tooltip>
 
@@ -186,6 +194,7 @@ export function RuntimeModelSelector({
               defaultModel={defaultModel}
               value={usingDefaultModel ? null : modelOverride}
               onChange={onSwitchModel}
+              whyUnavailable={whyUnavailable}
               onClose={() => setRuntimeOpen(false)}
             />
           </div>
