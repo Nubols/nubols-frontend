@@ -1996,6 +1996,21 @@ html[data-software-renderer] .modal-backdrop {
   .tool-activity-running::after { text-overflow: clip; }
   /* A folder path cut at its start. */
   .truncate[class*='direction:rtl'] { animation-name: text-cut-fade-start; }
+  /* Three lines of a longer text: the end of the last one fades. The line
+     clamp always draws its "…", so the height limits the lines instead. */
+  .line-clamp-3 {
+    display: block;
+    -webkit-line-clamp: none;
+    max-height: 3lh;
+    animation: text-cut-fade-line linear both;
+    animation-timeline: scroll(self y);
+  }
+}
+@keyframes text-cut-fade-line {
+  from, to {
+    -webkit-mask: linear-gradient(#000, #000) top / 100% calc(100% - 1lh) no-repeat, linear-gradient(to left, transparent, #000 min(6rem, 50%)) bottom / 100% 1lh no-repeat;
+    mask: linear-gradient(#000, #000) top / 100% calc(100% - 1lh) no-repeat, linear-gradient(to left, transparent, #000 min(6rem, 50%)) bottom / 100% 1lh no-repeat;
+  }
 }
 @keyframes text-cut-fade {
   from, to {
