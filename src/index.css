@@ -1239,11 +1239,11 @@ html[data-theme='light'] .nubols-static-image {
 
 /* A reply not seen yet, where the spinner was while it ran. */
 .unread-dot {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 9999px;
   background: var(--color-data-series-1);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-data-series-1) 30%, transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-data-series-1) 30%, transparent);
 }
 
 .hook-paused {
@@ -1916,8 +1916,12 @@ html[data-software-renderer] .modal-backdrop {
   display: flex;
   width: var(--control-height-row);
   flex-shrink: 0;
-  align-items: center;
+  align-items: baseline;
   justify-content: center;
+  /* An empty line of the row's text gives the icons its baseline; from there
+     they move to the middle of the capitals, wherever the font puts them. */
+  &::before { content: '\200b'; width: 0; line-height: var(--control-height-row); }
+  & > * { translate: 0 calc(50% - 0.5cap); }
 }
 
 
