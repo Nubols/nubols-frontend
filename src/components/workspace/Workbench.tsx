@@ -44,6 +44,10 @@ import { changeTree, type ChangeFolder } from '#nubols/lib/changeTree'
 const FileIcon = lazy(() => import('@react-symbols/icons/utils').then(module => ({ default: module.FileIcon })))
 const explorerLayoutStyle = { '--workbench-explorer-width': 'min(18rem, max(0px, calc(100% - var(--workbench-content-reserve, 7rem))))' } as CSSProperties
 
+// The list slides in at its full width: widening it instead would resize its
+// rows on every frame, with the scrollbar trailing behind.
+const explorerClassName = 'absolute inset-y-0 right-0 z-20 w-[var(--workbench-explorer-width)] overflow-hidden border-l border-[var(--color-border-subtle)] bg-[var(--color-surface-sidebar)] shadow-[var(--shadow-sidebar-right)] transition-[translate,opacity] duration-300 ease-in-out motion-reduce:transition-none'
+
 const decodeLink = (value: string) => { try { return decodeURIComponent(value) } catch { return value } }
 
 function FileAction({ label, onClick, disabled, pressed, children }: { label: string; onClick?: () => void; disabled?: boolean; pressed?: boolean; children: ReactNode }) {
@@ -396,11 +400,8 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
           aria-hidden={!explorerOpen}
           inert={!explorerOpen}
           className={cn(
-            'absolute inset-y-0 right-0 z-20 overflow-hidden border-l border-[var(--color-border-subtle)] bg-[var(--color-surface-sidebar)] shadow-[var(--shadow-sidebar-right)]',
-            'transition-[width,translate,opacity] duration-300 ease-in-out motion-reduce:transition-none',
-            explorerOpen
-              ? 'w-[var(--workbench-explorer-width)] translate-x-0 opacity-100'
-              : 'pointer-events-none w-0 translate-x-3 border-l-transparent opacity-0',
+            explorerClassName,
+            explorerOpen ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-full opacity-0',
           )}
         >
           <div className="flex h-full min-w-0 w-full flex-col">
@@ -970,11 +971,8 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
           aria-hidden={!explorerOpen}
           inert={!explorerOpen}
           className={cn(
-            'absolute inset-y-0 right-0 z-20 overflow-hidden border-l border-[var(--color-border-subtle)] bg-[var(--color-surface-sidebar)] shadow-[var(--shadow-sidebar-right)]',
-            'transition-[width,translate,opacity] duration-300 ease-in-out motion-reduce:transition-none',
-            explorerOpen
-              ? 'w-[var(--workbench-explorer-width)] translate-x-0 opacity-100'
-              : 'pointer-events-none w-0 translate-x-3 border-l-transparent opacity-0',
+            explorerClassName,
+            explorerOpen ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-full opacity-0',
           )}
         >
           <div className="flex h-full min-w-0 w-full flex-col">
