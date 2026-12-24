@@ -239,7 +239,10 @@ export default function WorkspaceApp({
   const [models, setModels]                 = useState<ModelInfo[]>(cachedCatalog.models)
   const [catalogDefaultModel, setCatalogDefaultModel] = useState(cachedCatalog.defaultModel)
   const [catalogLoaded, setCatalogLoaded]   = useState(false)
-  const [agents, setAgents]               = useState<AgentInfo[]>([])
+  const [savedAgents, setAgents]          = useState<AgentInfo[]>([])
+  // A Default agent without a model of its own runs with the catalog's.
+  const agents = useMemo(() => savedAgents.map(agent => agent.name === 'Default' && !agent.model
+    ? { ...agent, model: catalogDefaultModel || undefined } : agent), [savedAgents, catalogDefaultModel])
   const [agentsLoaded, setAgentsLoaded]   = useState(false)
   // The runtime's subagents setting (off by default); null until loaded.
   const [subagents, setSubagents] = useState<boolean | null>(null)
@@ -338,9 +341,6 @@ export default function WorkspaceApp({
       setModels(catalog.models.filter(model => !configured || !model.provider || configured.has(model.provider)))
       setCatalogDefaultModel(catalog.default_model ?? '')
       setCatalogLoaded(true)
-      setAgents(current => current.map(agent => agent.name === 'Default' && !agent.model
-        ? { ...agent, model: catalog.default_model }
-        : agent))
     } catch { /* keep the last known catalog */ }
   }, [])
 
@@ -375,8 +375,6 @@ export default function WorkspaceApp({
       setModels(catalog.models.filter(model => !configured || !model.provider || configured.has(model.provider)))
       setCatalogDefaultModel(catalog.default_model ?? '')
       setCatalogLoaded(true)
-      setAgents(current => current.map(agent => agent.name === 'Default' && !agent.model
-        ? { ...agent, model: catalog.default_model } : agent))
     }).catch(() => {})
     return () => { active = false }
   }, [catalogRevision])

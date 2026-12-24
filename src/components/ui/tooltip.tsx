@@ -14,8 +14,13 @@ export function Tooltip(props: ComponentPropsWithoutRef<typeof TooltipPrimitive.
 export const TooltipTrigger = forwardRef<
   ComponentRef<typeof TooltipPrimitive.Trigger>,
   ComponentPropsWithoutRef<typeof TooltipPrimitive.Trigger>
->(function TooltipTrigger(props, ref) {
-  return <TooltipPrimitive.Trigger ref={ref} {...props} />
+>(function TooltipTrigger({ onFocus, ...props }, ref) {
+  return <TooltipPrimitive.Trigger ref={ref} {...props} onFocus={event => {
+    onFocus?.(event)
+    // A popup closed with the mouse gives the focus back to its button. Only
+    // focus moved with the keyboard shows the tooltip.
+    if (!event.currentTarget.matches(':focus-visible')) event.preventDefault()
+  }} />
 })
 
 export const TooltipContent = forwardRef<

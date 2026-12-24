@@ -19,6 +19,7 @@ import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '#nubols/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
+import { ConfirmMessage } from '#nubols/components/ui/confirm-popover'
 import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { forgetFolder, rememberFolders, useKeptFolders } from '#nubols/hooks/useKeptFolders'
 import { parseStrings, useStoredState } from '#nubols/hooks/useStoredState'
@@ -516,39 +517,19 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                       </TooltipTrigger>
                       <TooltipContent>Delete project sessions</TooltipContent>
                     </Tooltip>
-                    <PopoverContent side="right" align="center" sideOffset={8} className="w-44 min-w-0" onOpenAutoFocus={event => event.preventDefault()}>
-                      <div className="space-y-3 px-1 py-0.5">
-                        <div>
-                          <p className="text-ui-sm font-semibold text-white/90">Delete project sessions?</p>
-                          <p className="mt-1 text-ui-xs leading-relaxed text-white/45">
-                            Removes all {group.chats.length} chat {group.chats.length === 1 ? 'history' : 'histories'} in {group.label}.
-                            The folder and agent definitions are not affected.
-                          </p>
-                        </div>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="ghost"
-                            size="compact"
-                            onClick={event => { event.stopPropagation(); setConfirmProject(null) }}
-                            className="flex-1 text-ui-xs"
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            variant="danger"
-                            size="compact"
-                            onClick={event => {
-                              event.stopPropagation()
-                              setConfirmProject(null)
-                              void onDeleteProject(group.chats.map(chat => chat.name))
-                                .catch(() => setConfirmProject(group.key))
-                            }}
-                            className="flex-1 bg-[var(--color-status-danger-surface)] text-ui-xs"
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </div>
+                    <PopoverContent side="right" align="center" sideOffset={8} className="w-44 min-w-0 p-0" onOpenAutoFocus={event => event.preventDefault()}>
+                      <ConfirmMessage
+                        title="Delete project sessions?"
+                        onCancel={() => setConfirmProject(null)}
+                        onConfirm={() => {
+                          setConfirmProject(null)
+                          void onDeleteProject(group.chats.map(chat => chat.name))
+                            .catch(() => setConfirmProject(group.key))
+                        }}
+                      >
+                        Removes all {group.chats.length} chat {group.chats.length === 1 ? 'history' : 'histories'} in {group.label}.
+                        The folder and agent definitions are not affected.
+                      </ConfirmMessage>
                     </PopoverContent>
                   </Popover>
                   )}
@@ -1510,42 +1491,22 @@ function SessionItem({
               side={touch ? 'bottom' : 'right'}
               align={touch ? 'end' : 'start'}
               sideOffset={touch ? 4 : 8}
-              className={cn('min-w-0', confirmOpen ? 'w-44' : 'w-44 p-1.5')}
+              className={cn('w-44 min-w-0', confirmOpen ? 'p-0' : 'p-1.5')}
               onOpenAutoFocus={e => e.preventDefault()}
               onClick={e => e.stopPropagation()}
             >
               {confirmOpen ? (
-                <div className="space-y-3 px-1 py-0.5">
-                  <div>
-                    <p className="text-ui-sm font-semibold text-white/90">Delete session?</p>
-                    <p className="text-ui-xs text-white/45 mt-1 leading-relaxed">
-                      Removes the chat history and its agent config link.
-                      The agent definition itself is not affected.
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="ghost"
-                      size="compact"
-                      onClick={e => { e.stopPropagation(); setConfirmOpen(false) }}
-                      className="flex-1 text-ui-xs"
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="compact"
-                      onClick={e => {
-                        e.stopPropagation()
-                        setConfirmOpen(false)
-                        void onDelete().catch(() => setConfirmOpen(true))
-                      }}
-                      className="flex-1 bg-[var(--color-status-danger-surface)] text-ui-xs"
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </div>
+                <ConfirmMessage
+                  title="Delete session?"
+                  onCancel={() => setConfirmOpen(false)}
+                  onConfirm={() => {
+                    setConfirmOpen(false)
+                    void onDelete().catch(() => setConfirmOpen(true))
+                  }}
+                >
+                  Removes the chat history and its agent config link.
+                  The agent definition itself is not affected.
+                </ConfirmMessage>
               ) : (
                 <HoverMenu items={menuItems} onDone={() => setMenuOpen(false)} />
               )}

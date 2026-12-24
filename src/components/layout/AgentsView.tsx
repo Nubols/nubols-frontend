@@ -2,7 +2,7 @@ import { EffortSlider } from '../ui/effort-slider'
 import { useModelAccent } from '#nubols/hooks/useModelAccent'
 import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ChevronDown, ChevronsUpDown, Plus, Save, Trash2, Wrench, X } from 'lucide-react'
+import { ChevronDown, ChevronsUpDown, Plus, Save, Wrench, X } from 'lucide-react'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { chooseOption } from '../ui/selection'
@@ -17,7 +17,8 @@ import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/to
 import { AgentCard } from './AgentCard'
 import { AgentIconPicker } from '../ui/agent-icon'
 import { ToolPolicyPicker } from '../ui/tool-policy-picker'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog'
+import { ConfirmPopover } from '../ui/confirm-popover'
+import { AGENT_DELETE_DESCRIPTION } from './agentDelete'
 import { wheelThrough } from '#nubols/lib/wheelThrough'
 import { DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, DocumentLayout, DocumentPanel, DocumentPanelGroup, DocumentSection } from '#nubols/components/ui/document-editor'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
@@ -90,7 +91,6 @@ export function AgentsView({
   const [feedback, setFeedback] = useState<string | null>(null)
   /** What went wrong on the catalog: opening, saving a card, deleting. */
   const [problem, setProblem] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState<{ name: string; open: boolean } | null>(null)
   const { agents, edit } = useAgentEdits(savedAgents, onRefreshAgents, setProblem)
   const scrollRef = useRef<HTMLDivElement>(null)
   const catalogScrollTop = useRef(0)
@@ -251,14 +251,14 @@ export function AgentsView({
               toolNames={availableToolNames}
               capabilities={capabilities}
               models={models}
-              defaultModel={inheritedModel || model || models[0]?.slug || ''}
-              inheritedReasoningEffort={inheritedReasoningEffort}
+              defaultModel={defaults.model}
+              inheritedReasoningEffort={defaults.effort}
               onUpdate={update}
               ordinaryTools={ordinaryTools}
               editingName={editingName}
               // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
               currentRuntime={profile?.icon !== undefined}
-              onDelete={editingName && !isBuiltInAgent(editingName) ? () => setDeleting({ name: editingName, open: true }) : undefined}
+              onDelete={editingName && !isBuiltInAgent(editingName) ? () => { void removeAgent(editingName) } : undefined}
             />
           ) : (
             <>
@@ -268,7 +268,7 @@ export function AgentsView({
               {(agentsLoading ? PLACEHOLDER_AGENTS : agents).map((agent, index) => <AgentCard key={agent.name} agent={agent} defaults={defaults} models={models} toolNames={availableToolNames} index={index} reduceMotion={Boolean(reduceMotion)}
                 onOpen={() => { void openAgent(agent) }}
                 onChange={change => { void edit(agent, change) }}
-                onDelete={() => setDeleting({ name: agent.name, open: true })} />)}
+                onDelete={() => { void removeAgent(agent.name) }} />)}
               {!agentsLoading && agents.length === 0 && (
                 <div className="col-span-full flex min-h-[170px] items-center justify-center rounded-[var(--radius-surface)] bg-black/20 p-10 text-center text-xs font-medium text-[var(--color-text-secondary)] backdrop-blur-md">
                   No agents are configured yet.
@@ -316,18 +316,6 @@ export function AgentsView({
       </div>
       </div>
     </div>
-    <AlertDialog open={deleting?.open ?? false} onOpenChange={open => setDeleting(current => current && { ...current, open })}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete {deleting && formatName(deleting.name)}?</AlertDialogTitle>
-          <AlertDialogDescription>Its instructions and settings are deleted for good. Chats that use it are kept and change to Default.</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => { if (deleting) void removeAgent(deleting.name) }}>Delete</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
     </TooltipProvider>
   )
 }
@@ -371,6 +359,7 @@ function AgentBuilder({
             model={draft.model}
             effort={draft.reasoningEffort}
             defaultModel={defaultModel}
+            isDefaultAgent={editingName === 'Default'}
             models={models}
             effortOptions={effortOptions}
             inheritedEffort={inheritedReasoningEffort}
@@ -452,6 +441,17 @@ function AgentBuilder({
           </div>
         </div>
       </DocumentPanelGroup>
+
+      {currentRuntime && onDelete && (
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
+          <div className="min-w-0">
+            <p className="text-ui-sm font-medium text-[var(--color-text-primary)]">Delete agent</p>
+            <p className="mt-0.5 text-ui-xs text-[var(--color-text-subtle)]">Its chats change to Default.</p>
+          </div>
+          <ConfirmPopover title={`Delete ${formatName(draft.name)}?`} description={AGENT_DELETE_DESCRIPTION} onConfirm={onDelete} side="top" align="end"
+            trigger={<Button variant="danger" size="compact" className="shrink-0">Delete</Button>} />
+        </div>
+      )}
     </DocumentPanel>
   )
 
@@ -470,7 +470,6 @@ function AgentBuilder({
           <DocumentBody value={draft.prompt} onChange={event => onUpdate('prompt', event.target.value)} placeholder="Describe the agent's role, goals, and boundaries." />
         </DocumentSection>
         {feedback && <p className="mt-5 text-ui-sm text-[var(--color-status-danger)]">{feedback}</p>}
-        {currentRuntime && onDelete && <div className="mt-5"><Button variant="danger" onClick={onDelete}><Trash2 size={13} />Delete agent</Button></div>}
       </DocumentLayout>
     </DocumentEditor>
   )
@@ -478,10 +477,12 @@ function AgentBuilder({
 
 const FALLBACK_EFFORTS = ['low', 'medium', 'high', 'xhigh']
 
-function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions, inheritedEffort, onModelChange, onEffortChange }: {
+function AgentRuntimeSelect({ model, effort, defaultModel, isDefaultAgent, models, effortOptions, inheritedEffort, onModelChange, onEffortChange }: {
   model: string
   effort: string
   defaultModel: string
+  /** The Default agent's own model is the default one. */
+  isDefaultAgent: boolean
   models: ModelInfo[]
   effortOptions: string[]
   inheritedEffort: ReasoningEffort
@@ -491,6 +492,8 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const selected = model || defaultModel
+  const usesDefault = !model || (isDefaultAgent && model === defaultModel)
+  const chooseDefault = () => onModelChange(isDefaultAgent ? defaultModel : '')
   const selectedInfo = modelForSlug(models, selected)
   const accent = useModelAccent(selected, selectedInfo?.provider)
   const searchable = models.length > MODEL_SEARCH_THRESHOLD
@@ -507,7 +510,8 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
           aria-label={`Model and reasoning: ${selected}, ${effortLabel(effort)}`}
           className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-left text-ui-sm text-white/80 outline-none transition-colors hover:bg-[var(--color-surface-field-focus)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
         >
-          <ModelIdentity model={selected} name={selectedInfo?.display_name} provider={selectedInfo?.provider} effort={effectiveEffort} className="flex-1" />
+          <ModelIdentity model={selected} name={selectedInfo?.display_name} provider={selectedInfo?.provider} effort={effectiveEffort} className="min-w-0" />
+          <span className="flex-1 text-[var(--color-text-subtle)]">{(!model || isDefaultAgent) && '(Default)'}</span>
           <ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />
         </button>
       </PopoverTrigger>
@@ -518,7 +522,7 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
               value={query}
               onChange={setQuery}
               onSubmit={() => {
-                if (showDefault) onModelChange('')
+                if (showDefault) chooseDefault()
                 else if (otherModels[0]) onModelChange(otherModels[0].slug)
               }}
             />
@@ -526,11 +530,11 @@ function AgentRuntimeSelect({ model, effort, defaultModel, models, effortOptions
           <div role="listbox" aria-label="Models" className="-mx-1.5 mt-1.5 max-h-52 overflow-y-auto">
             {showDefault ? (
               <ModelOption
-                active={!model}
+                active={usesDefault}
                 model={defaultModel}
                 provider={modelForSlug(models, defaultModel)?.provider}
                 title={`Default · ${modelDisplayName(models, defaultModel)}`}
-                onClick={() => chooseOption({ selected: !model, select: () => onModelChange(''), close: () => setOpen(false), keepOpen: true })}
+                onClick={() => chooseOption({ selected: usesDefault, select: chooseDefault, close: () => setOpen(false), keepOpen: true })}
               />
             ) : null}
             {!showDefault && otherModels.length === 0 ? <ModelSearchEmpty /> : null}
