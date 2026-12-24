@@ -62,9 +62,13 @@ export function RuntimeModelSelector({
   const { reasons, refresh } = useContext(UnavailableProvidersContext)
   const whyUnavailable = (slug: string) => models.some((item) => item.slug === slug) ? undefined : reasons.get(slug.split('/')[0])
   const unavailable = whyUnavailable(selectedModel)
+  // The chosen models the catalog leaves out stay in the list, with their provider's icon.
+  const missing = [...new Set([defaultModel, selectedModel])].filter((slug) => slug && !models.some((item) => item.slug === slug))
+    .map((slug) => ({ slug, provider: reasons.has(slug.split('/')[0]) ? slug.split('/')[0] : undefined }) as ModelInfo)
+  const choices = missing.length ? [...missing, ...models] : models
   const usingDefaultModel =
     !hasModelOverride || modelOverride === defaultModel
-  const activeModel = models.find((m) => m.slug === selectedModel)
+  const activeModel = choices.find((m) => m.slug === selectedModel)
   const selectedProvider = activeModel?.provider
   const accent = useModelAccent(selectedModel, selectedProvider)
   const effortOptions = activeModel?.reasoning_efforts?.length
@@ -190,7 +194,7 @@ export function RuntimeModelSelector({
         >
           <div className="px-3 pt-3">
             <ModelSelectionList
-              models={models}
+              models={choices}
               defaultModel={defaultModel}
               value={usingDefaultModel ? null : modelOverride}
               onChange={onSwitchModel}

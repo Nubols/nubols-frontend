@@ -146,5 +146,7 @@ if (location.search.includes('look')) { /* for screenshots */ }
 else if (!location.search.includes('new')) void run().catch(error => { document.getElementById('results')!.textContent = `FAIL: ${error.message}` })
 else void (async () => {
   await until(() => document.querySelector('button[aria-label^="Model and reasoning: ollama/qwen3:8b"][aria-label*="Ollama is not running"]'), 'the model stays, marked as unavailable')
+  document.querySelector<HTMLElement>('button[aria-label^="Model and reasoning"]')!.click()
+  await until(() => document.querySelector('[role=option][disabled] [aria-label="Ollama source"]'), 'its row has the icon of its provider')
   document.getElementById('results')!.textContent = 'PASS: unavailable model'
 })().catch(error => { document.getElementById('results')!.textContent = `FAIL: ${error.message}` })

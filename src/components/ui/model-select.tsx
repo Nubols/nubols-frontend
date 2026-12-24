@@ -42,9 +42,7 @@ export function ModelSelectionList({
   const activeQuery = searchable ? query : ''
   const defaultInfo = models.find((item) => item.slug === defaultModel) ?? { slug: defaultModel, display_name: undefined }
   const showDefault = Boolean(defaultModel) && filterModels([defaultInfo], activeQuery).length > 0
-  // A chosen model that is gone stays listed, so the choice is still visible.
-  const listed: ModelInfo[] = value && value !== defaultModel && !models.some((item) => item.slug === value) ? [{ slug: value } as ModelInfo, ...models] : models
-  const others = filterModels(listed.filter((item) => item.slug !== defaultModel), activeQuery)
+  const others = filterModels(models.filter((item) => item.slug !== defaultModel), activeQuery)
   return (
     <>
       {searchable ? (
