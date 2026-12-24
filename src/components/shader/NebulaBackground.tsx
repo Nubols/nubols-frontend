@@ -29,7 +29,8 @@ interface Props {
 const IS_SOFTWARE = IS_SOFTWARE_RENDERER
 const IS_MOBILE = typeof window !== 'undefined'
   && window.matchMedia('(max-width: 767px)').matches
-const MOBILE_FRAME_INTERVAL = 1000 / 24
+// The nebula drifts slowly: more frames than this only cost GPU time.
+const FRAME_INTERVAL = 1000 / (IS_MOBILE ? 24 : 30)
 const MOBILE_RENDER_SCALE = 0.4
 const MOBILE_SPEED_FACTOR = 0.55
 const SHOULD_ANIMATE = typeof window !== 'undefined'
@@ -163,8 +164,10 @@ export function NebulaBackground({ fade: _fade, variant = 'classic', palette = '
     gl.uniform1f(uSpeed, variantConfig.speed * (IS_MOBILE ? MOBILE_SPEED_FACTOR : 1))
     gl.uniform1f(uDensity, variantConfig.density)
 
-    const draw = (now: number) => {
-      gl.uniform1f(uTime, now * 0.001)
+    // Its own clock, so a pause does not make the picture jump.
+    let clock = performance.now()
+    const draw = () => {
+      gl.uniform1f(uTime, clock * 0.001)
       gl.uniform1f(uFade, 1.0 - fadeRef.current)
       gl.uniform1f(uScroll, scrollProgressRef.current)
       gl.clearColor(0, 0, 0, 1)
@@ -183,46 +186,50 @@ export function NebulaBackground({ fade: _fade, variant = 'classic', palette = '
       canvas.height = h
       gl.viewport(0, 0, w, h)
       gl.uniform1f(uAspect, w / h)
-      draw(performance.now())
+      draw()
     }
     resize()
     const ro = SHOULD_ANIMATE ? new ResizeObserver(resize) : null
     ro?.observe(canvas)
 
     let raf = 0
-    let mobileTimeout = 0
-    const render = (now: number) => {
-      draw(now)
+    let timer = 0
+    let last = 0
+    let blurred = false
+    const render = () => {
+      const now = performance.now()
+      clock += now - last
+      last = now
+      draw()
+      timer = window.setTimeout(() => { raf = requestAnimationFrame(render) }, FRAME_INTERVAL - 8)
+    }
+    const pause = () => {
+      window.clearTimeout(timer)
+      cancelAnimationFrame(raf)
+      timer = raf = 0
+    }
+    // Moves only while someone may be looking: not in a hidden or unfocused window.
+    const update = () => {
+      pause()
+      if (document.hidden || blurred) return
+      last = performance.now()
       raf = requestAnimationFrame(render)
     }
-    const renderMobile = () => {
-      mobileTimeout = 0
-      if (document.hidden) return
-      draw(performance.now())
-      mobileTimeout = window.setTimeout(renderMobile, MOBILE_FRAME_INTERVAL)
-    }
-    const handleVisibility = () => {
-      if (document.hidden) {
-        window.clearTimeout(mobileTimeout)
-        mobileTimeout = 0
-      } else if (!mobileTimeout) {
-        renderMobile()
-      }
-    }
+    const handleBlur = () => { blurred = true; update() }
+    const handleFocus = () => { blurred = false; update() }
 
     if (SHOULD_ANIMATE) {
-      if (IS_MOBILE) {
-        document.addEventListener('visibilitychange', handleVisibility)
-        mobileTimeout = window.setTimeout(renderMobile, MOBILE_FRAME_INTERVAL)
-      } else {
-        raf = requestAnimationFrame(render)
-      }
+      document.addEventListener('visibilitychange', update)
+      window.addEventListener('blur', handleBlur)
+      window.addEventListener('focus', handleFocus)
+      update()
     }
 
     return () => {
-      cancelAnimationFrame(raf)
-      window.clearTimeout(mobileTimeout)
-      document.removeEventListener('visibilitychange', handleVisibility)
+      pause()
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('blur', handleBlur)
+      window.removeEventListener('focus', handleFocus)
       ro?.disconnect()
       gl.deleteBuffer(buf)
       gl.deleteProgram(prog)

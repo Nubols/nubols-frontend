@@ -21,6 +21,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
 import { CHUNK_SPREAD_MS, continueFadeTimeline, createFadeTimeline, rehypeWordFade, startWordFade, WORD_FADE_MS, type FadeTimeline } from '#nubols/lib/streamReveal'
 import ReactMarkdown from 'react-markdown'
+import { settledMarkdown } from '#nubols/lib/settledMarkdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
@@ -670,7 +671,13 @@ const remarkPlugins = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]]
 
 const settledRehypePlugins = [rehypeKatex]
 
-const Markdown = memo(function Markdown({ markdown, rehypePlugins = settledRehypePlugins }: { markdown: string; rehypePlugins?: React.ComponentProps<typeof ReactMarkdown>['rehypePlugins'] }) {
+// ReactMarkdown is a plain function without hooks, so its result can be kept.
+const renderSettled = (markdown: string) => ReactMarkdown({
+  children: markdown, remarkPlugins, rehypePlugins: settledRehypePlugins, components: mdComponents, urlTransform: keepFileLinks,
+})
+
+const Markdown = memo(function Markdown({ markdown, rehypePlugins }: { markdown: string; rehypePlugins?: React.ComponentProps<typeof ReactMarkdown>['rehypePlugins'] }) {
+  if (!rehypePlugins) return settledMarkdown(markdown, renderSettled)
   return (
     <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={mdComponents} urlTransform={keepFileLinks}>
       {markdown}
