@@ -1,7 +1,7 @@
 import { chatRowTitle, isGeneratedChatName } from '../lib/chatTitle'
 import { sourcePresentation } from '../components/ui/model-icon-presentation'
 import { planWindowLabel } from '../components/workspace/planUsage'
-import { fetchPlanLimits, runtimeTransport, type PlanWindow } from '../lib/api'
+import { fetchPlanLimits, runtimeTransport, type PlanLimits, type PlanWindow } from '../lib/api'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { UsageMeter } from '#nubols/components/ui/usage-meter'
 import { Skeleton } from '../components/ui/skeleton'
@@ -15,7 +15,7 @@ import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { Pagination } from '#nubols/components/ui/pagination'
 import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalLink } from '../lib/externalLink'
-import { apiUsage, byUsage, costSourceSummary, planRows, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
+import { apiUsage, byUsage, costSourceSummary, missingLimitsNote, planRows, usedPercentLabel, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
 import {
   Button,
   ContentContainer,
@@ -70,9 +70,12 @@ function PlansSection({ personal, headingId }: { personal: PersonalUsageResponse
   // The summary has the limits as last reported; the providers are asked for
   // today's while those show.
   const [latest, setLatest] = useRemembered<PlanWindow[] | null, PlanWindow[]>(runtimeTransport(), 'plan-limits', null, isPlanWindows)
+  const [limits, setLimits] = useState<PlanLimits | null | 'failed'>(null)
   useEffect(() => {
     let active = true
-    void fetchPlanLimits().then(windows => { if (active) setLatest(windows) }).catch(() => {})
+    void fetchPlanLimits()
+      .then(next => { if (active) { setLatest(next.windows); setLimits(next) } })
+      .catch(() => { if (active) setLimits('failed') })
     return () => { active = false }
   }, [personal, setLatest])
   const rows = planRows(personal, latest)
@@ -82,8 +85,10 @@ function PlansSection({ personal, headingId }: { personal: PersonalUsageResponse
       <h2 id={headingId} className="text-base font-semibold text-[var(--color-text-primary)]">Plans</h2>
       <p className="mt-1 text-xs text-[var(--color-text-muted)]">Used through this runtime. Limits cover everything on the account.</p>
       <ul className="mt-3 divide-y divide-[var(--color-border-subtle)]">
-        {rows.map(({ name, usage, groups }) => (
-          <li key={name} className="py-3 text-sm">
+        {rows.map(row => {
+          const { name, usage, groups } = row
+          const note = groups.length === 0 && missingLimitsNote(row, limits)
+          return <li key={name} className="py-3 text-sm">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h3 className="flex flex-wrap items-baseline gap-x-3 font-medium text-[var(--color-text-primary)]">
                 {name}
@@ -102,6 +107,7 @@ function PlansSection({ personal, headingId }: { personal: PersonalUsageResponse
                 {usage.measuredRequests > 0 && usage.missingUsageRequests > 0 && ` · ${formatNumber(usage.missingUsageRequests)} without usage`}
               </p>}
             </div>
+            {note && <p className="mt-1.5 text-xs text-[var(--color-text-muted)]">{note}</p>}
             {groups.map(group => (
               <div key={group.name} className="mt-3">
                 {group.name && <h4 className="mb-2 text-xs font-medium text-[var(--color-text-secondary)]">{group.name}</h4>}
@@ -111,7 +117,7 @@ function PlansSection({ personal, headingId }: { personal: PersonalUsageResponse
               </div>
             ))}
           </li>
-        ))}
+        })}
       </ul>
     </section>
   )
@@ -129,7 +135,7 @@ function PlanWindowMeter({ plan, window }: { plan: string; window: PlanWindow })
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
         <dt className="text-[var(--color-text-secondary)]">{label}</dt>
         <dd className="tabular-nums text-[var(--color-text-muted)]">
-          {typeof window.usedPercent === 'number' && `${Math.round(window.usedPercent)}% used · `}Resets {resets}
+          {typeof window.usedPercent === 'number' && `${usedPercentLabel(window.usedPercent)} used · `}Resets {resets}
         </dd>
       </div>
       {typeof window.usedPercent === 'number' && <dd className="mt-2">
