@@ -39,7 +39,7 @@ const transport: RuntimeTransport = {
     }
     if (path.startsWith(`/chat/${CHAT}`) && (init?.method ?? 'GET') === 'GET' && !/^\/chat\/[^/?]+\//.test(path)) {
       const body = await response.json()
-      if (Array.isArray(body.messages)) body.messages.push({ role: 'user', content: 'Where is it?', history_start_index: 900, history_end_index: 900 }, { role: 'assistant', content: reply, history_start_index: 901, history_end_index: 901 })
+      if (Array.isArray(body.messages)) body.messages.push({ role: 'user', content: 'Where is it?', history_start_index: 900, history_end_index: 900 }, { role: 'assistant', content: reply, tool_calls: [{ id: 'read-picture', name: 'read_file', args: { path: NAMED }, result: { content: '…' } }], history_start_index: 901, history_end_index: 901 })
       return Response.json(body)
     }
     return response
@@ -128,6 +128,22 @@ async function run() {
   row(renamed)!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }))
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   await pause()
+
+  // The file a "Read file" row names: hover underlines it, right-click has the
+  // file menu, a click opens it on the right and leaves the row folded.
+  const name = document.querySelector<HTMLElement>('button[aria-expanded] span[data-file-mention]')
+  await rightClick(name, 'the file that was read')
+  assert(labels().includes('Copy relative path'), `a read file has the file menu: ${labels()}`)
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  await until(() => !menu(), 'Escape closes the menu')
+  document.querySelector<HTMLElement>('button[aria-label="Close workspace tools"]')?.click()
+  await pause()
+  name!.click()
+  await until(() => document.querySelector('[role=tab][aria-selected=true]')?.textContent?.includes('IMG_1211'), 'a click opens the read file')
+  assert(name!.closest('button')!.getAttribute('aria-expanded') === 'false', 'the row stays folded')
+  name!.closest('button')!.click()
+  await pause()
+  assert(name!.closest('button')!.getAttribute('aria-expanded') === 'true', 'the rest of the row unfolds it')
 
   // Text fields: cut, copy and paste as typed.
   const composer = document.querySelector<HTMLElement>('textarea, [contenteditable=true]')!

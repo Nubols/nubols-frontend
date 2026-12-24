@@ -27,7 +27,7 @@ const toolResultFailed = toolCallFailed
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { RunningTerminalsContext, terminalLeftRunning } from '#nubols/lib/runningTerminalsContext'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
-import { WorkspacePathContext } from '#nubols/lib/fileLinks'
+import { FileLinkContext, WorkspacePathContext } from '#nubols/lib/fileLinks'
 import { openContextMenu } from '#nubols/lib/contextMenu'
 import { editsByFile, singleTarget, splitLiveGroup, toolCallFailed, toolGroupSummary, type ToolGroupKind } from '#nubols/lib/toolGroups'
 
@@ -232,7 +232,7 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
             ? 'text-[var(--color-status-danger)] transition-colors group-hover/tool:text-[var(--color-status-danger-strong)]'
             : 'text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]',
         )}>
-          <ActivityText text={activity} running={pending || leftRunning !== undefined} swapKey={toolCall.id ?? toolCall.name}
+          <ActivityText text={activity} file={readFile(toolCall)} running={pending || leftRunning !== undefined} swapKey={toolCall.id ?? toolCall.name}
             className={cn(labelIsCommandText(toolCall.name, toolCall.args) && 'font-mono text-ui-md')} />
           {pending && display.kind === 'command' && permissionTool !== toolCall && toolCall.startedAtMs !== undefined && <RunningFor since={toolCall.startedAtMs} />}
           {leftRunning && <RunningFor since={leftRunning.started_at_ms} />}
@@ -458,12 +458,40 @@ function formatResult(result: Record<string, unknown>): string {
  * Consecutive explore or edit calls folded into one row ("Explored 6 files ·
  * 5 searches"). Opening it lists each call as its own row, indented.
  */
+/** The file a finished read names, or undefined. */
+function readFile(toolCall: ToolCallBlockType): string | undefined {
+  if (toolCall.name !== 'read_file' && toolCall.name !== 'Read') return undefined
+  const path = toolCall.args.path ?? toolCall.args.file_path
+  return typeof path === 'string' && path && toolCall.result !== undefined && !toolCallFailed(toolCall.result) ? path : undefined
+}
+
+/**
+ * The file in a "Read file" row: a click opens it in the Files panel, the rest
+ * of the row still unfolds the call. It sits inside the row's button, so it is
+ * for the pointer; the keyboard has the row's file menu. A file outside the
+ * workspace cannot open there and stays plain.
+ */
+function ReadFileName({ written }: { written: string }) {
+  const path = useContext(WorkspacePathContext)?.(written)
+  const openFile = useContext(FileLinkContext)
+  if (!path || !openFile) return written
+  return (
+    <span
+      data-file-path={path}
+      data-file-mention=""
+      onClick={event => { if (openFile(written)) event.stopPropagation() }}
+      className="cursor-pointer text-[var(--color-text-primary)] underline-offset-2 hover:underline"
+    >{written}</span>
+  )
+}
+
 /**
  * A tool row's label. A new label for the same call ("Reading" becoming
  * "Read") changes in place; a different subject fades out, then the new one
  * fades in on the same line, so two labels never overlap.
  */
-function ActivityText({ text, running = false, swapKey, className }: { text: string; running?: boolean; swapKey?: string; className?: string }) {
+function ActivityText({ text, file, running = false, swapKey, className }: { text: string; file?: string; running?: boolean; swapKey?: string; className?: string }) {
+  const linked = file && !running && text.endsWith(file)
   return (
     <span className="grid min-w-0">
       <AnimatePresence initial={false} mode="wait">
@@ -474,7 +502,7 @@ function ActivityText({ text, running = false, swapKey, className }: { text: str
           exit={{ opacity: 0, transition: { duration: 0.1, ease: 'easeIn' } }}
           className={cn('min-w-0 truncate [grid-area:1/1]', className)}
         >
-          {running ? <RunningText text={text} /> : text}
+          {running ? <RunningText text={text} /> : linked ? <>{text.slice(0, -file.length)}<ReadFileName written={file} /></> : text}
         </motion.span>
       </AnimatePresence>
     </span>
@@ -520,7 +548,7 @@ export const ToolGroupRow = memo(function ToolGroupRow({ kind, blocks, entries, 
       >
         {createElement(Icon, { size: 13, 'aria-hidden': true, className: 'shrink-0 text-[var(--color-text-subtle)]' })}
         <span className="min-w-0 text-sm max-sm:text-base text-[var(--color-text-muted)] transition-colors group-hover/tool:text-[var(--color-text-primary)]">
-          <ActivityText text={label} className={cn(single && labelIsCommandText(last.name, last.args) && 'font-mono text-ui-md')} />
+          <ActivityText text={label} file={single ? readFile(last) : undefined} className={cn(single && labelIsCommandText(last.name, last.args) && 'font-mono text-ui-md')} />
         </span>
         {open
           ? <ChevronDown size={13} className="shrink-0 text-[var(--color-text-subtle)]" />
