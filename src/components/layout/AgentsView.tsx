@@ -32,25 +32,17 @@ import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_AGENTS } from '#nubols/lib/placeholders'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { deleteCapability, fetchConfigurationDocument, fetchCapabilities, isCapabilityCatalog, runtimeTransport, type AgentInfo, type CapabilityCatalog, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, saveAgent } from '#nubols/lib/api'
-import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
+import type { ChatMessage } from '#nubols/hooks/useChat'
 import { cn } from '#nubols/lib/utils'
 
 interface Props {
-  onFork?: (message: ChatMessage) => Promise<void>
-  onEdit?: (message: ChatMessage, content: string) => Promise<void>
   initialCreating?: boolean
   agents: AgentInfo[]
   /** The agents are still loading: the list shows as a skeleton. */
   agentsLoading?: boolean
   mcps: McpInfo[]
-  chatName: string | null
-  messages: ChatMessage[]
-  loading: boolean
-  streaming: boolean
-  pendingInput: PendingInput | null
-  onSend: (text: string, files?: File[]) => void
-  onAbort: () => void
-  onRespond: (choice: number, always?: boolean) => void
+  /** Starts a chat with Configurer, which opens in place of this page. */
+  onSend: (text: string) => void
   onRefreshAgents: () => Promise<void>
   reasoningEffort: ReasoningEffort
   reasoningEffortOverride: ReasoningEffort | null
@@ -62,6 +54,8 @@ interface Props {
   inheritedModel: string
   onSwitchModel: (model: string | 'default') => void
 }
+
+const NO_MESSAGES: ChatMessage[] = []
 
 const FALLBACK_TOOL_NAMES = [
   'bash', 'control_subagent', 'create_subagent', 'edit_file', 'list_files',
@@ -75,9 +69,8 @@ function formatName(name: string) {
 
 export function AgentsView({
   initialCreating = false,
-  agents: savedAgents, agentsLoading = false, mcps, chatName, messages, loading, streaming, pendingInput,
-  onSend, onAbort, onRespond, onRefreshAgents, reasoningEffort,
-  onFork, onEdit,
+  agents: savedAgents, agentsLoading = false, mcps,
+  onSend, onRefreshAgents, reasoningEffort,
   reasoningEffortOverride, inheritedReasoningEffort, onSwitchReasoningEffort,
   models, model, modelOverride, inheritedModel, onSwitchModel,
 }: Props) {
@@ -286,18 +279,17 @@ export function AgentsView({
       <div onWheel={event => wheelThrough(event, scrollRef.current)} className="absolute inset-x-0 bottom-0 h-[42%] min-h-[280px] pointer-events-none z-20">
         <div className="h-full pointer-events-none">
           <ChatPanel
-            onFork={onFork} onEdit={onEdit}
-            chatName={chatName}
-            messages={messages}
-            loading={loading}
-            streaming={streaming}
-            pendingInput={pendingInput}
+            chatName={null}
+            messages={NO_MESSAGES}
+            loading={false}
+            streaming={false}
+            pendingInput={null}
             session={null}
             agents={agents}
             pendingAgent="configurer"
             onSend={onSend}
-            onAbort={onAbort}
-            onRespond={onRespond}
+            onAbort={() => {}}
+            onRespond={() => {}}
             onSwitchAgent={() => {}}
             lockedAgent="configurer"
             reasoningEffort={reasoningEffort}

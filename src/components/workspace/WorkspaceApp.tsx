@@ -325,6 +325,12 @@ export default function WorkspaceApp({
     } catch { /* keep the last known catalog */ }
   }, [])
 
+  // A reply may have created, changed or deleted agents.
+  useEffect(() => {
+    if (!streaming) return
+    return () => { void refreshAgents() }
+  }, [streaming, refreshAgents])
+
   const refreshMcps = useCallback(async () => {
     try { setMcps(await fetchMcps()) } catch { /* keep the last known catalog */ }
   }, [])
@@ -655,7 +661,8 @@ export default function WorkspaceApp({
     setActiveView('agents')
     setActiveChat(null)
     setSelectedAgent(null)
-  }, [])
+    void refreshAgents()
+  }, [refreshAgents])
 
   const handleShowConnections = useCallback(() => {
     setActiveExternalView(null)
@@ -786,21 +793,18 @@ export default function WorkspaceApp({
     return send(text)
   }, [activeChat, add, send, selectedAgent, securityModeOverride, reasoningEffortOverride, modelOverride, pendingCwd, activeTransport])
 
-  const handleConfigurerSend = useCallback((text: string, files?: File[]) => {
-    if (!activeChat) {
-      const name = generateChatName()
-      newChatRef.current = name
-      add(name, 'configurer')
-      setActiveChat(name)
-      setSettingsChat(name)
-      setSelectedAgent('configurer')
-      send(text, name, 'configurer', securityModeOverride ?? undefined,
-        reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
-    } else {
-      send(text, undefined, 'configurer')
-    }
-    void files
-  }, [activeChat, add, send, securityModeOverride, reasoningEffortOverride, modelOverride])
+  /** A message from the Agents page starts a chat with Configurer and opens it. */
+  const handleConfigurerSend = useCallback((text: string) => {
+    const name = generateChatName()
+    newChatRef.current = name
+    add(name, 'configurer')
+    setActiveChat(name)
+    setSettingsChat(name)
+    setSelectedAgent('configurer')
+    setActiveView('sessions')
+    void send(text, name, 'configurer', securityModeOverride ?? undefined,
+      reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
+  }, [add, send, securityModeOverride, reasoningEffortOverride, modelOverride])
 
   const selectedExternalView = externalNavigation.find(
     item => !item.rightPanel && item.id === activeExternalView && item.content !== undefined,
@@ -959,19 +963,11 @@ export default function WorkspaceApp({
           })}
           {!selectedExternalView && (activeView === 'agents' ? (
             <AgentsView
-              onFork={handleForkMessage} onEdit={handleEditMessage}
               initialCreating={initialAgentBuilder}
               agents={agents}
               agentsLoading={!agentsLoaded}
               mcps={mcps}
-              chatName={activeChat}
-              messages={messages}
-              loading={loading}
-              streaming={streaming}
-              pendingInput={pendingInput}
               onSend={handleConfigurerSend}
-              onAbort={abort}
-              onRespond={respond}
               onRefreshAgents={refreshAgents}
               reasoningEffort={reasoningEffort}
               reasoningEffortOverride={reasoningEffortOverride}

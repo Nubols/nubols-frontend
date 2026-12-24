@@ -56,8 +56,7 @@ const nothing = () => {}
 function Page({ first }: { first: AgentInfo[] }) {
   const [agents, setAgents] = useState(first)
   const refresh = useCallback(async () => setAgents(await fetchAgents()), [])
-  return <div className="flex h-screen bg-[var(--color-surface-page)]"><AgentsView agents={agents} mcps={[]} chatName={null} messages={[]} loading={false} streaming={false} pendingInput={null}
-    onSend={nothing} onAbort={nothing} onRespond={nothing} onRefreshAgents={refresh} reasoningEffort="low" reasoningEffortOverride={null} inheritedReasoningEffort="low"
+  return <div className="flex h-screen bg-[var(--color-surface-page)]"><AgentsView agents={agents} mcps={[]} onSend={nothing} onRefreshAgents={refresh} reasoningEffort="low" reasoningEffortOverride={null} inheritedReasoningEffort="low"
     onSwitchReasoningEffort={nothing} models={models} model="" modelOverride={null} inheritedModel="" onSwitchModel={nothing} /></div>
 }
 createRoot(document.getElementById('root')!).render(<Page first={await fetchAgents()} />)
