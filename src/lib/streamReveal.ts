@@ -34,9 +34,16 @@ export interface FadeTimeline {
   lastArrival: number | null
   /** Words that arrive before this time (performance.now()) show without a fade. */
   instantUntil: number
+  /** When the last word of the text before this one starts fading in. */
+  after?: number
 }
 
 export const createFadeTimeline = (instantUntil = 0): FadeTimeline => ({ starts: [], lastArrival: null, instantUntil })
+
+/** A timeline for the text after `previous`, going on at its cadence. */
+export const continueFadeTimeline = (previous: FadeTimeline): FadeTimeline => ({
+  starts: [], lastArrival: previous.lastArrival, instantUntil: previous.instantUntil, after: previous.starts.at(-1) ?? previous.after,
+})
 
 export interface WordFadeClock {
   timeline: FadeTimeline
@@ -62,7 +69,8 @@ export function scheduleNewWords(timeline: FadeTimeline, total: number, now: num
   const interval = timeline.lastArrival === null ? fresh * WORD_STAGGER_MS : now - timeline.lastArrival
   const gap = Math.min(interval / fresh, MAX_WORD_GAP_MS, CHUNK_SPREAD_MS / fresh)
   // Continue after words still waiting to start, so the order and cadence hold.
-  let start = Math.max(now, starts.length ? starts[starts.length - 1] + gap : now)
+  const last = starts.at(-1) ?? timeline.after
+  let start = Math.max(now, last === undefined ? now : last + gap)
   for (let index = 0; index < fresh; index++, start += gap) starts.push(start)
   timeline.lastArrival = now
 }
@@ -153,8 +161,8 @@ const fadeStarts = new WeakMap<Element, string>()
 export function startWordFade(element: HTMLElement): void {
   const value = element.dataset.fadeStart
   if (!value || fadeStarts.get(element) === value || typeof element.animate !== 'function') return
+  if (fadeStarts.has(element)) for (const running of element.getAnimations?.() ?? []) running.cancel()
   fadeStarts.set(element, value)
-  for (const running of element.getAnimations?.() ?? []) running.cancel()
   const animation = element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: WORD_FADE_MS, easing: FADE_EASING, fill: 'backwards' })
   animation.startTime = Number(value)
 }

@@ -28,9 +28,12 @@ interface Props {
   onOpenReviewChange?: (changeId: string) => void
 }
 
-/** Follow-bottom spring: critically damped, settling in about 250 ms. */
-const FOLLOW_STIFFNESS = 256
-const FOLLOW_DAMPING = 32
+/** Follow-bottom spring, critically damped. It is soft near the end, so the
+ *  lines of a streaming reply blend into one steady glide instead of a push
+ *  each, and firmer the further behind it is. */
+const FOLLOW_SOFT = 6
+const FOLLOW_FIRM = 16
+const followStrength = (distance: number) => Math.min(FOLLOW_FIRM, FOLLOW_SOFT + Math.max(0, distance - 56) / 16)
 
 export function MessageList({ messages, older, bottomInset = 0, working = false, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
@@ -118,9 +121,9 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
         return
       }
       const distance = destination - current.scrollTop
-      // A slow frame (a large Markdown render) advances at most 20 ms, so it
-      // briefly slows the glide instead of making it leap.
-      const elapsed = lastFrameRef.current === null ? 16 : Math.min(20, time - lastFrameRef.current)
+      // A slow frame advances at most 40 ms, so a long pause slows the glide
+      // instead of making it leap.
+      const elapsed = lastFrameRef.current === null ? 16 : Math.min(40, time - lastFrameRef.current)
       lastFrameRef.current = time
 
       if (Math.abs(distance) <= 0.5 && Math.abs(velocityRef.current) < 20) {
@@ -140,7 +143,8 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
       let velocity = velocityRef.current
       for (let remaining = elapsed; remaining > 0; remaining -= 8) {
         const dt = Math.min(8, remaining) / 1000
-        velocity += (FOLLOW_STIFFNESS * (destination - position) - FOLLOW_DAMPING * velocity) * dt
+        const strength = followStrength(destination - position)
+        velocity += (strength * strength * (destination - position) - 2 * strength * velocity) * dt
         position = Math.min(destination, position + velocity * dt)
       }
       velocityRef.current = position >= destination ? 0 : velocity

@@ -1,4 +1,5 @@
 import type { SidebarOrder } from './projectGroups'
+import { batchText } from './batchText'
 import {
   createHttpRuntimeTransport,
   type RuntimeTransport,
@@ -1056,17 +1057,18 @@ export function streamMessage(
   // provider model slug and must not leak into an inference request.
   if (model && model !== 'default') body.model = model
 
+  const live = batchText(onEvent)
   const subscription = transport.stream<SSEEvent>(`/chat/${encodeURIComponent(chatName)}`, {
     init: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     },
-    onEvent,
-    onDone,
-    onError,
+    onEvent: live.push,
+    onDone: () => { live.flush(); onDone() },
+    onError: error => { live.flush(); onError(error) },
   })
-  return () => subscription.cancel()
+  return () => { live.flush(); subscription.cancel() }
 }
 
 // Reconnect to a turn that is still streaming on the server.
@@ -1079,17 +1081,18 @@ export function reconnectStream(
   onDone: () => void,
   onNotFound: () => void,
 ): () => void {
+  const live = batchText(onEvent)
   const subscription = transport.stream<SSEEvent>(
     `/chat/${encodeURIComponent(chatName)}/stream`,
     {
       completeStatuses: [204, 404],
       onCompleteStatus: onNotFound,
-      onEvent,
-      onDone,
-      onError: onNotFound,
+      onEvent: live.push,
+      onDone: () => { live.flush(); onDone() },
+      onError: () => { live.flush(); onNotFound() },
     },
   )
-  return () => subscription.cancel()
+  return () => { live.flush(); subscription.cancel() }
 }
 
 export function streamHookEvents(
@@ -1097,11 +1100,12 @@ export function streamHookEvents(
   onEvent: (event: HookSSEEvent) => void,
   onError: (err: Error) => void,
 ): () => void {
+  const live = batchText(onEvent)
   const subscription = transport.stream<HookSSEEvent>(
     `/chat/${encodeURIComponent(chatName)}/events`,
-    { onEvent, onError },
+    { onEvent: live.push, onError: error => { live.flush(); onError(error) } },
   )
-  return () => subscription.cancel()
+  return () => { live.flush(); subscription.cancel() }
 }
 
 // Streams status for every active run so activity indicators can update in
