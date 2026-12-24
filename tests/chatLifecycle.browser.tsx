@@ -57,6 +57,8 @@ async function check() {
   assert(!latest.loading && text().includes('History a'), 'initial history loads under Strict Mode')
   click('background'); await pause()
   assert(!latest.streaming, 'background run alone does not lock the composer')
+  // A message sent during another run would queue, so that run ends first.
+  click('clear'); await pause()
   click('send'); await pause()
   assert(latest.streaming && text().includes('Foreground reply'), 'foreground POST owns streaming')
   click('approve'); await pause()
