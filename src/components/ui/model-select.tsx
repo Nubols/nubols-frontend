@@ -23,6 +23,7 @@ export function ModelSelectionList({
   value,
   onChange,
   onClose,
+  whyUnavailable,
 }: {
   models: ModelInfo[]
   defaultModel: string
@@ -30,6 +31,8 @@ export function ModelSelectionList({
   onChange: (value: string | 'default') => void
   /** Closes the popup when the current model is picked again. */
   onClose?: () => void
+  /** Why a model the catalog does not list cannot be used, when known. */
+  whyUnavailable?: (slug: string) => string | undefined
 }) {
   // The list stays open after a change so effort can be tuned next.
   const choose = (selected: boolean, next: string) =>
@@ -39,7 +42,9 @@ export function ModelSelectionList({
   const activeQuery = searchable ? query : ''
   const defaultInfo = models.find((item) => item.slug === defaultModel) ?? { slug: defaultModel, display_name: undefined }
   const showDefault = Boolean(defaultModel) && filterModels([defaultInfo], activeQuery).length > 0
-  const others = filterModels(models.filter((item) => item.slug !== defaultModel), activeQuery)
+  // A chosen model that is gone stays listed, so the choice is still visible.
+  const listed: ModelInfo[] = value && value !== defaultModel && !models.some((item) => item.slug === value) ? [{ slug: value } as ModelInfo, ...models] : models
+  const others = filterModels(listed.filter((item) => item.slug !== defaultModel), activeQuery)
   return (
     <>
       {searchable ? (
@@ -59,6 +64,7 @@ export function ModelSelectionList({
             provider={defaultInfo.provider}
             title={defaultInfo.display_name?.trim() || shortModelName(defaultModel)}
             active={value === null || value === defaultModel}
+            unavailable={whyUnavailable?.(defaultModel)}
             onClick={() => choose(value === null || value === defaultModel, 'default')}
           />
         ) : null}
@@ -69,6 +75,7 @@ export function ModelSelectionList({
             provider={item.provider}
             title={shortModelName(item.display_name || item.slug)}
             active={value === item.slug}
+            unavailable={whyUnavailable?.(item.slug)}
             onClick={() => choose(value === item.slug, item.slug)}
           />
         ))}

@@ -1,6 +1,8 @@
 import { CommandList, CommandOutput } from './CommandOutput'
 import { hiddenAppCommands } from '#nubols/lib/commandPalette'
-import { FileLinkContext } from '#nubols/lib/fileLinks'
+import { FileLinkContext, WorkspacePathContext } from '#nubols/lib/fileLinks'
+import { MentionedImages, WorkspaceImage } from '#nubols/components/chat/WorkspaceImages'
+import { isImagePath, looksLikePath } from '#nubols/lib/workspaceFiles'
 import { ConfigurationSnapshot, ContextSnapshot, UsageSnapshot } from './RuntimeCommandSnapshot'
 import { noticeHeadline } from '../../lib/noticeHeadline'
 import { RunningText } from '#nubols/components/ui/running-text'
@@ -538,8 +540,11 @@ function CommandBubble({ message }: { message: ChatMessage }) {
 /** A reply link: a workspace file opens in the Files panel, anything else in the browser. */
 function MarkdownLink({ href, children }: { href?: string; children?: React.ReactNode }) {
   const openFile = useContext(FileLinkContext)
+  const path = useContext(WorkspacePathContext)?.(href ?? '') ?? undefined
   return (
     <a
+      data-file-path={path}
+      data-file-mention={path && ''}
       href={href}
       target="_blank"
       rel="noreferrer"
@@ -552,6 +557,25 @@ function MarkdownLink({ href, children }: { href?: string; children?: React.Reac
       {children}
     </a>
   )
+}
+
+/** `code` that names a file has the file's menu. */
+function InlineCode({ children }: { children?: React.ReactNode }) {
+  const resolve = useContext(WorkspacePathContext)
+  const text = resolve ? Children.toArray(children).map(child => typeof child === 'string' ? child : '').join('') : ''
+  const path = (looksLikePath(text) && resolve?.(text.replace(/\/$/, ''))) || undefined
+  return (
+    <code data-file-path={path} data-file-mention={path && ''}
+      className="max-w-full break-all rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-ui-sm text-white/85">
+      {children}
+    </code>
+  )
+}
+
+/** ![A picture](in/the/workspace.png) shows like one sent by the user; others load from their address. */
+function MarkdownImage({ src, alt }: { src?: string; alt?: string }) {
+  const path = useContext(WorkspacePathContext)?.(src ?? '')
+  return path && isImagePath(path) ? <WorkspaceImage path={path} label={alt} /> : <img src={src} alt={alt} />
 }
 
 const copyTable = (button: HTMLElement) => tableMarkdown(
@@ -579,11 +603,8 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
   blockquote: ({ children }) => (
     <blockquote className="my-3 min-w-0 max-w-full border-l-2 border-white/20 pl-4 text-white/60 italic">{children}</blockquote>
   ),
-  code: ({ children }) => (
-    <code className="max-w-full break-all rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-ui-sm text-white/85">
-      {children}
-    </code>
-  ),
+  code: ({ children }) => <InlineCode>{children}</InlineCode>,
+  img: ({ src, alt }) => <MarkdownImage src={typeof src === 'string' ? src : undefined} alt={alt} />,
   pre: ({ children }) => {
     const child = Children.toArray(children)[0]
     if (isValidElement<{ className?: string; children?: React.ReactNode }>(child)) {
@@ -638,6 +659,8 @@ function TextBlock({ content, streaming, replayUntil = 0 }: { content: string; s
   return (
     <div ref={containerRef} className="min-w-0 max-w-full overflow-x-hidden text-ui-lg">
       {streamed ? <StreamedMarkdown markdown={markdown} fades={!reduceMotion} replayUntil={replayUntil} /> : <Markdown markdown={markdown} />}
+      {/* While it is written, only whole lines: a name still growing is not a file yet. */}
+      <MentionedImages markdown={streaming ? content.slice(0, content.lastIndexOf('\n') + 1) : content} />
     </div>
   )
 }
@@ -658,17 +681,20 @@ const Markdown = memo(function Markdown({ markdown, rehypePlugins = settledRehyp
 /** A growing reply. Only its last piece renders again as words arrive (see splitMarkdown). */
 function StreamedMarkdown({ markdown, fades, replayUntil }: { markdown: string; fades: boolean; replayUntil: number }) {
   // The timeline of the newest piece, which the next one continues.
-  const [latest] = useState<{ timeline: FadeTimeline }>(() => ({ timeline: createFadeTimeline(replayUntil) }))
+  const [nextTimeline] = useState(() => {
+    let timeline = createFadeTimeline(replayUntil)
+    return () => (timeline = continueFadeTimeline(timeline))
+  })
   // Pieces are only ever added at the end, so their position identifies them.
   return splitMarkdown(markdown).map((piece, index) => fades
-    ? <FadingMarkdown key={index} markdown={piece} latest={latest} />
+    ? <FadingMarkdown key={index} markdown={piece} nextTimeline={nextTimeline} />
     : <Markdown key={index} markdown={piece} />)
 }
 
-const FadingMarkdown = memo(function FadingMarkdown({ markdown, latest }: { markdown: string; latest: { timeline: FadeTimeline } }) {
+const FadingMarkdown = memo(function FadingMarkdown({ markdown, nextTimeline }: { markdown: string; nextTimeline: () => FadeTimeline }) {
   // When each word starts fading; filled in by the fade plugin as words arrive.
   // Replayed text (after a reload) is already written and shows at once.
-  const [timeline] = useState(() => (latest.timeline = continueFadeTimeline(latest.timeline)))
+  const [timeline] = useState(nextTimeline)
   // One more render once the last fade ends, so finished words are plain text.
   const [settled, settle] = useReducer((count: number) => count + 1, 0)
   useEffect(() => {

@@ -1180,6 +1180,27 @@ export async function fetchWorkspaceFile(path: string): Promise<WorkspaceFileCon
   return await workspaceResponse(response, 'Workspace file preview') as unknown as WorkspaceFileContent
 }
 
+/** A file's bytes; `limit` refuses larger ones before reading them. */
+export async function downloadWorkspaceFile(path: string, limit = Infinity): Promise<Blob> {
+  const response = await runtimeRequest(`/workspace/raw?path=${encodeURIComponent(path)}`)
+  if (!response.ok) await workspaceResponse(response, 'Opening this file')
+  if (Number(response.headers.get('content-length') ?? 0) > limit) {
+    void response.body?.cancel()
+    throw new Error('This file is too large to show.')
+  }
+  return response.blob()
+}
+
+/** Renames a file or folder in place and returns its new path. */
+export async function renameWorkspaceEntry(path: string, name: string): Promise<string> {
+  const response = await runtimeRequest('/workspace/rename', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path, name }),
+  })
+  return String((await workspaceResponse(response, 'Renaming')).path)
+}
+
 export async function saveWorkspaceFile(path: string, content: string, expectedContent: string): Promise<WorkspaceFileContent> {
   const response = await runtimeRequest('/workspace/file', {
     method: 'PUT',

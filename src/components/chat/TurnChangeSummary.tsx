@@ -57,6 +57,7 @@ export function TurnChangeSummary({
             <button
               key={file.path}
               type="button"
+              data-file-path={file.path}
               onClick={() => onOpenChange?.(file.changeId)}
               disabled={!onOpenChange}
               aria-label={`View diff for ${file.path}`}

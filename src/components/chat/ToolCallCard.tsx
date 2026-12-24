@@ -1,5 +1,5 @@
 import { createElement, memo, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Bot, ChevronDown, ChevronRight, FileDiff, FilePenLine, FileSearch, FileText, Globe2, List, Loader2, Redo2, Search, Terminal, Undo2, Wrench, type LucideIcon } from 'lucide-react'
+import { Bot, ChevronDown, ChevronRight, Copy, FileDiff, FilePenLine, FileSearch, FileText, Globe2, List, Loader2, Redo2, Search, Terminal, Undo2, Wrench, type LucideIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { RunningText } from '#nubols/components/ui/running-text'
 import { RunningFor } from './RunningFor'
@@ -27,10 +27,15 @@ const toolResultFailed = toolCallFailed
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { RunningTerminalsContext, terminalLeftRunning } from '#nubols/lib/runningTerminalsContext'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
+import { WorkspacePathContext } from '#nubols/lib/fileLinks'
+import { openContextMenu } from '#nubols/lib/contextMenu'
 import { editsByFile, singleTarget, splitLiveGroup, toolCallFailed, toolGroupSummary, type ToolGroupKind } from '#nubols/lib/toolGroups'
 
 /** Renders a non-tool block kept inside a group (a thinking summary between calls). */
 export type GroupNoteRenderer = (block: ContentBlock) => ReactNode
+
+/** Tools whose path is one file. */
+const FILE_TOOLS = new Set(['read_file', 'write_file', 'edit_file', 'Read', 'Write', 'Edit'])
 
 export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall: ToolCallBlockType }) {
   const permissionTool = useContext(ToolPermissionContext)
@@ -48,6 +53,9 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
   const [change, setChange] = useState<WorkspaceChange | null>(null)
   const [changeError, setChangeError] = useState('')
   const [changing, setChanging] = useState(false)
+  const resolvePath = useContext(WorkspacePathContext)
+  const written = FILE_TOOLS.has(toolCall.name) ? toolCall.args.path ?? toolCall.args.file_path : undefined
+  const filePath = (typeof written === 'string' && resolvePath?.(written)) || undefined
   const pending = toolCall.result === undefined
   const display = toolCall.display ?? fallbackToolDisplay(toolCall.name, toolCall.args)
   const changeId = initialChange?.id
@@ -212,6 +220,9 @@ export const ToolCallCard = memo(function ToolCallCard({ toolCall }: { toolCall:
         type="button"
         onClick={() => setOpen(current => !current)}
         aria-expanded={open}
+        data-file-path={filePath}
+        data-file-mention={filePath && ''}
+        onContextMenu={command ? event => openContextMenu(event, [{ label: 'Copy command', icon: <Copy size={14} />, onSelect: () => { void navigator.clipboard.writeText(command) } }]) : undefined}
         className="group/tool icon-row inline-flex min-w-0 max-w-full gap-2 rounded-lg py-1 text-left outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
       >
         <ToolActivityIcon name={toolCall.name} failed={failed} />

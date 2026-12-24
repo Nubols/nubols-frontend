@@ -18,6 +18,16 @@ export interface RuntimeHostServices {
   /** Native hosts can reference existing files without uploading runtime copies. */
   chooseAttachments?: () => Promise<{ file: File; path: string }[]>
   readClipboardImage?: () => Promise<File | null>
+  /** Without it, menus leave Paste to the keyboard: browsers ask before every read. */
+  readClipboardText?: () => Promise<string>
+  /** Shows a file of the runtime in this computer's file manager. Absent when the runtime is elsewhere. */
+  revealFile?: (path: string) => Promise<void>
+  /** What this computer calls its file manager: "File Explorer", "Finder". */
+  fileManagerName?: string
+  /** Asks where to save a file. Without it the browser downloads it. */
+  saveFile?: (name: string, content: Blob) => Promise<void>
+  /** Native apps show the workspace's own menu wherever the web view would show its default one. */
+  replaceContextMenu?: boolean
   preferences?: Pick<Storage, 'getItem' | 'setItem'>
 }
 

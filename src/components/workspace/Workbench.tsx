@@ -22,7 +22,9 @@ import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { cn } from '#nubols/lib/utils'
 import { menuItemVariants } from '../ui/floating-variants'
 import { chooseOption } from '../ui/selection'
-import { headingSlug, keepFileLinks } from '#nubols/lib/fileLinks'
+import { headingSlug, keepFileLinks, type FileOpenRequest } from '#nubols/lib/fileLinks'
+import { isImagePath, onWorkspaceRename, renamedPath } from '#nubols/lib/workspaceFiles'
+import { useWorkspaceImage } from '#nubols/hooks/useWorkspaceImage'
 import { openExternalLink } from '#nubols/lib/externalLink'
 import { useStoredState } from '#nubols/hooks/useStoredState'
 import { DEFAULT_WORKSPACE_ROOT, initialWorkspaceDirectory, resolveWorkspaceDirectory, workspaceFileLink, type ResolvedWorkspaceDirectory } from '#nubols/lib/workspacePath'
@@ -114,7 +116,7 @@ export const WorkspaceWorkbench = memo(function WorkspaceWorkbench({
   reviewSelectionRequest?: ReviewChangeSelectionRequest | null
   onReviewSelectionHandled?: (requestId: number) => void
   /** A workspace file to open, such as one linked in a reply; a new id opens it again. */
-  fileOpenRequest?: { id: number; path: string } | null
+  fileOpenRequest?: FileOpenRequest | null
   onClose: () => void
 }) {
   return (
@@ -376,6 +378,7 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
                       <WorkspaceTab
                         value={id}
                         label={baseName(change.path)}
+                        filePath={change.absolute_path ?? change.path}
                         fullPath={change.absolute_path ?? `${workspaceRoot || DEFAULT_WORKSPACE_ROOT}/${change.path}`}
                         selected={selectedId === id}
                         onClose={() => closeChange(id)}
@@ -511,9 +514,11 @@ function ChangedFileTree({ folder, selectedId, collapsed, onToggle, onOpen, dept
               <button
                 type="button"
                 aria-expanded={open}
+                data-file-path={child.path}
+                data-file-kind="directory"
                 onClick={() => onToggle(child.path)}
                 style={indent}
-                className="overflow-text-row hit-gap flex h-full w-full min-w-0 items-center gap-1.5 rounded-xl pr-2 text-left text-xs text-[var(--color-text-secondary)] transition-colors [--gap:0.125rem] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+                className="overflow-text-row hit-gap flex h-full w-full min-w-0 cursor-pointer select-none items-center gap-1.5 rounded-xl pr-2 text-left text-xs text-[var(--color-text-secondary)] transition-colors [--gap:0.125rem] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
               >
                 <span className="grid size-3.5 shrink-0 place-items-center text-[var(--color-text-muted)]">
                   {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -530,10 +535,11 @@ function ChangedFileTree({ folder, selectedId, collapsed, onToggle, onOpen, dept
           <button
             type="button"
             aria-label={change.path}
+            data-file-path={change.absolute_path ?? change.path}
             onClick={() => onOpen(change.id)}
             style={indent}
             className={cn(
-              'overflow-text-row hit-gap flex h-full w-full min-w-0 items-center gap-1.5 rounded-xl pr-2 text-left text-xs transition-colors [--gap:0.125rem]',
+              'overflow-text-row hit-gap flex h-full w-full min-w-0 cursor-pointer select-none items-center gap-1.5 rounded-xl pr-2 text-left text-xs transition-colors [--gap:0.125rem]',
               selectedId === change.id
                 ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface-tab-selected)]'
                 : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
@@ -569,6 +575,44 @@ function updateDirectory(nodes: FileTreeNode[], path: string, children: FileTree
     : node.children ? { ...node, children: updateDirectory(node.children, path, children) } : node)
 }
 
+/** Fresh listings, keeping what was already loaded below their folders. */
+function mergeNodes(entries: WorkspaceFileEntry[], known: FileTreeNode[]): FileTreeNode[] {
+  const children = new Map(known.map(node => [node.path, node.children]))
+  return makeNodes(entries).map(node => node.children ? { ...node, children: children.get(node.path) ?? [] } : node)
+}
+const childrenOf = (nodes: FileTreeNode[], path: string): FileTreeNode[] => {
+  const node = nodes.find(item => item.path === path || path.startsWith(`${item.path}/`))
+  return !node?.children ? [] : node.path === path ? node.children : childrenOf(node.children, path)
+}
+const renameNodes = (nodes: FileTreeNode[], from: string, to: string): FileTreeNode[] => nodes.map(node => {
+  const path = renamedPath(node.path, from, to)
+  return { ...node, path, name: path.split('/').at(-1)!, ...(node.children ? { children: renameNodes(node.children, from, to) } : {}) }
+})
+const renameKeys = <T,>(record: Record<string, T>, from: string, to: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).map(([path, value]) => [renamedPath(path, from, to), value]))
+
+const isSvg = (path: string) => /\.svg$/i.test(path)
+/** Pictures show as such; an SVG is also text to edit. */
+const isPicture = (path: string) => isImagePath(path) && !isSvg(path)
+const readFile = async (path: string): Promise<WorkspaceFileContent> =>
+  isPicture(path) ? { path, content: '', size: 0, binary: true } : fetchWorkspaceFile(path)
+
+/** A picture as large as the panel allows, never larger than it is. */
+function PictureView({ path, revision, right }: { path: string; revision: string; right: string }) {
+  const { url, size, error } = useWorkspaceImage(path, revision)
+  const [shape, setShape] = useState({ url: '', text: '' })
+  if (error) return <WorkbenchError error={error} />
+  if (!url) return <WorkbenchLoading label="Loading image" className="h-full" />
+  const weight = size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${Math.round(size / 1024)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`
+  return (
+    <div data-file-path={path} className="flex h-full flex-col items-center justify-center gap-3 p-4 transition-[padding] duration-300 motion-reduce:transition-none" style={{ paddingRight: right }}>
+      <img src={url} alt={path.split('/').at(-1)} onLoad={event => setShape({ url, text: `${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight}` })}
+        className="min-h-0 max-w-full rounded-md object-contain" />
+      <p className="shrink-0 text-ui-xs text-[var(--color-text-subtle)]">{shape.url === url ? `${shape.text} · ` : ''}{weight}</p>
+    </div>
+  )
+}
+
 function FileTreeRow({
   node,
   style,
@@ -586,7 +630,10 @@ function FileTreeRow({
     <div
       style={style as CSSProperties}
       onClick={select}
-      className="h-full w-full pb-0.5"
+      data-file-path={node.data.path}
+      data-file-kind={node.data.type}
+      data-file-listed=""
+      className="h-full w-full cursor-pointer select-none pb-0.5"
     >
       <div className={cn(
         'overflow-text-row hit-gap flex h-full min-w-0 items-center gap-1.5 rounded-xl px-2 text-xs text-[var(--color-text-secondary)] transition-colors [--gap:0.125rem]',
@@ -607,7 +654,7 @@ function FileTreeRow({
   )
 }
 
-function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }: { cwd?: string; workspaceRoot?: string; active: boolean; refreshRevision?: string; openRequest?: { id: number; path: string } | null }) {
+function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }: { cwd?: string; workspaceRoot?: string; active: boolean; refreshRevision?: string; openRequest?: FileOpenRequest | null }) {
   const reduceMotion = useReducedMotion()
   const [rootDirectory, setRootDirectory] = useState(() => initialWorkspaceDirectory(cwd, workspaceRoot))
   const [pathDraft, setPathDraft] = useState(rootDirectory.absolutePath)
@@ -719,7 +766,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
       setNodes(next)
     })
     void Promise.all(files.map(async path => {
-      try { return { path, result: await fetchWorkspaceFile(path) } }
+      try { return { path, result: await readFile(path) } }
       catch (reason) { return { path, error: reason instanceof Error ? reason.message : String(reason) } }
     })).then(results => {
       if (!current || navigation !== rootRequest.current) return
@@ -777,13 +824,14 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
   const selectFile = async (path: string) => {
     selectedFileRef.current = path
     setSelectedPath(path)
+    if (isSvg(path)) setPreviewPath(path)
     setOpenPaths(current => current.includes(path) ? current : [...current, path])
     setFile(fileCache[path] ?? null)
     setError('')
     if (fileCache[path]) { setFileLoading(false); return }
     setFileLoading(true)
     try {
-      const result = await fetchWorkspaceFile(path)
+      const result = await readFile(path)
       if (selectedFileRef.current === path) setFile(result)
       setFileCache(current => ({ ...current, [path]: result }))
       setDrafts(current => current[path] === undefined ? { ...current, [path]: result.content } : current)
@@ -800,9 +848,74 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
   useEffect(() => {
     if (!openRequest || openRequest.id <= handledOpenRequest.current) return
     handledOpenRequest.current = openRequest.id
-    void selectFile(openRequest.path)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opening a file is what the request asks
+    if (openRequest.reveal !== 'directory') void selectFile(openRequest.path)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openRequest])
+
+  // Shows a path in the list: loads the folders above it, then opens them once
+  // the list has them.
+  const [revealed, setRevealed] = useState<{ folders: string[]; path: string } | null>(null)
+  const handledReveal = useRef(0)
+  useEffect(() => {
+    if (!openRequest?.reveal || rootLoading || openRequest.id <= handledReveal.current) return
+    const { id, path, reveal } = openRequest
+    handledReveal.current = id
+    let base = latestFiles.current.rootDirectory
+    const same = base.relativePath === '.' || path.startsWith(`${base.relativePath}/`)
+    if (!same) base = resolveWorkspaceDirectory('', workspaceRoot || DEFAULT_WORKSPACE_ROOT)
+    const folders: string[] = []
+    for (let slash = path.lastIndexOf('/'); slash > 0; slash = path.lastIndexOf('/', slash - 1)) {
+      const folder = path.slice(0, slash)
+      if (folder === base.relativePath) break
+      folders.unshift(folder)
+    }
+    if (reveal === 'directory') folders.push(path)
+    const navigation = same ? rootRequest.current : ++rootRequest.current
+    void Promise.all([base.relativePath, ...folders].map(async folder => ({ folder, entries: await fetchWorkspaceFiles(folder) }))).then(listings => {
+      if (navigation !== rootRequest.current) return
+      setNodes(current => listings.reduce((nodes, { folder, entries }) =>
+        updateDirectory(nodes, folder === base.relativePath ? '.' : folder, mergeNodes(entries, folder === base.relativePath ? nodes : childrenOf(nodes, folder))), same ? current : []))
+      setLoaded(current => new Set([...(same ? current : []), base.relativePath, ...folders]))
+      if (!same) { setRootDirectory(base); setPathDraft(base.absolutePath) }
+      setFilter('')
+      setExplorerOpen(true)
+      setRevealed({ folders, path })
+    }).catch(reason => setPathError(reason instanceof Error ? reason.message : String(reason)))
+  }, [openRequest, rootLoading, workspaceRoot])
+  useEffect(() => {
+    if (!revealed) return
+    for (const folder of revealed.folders) tree.current?.open(folder)
+    const frame = requestAnimationFrame(() => {
+      tree.current?.select(revealed.path)
+      void tree.current?.scrollTo(revealed.path, 'smart')
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [revealed])
+
+  // Renamed from a menu: open tabs and unsaved text follow the file.
+  useEffect(() => onWorkspaceRename((from, to) => {
+    const move = (path: string) => renamedPath(path, from, to)
+    const opened = tree.current?.isOpen(from)
+    selectedFileRef.current = move(selectedFileRef.current)
+    setSelectedPath(move)
+    setOpenPaths(current => current.map(move))
+    setPreviewPath(move)
+    setFile(current => current && { ...current, path: move(current.path) })
+    setFileCache(current => renameKeys(current, from, to))
+    setDrafts(current => renameKeys(current, from, to))
+    setDiskChanged(current => new Set([...current].map(move)))
+    setLoaded(current => new Set([...current].map(move)))
+    setNodes(current => renameNodes(current, from, to))
+    const directory = latestFiles.current.rootDirectory
+    if (move(directory.relativePath) !== directory.relativePath) {
+      const next = resolveWorkspaceDirectory(move(directory.relativePath), workspaceRoot || DEFAULT_WORKSPACE_ROOT)
+      setRootDirectory(next)
+      setPathDraft(next.absolutePath)
+    }
+    if (opened) setRevealed({ folders: [to], path: to })
+    setManualRevision(value => value + 1)
+  }), [workspaceRoot])
 
   const closeFile = (path: string) => {
     if (drafts[path] !== undefined && drafts[path] !== fileCache[path]?.content &&
@@ -850,7 +963,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
     setFileLoading(true)
     setError('')
     try {
-      const next = await fetchWorkspaceFile(path)
+      const next = await readFile(path)
       setFileCache(current => ({ ...current, [path]: next }))
       setDrafts(current => ({ ...current, [path]: next.content }))
       if (selectedFileRef.current === path) setFile(next)
@@ -861,7 +974,13 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
 
   const ext = selectedPath.split('.').at(-1)?.toLowerCase()
   const markdown = ['md', 'mdx', 'markdown'].includes(ext ?? '')
-  const editing = !markdown || previewPath !== selectedPath
+  const svg = isSvg(selectedPath)
+  const picture = isPicture(selectedPath)
+  const previewable = markdown || svg
+  const previewing = previewable && previewPath === selectedPath
+  const editing = !previewing
+  // The file list lies over the panel: what is centred makes room for it.
+  const besideExplorer = explorerOpen ? 'calc(var(--workbench-explorer-width) + 1rem)' : '1rem'
   const [wrapLines, setWrapLines] = useStoredState('nubols.editor.wrap', false)
   // A document's links: other files open here, headings scroll, the Web opens outside.
   const openDocumentLink = (event: MouseEvent<HTMLAnchorElement>, href: string | undefined) => {
@@ -907,7 +1026,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
         ...explorerLayoutStyle,
         // The file actions' width: 36px buttons 4px apart, the bar's 4px padding and
         // border, and its 12px margin on each side.
-        '--workbench-content-reserve': `${Math.max(128, 30 + 40 * (2 + Number(editing) + Number(markdown) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
+        '--workbench-content-reserve': `${Math.max(128, 30 + 40 * (2 + Number(editing) + Number(previewable) + Number(dirty) + Number(diskChanged.has(selectedPath))))}px`,
       } as CSSProperties}>
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Tabs
@@ -935,6 +1054,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
                     <WorkspaceTab
                       value={path}
                       label={baseName(path)}
+                      filePath={path}
                       fullPath={`${workspaceRoot || DEFAULT_WORKSPACE_ROOT}/${path}`}
                       selected={selectedPath === path}
                       onClose={() => closeFile(path)}
@@ -955,14 +1075,18 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
               <FileAction label="Reload file" onClick={() => { void reloadFile() }}><RefreshCw size={14} /></FileAction>
               <FileAction label={saving ? 'Saving file' : dirty ? 'Save unsaved changes' : 'Save file'} disabled={!dirty || saving} onClick={() => { void saveFile() }}>{saving ? <LoaderCircle size={14} className="animate-spin" /> : <Save size={14} />}</FileAction>
               {editing && <FileAction label={wrapLines ? 'Stop wrapping lines' : 'Wrap lines'} pressed={wrapLines} onClick={() => setWrapLines(value => !value)}><WrapText size={14} /></FileAction>}
-              {markdown && <FileAction label={previewPath === selectedPath ? 'Edit file' : 'Preview markdown'} onClick={() => setPreviewPath(current => current === selectedPath ? '' : selectedPath)}>{previewPath === selectedPath ? <Pencil size={14} /> : <Eye size={14} />}</FileAction>}
+              {previewable && <FileAction label={previewing ? 'Edit file' : svg ? 'Preview image' : 'Preview markdown'} onClick={() => setPreviewPath(current => current === selectedPath ? '' : selectedPath)}>{previewPath === selectedPath ? <Pencil size={14} /> : <Eye size={14} />}</FileAction>}
             </div></TooltipProvider>}
-            <div className={cn('h-full', file && !file.binary && (!markdown || previewPath !== selectedPath) ? 'overflow-hidden' : 'overflow-auto')}>
+            <div className={cn('h-full', file && !file.binary && !previewing ? 'overflow-hidden' : 'overflow-auto')}>
             {fileLoading ? <WorkbenchLoading label="Loading file" className="h-full" />
               : error && !file ? <WorkbenchError error={error} />
                 : !file ? <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]"><SelectPrompt rest="a file to preview it." listOpen={explorerOpen} onOpenList={() => setExplorerOpen(true)} /></div>
+                  : picture ? <PictureView key={selectedPath} path={selectedPath} revision={`${refreshRevision}:${manualRevision}`} right={besideExplorer} />
                   : file.binary ? <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-[var(--color-text-muted)]"><File size={22} />This file cannot be previewed as text.</div>
-                    : markdown && previewPath === selectedPath ? <article className="workspace-markdown min-w-0 max-w-full px-8 py-6">
+                    : svg && previewing ? <div className="flex h-full items-center justify-center p-4" style={{ paddingRight: besideExplorer }}>
+                      <img src={`data:image/svg+xml,${encodeURIComponent(draft)}`} alt={baseName(selectedPath)} className="max-h-full min-w-24 max-w-full object-contain" />
+                    </div>
+                    : previewing ? <article className="workspace-markdown min-w-0 max-w-full px-8 py-6">
                       <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={keepFileLinks} components={{
                         a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer" onClick={event => openDocumentLink(event, href)}>{children}</a>,
                       }}>{draft}</ReactMarkdown>

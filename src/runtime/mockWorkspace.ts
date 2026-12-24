@@ -25,6 +25,12 @@ const initialFiles: Record<string, string> = {
   'nubols-agent/docs/terminals.md': '# Terminals\n\nUse `/terminal` to list sessions. Press Escape twice to return to the chat.\n',
 }
 
+/** Stands in for a screenshot: a drawing, as the preview has no real files. */
+const previewPicture = (file: string) => {
+  const hue = [...file].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 360
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="780" height="480"><rect width="780" height="480" fill="hsl(${hue} 45% 22%)"/><circle cx="560" cy="170" r="90" fill="hsl(${hue} 70% 62%)"/><path d="M0 480 260 210 430 380 560 280 780 480Z" fill="hsl(${hue} 50% 40%)"/></svg>`
+}
+
 /** In-memory workspace fixtures. No disk reads, shell commands or external APIs. */
 export function createMockWorkspace(chat: string, extraChanges: () => WorkspaceChange[] = () => []) {
   const files = new Map(Object.entries(initialFiles))
@@ -60,6 +66,23 @@ export function createMockWorkspace(chat: string, extraChanges: () => WorkspaceC
         files.set(file, String(body.content))
       }
       return Response.json(fileResponse(file))
+    }
+    if (route === '/workspace/raw') {
+      const file = cleanPath(url.searchParams.get('path') ?? '')
+      if (!files.has(file)) return Response.json({ error: 'Preview file not found' }, { status: 404 })
+      return /\.png$/.test(file)
+        ? new Response(previewPicture(file), { headers: { 'Content-Type': 'image/svg+xml' } })
+        : new Response(files.get(file), { headers: { 'Content-Type': file.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream' } })
+    }
+    if (route === '/workspace/rename' && method === 'POST') {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { path: string; name: string }
+      const from = cleanPath(body.path), to = [...from.split('/').slice(0, -1), body.name].join('/')
+      if ([...files.keys()].some(file => file === to || file.startsWith(`${to}/`))) return Response.json({ error: 'A file or folder with this name already exists.' }, { status: 409 })
+      for (const [file, content] of [...files]) if (file === from || file.startsWith(`${from}/`)) {
+        files.delete(file)
+        files.set(to + file.slice(from.length), content)
+      }
+      return Response.json({ path: to })
     }
     if (route === '/changes') return Response.json({ changes: [...extraChanges(), ...changes] })
     const changeMatch = route.match(/^\/changes\/([^/]+)(?:\/(revert|unrevert))?$/)

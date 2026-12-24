@@ -11,6 +11,7 @@ export function WorkspaceTab({
   onClose,
   className,
   showTooltip = true,
+  filePath,
 }: {
   value: string
   label: string
@@ -19,6 +20,8 @@ export function WorkspaceTab({
   onClose?: () => void
   className?: string
   showTooltip?: boolean
+  /** The workspace file the tab shows, for the file menu. */
+  filePath?: string
 }) {
   const trigger = <TabsTrigger
     value={value}
@@ -31,6 +34,7 @@ export function WorkspaceTab({
   return (
     <div
       role="presentation"
+      data-file-path={filePath}
       className={cn(
         'group/workspace-tab flex h-full min-w-0 shrink-0 items-stretch border-r border-[var(--color-border-subtle)]',
         selected && 'bg-[var(--color-surface-sidebar)]',

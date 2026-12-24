@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { Shield, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { Shield, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 import { capabilityMetadata, type CapabilityKind } from './capability-metadata'
 import { ModelCompanyIcon, ModelSourceIcon } from './model-icon'
@@ -12,6 +12,7 @@ export function ModelIdentity({
   name,
   provider,
   effort,
+  unavailable = false,
   className,
 }: {
   model: string
@@ -19,11 +20,12 @@ export function ModelIdentity({
   name?: string
   provider?: string
   effort?: string
+  unavailable?: boolean
   className?: string
 }) {
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
-      <ModelCompanyIcon model={model} provider={provider} />
+    <span className={cn('inline-flex min-w-0 items-center gap-1.5', unavailable && 'text-[var(--color-status-warning)]', className)}>
+      {unavailable ? <TriangleAlert size={13} className="shrink-0" /> : <ModelCompanyIcon model={model} provider={provider} />}
       <ModelName name={name?.trim() || shortModelName(model)} />
       {effort && (
         <>
@@ -65,11 +67,13 @@ function ModelName({ name }: { name: string }) {
   )
 }
 
-export function ModelOption({ active, model, provider, title, onClick }: {
+export function ModelOption({ active, model, provider, title, unavailable, onClick }: {
   active: boolean
   model: string
   provider?: string
   title: string
+  /** Why it cannot be chosen now. */
+  unavailable?: string
   onClick: () => void
 }) {
   return (
@@ -77,15 +81,17 @@ export function ModelOption({ active, model, provider, title, onClick }: {
       type="button"
       role="option"
       aria-selected={active}
+      disabled={Boolean(unavailable)}
       onClick={onClick}
       className={cn(
-        'mobile-menu-control flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 max-sm:py-1.5 text-left transition-colors duration-100',
+        'disabled:pointer-events-none mobile-menu-control flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 max-sm:py-1.5 text-left transition-colors duration-100',
         active ? 'bg-white/[0.08]' : 'hover:bg-[var(--color-surface-menu-hover)]',
       )}
     >
       <ModelCompanyIcon model={model} provider={provider} />
-      <span className={cn('mobile-menu-label min-w-0 truncate text-ui-sm font-medium', active ? 'text-white/90' : 'text-white/65')}>
+      <span className={cn('mobile-menu-label min-w-0 truncate text-ui-sm font-medium', unavailable ? 'text-[var(--color-text-disabled)]' : active ? 'text-white/90' : 'text-white/65')}>
         {title}
+        {unavailable && <span className="block truncate text-ui-xs font-normal text-[var(--color-status-warning)]">{unavailable}</span>}
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
         <ModelSourceIcon model={model} provider={provider} />
