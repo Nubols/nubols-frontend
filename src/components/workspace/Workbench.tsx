@@ -613,6 +613,12 @@ function PictureView({ path, revision, right }: { path: string; revision: string
   )
 }
 
+// Files are not dragged here. The tree would still start react-dnd's HTML5
+// engine, of which a page may only have one: a second list, or one not quite
+// gone yet, took the whole app down with an error.
+const release = () => {}
+const noDragging = () => ({ profile: () => ({}), setup: release, teardown: release, connectDragSource: () => release, connectDragPreview: () => release, connectDropTarget: () => release })
+
 function FileTreeRow({
   node,
   style,
@@ -1131,6 +1137,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
                     overscanCount={6}
                     searchTerm={filter}
                     selection={selectedPath || undefined}
+                    dndBackend={noDragging}
                     disableDrag
                     disableDrop
                     disableEdit
