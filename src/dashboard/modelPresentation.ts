@@ -12,7 +12,8 @@ const UPPER = new Set(['gpt', 'glm', 'gpt-oss'])
  */
 export function tidyModelName(id: string): string {
   const slug = id.trim().slice(id.trim().lastIndexOf('/') + 1)
-  if (!slug) return 'Unknown model'
+  // Requests saved without a model name, such as Claude Code's own default.
+  if (!slug || slug === 'unknown') return 'Model not recorded'
   if (/^o\d/i.test(slug)) return slug
   const parts = slug.split('-').filter(part => !/^\d{8}$/.test(part))
   const words: string[] = []

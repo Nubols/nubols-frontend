@@ -413,7 +413,7 @@ export default function WorkspaceApp({
     let active = true
     let retry: number | undefined
     const load = (failures: number) => {
-      void fetchSession(activeChat)
+      void fetchSession(activeChat, true)
         .then(session => { if (active) applySettings(activeChat, settingsFromSession(session)) })
         // One lost request must not leave the composer without its controls.
         .catch(() => { if (active) retry = window.setTimeout(() => load(failures + 1), Math.min(8000, 500 * 2 ** failures)) })
