@@ -470,7 +470,7 @@ function ReviewTurnSelector({
           <ChevronDown size={12} className={cn('shrink-0 text-[var(--color-text-disabled)] transition-transform', open && 'rotate-180')} />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="bottom" className="w-60 p-1">
+      <PopoverContent align="start" side="bottom" className="w-60">
         <div role="listbox" aria-label="Choose review turn">
           {options.map(option => (
             <button

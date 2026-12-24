@@ -60,7 +60,6 @@ export function MultiSelect({ options, value, onChange, placeholder = 'Select op
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="p-1"
         style={{ width: 'var(--radix-popover-trigger-width)' }}
       >
         <div role="listbox" aria-multiselectable="true" className="max-h-52 overflow-y-auto">

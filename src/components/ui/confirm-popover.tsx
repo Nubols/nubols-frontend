@@ -12,7 +12,7 @@ export function ConfirmMessage({ title, children, onCancel, onConfirm }: {
   onConfirm: () => void
 }) {
   return (
-    <div className="space-y-3 p-2.5" onClick={event => event.stopPropagation()}>
+    <div className="space-y-3 p-2" onClick={event => event.stopPropagation()}>
       <div>
         <p className="text-ui-sm font-semibold text-white/90">{title}</p>
         <p className="mt-1 text-ui-xs leading-relaxed text-white/45">{children}</p>

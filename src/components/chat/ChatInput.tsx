@@ -879,7 +879,7 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
                     <TooltipContent side="top">Agent selection</TooltipContent>
                   </Tooltip>
 
-                  <PopoverContent side="top" align="start" className={cn('max-w-[calc(100vw-1rem)] p-1.5', agentDetailsOpen ? 'w-72' : 'w-48')} onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
+                  <PopoverContent side="top" align="start" className={cn('max-w-[calc(100vw-1rem)]', agentDetailsOpen ? 'w-72' : 'w-48')} onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}>
                     {/* Hovering an agent shows what it runs with beside it, like
                         the account menu's usage; clicking selects it. */}
                     <HoverMenu
