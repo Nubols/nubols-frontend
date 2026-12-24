@@ -178,8 +178,8 @@ const models: ModelCatalog = {
 }
 
 const planWindows = [
-  { provider: 'codex', id: 'five_hour', usedPercent: 18, resetsAt: 1_770_018_000 },
-  { provider: 'codex', id: 'seven_day', usedPercent: 34, resetsAt: 1_770_400_000 },
+  { provider: 'codex', id: 'five_hour', usedPercent: 18, resetsAt: Math.floor(Date.now() / 1000) + 2 * 3600 },
+  { provider: 'codex', id: 'seven_day', usedPercent: 34, resetsAt: Math.floor(Date.now() / 1000) + 4 * 86_400 },
 ]
 
 const capabilities: CapabilityCatalog = {

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { apiUsage, missingLimitsNote, planRows, usedPercentLabel } from '../src/dashboard/usage'
+import { apiUsage, currentWindow, missingLimitsNote, planRows, usedPercentLabel } from '../src/dashboard/usage'
 import { planWindowLabel } from '../src/components/workspace/planUsage'
 
 const usage = { provider: 'openai-chatgpt', requests: 3, measuredRequests: 3, missingUsageRequests: 0, inputTokens: 1, outputTokens: 1, cachedTokens: 0, totalTokens: 2 }
@@ -46,4 +46,12 @@ test('Antigravity is never listed as API use', () => {
 
 test('a barely started window is not shown as unused', () => {
   expect([0, 0.3, 50.4, 99.6, 100].map(usedPercentLabel)).toEqual(['0%', '<1%', '50%', '99%', '100%'])
+})
+
+test('an unused window has not started, and one past its reset is unused', () => {
+  const window = { provider: 'codex', id: 'five_hour', windowMinutes: 300, reportedAt: 1000, resetsAt: 1000 + 18_003 }
+  expect(currentWindow({ ...window, usedPercent: 0 }, 2_000_000)).toEqual({ usedPercent: 0, started: false })
+  expect(currentWindow({ ...window, usedPercent: 0, resetsAt: 9000 }, 2_000_000)).toEqual({ usedPercent: 0, started: true })
+  expect(currentWindow({ ...window, usedPercent: 40 }, 2_000_000)).toEqual({ usedPercent: 40, started: true })
+  expect(currentWindow({ ...window, usedPercent: 40 }, 20_000_000)).toEqual({ usedPercent: 0, started: false })
 })

@@ -69,6 +69,17 @@ export function planColor(plan: string, group = ''): string {
   return plan === 'Claude' ? '#d97757' : 'var(--color-text-primary)'
 }
 
+/**
+ * A window as it is now: one that reset since it was reported is unused, and
+ * an unused one starts with the next request, so it has no reset time yet.
+ */
+export function currentWindow(window: PlanWindow, nowMs: number): { usedPercent?: number; started: boolean } {
+  if (window.resetsAt * 1000 <= nowMs) return { usedPercent: window.usedPercent === undefined ? undefined : 0, started: false }
+  const { usedPercent, windowMinutes, reportedAt } = window
+  const untouched = usedPercent === 0 && !!windowMinutes && !!reportedAt && window.resetsAt - reportedAt >= windowMinutes * 60 - 60
+  return { usedPercent, started: !untouched }
+}
+
 /** A started window never reads as unused, nor a nearly full one as full. */
 export function usedPercentLabel(percent: number): string {
   if (percent > 0 && percent < 1) return '<1%'
