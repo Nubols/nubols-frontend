@@ -23,13 +23,14 @@ export function SecurityModeSelect({
   onChange,
   disabled = false,
   appearance = 'composer',
-  side = appearance === 'composer' ? 'top' : 'bottom',
+  side = appearance === 'composer' || appearance === 'card' ? 'top' : 'bottom',
 }: {
   mode: SecurityMode
   selectedMode?: SecurityMode
   onChange: (mode: SecurityMode) => void
   disabled?: boolean
-  appearance?: 'composer' | 'field' | 'row'
+  /** card: the icon alone, as on the agent cards. */
+  appearance?: 'composer' | 'field' | 'row' | 'card'
   side?: 'top' | 'bottom'
 }) {
   const [open, setOpen] = useState(false)
@@ -49,6 +50,8 @@ export function SecurityModeSelect({
                 'mobile-control flex items-center gap-1.5 text-ui-sm font-medium text-white/60 outline-none transition-colors duration-150 hover:text-white/90 disabled:opacity-40',
                 appearance === 'composer'
                   ? 'mobile-compact-control h-(--control-height-xs) rounded-lg px-2 hover:bg-white/[0.06] sm:px-2.5'
+                  : appearance === 'card'
+                    ? 'mobile-compact-control h-(--control-height-xs) shrink-0 rounded-lg px-2 hover:bg-white/[0.06] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)]'
                   : appearance === 'field'
                     ? 'ui-border-control h-[var(--control-height-field)] w-full justify-between rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-3 hover:bg-[var(--color-surface-field-focus)]'
                     : 'ui-border-control h-[var(--control-height-field)] w-full justify-between rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 sm:w-52 hover:bg-[var(--color-surface-field-focus)]',
@@ -56,14 +59,14 @@ export function SecurityModeSelect({
               )}
             >
               <span className="flex min-w-0 items-center gap-1.5">
-                <SecurityModeIcon mode={mode} />
-                <span className={cn(appearance === 'composer' && 'hidden sm:inline')}>{modeLabel(mode)}</span>
+                <SecurityModeIcon mode={mode} size={appearance === 'card' ? 13 : undefined} />
+                {appearance !== 'card' && <span className={cn(appearance === 'composer' && 'hidden sm:inline')}>{modeLabel(mode)}</span>}
               </span>
-              <ChevronDown size={11} className={cn('shrink-0 transition-transform duration-150', appearance === 'composer' && 'hidden sm:block', open && 'rotate-180')} />
+              {appearance !== 'card' && <ChevronDown size={11} className={cn('shrink-0 transition-transform duration-150', appearance === 'composer' && 'hidden sm:block', open && 'rotate-180')} />}
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
-        <TooltipContent side={side}>Security mode</TooltipContent>
+        <TooltipContent side={side}>{appearance === 'card' ? `Security: ${modeLabel(mode)}${selectedMode === 'default' && mode !== 'default' ? ' (Default)' : ''}` : 'Security mode'}</TooltipContent>
       </Tooltip>
 
       <PopoverContent side={side} align="start" className="w-72 max-w-[calc(100vw-1rem)]" onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}>

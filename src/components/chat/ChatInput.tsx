@@ -1,6 +1,6 @@
 import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, Square, Paperclip, ChevronDown, Bot, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil, Server } from 'lucide-react'
+import { ArrowUp, Square, Paperclip, ChevronDown, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil, Server } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { isCommandMessage, matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
@@ -9,6 +9,7 @@ import { fitTextarea } from '#nubols/lib/fitTextarea'
 import { composerEnterSubmits, touchComposerInput } from '#nubols/lib/composerKeyboard'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
+import { AgentIcon } from '#nubols/components/ui/agent-icon'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { HoverMenu } from '#nubols/components/ui/hover-menu'
 import { ContextSelect } from '#nubols/components/ui/context-select'
@@ -847,7 +848,7 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div className="flex items-center gap-1.5 mobile-control mobile-compact-control h-(--control-height-xs) px-2 sm:px-2.5 rounded-lg text-ui-sm font-medium text-white/70 bg-white/[0.04] select-none">
-                      <Bot size={15} className="shrink-0 text-white/45" />
+                      <AgentIcon agent={agents.find(agent => agent.name === lockedAgent) ?? { name: lockedAgent }} className="shrink-0 text-white/45" />
                       <span className="hidden sm:inline">{formatAgentName(lockedAgent)}</span>
                     </div>
                   </TooltipTrigger>
@@ -869,7 +870,7 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
                             agentOpen && 'bg-white/[0.06] text-white/90',
                           )}
                         >
-                          <Bot size={15} className="shrink-0 text-white/40" />
+                          <AgentIcon agent={agents.find(agent => agent.name === (selectedAgent ?? 'Default'))} className="shrink-0 text-white/40" />
                           <span className="hidden sm:inline">{selectedAgent ? formatAgentName(selectedAgent) : 'Default'}</span>
                           <ChevronDown size={11} className={cn('hidden transition-transform duration-150 sm:block', agentOpen && 'rotate-180')} />
                         </button>
@@ -888,15 +889,17 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
                       items={[
                         {
                           label: 'Default',
+                          icon: <AgentIcon agent={defaultAgent} />,
                           active: !selectedAgent,
                           onSelect: () => onSwitchAgent(null),
                           panel: <AgentDetailPanel agent={defaultAgent} models={models} />,
                         },
                         ...configuredAgents.map(agent => ({
                           label: formatAgentName(agent.name),
+                          icon: <AgentIcon agent={agent} />,
                           active: agent.name === selectedAgent,
                           onSelect: () => onSwitchAgent(agent.name),
-                          panel: <AgentDetailPanel agent={agent} models={models} />,
+                          panel: <AgentDetailPanel agent={agent} fallback={defaultAgent} models={models} />,
                         })),
                       ]}
                     />

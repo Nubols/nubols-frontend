@@ -234,6 +234,8 @@ export interface AgentInfo {
   name: string
   prompt?: string
   description?: string
+  /** Its icon's name, '' for the usual one; undefined on runtimes from before v0.4.0. */
+  icon?: string
   model?: string
   temperature?: number
   max_tokens?: number
@@ -519,7 +521,7 @@ export async function saveHook(name: string, hook: Omit<HookInfo, 'name'>, expec
   if (!res.ok) await configurationWriteError(res, 'save hook')
 }
 
-export async function deleteCapability(kind: 'mcps' | 'skills' | 'rules' | 'commands' | 'hooks', name: string, expectedRevision: string): Promise<void> {
+export async function deleteCapability(kind: 'agents' | 'mcps' | 'skills' | 'rules' | 'commands' | 'hooks', name: string, expectedRevision: string): Promise<void> {
   const res = await runtimeRequest(`/capabilities/${kind}/${encodeURIComponent(name)}`, { method: 'DELETE', headers: expectedRevision ? { 'If-Match': expectedRevision } : undefined })
   if (!res.ok) await configurationWriteError(res, 'delete capability')
 }

@@ -160,7 +160,7 @@ export function DocumentPanel({ className, ...props }: HTMLAttributes<HTMLDivEle
 
 export function DocumentPanelGroup({ className, title, children, ...props }: Omit<HTMLAttributes<HTMLDivElement>, 'title'> & { title: ReactNode }) {
   return (
-    <div className={cn('border-t border-white/[0.07] pt-3 first:border-t-0 [&+&]:mt-4', className)} {...props}>
+    <div className={cn('border-t border-white/[0.07] pt-3 first:border-t-0 first:pt-0 [&+&]:mt-4', className)} {...props}>
       <h3 className="mb-1 text-ui-2xs font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">{title}</h3>
       {children}
     </div>

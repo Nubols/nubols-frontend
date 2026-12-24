@@ -33,6 +33,7 @@ export function RuntimeModelSelector({
   inheritedReasoningEffort = 'medium',
   streaming = false,
   appearance = 'compact',
+  inherits = false,
   onSwitchModel,
   onSwitchReasoningEffort,
 }: {
@@ -44,7 +45,9 @@ export function RuntimeModelSelector({
   reasoningEffortOverride?: ReasoningEffort | null
   inheritedReasoningEffort?: ReasoningEffort
   streaming?: boolean
-  appearance?: 'compact' | 'field'
+  appearance?: 'compact' | 'field' | 'card'
+  /** The model is not the agent's own: marked as the default one. */
+  inherits?: boolean
   onSwitchModel: (choice: string | 'default') => void
   onSwitchReasoningEffort: (choice: ReasoningEffortChoice) => void
 }) {
@@ -113,7 +116,7 @@ export function RuntimeModelSelector({
       <Skeleton label="Loading models">
         <ModelCatalogPendingContext.Provider value={false}>
           <RuntimeModelSelector models={[PLACEHOLDER_MODEL]} model={PLACEHOLDER_MODEL.slug} reasoningEffort={reasoningEffort}
-            appearance={appearance} onSwitchModel={onSwitchModel} onSwitchReasoningEffort={onSwitchReasoningEffort} />
+            appearance={appearance} inherits={inherits} onSwitchModel={onSwitchModel} onSwitchReasoningEffort={onSwitchReasoningEffort} />
         </ModelCatalogPendingContext.Provider>
       </Skeleton>
     )
@@ -131,7 +134,7 @@ export function RuntimeModelSelector({
           'inline-flex items-center text-ui-sm text-[var(--color-text-muted)] underline underline-offset-4 transition-colors hover:text-[var(--color-text-primary)]',
           appearance === 'field'
             ? 'ui-border-control h-[var(--control-height-field)] w-full rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3'
-            : 'h-(--control-height-xs) px-2',
+            : cn('h-(--control-height-xs) px-2', appearance === 'card' && 'text-ui-xs'),
         )}
       >
         Configure your provider
@@ -157,8 +160,10 @@ export function RuntimeModelSelector({
                 className={cn(
                   appearance === 'field'
                     ? 'mobile-control flex h-(--control-height-sm) w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-control)] px-2.5 text-left text-ui-sm text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-surface-control-hover)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:opacity-40'
-                    : 'mobile-control mobile-compact-control flex h-(--control-height-xs) max-w-60 items-center gap-1.5 rounded-lg px-2 text-ui-sm font-medium sm:px-2.5 text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
-                  runtimeOpen && appearance === 'compact' && 'bg-white/[0.06] text-white/90',
+                    : appearance === 'card'
+                      ? 'mobile-control flex h-(--control-height-xs) min-w-0 items-center gap-1.5 rounded-lg px-2 text-ui-xs outline-none transition-colors hover:bg-white/[0.06] hover:text-white/90 focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] disabled:opacity-40'
+                      : 'mobile-control mobile-compact-control flex h-(--control-height-xs) max-w-60 items-center gap-1.5 rounded-lg px-2 text-ui-sm font-medium sm:px-2.5 text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
+                  runtimeOpen && appearance !== 'field' && 'bg-white/[0.06] text-white/90',
                 )}
               >
                 <ModelIdentity
@@ -167,16 +172,17 @@ export function RuntimeModelSelector({
                   provider={selectedProvider}
                   effort={effectiveEffort}
                   unavailable={Boolean(unavailable)}
-                  className={appearance === 'field' ? 'min-w-0 flex-1' : 'max-sm:[&>span:not(:first-child)]:hidden'}
+                  className={appearance === 'field' ? 'min-w-0 flex-1' : appearance === 'card' ? 'min-w-0' : 'max-sm:[&>span:not(:first-child)]:hidden'}
                 />
-                <ChevronDown
+                {inherits && <span className="shrink-0 text-[var(--color-text-subtle)]">(Default)</span>}
+                {appearance !== 'card' && <ChevronDown
                   size={11}
                   className={cn(
                     'shrink-0 transition-transform duration-150',
                     appearance === 'compact' && 'hidden sm:block',
                     runtimeOpen && 'rotate-180',
                   )}
-                />
+                />}
               </button>
             </PopoverTrigger>
           </TooltipTrigger>
