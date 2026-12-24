@@ -297,7 +297,8 @@ export function WorkbenchMenu({
                         onClick={() => onSelect(id)}
                         // A `control` row: padding and icon follow the text, which on
                         // phones grows to the 16px, 44px touch size (`mobile-control`).
-                        className="control mobile-control hit-gap flex w-full bg-[var(--color-surface-panel)] text-left text-ui-sm leading-[1.5] text-[var(--color-text-secondary)] transition-colors [--gap:0.25rem] [--pad:calc(10/12)] [--round:0.5] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+                        // The icon is never smaller than the sidebar's 15px.
+                        className="control mobile-control hit-gap flex w-full bg-[var(--color-surface-panel)] text-left text-ui-sm leading-[1.5] text-[var(--color-text-secondary)] transition-colors [--gap:0.25rem] [--icon:max(15px,calc(var(--cap)*1.5))] [--pad:calc(10/12)] [--round:0.5] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
                       >
                         <Icon className="text-[var(--color-text-muted)]" />
                         <span>{label}</span>
