@@ -217,18 +217,20 @@ export default function WorkspaceApp({
 
   const { connection, chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats(undefined, runtimeDirectory?.id)
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
-  const [selectedAgent, setSelectedAgent] = useState<string | null>(null)
-  const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>('default')
-  const [securityModeOverride, setSecurityModeOverride] = useState<ExplicitSecurityMode | null>(null)
-  const [sessionInfo, setSessionInfo]     = useState<SessionInfo | null>(null)
+  // Switching runtime mounts this workspace again with a chat already open.
+  const [first] = useState(() => initialChat ? recallSettings(activeTransport, initialChat) : undefined)
+  const [selectedAgent, setSelectedAgent] = useState<string | null>(first?.agent ?? null)
+  const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>(first?.securityMode ?? 'default')
+  const [securityModeOverride, setSecurityModeOverride] = useState<ExplicitSecurityMode | null>(first?.securityModeOverride ?? null)
+  const [sessionInfo, setSessionInfo]     = useState<SessionInfo | null>(first?.session ?? null)
   // The chat whose settings the composer shows. Until they are known, its
   // controls stay hidden instead of showing the previous chat's.
-  const [settingsChat, setSettingsChat]   = useState<string | null>(null)
-  const [pendingCwd, setPendingCwd]       = useState(profile.workspace)
-  const [sessionReasoningEffort, setReasoningEffort] = useState<ReasoningEffort>(profile.defaultEffort ?? 'medium')
-  const [reasoningEffortOverride, setReasoningEffortOverride] = useState<ReasoningEffort | null>(profile.defaultEffort)
-  const [sessionModel, setModel]                   = useState(profile.defaultModel)
-  const [modelOverride, setModelOverride]   = useState<string | null>(profile.defaultModel || null)
+  const [settingsChat, setSettingsChat]   = useState<string | null>(first ? initialChat : null)
+  const [pendingCwd, setPendingCwd]       = useState(first?.cwd ?? profile.workspace)
+  const [sessionReasoningEffort, setReasoningEffort] = useState<ReasoningEffort>(first?.reasoningEffort ?? profile.defaultEffort ?? 'medium')
+  const [reasoningEffortOverride, setReasoningEffortOverride] = useState<ReasoningEffort | null>(first ? first.reasoningEffortOverride : profile.defaultEffort)
+  const [sessionModel, setModel]                   = useState(first?.model ?? profile.defaultModel)
+  const [modelOverride, setModelOverride]   = useState<string | null>(first ? first.modelOverride : profile.defaultModel || null)
   // Until the runtime answers, show the models and default this host saw last.
   const [cachedCatalog] = useState(() => readModelCatalogCache(preferences))
   const [models, setModels]                 = useState<ModelInfo[]>(cachedCatalog.models)
@@ -389,10 +391,15 @@ export default function WorkspaceApp({
       return
     }
     let active = true
-    void fetchSession(activeChat)
-      .then(session => { if (active) applySettings(activeChat, settingsFromSession(session)) })
-      .catch(() => { /* asked again when the connection is back */ })
-    return () => { active = false }
+    let retry: number | undefined
+    const load = (failures: number) => {
+      void fetchSession(activeChat)
+        .then(session => { if (active) applySettings(activeChat, settingsFromSession(session)) })
+        // One lost request must not leave the composer without its controls.
+        .catch(() => { if (active) retry = window.setTimeout(() => load(failures + 1), Math.min(8000, 500 * 2 ** failures)) })
+    }
+    load(0)
+    return () => { active = false; window.clearTimeout(retry) }
   }, [activeChat, applySettings, offline])
 
   // Kept as they change, so coming back to the chat shows them at once.
