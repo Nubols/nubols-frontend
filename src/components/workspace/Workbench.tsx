@@ -389,7 +389,9 @@ function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selection
           {error && <div role="alert" className="border-b border-[var(--color-border-subtle)] px-4 py-2 text-xs text-[var(--color-status-danger)]">{error}</div>}
           <div className="min-h-0 flex-1 overflow-auto">
             {detailLoading || (loading && turnChanges.length === 0) ? <WorkbenchLoading label="Loading diff" className="py-4" />
-              : selectedChange && diff.length > 0 ? <DiffCodeContent lines={diff} path={selectedChange.path} className="py-4" />
+              : selectedChange && diff.length > 0
+                // The scrollbar lies over the diff, so a line's color reaches the edge.
+                ? <ScrollArea key={selectedChange.id} type="auto" className="h-full" viewportClassName="[&>div]:!block"><DiffCodeContent lines={diff} path={selectedChange.path} className="py-4" /></ScrollArea>
                 : <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[var(--color-text-muted)]">
                   {loading ? 'Loading workspace changes…' : turnChanges.length === 0 ? 'No tracked file changes for this turn.' : selectedChange ? 'No diff content for this file.' : <SelectPrompt rest="a changed file to inspect its diff." listOpen={explorerOpen} onOpenList={() => setExplorerOpen(true)} />}
                 </div>}
