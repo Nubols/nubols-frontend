@@ -10,8 +10,6 @@ import {
   Check, ChevronDown, ChevronRight, Eye, File, FileCode2, Folder,
   History, LoaderCircle, PanelRightClose, PanelRightOpen, Pencil, Redo2, RefreshCw, Save, Undo2, WrapText,
 } from 'lucide-react'
-import { createElement as createSyntaxElement, type createElementProps } from 'react-syntax-highlighter'
-import { refractor } from 'refractor/all'
 import { SearchField } from '#nubols/components/ui/search-field'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import { Tabs, TabsList } from '#nubols/components/ui/tabs'
@@ -28,7 +26,6 @@ import { useWorkspaceImage } from '#nubols/hooks/useWorkspaceImage'
 import { openExternalLink } from '#nubols/lib/externalLink'
 import { useStoredState } from '#nubols/hooks/useStoredState'
 import { DEFAULT_WORKSPACE_ROOT, initialWorkspaceDirectory, resolveWorkspaceDirectory, workspaceFileLink, type ResolvedWorkspaceDirectory } from '#nubols/lib/workspacePath'
-import { useThemePreference } from '#nubols/theme/theme'
 import {
   fetchSystemPrompt, fetchWorkspaceChange, fetchWorkspaceChanges, fetchWorkspaceFile,
   fetchWorkspaceFiles, mutateWorkspaceChange, saveWorkspaceFile,
@@ -36,9 +33,9 @@ import {
   type WorkspaceFileEntry,
 } from '#nubols/lib/api'
 import { parseUnifiedDiff } from '#nubols/lib/toolPresentation'
-import { splitSyntaxNodesAtLineBreaks } from '#nubols/lib/workspaceSyntax'
-import { prismSyntaxStyle, codeTypography } from '#nubols/lib/syntaxTheme'
 import { DiffCodeContent } from '../ui/DiffCodeContent'
+import { NumberedCodeContent } from './NumberedCodeContent'
+import { SystemPromptSections } from './SystemPromptSections'
 import { WorkspaceCodeEditor } from './WorkspaceCodeEditor'
 import { ALL_REVIEW_TURNS, LATEST_REVIEW_TURN, changesForReviewTurn, groupReviewChangesByTurn, reviewTurnOptions, reviewTurnSelectionForChange, type ReviewTurnOption } from '#nubols/lib/reviewTurns'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
@@ -156,15 +153,7 @@ function SystemPromptView({ chatName }: { chatName: string }) {
   if (loading) return <WorkbenchLoading label="Loading system prompt" />
   if (error) return <WorkbenchError error={error} />
   if (!payload) return null
-  return (
-    <ScrollArea className="min-h-0 flex-1" viewportClassName="!overflow-x-auto">
-      <NumberedCodeContent content={payload.system_prompt} language="markdown" />
-      {/* The tools follow the prompt, laid out the same, after a dividing line. */}
-      <section className="border-t border-[var(--color-border-subtle)]">
-        <NumberedCodeContent content={JSON.stringify(payload.tools, null, 2)} language="json" />
-      </section>
-    </ScrollArea>
-  )
+  return <SystemPromptSections payload={payload} />
 }
 
 function ReviewView({ chatName, workspaceRoot, active, reviewRevision, selectionRequest, onSelectionHandled }: {
@@ -1158,93 +1147,6 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
     </div>
   )
 }
-
-const NumberedCodeContent = memo(function NumberedCodeContent({ content, language }: { content: string; language: string }) {
-  const { resolvedTheme } = useThemePreference()
-  const syntaxStyle = prismSyntaxStyle(resolvedTheme)
-  const rows = useMemo(() => {
-    const syntaxTree = content.length <= 100_000 && refractor.registered(language)
-      ? refractor.highlight(content, language) : null
-    return syntaxTree
-      ? splitSyntaxNodesAtLineBreaks(syntaxTree.children as createElementProps['node'][])
-      : content.split('\n').map(line => [{ type: 'text' as const, value: line }])
-  }, [content, language])
-  const gutterWidth = `calc(${String(rows.length).length}ch + 1.25rem)`
-  return (
-    <pre
-      style={{
-        ...syntaxStyle['pre[class*="language-"]'],
-        boxSizing: 'border-box',
-        width: '100%',
-        maxWidth: '100%',
-        margin: 0,
-        padding: '1rem 1rem 1rem 0',
-        background: 'transparent',
-        ...codeTypography,
-        overflowX: 'hidden',
-        tabSize: 4,
-      }}
-    >
-      <code
-        style={{
-          ...syntaxStyle['code[class*="language-"]'],
-          display: 'block',
-          width: '100%',
-          maxWidth: '100%',
-          fontFamily: 'inherit',
-          whiteSpace: 'normal',
-          background: 'transparent',
-        }}
-      >
-        {rows.map((tokens, rowIndex) => (
-          <div
-            key={`line-${rowIndex + 1}`}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: `${gutterWidth} minmax(0, 1fr)`,
-              width: '100%',
-              minWidth: 0,
-              minHeight: '1.25rem',
-              lineHeight: '1.25rem',
-            }}
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                boxSizing: 'border-box',
-                width: '100%',
-                minWidth: 0,
-                paddingLeft: '0.5rem',
-                paddingRight: '0.75rem',
-                color: 'var(--color-text-disabled)',
-                textAlign: 'right',
-                whiteSpace: 'nowrap',
-                userSelect: 'none',
-              }}
-            >
-              {rowIndex + 1}
-            </span>
-            <span
-              style={{
-                display: 'block',
-                minWidth: 0,
-                whiteSpace: 'pre-wrap',
-                overflowWrap: 'break-word',
-              }}
-            >
-              {tokens.map((node, nodeIndex) => createSyntaxElement({
-                node,
-                stylesheet: syntaxStyle,
-                useInlineStyles: true,
-                key: `${rowIndex}-${nodeIndex}`,
-              }))}
-            </span>
-          </div>
-        ))}
-      </code>
-    </pre>
-  )
-})
 
 /** Code (a prompt, a diff, a file) still loading: the code view as a skeleton. */
 function WorkbenchLoading({ label, className }: { label: string; className?: string }) {
