@@ -152,7 +152,7 @@ export function LocalSettings({
         )}
         {onWelcome && (
           <SettingsRow label="Welcome setup" description="Your name, providers and default model, step by step.">
-            <Button variant="secondary" size="compact" onClick={onWelcome}>Run again</Button>
+            <Button variant="secondary" size="small" onClick={onWelcome}>Run again</Button>
           </SettingsRow>
         )}
       </SettingsSection>
