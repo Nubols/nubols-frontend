@@ -56,10 +56,10 @@ const wide = innerWidth >= 640
 async function run() {
   const stay = new URLSearchParams(location.search).get('stay')
   await pause(900)
-  const empty = button('No MCPs yet')
-  assert(empty.textContent!.includes('New MCP'), 'the empty card says what to do')
+  const newButtons = () => [...document.querySelectorAll<HTMLButtonElement>('main button')].filter(item => /^New /.test(item.textContent!))
+  assert(document.querySelector('main h2')!.textContent === 'No MCPs yet' && !document.querySelector('article') && newButtons().length === 2, 'an empty list says so, without a card')
   if (stay === 'empty') return
-  empty.click(); await pause(700)
+  newButtons()[1].click(); await pause(700)
   const transport = field('MCP transport').getBoundingClientRect(), url = field('https://example.com/mcp').getBoundingClientRect()
   if (wide) assert(transport.top === url.top && transport.bottom === url.bottom, `Transport and Server URL line up: ${transport.top}-${transport.bottom} and ${url.top}-${url.bottom}`)
   else assert(transport.height === url.height && transport.left === url.left && transport.width === url.width, `stacked fields match: ${transport.height} and ${url.height}`)
@@ -67,7 +67,7 @@ async function run() {
   button('Close capability editor').click(); await pause()
 
   await openTab('Rules')
-  button('No rules yet').click(); await pause(700)
+  assert(document.querySelector('main h2')!.textContent === 'No rules yet', 'names the kind'); newButtons()[1].click(); await pause(700)
   assert(document.body.textContent!.includes('/home/me/.nubols/rules/title.md'), 'shows where a rule for all chats is saved')
   type(field('Title'), 'Use Tabs'); type(field('Write the rule here.'), 'Use tabs.'); await pause()
   const options = await choose('api')
@@ -92,5 +92,5 @@ async function run() {
   button('Delete').click(); await pause(); button('Confirm delete').click(); await pause(700)
   assert(requests.at(-1) === 'DELETE /capabilities/rules/use-tabs?folder=%2Fwork%2Fother' && document.querySelectorAll('article').length === 1, `deletes only that one: ${requests.at(-1)}`)
 }
-void run().then(() => { document.getElementById('results')!.textContent = 'PASS: aligned fields; rules for all chats or a project; empty card opens the editor' })
+void run().then(() => { document.getElementById('results')!.textContent = 'PASS: aligned fields; rules for all chats or a project; empty list opens the editor' })
   .catch(error => { document.getElementById('results')!.textContent = `FAIL: ${error.message}` })
