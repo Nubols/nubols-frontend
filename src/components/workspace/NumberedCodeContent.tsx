@@ -2,13 +2,11 @@ import { memo, useMemo } from 'react'
 import { createElement as createSyntaxElement, type createElementProps } from 'react-syntax-highlighter'
 import { refractor } from 'refractor/all'
 import { splitSyntaxNodesAtLineBreaks } from '#nubols/lib/workspaceSyntax'
-import { prismSyntaxStyle, codeTypography } from '#nubols/lib/syntaxTheme'
-import { useThemePreference } from '#nubols/theme/theme'
+import { prismSyntaxStyle, codeTypography, useSyntaxTheme } from '#nubols/lib/syntaxTheme'
 
 /** Highlighted text with its line numbers; long lines wrap. */
 export const NumberedCodeContent = memo(function NumberedCodeContent({ content, language }: { content: string; language: string }) {
-  const { resolvedTheme } = useThemePreference()
-  const syntaxStyle = prismSyntaxStyle(resolvedTheme)
+  const syntaxStyle = prismSyntaxStyle(...useSyntaxTheme())
   const rows = useMemo(() => {
     const syntaxTree = content.length <= 100_000 && refractor.registered(language)
       ? refractor.highlight(content, language) : null

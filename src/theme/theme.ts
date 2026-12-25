@@ -9,10 +9,49 @@ export const BORDER_STORAGE_KEY = 'nubols-borders'
 const THEME_CHANGE_EVENT = 'nubols-theme-change'
 const BORDER_CHANGE_EVENT = 'nubols-border-change'
 const SYSTEM_THEME_QUERY = '(prefers-color-scheme: dark)'
-const BROWSER_CHROME_COLORS: Record<ResolvedTheme, string> = {
-  dark: '#080808',
-  light: '#f5f5f5',
+
+/**
+ * The themes of each mode; the first is the mode's own. `page` repeats
+ * `--color-surface-page` from themes.css for the browser and the desktop
+ * window, which are coloured before the stylesheet is read.
+ */
+export interface ThemeOption { id: string; label: string; page: string; variant?: boolean }
+export const THEMES: Record<ResolvedTheme, readonly ThemeOption[]> = {
+  dark: [
+    { id: 'nubols', label: 'Nubols', page: '#080808' },
+    { id: 'oled', label: 'OLED', page: '#000000' },
+    { id: 'slate', label: 'Slate', page: '#222529' },
+    { id: 'midnight', label: 'Midnight', page: '#0a0f1d' },
+    { id: 'pine', label: 'Pine', page: '#09130f' },
+    { id: 'umber', label: 'Umber', page: '#15100c' },
+    { id: 'plum', label: 'Plum', page: '#150e16' },
+    { id: 'nubols-soft', label: 'Nubols Soft', page: '#121212', variant: true },
+    { id: 'nubols-cool', label: 'Nubols Cool', page: '#090b0e', variant: true },
+    { id: 'nubols-warm', label: 'Nubols Warm', page: '#0c0a09', variant: true },
+  ],
+  light: [
+    { id: 'nubols', label: 'Nubols', page: '#f5f5f5' },
+    { id: 'white', label: 'White', page: '#ffffff' },
+    { id: 'paper', label: 'Paper', page: '#f8f3ea' },
+    { id: 'mist', label: 'Mist', page: '#ecf1f8' },
+    { id: 'sage', label: 'Sage', page: '#ebf4ec' },
+  ],
 }
+
+export type CodeThemeId = 'nubols' | 'dusk' | 'vivid' | 'earth' | 'glacier' | 'ink'
+export const CODE_THEMES: readonly { id: CodeThemeId; label: string }[] = [
+  { id: 'nubols', label: 'Nubols' },
+  { id: 'dusk', label: 'Dusk' },
+  { id: 'vivid', label: 'Vivid' },
+  { id: 'earth', label: 'Earth' },
+  { id: 'glacier', label: 'Glacier' },
+  { id: 'ink', label: 'Ink' },
+]
+
+export const PALETTE_STORAGE_KEYS: Record<ResolvedTheme, string> = { dark: 'nubols-theme-dark', light: 'nubols-theme-light' }
+/** The chosen themes' page colours, for the desktop's startup-theme.js. */
+export const PAGE_STORAGE_KEYS: Record<ResolvedTheme, string> = { dark: 'nubols-page-dark', light: 'nubols-page-light' }
+export const CODE_STORAGE_KEY = 'nubols-code-theme'
 
 export function setBrowserChromeColor(color: string): void {
   if (typeof document === 'undefined') return
@@ -51,13 +90,59 @@ export function resolveTheme(preference: ThemePreference): ResolvedTheme {
   return window.matchMedia(SYSTEM_THEME_QUERY).matches ? 'dark' : 'light'
 }
 
+function stored(key: string): string | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function store(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value)
+  } catch {
+    // Storage denied: the choice lasts as long as this page.
+  }
+}
+
+/** The theme chosen for a mode. */
+export function getPalette(mode: ResolvedTheme): string {
+  const id = stored(PALETTE_STORAGE_KEYS[mode])
+  return THEMES[mode].some(theme => theme.id === id) ? id! : THEMES[mode][0].id
+}
+
+export function setPalette(mode: ResolvedTheme, id: string): void {
+  const theme = THEMES[mode].find(option => option.id === id)
+  if (!theme || typeof window === 'undefined') return
+  store(PALETTE_STORAGE_KEYS[mode], id)
+  store(PAGE_STORAGE_KEYS[mode], theme.page)
+  applyTheme()
+  window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT))
+}
+
+export function getCodeTheme(): CodeThemeId {
+  const id = stored(CODE_STORAGE_KEY)
+  return CODE_THEMES.find(theme => theme.id === id)?.id ?? 'nubols'
+}
+
+export function setCodeTheme(id: CodeThemeId): void {
+  if (typeof window === 'undefined') return
+  store(CODE_STORAGE_KEY, id)
+  window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT))
+}
+
 export function applyTheme(preference: ThemePreference = getThemePreference()): ResolvedTheme {
   const resolved = resolveTheme(preference)
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = resolved
     document.documentElement.dataset.themePreference = preference
     document.documentElement.style.colorScheme = resolved
-    setBrowserChromeColor(BROWSER_CHROME_COLORS[resolved])
+    const palette = getPalette(resolved)
+    if (palette === THEMES[resolved][0].id) delete document.documentElement.dataset.palette
+    else document.documentElement.dataset.palette = palette
+    setBrowserChromeColor(THEMES[resolved].find(theme => theme.id === palette)!.page)
   }
   return resolved
 }
@@ -116,6 +201,14 @@ export function useThemePreference() {
     resolvedTheme: resolveTheme(preference),
     setPreference,
   }
+}
+
+export function usePalette(mode: ResolvedTheme): string {
+  return useSyncExternalStore(subscribeToTheme, () => getPalette(mode), () => THEMES[mode][0].id)
+}
+
+export function useCodeTheme(): CodeThemeId {
+  return useSyncExternalStore(subscribeToTheme, getCodeTheme, () => 'nubols' as CodeThemeId)
 }
 
 export function getBorderPreference(): BorderPreference {

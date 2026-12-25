@@ -3,9 +3,8 @@ import { Check, Copy } from 'lucide-react'
 import { PrismLight } from 'react-syntax-highlighter'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import { codeLanguage } from '#nubols/lib/codeLanguages'
-import { codeTypography, prismSyntaxStyle } from '#nubols/lib/prismStyle'
+import { codeTypography, prismSyntaxStyle, useSyntaxTheme } from '#nubols/lib/prismStyle'
 import { cn } from '#nubols/lib/utils'
-import { useThemePreference } from '#nubols/theme/theme'
 
 type CopyState = 'idle' | 'copied' | 'failed'
 
@@ -72,7 +71,7 @@ export function CodeBlock({ code, language, highlighter, className }: {
   highlighter?: Highlighter
   className?: string
 }) {
-  const { resolvedTheme } = useThemePreference()
+  const syntaxTheme = useSyntaxTheme()
   const Highlight = (highlighter ?? PrismLight) as Highlighter
   const label = (language ?? '').trim()
   const prism = highlighter ? label : codeLanguage(label)
@@ -87,7 +86,7 @@ export function CodeBlock({ code, language, highlighter, className }: {
       </div>
       <Highlight
         language={prism || 'text'}
-        style={prismSyntaxStyle(resolvedTheme)}
+        style={prismSyntaxStyle(...syntaxTheme)}
         customStyle={{
           ...codeTypography,
           textShadow: 'none',

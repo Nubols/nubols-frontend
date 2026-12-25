@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { LanguageDescription } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { highlightDiffSyntax } from '../src/lib/diffSyntax'
-import { editorSyntaxStyles } from '../src/lib/syntaxTheme'
+import { editorSyntaxStyle } from '../src/lib/syntaxTheme'
 import type { DiffLine } from '../src/lib/toolPresentation'
 
 test('diffs use the same language parser and highlighter as the file editor', async () => {
@@ -14,7 +14,7 @@ test('diffs use the same language parser and highlighter as the file editor', as
     { kind: 'remove', text: '    print(old)', oldLine: 25 },
     { kind: 'add', text: '    print(new)', newLine: 25 },
   ]
-  const tokens = highlightDiffSyntax(lines, support, editorSyntaxStyles.dark)
+  const tokens = highlightDiffSyntax(lines, support, editorSyntaxStyle('dark'))
 
   expect(tokens.map(row => row.map(token => token.text).join(''))).toEqual(lines.map(line => line.text))
   expect(tokens[0].find(token => token.text === 'if')?.className).toBeTruthy()

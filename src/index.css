@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
+@import "./theme/themes.css";
 
 /* UI type scale. Components name a step (text-ui-2xs … text-ui-xl), never a
    pixel size. Desktop keeps its compact sizes; on phones each step moves to
@@ -81,7 +82,8 @@
   background-color: transparent;
 }
 
-:root {
+:root,
+[data-theme-preview='dark'] {
   color-scheme: dark;
 
   /*
@@ -391,7 +393,8 @@ html[data-borders='off'] {
   overflow: hidden;
 }
 
-html[data-theme='light'] {
+html[data-theme='light'],
+[data-theme-preview='light'] {
   color-scheme: light;
 
   --color-surface-page: #f5f5f5;
@@ -635,8 +638,8 @@ button:not(:disabled) {
   background: radial-gradient(
     circle at 66% 40%,
     transparent 0%,
-    rgb(5 6 7 / 8%) 28%,
-    rgb(5 6 7 / 76%) 78%
+    color-mix(in srgb, var(--color-surface-page) 8%, transparent) 28%,
+    color-mix(in srgb, var(--color-surface-page) 76%, transparent) 78%
   );
 }
 
@@ -644,8 +647,8 @@ html[data-theme='light'] .runtime-shader-vignette {
   background: radial-gradient(
     circle at 66% 40%,
     transparent 0%,
-    rgb(245 245 245 / 10%) 28%,
-    rgb(245 245 245 / 76%) 78%
+    color-mix(in srgb, var(--color-surface-page) 10%, transparent) 28%,
+    color-mix(in srgb, var(--color-surface-page) 76%, transparent) 78%
   );
 }
 
@@ -911,10 +914,10 @@ html[data-runtime-workspace] .overflow-x-auto {
   background: linear-gradient(
     to top,
     var(--color-surface-page) 0%,
-    rgba(8, 8, 8, 0.92) 15%,
-    rgba(8, 8, 8, 0.65) 35%,
-    rgba(8, 8, 8, 0.25) 58%,
-    rgba(8, 8, 8, 0.05) 75%,
+    color-mix(in srgb, var(--color-surface-page) 92%, transparent) 15%,
+    color-mix(in srgb, var(--color-surface-page) 65%, transparent) 35%,
+    color-mix(in srgb, var(--color-surface-page) 25%, transparent) 58%,
+    color-mix(in srgb, var(--color-surface-page) 5%, transparent) 75%,
     transparent 100%
   );
 }
@@ -922,13 +925,10 @@ html[data-runtime-workspace] .overflow-x-auto {
 /* Over the animated background, a shadow in the shape of the letters and icons
    themselves keeps them readable on its bright parts. */
 body:has(.shader-bottom-fade) {
-  --shader-shadow: 8 8 8;
-}
-html[data-theme='light'] body:has(.shader-bottom-fade) {
-  --shader-shadow: 245 245 245;
+  --shader-shadow: var(--color-surface-page);
 }
 body:has(.shader-bottom-fade) .page-heading {
-  text-shadow: 0 0 2px rgb(var(--shader-shadow) / 70%), 0 0 8px rgb(var(--shader-shadow) / 75%), 0 0 20px rgb(var(--shader-shadow) / 70%);
+  text-shadow: 0 0 2px color-mix(in srgb, var(--shader-shadow) 70%, transparent), 0 0 8px color-mix(in srgb, var(--shader-shadow) 75%, transparent), 0 0 20px color-mix(in srgb, var(--shader-shadow) 70%, transparent);
 }
 body:has(.shader-bottom-fade) .page-heading p {
   color: color-mix(in srgb, var(--color-text-primary) 88%, transparent);
@@ -939,22 +939,22 @@ body:has(.shader-bottom-fade) .desktop-window-button:not(:hover) {
 }
 body:has(.shader-bottom-fade) .desktop-window-button svg {
   overflow: visible;
-  filter: drop-shadow(0 0 1.5px rgb(var(--shader-shadow) / 80%)) drop-shadow(0 0 5px rgb(var(--shader-shadow) / 80%));
+  filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--shader-shadow) 80%, transparent)) drop-shadow(0 0 5px color-mix(in srgb, var(--shader-shadow) 80%, transparent));
 }
 
 html[data-theme='light'] .shader-bottom-fade {
   background: linear-gradient(
     to top,
     var(--color-surface-page) 0%,
-    rgb(245 245 245 / 92%) 15%,
-    rgb(245 245 245 / 65%) 35%,
-    rgb(245 245 245 / 25%) 58%,
-    rgb(245 245 245 / 5%) 75%,
+    color-mix(in srgb, var(--color-surface-page) 92%, transparent) 15%,
+    color-mix(in srgb, var(--color-surface-page) 65%, transparent) 35%,
+    color-mix(in srgb, var(--color-surface-page) 25%, transparent) 58%,
+    color-mix(in srgb, var(--color-surface-page) 5%, transparent) 75%,
     transparent 100%
   );
 }
 
-html[data-theme='light'] [data-shader-mode='animated'] {
+html[data-theme='light'] canvas[data-shader-mode] {
   filter: invert(1) saturate(0.25) contrast(0.88) brightness(0.96);
   opacity: 0.78;
 }

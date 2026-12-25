@@ -2,14 +2,13 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { cn } from '#nubols/lib/utils'
-import { codeForeground, codeTypography, editorSyntaxStyles } from '#nubols/lib/syntaxTheme'
+import { codeForeground, codeTypography, editorSyntaxStyle, useSyntaxTheme } from '#nubols/lib/syntaxTheme'
 import { highlightDiffSyntax } from '#nubols/lib/diffSyntax'
-import { useThemePreference } from '#nubols/theme/theme'
 import type { DiffLine } from '#nubols/lib/toolPresentation'
 
 export function DiffCodeContent({ lines, path, className, style }: { lines: DiffLine[]; path: string; className?: string; style?: CSSProperties }) {
-  const { resolvedTheme } = useThemePreference()
-  const syntaxStyle = editorSyntaxStyles[resolvedTheme]
+  const syntaxTheme = useSyntaxTheme()
+  const syntaxStyle = editorSyntaxStyle(...syntaxTheme)
   const [loaded, setLoaded] = useState<{ path: string; support: LanguageSupport } | null>(null)
   useEffect(() => {
     let active = true
@@ -26,7 +25,7 @@ export function DiffCodeContent({ lines, path, className, style }: { lines: Diff
   // Equal space on both sides of the longest line number; the gutter shares the code's background.
   const gutterWidth = `calc(${numberWidth}ch + 1.5rem)`
 
-  return <div className={cn('w-full min-w-0', className)} style={{ ...codeTypography, ...style, color: codeForeground(resolvedTheme) }}>
+  return <div className={cn('w-full min-w-0', className)} style={{ ...codeTypography, ...style, color: codeForeground(...syntaxTheme) }}>
     <style>{syntaxStyle.module?.getRules()}</style>
     {lines.map((line, index) => {
       if (line.kind === 'meta') return <div key={index} className="my-1 bg-[var(--color-status-info-surface)] py-0.5 text-[var(--color-status-info)] break-words whitespace-pre-wrap [overflow-wrap:anywhere]" style={{ paddingLeft: `calc(${gutterWidth} + 0.5rem)` }}>{line.text}</div>
