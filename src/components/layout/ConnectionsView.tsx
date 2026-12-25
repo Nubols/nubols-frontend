@@ -416,7 +416,7 @@ function EmptyState({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
   const kind = capabilityMetadata[tab]
   const Icon = kind.icon
   const tile = 'ui-border-surface absolute rounded-2xl bg-[var(--color-surface-panel)]'
-  return <div className="ui-border-surface col-span-full flex min-h-[min(24rem,55dvh)] flex-col items-center justify-center rounded-[var(--radius-surface)] bg-[color-mix(in_srgb,var(--color-surface-page)_50%,transparent)] px-5 py-8 text-center backdrop-blur-[var(--blur-glass)]">
+  return <div className="ui-border-surface col-span-full flex min-h-[min(24rem,55dvh)] flex-col items-center justify-center rounded-[var(--radius-surface)] bg-[color-mix(in_srgb,var(--color-surface-page)_30%,transparent)] px-5 py-8 text-center backdrop-blur-[var(--blur-glass)]">
     <div aria-hidden="true" className="relative h-20 w-40">
       <span className={cn(tile, 'left-3 top-4 size-14 -rotate-12 opacity-80')} />
       <span className={cn(tile, 'right-3 top-4 size-14 rotate-12 opacity-80')} />
