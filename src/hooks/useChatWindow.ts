@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { fetchChatPage } from '#nubols/lib/api'
 import { loadOutline, outlineOf } from '#nubols/lib/chatOutline'
 import { dropAbove, dropBelow, fitted, pageEnd, shownRows, type PastRows, type RowsInView } from '#nubols/lib/chatWindow'
@@ -34,7 +35,8 @@ export function useChatWindow({ chatName, tail, tailFrom, dropTailAbove }: Optio
     setLoading(kind)
     try {
       const change = await work()
-      if (request.current === id) setStored(change(now.current.past))
+      // At once: the list has just noted where its rows are.
+      if (request.current === id) flushSync(() => setStored(change(now.current.past)))
       return request.current === id
     } catch {
       await new Promise(resolve => window.setTimeout(resolve, RETRY_MS))
@@ -44,13 +46,14 @@ export function useChatWindow({ chatName, tail, tailFrom, dropTailAbove }: Optio
     }
   }, [])
 
-  const load = useCallback(async (view?: () => RowsInView) => {
+  const load = useCallback(async (view?: () => RowsInView, still?: () => Promise<void>) => {
     const { chatName: chat, past, tailFrom } = now.current
     const before = past ? past.hasOlder ? past.from : undefined : tailFrom
     if (!chat || before === undefined) return
     await ask('older', async () => {
       const page = await fetchChatPage(chat, { before })
       const rows = chatMessagesFromHistory(page.messages).filter(row => row.historyStartIndex === undefined || row.historyStartIndex < before)
+      await still?.()
       return current => {
         if (now.current.chatName !== chat || (current ? current.from : now.current.tailFrom) !== before) return current
         const next = { from: page.firstIndex ?? 0, hasOlder: page.hasMore }

@@ -156,6 +156,32 @@ async function run() {
   assert(up.seen.has(0) && up.seen.size >= TURNS, `every prompt again (${up.seen.size})`)
   assert(chat.messages.length <= 80, `the latest messages stay few (${chat.messages.length})`)
 
+  // A swipe on a phone glides on after the finger is lifted, and an iPhone
+  // ignores where the page puts the view meanwhile.
+  document.querySelector<HTMLElement>('[aria-label^="Scroll to the latest message"]')!.click()
+  await wait(500)
+  tick(200).click(); await wait(900)
+  for (let swipe = 0; swipe < 3; swipe++) {
+    served = 0
+    const touch = (name: string) => view().dispatchEvent(new Event(name, { bubbles: true }))
+    touch('touchstart')
+    let at = view().scrollTop
+    const speed = at / 22
+    for (let i = 0; i < 40; i++) {
+      if (i === 6) touch('touchend')
+      at = Math.max(0, at - speed)
+      view().scrollTop = at
+      view().dispatchEvent(new Event('scroll'))
+      await frame()
+    }
+    const row = topRow(), top = row.getBoundingClientRect().top
+    await wait(700)
+    assert(row.isConnected && Math.abs(row.getBoundingClientRect().top - top) <= 1, `a swipe to the top keeps its place (${row.getBoundingClientRect().top - top})`)
+    assert(view().scrollTop > 600 && served <= 45, `and loads one page (${served} read, ${Math.round(view().scrollTop)}px above)`)
+    assert(inOrder(prompts()), 'in order')
+  }
+  view().dispatchEvent(new WheelEvent('wheel', { deltaY: -1 }))
+
   // The button goes straight back.
   served = 0
   document.querySelector<HTMLElement>('[aria-label^="Scroll to the latest message"]')!.click()
