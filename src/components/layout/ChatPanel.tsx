@@ -25,7 +25,8 @@ interface Props {
   onEdit?: (message: ChatMessage, content: string) => Promise<void>
   chatName: string | null
   messages: ChatMessage[]
-  /** Long chats load in pages: older messages exist and load on scroll-up. */
+  /** What the chat shows, when it is not its latest messages: long chats load in pages, around the reader. */
+  rows?: ChatMessage[]
   older?: OlderMessages
   loading: boolean
   /** Shown over the composer while it is not 'online'. */
@@ -75,10 +76,11 @@ interface Props {
 
 const NO_TERMINALS: TerminalItem[] = []
 
-export function ChatPanel({ runtime, chatName, messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
+export function ChatPanel({ runtime, chatName, messages, rows = messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
   // chat synchronously so it cannot flash inside the empty-session layout.
   const visibleMessages = chatName ? messages : []
+  const visibleRows = chatName ? rows : []
   const visibleLoading = Boolean(chatName) && loading
   const visibleStreaming = Boolean(chatName) && streaming
   const visiblePendingInput = chatName ? pendingInput : null
@@ -174,7 +176,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
                 <div className="relative z-10">
                   <ToolPermissionContext.Provider value={permissionTool?.type === 'tool_call' ? permissionTool : null}>
                     <RunningTerminalsContext.Provider value={terminals ?? NO_TERMINALS}>
-                      <MessageList key={chatName ?? ''} messages={visibleMessages} older={chatName ? older : undefined} bottomInset={composerHeight + panelReserve} working={busy} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
+                      <MessageList key={chatName ?? ''} messages={visibleRows} older={chatName ? older : undefined} bottomInset={composerHeight + panelReserve} working={busy} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
                     </RunningTerminalsContext.Provider>
                   </ToolPermissionContext.Provider>
                 </div>
@@ -191,7 +193,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
               )}
             </div>
           </div>
-          {chatName && !visibleLoading && overlapComposer && <PromptRail key={chatName} chatName={chatName} synced={connection === 'online'} messages={visibleMessages} older={older} viewportRef={viewportRef} />}
+          {chatName && !visibleLoading && overlapComposer && <PromptRail key={chatName} chatName={chatName} synced={connection === 'online'} latest={visibleMessages} messages={visibleRows} older={older} viewportRef={viewportRef} />}
         </div>
       </div>
 
@@ -266,7 +268,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
             <div style={{ bottom: approvalHeight > 0 ? `calc(100% + ${approvalHeight}px - var(--composer-drawer-overlap))` : '100%' }}
               className="pointer-events-none absolute inset-x-0 mb-3 flex flex-col items-center gap-2 transition-[bottom] duration-[260ms]">
               {overlapComposer && <ConnectionNotice connection={connection} />}
-              <ScrollToBottomButton viewportRef={viewportRef} working={visibleStreaming || busy} />
+              <ScrollToBottomButton viewportRef={viewportRef} working={visibleStreaming || busy} more={Boolean(chatName && older?.away)} />
             </div>
           )}
           <ChatInput

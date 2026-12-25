@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ChatPanel } from '../src/components/layout/ChatPanel'
-import { useChat } from '../src/hooks/useChat'
+import { useChat, type ChatMessage } from '../src/hooks/useChat'
 import { MessageBubble } from '../src/components/chat/MessageBubble'
 import { configureRuntimeHostServices } from '../src/runtime/hostServices'
 import { configureRuntimeTransport, type Message } from '../src/lib/api'
@@ -41,8 +41,9 @@ export function App() {
   const [name, setName] = useState<string | null>(null)
   const [long, setLong] = useState(false)
   const chat = useChat(name)
+  const shown: ChatMessage[] = long ? [...chat.messages, { id: 'long', role: 'assistant', blocks: [{ type: 'text', content: 'A long paragraph.\n\n'.repeat(80) }] }] : chat.messages
   return <><div className="runtime-main-pane flex h-[700px] w-full" style={{ '--desktop-titlebar-height': '36px' } as React.CSSProperties}>
-    <ChatPanel chatName={name} {...chat} messages={long ? [...chat.messages, { id: 'long', role: 'assistant', blocks: [{ type: 'text', content: 'A long paragraph.\n\n'.repeat(80) }] }] : chat.messages} pendingInput={null} session={null} agents={[]} pendingAgent={null} onSend={text => chat.send(text)} onAbort={chat.abort} onRespond={noop} onSwitchAgent={noop} onFork={async () => {}} />
+    <ChatPanel chatName={name} {...chat} messages={shown} rows={shown} pendingInput={null} session={null} agents={[]} pendingAgent={null} onSend={text => chat.send(text)} onAbort={chat.abort} onRespond={noop} onSwitchAgent={noop} onFork={async () => {}} />
   </div><section id="tool-only"><MessageBubble message={{ id: 'tool-only', role: 'assistant', blocks: [searchTool], createdAtMs: 2 }} /></section><section id="diff"><MessageBubble message={{ id: 'diff', role: 'assistant', blocks: [editTool] }} /></section><button id="start" onClick={() => { setName('review'); void chat.send('Hello', 'review') }}>Start reply</button><button id="finish" onClick={() => finish()}>Finish reply</button><button id="long" onClick={() => setLong(true)}>Long transcript</button></>
 }
 createRoot(document.getElementById('root')!).render(<App />)

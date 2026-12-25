@@ -1,6 +1,9 @@
 import { useLayoutEffect, useMemo, useState, useCallback, useRef, useEffect } from 'react'
+import { useChatWindow } from './useChatWindow'
 import { onAppResume } from '#nubols/runtime/appResume'
 import { REPLAY_WINDOW_MS } from '#nubols/lib/streamReveal'
+import { noteOutline } from '#nubols/lib/chatOutline'
+import { tailCut } from '#nubols/lib/chatWindow'
 import { fetchChatPage, openChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type CommandOutputItem, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
 
 // ── Content block types ───────────────────────────────────────────────────────
@@ -231,7 +234,7 @@ export function reconcileChatHistory(previous: ChatMessage[], history: import('#
  * Reconciles the latest page of history (see `fetchChatPage`) with the rows on
  * screen. Older rows already loaded, before the page, are kept as they are;
  * the rest is reconciled with the page like a full history. A rewritten
- * history (another revision) drops the older rows: they may no longer match.
+ * history drops the older rows: they may no longer match.
  */
 export function reconcileChatWindow(previous: ChatMessage[], page: import('#nubols/lib/api').ChatPage, liveAssistantId?: string | null): ChatMessage[] {
   const firstIndex = page.firstIndex
@@ -242,9 +245,21 @@ export function reconcileChatWindow(previous: ChatMessage[], page: import('#nubo
   // Every row is older than the page: the chat went on by more than a page
   // while it was away. The messages between are missing, so start from the page.
   if (split > 0 && split === withoutCachedLive(previous).length) return reconcileChatHistory([], page.messages, liveAssistantId)
-  if (older.some(message => message.historyRevision !== undefined && page.revision !== undefined && message.historyRevision !== page.revision))
+  if (older.length && !continues(previous, page))
     return reconcileChatHistory(previous.slice(split), page.messages, liveAssistantId)
   return [...older, ...reconcileChatHistory(previous.slice(split), page.messages, liveAssistantId)]
+}
+
+/**
+ * The history up to the page is the one the rows came from. Its revision
+ * changes with every message added, so the page's first row settles it: where
+ * it was, from the same moment.
+ */
+function continues(rows: ChatMessage[], page: import('#nubols/lib/api').ChatPage): boolean {
+  if (rows.every(row => row.historyRevision === undefined || page.revision === undefined || row.historyRevision === page.revision)) return true
+  const first = page.messages[0]
+  return rows.some(row => row.historyStartIndex !== undefined && row.historyStartIndex === first?.history_start_index &&
+    row.role === first.role && row.createdAtMs !== undefined && row.createdAtMs === first.created_at_ms)
 }
 
 /** Drops the reply kept from the last visit, once the chat's real rows arrive. */
@@ -545,49 +560,26 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   // Stop was pressed for a turn this client did not send; its end marks it stopped.
   const stopRequestedRef = useRef(false)
   const [streamingOwner, setStreamingOwner] = useState<string | null>(null)
-  // Long chats load in pages: the latest first, older ones as the user
-  // scrolls up. `before` is the history index the next older page ends at.
+  // Long chats load in pages. `messages` starts with the latest one, at
+  // history index `before`; older pages are kept apart (useChatWindow).
   const [older, setOlder] = useState<{ chat: string | null; hasMore: boolean; before?: number }>({ chat: chatName, hasMore: false })
-  const [loadingOlder, setLoadingOlder] = useState(false)
-  const loadingOlderRef = useRef(false)
+  const showEndRef = useRef(() => {})
   const messagesRef = useRef(messages)
   useLayoutEffect(() => { messagesRef.current = messages })
   // A refresh fetches the latest page. It answers for older history only when
-  // no older rows were loaded by scrolling up (or a rewritten history drops them).
+  // the chat has not grown past it (or a rewritten history drops what came before).
   const noteLatestPage = useCallback((chat: string, page: ChatPage) => {
     const firstIndex = page.firstIndex
     const olderRows = firstIndex === undefined ? [] : messagesRef.current.filter(message =>
       message.historyStartIndex !== undefined && message.historyStartIndex < firstIndex)
-    const kept = page.hasMore && olderRows.length > 0 && olderRows.length < messagesRef.current.filter(message => !message.cachedLive).length && !olderRows.some(message =>
-      message.historyRevision !== undefined && page.revision !== undefined && message.historyRevision !== page.revision)
+    const kept = page.hasMore && olderRows.length > 0 && olderRows.length < messagesRef.current.filter(message => !message.cachedLive).length &&
+      continues(messagesRef.current, page)
     if (!kept) setOlder({ chat, hasMore: page.hasMore, before: firstIndex })
   }, [])
   const applyLatestPage = useCallback((chat: string, page: ChatPage, live: (messages: ChatMessage[]) => string | null | undefined) => {
     noteLatestPage(chat, page)
     setMessages(previous => reconcileChatWindow(previous, page, live(previous)))
   }, [noteLatestPage])
-  const loadOlderMessages = useCallback(async () => {
-    const chat = chatName
-    if (!chat || older.chat !== chat || !older.hasMore || older.before === undefined || loadingOlderRef.current) return
-    loadingOlderRef.current = true
-    setLoadingOlder(true)
-    try {
-      const page = await fetchChatPage(chat, { before: older.before })
-      if (chatNameRef.current !== chat) return
-      const rows = chatMessagesFromHistory(page.messages)
-      setMessages(previous => {
-        // Never twice: rows the window already has stay as they are.
-        const oldest = previous.find(message => message.historyStartIndex !== undefined)?.historyStartIndex
-        return [...(oldest === undefined ? rows : rows.filter(row => row.historyStartIndex === undefined || row.historyStartIndex < oldest)), ...previous]
-      })
-      setOlder({ chat, hasMore: page.hasMore, before: page.firstIndex })
-    } catch {
-      // Scrolling up again retries.
-    } finally {
-      loadingOlderRef.current = false
-      setLoadingOlder(false)
-    }
-  }, [chatName, older])
   const setStreamOwner = useCallback((name: string | null) => {
     streamingForRef.current = name
     setStreamingOwner(name)
@@ -1110,6 +1102,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       abortRef.current = null
     }
 
+    // Sent from further up: the chat shows its end again.
+    showEndRef.current()
     const startedAtMs = Date.now()
     const userMsg: ChatMessage = {
       id: uid(), role: 'user', blocks: [{ type: 'text', content: text }],
@@ -1332,6 +1326,20 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     await respondInput(name, pending.id, choice)
   }, [pendingInput])
 
-  const hasOlderMessages = older.chat === chatName && older.hasMore
-  return { messages: shownMessages, synced: !chatName || (syncedChat === chatName && syncedTerminals === chatName) || streaming, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
+  const dropTailAbove = useCallback((first: string) => {
+    if (!chatName || held) return
+    const cut = tailCut(messagesRef.current, first)
+    if (cut === 0) return
+    const dropped = messagesRef.current.slice(0, cut)
+    const from = messagesRef.current[cut]
+    noteOutline(chatName, dropped)
+    setMessages(previous => previous.slice(Math.max(0, previous.findIndex(message => message.id === from.id))))
+    setOlder({ chat: chatName, hasMore: true, before: from.historyStartIndex })
+  }, [chatName, held])
+  const { rows, older: olderMessages } = useChatWindow({
+    chatName, tail: shownMessages, dropTailAbove,
+    tailFrom: older.chat === chatName && older.hasMore ? older.before : undefined,
+  })
+  useLayoutEffect(() => { showEndRef.current = olderMessages.toEnd }, [olderMessages.toEnd])
+  return { messages: shownMessages, rows, older: olderMessages, synced: !chatName || (syncedChat === chatName && syncedTerminals === chatName) || streaming, loading, streaming, busy: streaming || backgroundBusy, queue, terminals, terminalsKnown: terminalState.chat === chatName, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal: stopChatTerminal }
 }

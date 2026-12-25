@@ -1,74 +1,69 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import type { ChatMessage } from '#nubols/hooks/useChat'
-import { fetchChatOutline, runtimeTransport, type OutlineEntry } from '#nubols/lib/api'
+import { loadOutline, onOutlines, outlineOf } from '#nubols/lib/chatOutline'
 import { promptOutline, type PromptEntry } from '#nubols/lib/promptOutline'
 import { cn } from '#nubols/lib/utils'
 import type { OlderMessages } from './MessageList'
 import { DETACH_BOTTOM_EVENT } from './ScrollToBottomButton'
 
-/** Tick widths by distance from the hovered one. */
+/** Tick widths by distance from the hovered one, or from an edge with more ticks past it. */
 const WIDTHS = [24, 17, 12]
 const REST = 8
+/** A tick's height, and the room before the first one (h-2.5, py-1). */
+const TICK = 10
+const PAD = 4
 /** How often the prompts on screen are looked up while the chat scrolls. */
 const MEASURE_MS = 100
 
 const sameEntries = (left: PromptEntry[], right: PromptEntry[]) => left.length === right.length && left.every((entry, index) => {
   const other = right[index]
-  return entry.key === other.key && entry.messageId === other.messageId && entry.index === other.index
-    && entry.prompt === other.prompt && entry.reply === other.reply
+  return entry.key === other.key && entry.index === other.index && entry.prompt === other.prompt && entry.reply === other.reply
 })
-
-/** The last outline of each chat, by runtime: shown on the way back until the new one arrives. */
-const outlines = new WeakMap<object, Map<string, OutlineEntry[]>>()
-const OUTLINE_LIMIT = 30
-function keptOutlines() {
-  const runtime = runtimeTransport()
-  const kept = outlines.get(runtime) ?? new Map<string, OutlineEntry[]>()
-  outlines.set(runtime, kept)
-  return kept
-}
 
 /**
  * One tick per prompt at the chat's left edge. The prompts on screen are
  * lighter; hovering shows a prompt with the start of its answer, and clicking
- * goes to it, loading older messages first when it is further up. It shows
- * while the margin beside the text (index.css, --content-width-reading) fits it.
+ * goes to it, loading that part of the chat first when it is further up. When
+ * there are more ticks than fit, the ones at that edge are longer and a number
+ * says how many follow. It shows while the margin beside the text (index.css,
+ * --content-width-reading) fits it.
  */
-export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
+export function PromptRail({ chatName, synced, latest, messages, older, viewportRef }: {
   chatName: string
   /** The latest messages have arrived. */
   synced: boolean
+  latest: ChatMessage[]
+  /** The rows the chat shows: the latest messages, or a part further up. */
   messages: ChatMessage[]
   older?: OlderMessages
   viewportRef: RefObject<HTMLDivElement | null>
 }) {
   const railRef = useRef<HTMLElement>(null)
-  const [outline, setOutline] = useState<OutlineEntry[]>(() => keptOutlines().get(chatName) ?? [])
+  const ticksRef = useRef<HTMLDivElement>(null)
+  const outline = useSyncExternalStore(onOutlines, () => outlineOf(chatName))
   const hasOlder = Boolean(older?.hasMore)
   useEffect(() => {
     // After the messages: the runtime reads a chat for one request at a time,
     // so asking first (a chat seen before has its older messages known) held them up.
-    if (!hasOlder || !synced) return
-    let active = true
-    const kept = keptOutlines()
-    void fetchChatOutline(chatName).then(entries => {
-      kept.delete(chatName)
-      kept.set(chatName, entries)
-      while (kept.size > OUTLINE_LIMIT) kept.delete(kept.keys().next().value as string)
-      if (active) setOutline(entries)
-    }).catch(() => { /* the loaded prompts still show */ })
-    return () => { active = false }
+    if (hasOlder && synced) void loadOutline(chatName).catch(() => { /* the loaded prompts still show */ })
   }, [chatName, hasOlder, synced])
-  const latest = useMemo(() => promptOutline(messages, outline), [messages, outline])
+  const current = useMemo(() => promptOutline(latest, outline), [latest, outline])
   // A reply being written rarely changes the list; the same list needs no new measuring.
-  const [entries, setEntries] = useState(latest)
-  if (latest !== entries && !sameEntries(latest, entries)) setEntries(latest)
+  const [entries, setEntries] = useState(current)
+  if (current !== entries && !sameEntries(current, entries)) setEntries(current)
+  // The row of each prompt the chat shows.
+  const rows = useMemo(() => new Map(messages.flatMap(message => message.role === 'user' && message.historyStartIndex !== undefined
+    ? [[message.historyStartIndex, message.id] as const] : [])), [messages])
   const [hovered, setHovered] = useState<{ index: number; top: number } | null>(null)
   const [visible, setVisible] = useState('')
-  const [target, setTarget] = useState<number | null>(null)
+  /** A prompt whose part of the chat is on its way. */
+  const targetRef = useRef<number | null>(null)
+  const [hidden, setHidden] = useState({ above: 0, below: 0 })
 
-  const row = useCallback((entry: PromptEntry) => entry.messageId
-    ? viewportRef.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(entry.messageId)}"]`) ?? null : null, [viewportRef])
+  const row = useCallback((entry: PromptEntry) => {
+    const id = (entry.index !== undefined && rows.get(entry.index)) || entry.key
+    return viewportRef.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`) ?? null
+  }, [rows, viewportRef])
 
   // A prompt's turn runs until the next prompt; any part of it on screen counts.
   useLayoutEffect(() => {
@@ -93,30 +88,63 @@ export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
     return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); viewport.removeEventListener('scroll', schedule); observer.disconnect() }
   }, [entries, row, viewportRef])
 
-  const goTo = useCallback((entry: PromptEntry) => {
+  // How many ticks are past each edge.
+  const countHidden = useCallback(() => {
+    const ticks = ticksRef.current
+    if (!ticks) return
+    const middle = PAD + TICK / 2
+    const above = Math.max(0, Math.ceil((ticks.scrollTop - middle) / TICK))
+    const below = Math.max(0, entries.length - 1 - Math.floor((ticks.scrollTop + ticks.clientHeight - middle) / TICK))
+    setHidden(last => last.above === above && last.below === below ? last : { above, below })
+  }, [entries.length])
+  const shows = entries.length >= 2
+  useLayoutEffect(() => {
+    const ticks = ticksRef.current
+    if (!shows || !ticks) return
+    const observer = new ResizeObserver(countHidden)
+    observer.observe(ticks)
+    return () => observer.disconnect()
+  }, [shows, countHidden])
+
+  // The ticks follow the chat, unless the mouse is on them.
+  const pointing = hovered !== null
+  useLayoutEffect(() => {
+    const ticks = ticksRef.current
+    if (!ticks || pointing || !visible) return
+    const lit = new Set(visible.split('\n'))
+    const first = entries.findIndex(entry => lit.has(entry.key))
+    if (first < 0) return
+    const last = entries.findLastIndex(entry => lit.has(entry.key))
+    const room = WIDTHS.length * TICK
+    const top = PAD + first * TICK - room, bottom = PAD + (last + 1) * TICK + room
+    if (top < ticks.scrollTop) ticks.scrollTop = top
+    else if (bottom > ticks.scrollTop + ticks.clientHeight) ticks.scrollTop = bottom - ticks.clientHeight
+  }, [entries, visible, pointing])
+
+  const goTo = useCallback((entry: PromptEntry, smooth: boolean) => {
     const viewport = viewportRef.current
-    if (!viewport || !entry.messageId) return false
-    // Before looking for it: this also draws the messages not drawn yet.
-    viewport.dispatchEvent(new Event(DETACH_BOTTOM_EVENT))
     const element = row(entry)
-    if (!element) return false
+    if (!viewport || !element) return false
     const top = viewport.scrollTop + element.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 32
-    viewport.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    viewport.scrollTo({ top, behavior: !smooth || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     return true
   }, [row, viewportRef])
 
-  // A prompt that is not loaded yet: page up until it is, then go to it.
-  useEffect(() => {
-    if (target === null) return
-    const entry = entries.find(item => item.index === target)
-    const timer = window.setTimeout(() => {
-      if (!entry || (entry.messageId && goTo(entry)) || !older?.hasMore) setTarget(null)
-      else if (!older.loading) void older.load()
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [entries, goTo, older, target])
+  const choose = (entry: PromptEntry) => {
+    // Before looking for it: this also draws the messages not drawn yet.
+    viewportRef.current?.dispatchEvent(new Event(DETACH_BOTTOM_EVENT))
+    if (goTo(entry, true) || entry.index === undefined || !older?.jump) return
+    const index = entry.index
+    targetRef.current = index
+    void older.jump(index).then(found => { if (!found && targetRef.current === index) targetRef.current = null })
+  }
+  // Its part of the chat has arrived: it is there from the first frame.
+  useLayoutEffect(() => {
+    const entry = targetRef.current === null ? undefined : entries.find(item => item.index === targetRef.current)
+    if (entry && goTo(entry, false)) targetRef.current = null
+  }, [entries, goTo])
 
-  if (entries.length < 2) return null
+  if (!shows) return null
   const onScreen = new Set(visible.split('\n'))
   const shown = hovered ? entries[hovered.index] : undefined
   const show = (index: number, tick: HTMLElement) => {
@@ -124,28 +152,44 @@ export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
     const rect = tick.getBoundingClientRect()
     setHovered({ index, top: rect.top + rect.height / 2 - (rail?.top ?? 0) })
   }
+  const width = (index: number) => Math.max(REST, ...[
+    hovered && Math.abs(hovered.index - index),
+    hidden.above > 0 && index >= hidden.above && index - hidden.above,
+    hidden.below > 0 && index < entries.length - hidden.below && entries.length - 1 - hidden.below - index,
+  ].map(distance => typeof distance === 'number' ? WIDTHS[distance] ?? REST : REST))
+  const more = (count: number, side: 'above' | 'below') => count > 0 && (
+    <button type="button" aria-label={`${count} ${side === 'above' ? 'earlier' : 'later'} prompts`}
+      onMouseEnter={() => setHovered(null)}
+      onClick={() => {
+        const ticks = ticksRef.current
+        ticks?.scrollBy({ top: (side === 'above' ? -1 : 1) * (ticks.clientHeight - WIDTHS.length * TICK), behavior: 'smooth' })
+      }}
+      className={cn('absolute left-0 flex h-5 min-w-10 cursor-pointer items-center pl-3 text-ui-xs leading-none tabular-nums text-[var(--color-text-muted)] outline-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:text-[var(--color-text-primary)]',
+        side === 'above' ? 'bottom-full' : 'top-full')}>
+      +{count}
+    </button>
+  )
   return (
     <nav ref={railRef} aria-label="Prompts in this session" onMouseLeave={() => setHovered(null)}
       className="absolute left-0 top-1/2 z-20 hidden max-h-[60%] -translate-y-1/2 @min-[51rem]:flex">
-      <div className="scrollbar-none flex flex-col overflow-y-auto py-1">
-        {entries.map((entry, index) => {
-          const distance = hovered ? Math.abs(hovered.index - index) : Infinity
-          return (
-            <button key={entry.key} type="button" aria-label={`Go to: ${entry.prompt.slice(0, 80)}`}
-              aria-current={onScreen.has(entry.key) || undefined}
-              onMouseEnter={event => show(index, event.currentTarget)}
-              onFocus={event => { if (event.currentTarget.matches(':focus-visible')) show(index, event.currentTarget) }}
-              onBlur={() => setHovered(null)}
-              onClick={() => { if (!goTo(entry) && entry.index !== undefined) setTarget(entry.index) }}
-              className="flex h-2.5 w-10 shrink-0 cursor-pointer items-center pl-3 outline-none">
-              <span style={{ width: WIDTHS[distance] ?? REST }} className={cn(
-                'h-0.5 rounded-full transition-[width,background-color] duration-150 ease-out motion-reduce:transition-none',
-                distance === 0 ? 'bg-[var(--color-text-primary)]' : onScreen.has(entry.key) ? 'bg-(--color-text-primary)/55' : 'bg-(--color-text-primary)/20',
-              )} />
-            </button>
-          )
-        })}
+      {more(hidden.above, 'above')}
+      <div ref={ticksRef} onScroll={countHidden} className="scrollbar-none flex flex-col overflow-y-auto py-1">
+        {entries.map((entry, index) => (
+          <button key={entry.key} type="button" data-prompt-tick aria-label={`Go to: ${entry.prompt.slice(0, 80)}`}
+            aria-current={onScreen.has(entry.key) || undefined}
+            onMouseEnter={event => show(index, event.currentTarget)}
+            onFocus={event => { if (event.currentTarget.matches(':focus-visible')) show(index, event.currentTarget) }}
+            onBlur={() => setHovered(null)}
+            onClick={() => choose(entry)}
+            className="flex h-2.5 w-10 shrink-0 cursor-pointer items-center pl-3 outline-none">
+            <span style={{ width: width(index) }} className={cn(
+              'h-0.5 rounded-full transition-[width,background-color] duration-150 ease-out motion-reduce:transition-none',
+              hovered?.index === index ? 'bg-[var(--color-text-primary)]' : onScreen.has(entry.key) ? 'bg-(--color-text-primary)/55' : 'bg-(--color-text-primary)/20',
+            )} />
+          </button>
+        ))}
       </div>
+      {more(hidden.below, 'below')}
       {shown && hovered && (
         <div role="presentation" data-prompt-preview style={{ top: hovered.top }}
           className="ui-border-floating pointer-events-none absolute left-11 w-80 -translate-y-1/2 rounded-[var(--radius-surface)] bg-[var(--color-surface-overlay)] px-3 py-2.5 shadow-[var(--shadow-surface)]">

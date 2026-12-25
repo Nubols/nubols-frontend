@@ -121,15 +121,18 @@ test('a latest-page refresh keeps older rows loaded by scrolling up', () => {
   const saved: Message[] = [
     { role: 'user', content: 'q0', history_start_index: 0, history_revision: 'r1' },
     { role: 'assistant', content: 'a0', history_start_index: 1, history_end_index: 1, history_revision: 'r1' },
-    { role: 'user', content: 'q1', history_start_index: 2, history_revision: 'r1' },
+    { role: 'user', content: 'q1', history_start_index: 2, history_revision: 'r1', created_at_ms: 20 },
     { role: 'assistant', content: 'a1', history_start_index: 3, history_end_index: 3, history_revision: 'r1' },
   ]
   const onScreen = chatMessagesFromHistory(saved)
   const page = { messages: saved.slice(2), hasMore: true, firstIndex: 2, revision: 'r1' }
   const result = reconcileChatWindow(onScreen, page)
   expect(result.map(message => message.id)).toEqual(onScreen.map(message => message.id))
-  // A rewritten history (another revision) drops the older rows.
-  const rewritten = { ...page, revision: 'r2', messages: page.messages.map(message => ({ ...message, history_revision: 'r2' })) }
+  // Every message added changes the revision: the older rows still match.
+  const grown = { ...page, revision: 'r2', messages: page.messages.map(message => ({ ...message, history_revision: 'r2' })) }
+  expect(reconcileChatWindow(onScreen, grown).map(message => message.id)).toEqual(onScreen.map(message => message.id))
+  // A rewritten history (another message where the page starts) drops them.
+  const rewritten = { ...grown, messages: grown.messages.map(message => ({ ...message, created_at_ms: 99 })) }
   expect(reconcileChatWindow(onScreen, rewritten).map(message => message.historyStartIndex)).toEqual([2, 3])
   // A page with nothing older reconciles like a full history.
   expect(reconcileChatWindow(onScreen, { messages: saved, hasMore: false }).length).toBe(4)

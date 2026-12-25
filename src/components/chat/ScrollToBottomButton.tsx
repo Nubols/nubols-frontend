@@ -16,9 +16,11 @@ const SHOW_DISTANCE_PX = 320
  * pulsing dots while the agent works, an arrow otherwise or on hover. It
  * scrolls to the latest message and keeps following it.
  */
-export function ScrollToBottomButton({ viewportRef, working }: {
+export function ScrollToBottomButton({ viewportRef, working, more = false }: {
   viewportRef: RefObject<HTMLElement | null>
   working: boolean
+  /** The rows end before the latest messages. */
+  more?: boolean
 }) {
   const reduceMotion = useReducedMotion()
   const [away, setAway] = useState(false)
@@ -42,7 +44,7 @@ export function ScrollToBottomButton({ viewportRef, working }: {
   const showDots = working && !hovered
   return (
     <AnimatePresence>
-      {away && (
+      {(away || more) && (
         <motion.button
           key="scroll-to-bottom"
           type="button"

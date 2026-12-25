@@ -742,10 +742,11 @@ export interface ChatPage {
 }
 
 /**
- * The latest `limit` messages, or the `limit` before history index `before`.
+ * The latest `limit` messages, or the `limit` before history index `before`,
+ * leaving out those before `after`.
  * A runtime without paging returns the whole history: a page with nothing more.
  */
-export function fetchChatPage(name: string, options: { limit?: number; before?: number } = {}): Promise<ChatPage> {
+export function fetchChatPage(name: string, options: { limit?: number; before?: number; after?: number } = {}): Promise<ChatPage> {
   return requestChatPage(name, options)
 }
 
@@ -766,9 +767,10 @@ export function openChatPage(name: string): Promise<ChatPage> {
   return page
 }
 
-async function requestChatPage(name: string, options: { limit?: number; before?: number }): Promise<ChatPage> {
+async function requestChatPage(name: string, options: { limit?: number; before?: number; after?: number }): Promise<ChatPage> {
   const query = new URLSearchParams({ limit: String(options.limit ?? (options.before === undefined ? CHAT_PAGE_SIZE : OLDER_PAGE_SIZE)) })
   if (options.before !== undefined) query.set('before', String(options.before))
+  if (options.after !== undefined) query.set('after', String(options.after))
   const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(name)}?${query}`))
   const messages = Array.isArray(data.messages) ? data.messages as Message[] : []
   const revision = typeof data.history_revision === 'string' ? data.history_revision : undefined

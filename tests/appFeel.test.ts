@@ -21,8 +21,8 @@ test('the outline joins prompts further up with the loaded ones, once each', () 
   const loaded = [message('u2', 'user', 'Second', 4), message('a2', 'assistant', '**Done** with `it`', 5),
     { ...message('s', 'user', 'and this', 6), steered: true }, message('u3', 'user', 'Third', 8)]
   const older = [{ index: 0, prompt: '# First', reply: 'One' }, { index: 4, prompt: 'Second', reply: 'Done' }]
-  expect(promptOutline(loaded, older).map(({ prompt, reply, messageId }) => [prompt, reply, messageId])).toEqual([
-    ['First', 'One', undefined], ['Second', 'Done with it', 'u2'], ['Third', '', 'u3']])
+  expect(promptOutline(loaded, older).map(({ prompt, reply, key }) => [prompt, reply, key])).toEqual([
+    ['First', 'One', 'older:0'], ['Second', 'Done with it', 'u2'], ['Third', '', 'u3']])
 })
 
 test('a preview drops Markdown marks but keeps the words', () => {
