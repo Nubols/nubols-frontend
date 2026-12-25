@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { CHUNK_SPREAD_MS, createFadeTimeline, MAX_WORD_GAP_MS, rehypeWordFade, scheduleNewWords, startWordFade, WORD_FADE_MS, WORD_STAGGER_MS } from '../src/lib/streamReveal'
+import { CHUNK_SPREAD_MS, continueFadeTimeline, createFadeTimeline, MAX_FADING_WORDS, MAX_WORD_GAP_MS, rehypeWordFade, scheduleNewWords, startWordFade, WORD_FADE_MS, WORD_STAGGER_MS } from '../src/lib/streamReveal'
 
 test('the first chunk starts at once, a few ms apart', () => {
   const timeline = createFadeTimeline()
@@ -33,7 +33,7 @@ test('recent words fade from their start, code stays whole', () => {
     { type: 'element', tagName: 'p', children: [{ type: 'text', value: 'old new' }] },
     { type: 'element', tagName: 'pre', children: [{ type: 'text', value: 'a b' }] },
   ] }
-  const timeline = { starts: [0], lastArrival: 0 }
+  const timeline = { starts: [0], lastArrival: 0, instantUntil: 0, recent: [] }
   rehypeWordFade({ timeline, now: 100 })()(tree as never)
   const paragraph = tree.children[0].children as { type: string; value?: string; properties?: { dataFadeStart: string } }[]
   // "old" started 100 ms ago: still fading. Each span carries its fixed start,
@@ -102,4 +102,15 @@ test('text replayed right after a reconnect shows at once; live text after it fa
   const tree = { type: 'root', children: [{ type: 'text', value: 'already written words' }] }
   rehypeWordFade({ timeline: createFadeTimeline(5000), now: 100 })()(tree as never)
   expect(tree.children).toEqual([{ type: 'text', value: 'already written words' }])
+})
+
+test('a burst shows at once past the limit, across the pieces of an answer', () => {
+  const first = createFadeTimeline()
+  scheduleNewWords(first, MAX_FADING_WORDS - 10, 1000)
+  const second = continueFadeTimeline(first)
+  scheduleNewWords(second, 50, 1000)
+  expect(second.starts.every(start => 1000 - start >= WORD_FADE_MS)).toBe(true)
+  // Once the burst has faded in, new words fade again.
+  scheduleNewWords(second, 53, 1000 + WORD_FADE_MS)
+  expect(second.starts.slice(50).every(start => start >= 1000 + WORD_FADE_MS)).toBe(true)
 })

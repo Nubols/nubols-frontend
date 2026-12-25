@@ -14,6 +14,13 @@ export const WORD_STAGGER_MS = 12
 export const MAX_WORD_GAP_MS = 40
 /** The last word of a chunk starts fading at most this long after it arrived. */
 export const CHUNK_SPREAD_MS = 250
+/**
+ * Most words that may fade at once; past it, new ones show without a fade.
+ * Every fading word is an element with an animation of its own, so a long
+ * answer arriving in one burst would otherwise take hundreds of MB. It is
+ * about 900 words a second, more than models write.
+ */
+export const MAX_FADING_WORDS = 300
 
 // A minimal hast shape: enough to walk the tree react-markdown builds.
 interface HastText { type: 'text'; value: string }
@@ -36,13 +43,15 @@ export interface FadeTimeline {
   instantUntil: number
   /** When the last word of the text before this one starts fading in. */
   after?: number
+  /** Words given a fade lately, shared by all the pieces of one answer. */
+  recent: { at: number; words: number }[]
 }
 
-export const createFadeTimeline = (instantUntil = 0): FadeTimeline => ({ starts: [], lastArrival: null, instantUntil })
+export const createFadeTimeline = (instantUntil = 0): FadeTimeline => ({ starts: [], lastArrival: null, instantUntil, recent: [] })
 
 /** A timeline for the text after `previous`, going on at its cadence. */
 export const continueFadeTimeline = (previous: FadeTimeline): FadeTimeline => ({
-  starts: [], lastArrival: previous.lastArrival, instantUntil: previous.instantUntil, after: previous.starts.at(-1) ?? previous.after,
+  starts: [], lastArrival: previous.lastArrival, instantUntil: previous.instantUntil, after: previous.starts.at(-1) ?? previous.after, recent: previous.recent,
 })
 
 export interface WordFadeClock {
@@ -60,12 +69,16 @@ export function scheduleNewWords(timeline: FadeTimeline, total: number, now: num
   const { starts } = timeline
   const fresh = total - starts.length
   if (fresh <= 0) return
-  if (now < timeline.instantUntil) {
-    // Replayed text: already finished fading, as if it had always been there.
+  const { recent } = timeline
+  while (recent.length && now - recent[0].at >= WORD_FADE_MS) recent.shift()
+  const crowded = recent.reduce((total, group) => total + group.words, fresh) > MAX_FADING_WORDS
+  if (crowded || now < timeline.instantUntil) {
+    // Replayed text, or a burst: already finished fading, as if it had always been there.
     for (let index = 0; index < fresh; index++) starts.push(now - 2 * WORD_FADE_MS)
     timeline.lastArrival = now
     return
   }
+  recent.push({ at: now, words: fresh })
   const interval = timeline.lastArrival === null ? fresh * WORD_STAGGER_MS : now - timeline.lastArrival
   const gap = Math.min(interval / fresh, MAX_WORD_GAP_MS, CHUNK_SPREAD_MS / fresh)
   // Continue after words still waiting to start, so the order and cadence hold.
