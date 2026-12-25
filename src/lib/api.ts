@@ -280,6 +280,8 @@ export interface CapabilityFileInfo {
   content: string
   scope: 'workspace' | 'inherited' | 'available' | string
   source?: string
+  /** The project a rule belongs to, when it was asked for by folder. */
+  folder?: string
 }
 
 export interface HookInfo {
@@ -491,8 +493,11 @@ export async function fetchConfigurationEntry(kind: 'hooks' | 'mcps', name: stri
   return res.json() as Promise<ConfigurationEntry>
 }
 
-export async function fetchConfigurationDocument(kind: ConfigurationDocumentKind, name: string): Promise<ConfigurationDocument> {
-  const res = await runtimeRequest(`/configuration/documents/${kind}/${encodeURIComponent(name)}`)
+const inFolder = (folder?: string) => folder ? `?folder=${encodeURIComponent(folder)}` : ''
+
+/** `folder` picks a project's own rule; other kinds have none. */
+export async function fetchConfigurationDocument(kind: ConfigurationDocumentKind, name: string, folder?: string): Promise<ConfigurationDocument> {
+  const res = await runtimeRequest(`/configuration/documents/${kind}/${encodeURIComponent(name)}${inFolder(folder)}`)
   if (!res.ok) return configurationWriteError(res, 'load configuration')
   return res.json() as Promise<ConfigurationDocument>
 }
@@ -515,16 +520,18 @@ export async function fetchMcps(): Promise<McpInfo[]> {
 
 export const isCapabilityCatalog = (value: unknown): value is CapabilityCatalog => typeof value === 'object' && value !== null
 
-export async function fetchCapabilities(): Promise<CapabilityCatalog> {
-  const res = await runtimeRequest('/capabilities')
+/** `folders`: projects whose own rules are listed too. */
+export async function fetchCapabilities(folders: string[] = []): Promise<CapabilityCatalog> {
+  const query = folders.map(folder => `folder=${encodeURIComponent(folder)}`).join('&')
+  const res = await runtimeRequest(`/capabilities${query && `?${query}`}`)
   if (!res.ok) throw new Error(`Failed to load capabilities (${res.status})`)
   return res.json() as Promise<CapabilityCatalog>
 }
 
 export async function saveFileCapability(
-  kind: 'skills' | 'rules' | 'commands', name: string, content: string, expectedRevision: string,
+  kind: 'skills' | 'rules' | 'commands', name: string, content: string, expectedRevision: string, folder?: string,
 ): Promise<void> {
-  const res = await runtimeRequest(`/capabilities/${kind}/${encodeURIComponent(name)}`, {
+  const res = await runtimeRequest(`/capabilities/${kind}/${encodeURIComponent(name)}${inFolder(folder)}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ content, expected_revision: expectedRevision }),
   })
@@ -539,8 +546,8 @@ export async function saveHook(name: string, hook: Omit<HookInfo, 'name'>, expec
   if (!res.ok) await configurationWriteError(res, 'save hook')
 }
 
-export async function deleteCapability(kind: 'agents' | 'mcps' | 'skills' | 'rules' | 'commands' | 'hooks', name: string, expectedRevision: string): Promise<void> {
-  const res = await runtimeRequest(`/capabilities/${kind}/${encodeURIComponent(name)}`, { method: 'DELETE', headers: expectedRevision ? { 'If-Match': expectedRevision } : undefined })
+export async function deleteCapability(kind: 'agents' | 'mcps' | 'skills' | 'rules' | 'commands' | 'hooks', name: string, expectedRevision: string, folder?: string): Promise<void> {
+  const res = await runtimeRequest(`/capabilities/${kind}/${encodeURIComponent(name)}${inFolder(folder)}`, { method: 'DELETE', headers: expectedRevision ? { 'If-Match': expectedRevision } : undefined })
   if (!res.ok) await configurationWriteError(res, 'delete capability')
 }
 

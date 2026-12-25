@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { CheckCircle2, Globe2, Plus, Save, Terminal, Trash2, X } from 'lucide-react'
+import { CheckCircle2, Folder, FolderOpen, Globe2, MessagesSquare, Plus, Save, Terminal, Trash2, X } from 'lucide-react'
 import { ContextSelect } from '#nubols/components/ui/context-select'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
@@ -18,9 +18,20 @@ import {
   type CapabilityCatalog, type CapabilityFileInfo, type HookInfo, type McpInfo,
 } from '#nubols/lib/api'
 import { cn } from '#nubols/lib/utils'
+import { getRuntimeHostServices } from '#nubols/runtime/hostServices'
+import { rememberRuleFolder, ruleFolders, savedRuleFolders } from '#nubols/lib/ruleFolders'
+import { projectDirectoryLabel } from '#nubols/lib/workspacePath'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 
-interface Props { mcps: McpInfo[]; onRefresh: () => Promise<void> }
+interface Props {
+  mcps: McpInfo[]
+  onRefresh: () => Promise<void>
+  /** Folders of the user's chats: the projects a rule can belong to. */
+  chatFolders?: Array<string | undefined>
+  runtimeFolder?: string
+}
+/** Where a new rule goes, besides a project's folder. */
+const ALL_CHATS = 'all', OTHER_FOLDER = 'other'
 type Tab = CapabilityKind
 const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode; detail: string }> = capabilityKinds.map(id => {
   const metadata = capabilityMetadata[id]
@@ -29,6 +40,8 @@ const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode; detail: strin
 })
 const emptyCatalog: CapabilityCatalog = { mcps: [], skills: [], commands: [], hooks: [], rules: [], tools: [] }
 const inputClass = 'ui-border-control w-full resize-none rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-3 py-2 text-ui-sm text-white/80 placeholder:text-[var(--color-text-disabled)] outline-none focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1'
+// One line, as tall as the selects beside it.
+const fieldClass = cn(inputClass, 'mobile-control h-[var(--control-height-field)]')
 const statusClass = 'mb-4 flex min-h-[var(--control-height-field)] flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-control)] bg-[var(--color-surface-recessed)] px-3 py-2 text-ui-xs text-white/42'
 const surfaceShadow = { boxShadow: 'var(--shadow-surface-subtle)' }
 const capabilitySignature = (value: Record<string, unknown>) => JSON.stringify(value)
@@ -42,6 +55,8 @@ function parseJsonObject(text: string, label: string): Record<string, string> | 
   return Object.fromEntries(Object.entries(parsed).map(([key, value]) => [key, String(value)]))
 }
 
+const fileName = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-')
+
 function parseCommandLine(value: string): string[] {
   const tokens: string[] = []
   const pattern = /"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'|([^\s]+)/g
@@ -51,12 +66,12 @@ function parseCommandLine(value: string): string[] {
   return tokens
 }
 
-export function ConnectionsView({ mcps, onRefresh }: Props) {
+export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }: Props) {
   const fieldId = useId()
   const reduceMotion = useReducedMotion()
   const [tab, setTab] = useState<Tab>('mcps')
   // Null until loaded. Kept between visits: reopening shows the last catalog while it refreshes.
-  const [loadedCatalog, setCatalog] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(runtimeTransport(), 'capabilities', null, isCapabilityCatalog)
+  const [loadedCatalog, setCatalog] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(runtimeTransport(), 'capabilities-and-projects', null, isCapabilityCatalog)
   const [catalogFailed, setCatalogFailed] = useState(false)
   const catalogLoaded = loadedCatalog !== null || catalogFailed
   const catalog = useMemo(() => loadedCatalog ?? { ...emptyCatalog, mcps }, [loadedCatalog, mcps])
@@ -89,19 +104,30 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [originalSignature, setOriginalSignature] = useState(emptySignature)
 
-  const refresh = useCallback(async () => {
-    const next = await fetchCapabilities()
+  // As text, so a new list of the same chats asks for nothing again.
+  const [savedFolders, setSavedFolders] = useState(savedRuleFolders)
+  const folderKey = JSON.stringify(ruleFolders(chatFolders ?? [], savedFolders, runtimeFolder))
+  const folders = useMemo(() => JSON.parse(folderKey) as string[], [folderKey])
+  const [place, setPlace] = useState<string>(ALL_CHATS)
+  const [otherFolder, setOtherFolder] = useState('')
+  const [editingFolder, setEditingFolder] = useState<string>()
+  // The runtime's own rules folder, as it reports it.
+  const [rulesDirectory, setRulesDirectory] = useState('')
+  const newRuleFolder = place === OTHER_FOLDER ? otherFolder.trim() : place === ALL_CHATS ? undefined : place
+
+  const refresh = useCallback(async (extra?: string) => {
+    const next = await fetchCapabilities(extra && !folders.includes(extra) ? [extra, ...folders] : folders)
     setCatalog(next)
-  }, [setCatalog])
+  }, [folders, setCatalog])
   useEffect(() => {
     let active = true
-    void fetchCapabilities().then(next => { if (active) setCatalog(next) })
+    void fetchCapabilities(folders).then(next => { if (active) setCatalog(next) })
       .catch(() => { if (active) setCatalogFailed(true) })
     return () => { active = false }
-  }, [mcps, setCatalog])
+  }, [mcps, folders, setCatalog])
 
   const resetExtended = () => { setEnvJson(''); setHeadersJson(''); setIncludeText(''); setExcludeText(''); setExcluded(false); setHookDefault(false); setFilterJson(''); setEvery(''); setAt(''); setSecret(''); setTelegramToken('') }
-  const resetEditor = () => { editorRequest.current++; setDocumentRevision('missing'); setSharedRevision(''); setCreating(false); setEditing(null); setName(''); setDescription(''); setContent(''); setTransport('http'); setEvent('webhook'); setDetail(''); resetExtended(); setFeedback(null); setConfirmDelete(false); setOriginalSignature(emptySignature) }
+  const resetEditor = () => { editorRequest.current++; setDocumentRevision('missing'); setSharedRevision(''); setCreating(false); setEditing(null); setName(''); setDescription(''); setContent(''); setTransport('http'); setEvent('webhook'); setDetail(''); resetExtended(); setPlace(ALL_CHATS); setOtherFolder(''); setEditingFolder(undefined); setFeedback(null); setConfirmDelete(false); setOriginalSignature(emptySignature) }
   const closeEditor = () => {
     resetEditor()
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: catalogScrollTop.current }))
@@ -109,6 +135,9 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
   const beginNew = () => {
     catalogScrollTop.current = scrollRef.current?.scrollTop ?? 0
     resetEditor(); setCreating(true); setOriginalSignature(emptySignature)
+    if (tab === 'rules') {
+      void fetchConfigurationDocument('rules', 'new').then(doc => setRulesDirectory(doc.source.replace(/[^\\/]*$/, ''))).catch(() => {})
+    }
     if (tab === 'hooks') {
       const request = editorRequest.current
       void fetchConfigurationEntry('hooks', '__new__').then(entry => {
@@ -125,7 +154,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
     setTab(nextTab)
   }
   const items = useMemo(() => (catalogLoaded ? catalog : PLACEHOLDER_CAPABILITIES)[tab] ?? [], [catalog, catalogLoaded, tab])
-  const activeItem = editing ? (items as Array<McpInfo | CapabilityFileInfo | HookInfo>).find(item => item.name === editing) : undefined
+  const activeItem = editing ? (items as Array<McpInfo | CapabilityFileInfo | HookInfo>).find(item => item.name === editing && (item as CapabilityFileInfo).folder === editingFolder) : undefined
   const currentEditor = { name, description, content, transport, event, detail, envJson, headersJson, includeText, excludeText, excluded, hookDefault, filterJson, every, at, secret, telegramToken }
   const currentSignature = capabilitySignature(currentEditor)
   const hasChanges = currentSignature !== originalSignature
@@ -140,7 +169,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
         setSharedRevision(entry.shared_revision ?? '')
         if (entry.exists) item = { ...item, ...entry.value } as McpInfo | HookInfo
       } else {
-        const doc = await fetchConfigurationDocument(tab, item.name)
+        const doc = await fetchConfigurationDocument(tab, item.name, (item as CapabilityFileInfo).folder)
         if (request !== editorRequest.current) return
         setDocumentRevision(doc.revision)
         if (doc.exists) item = { ...item, content: doc.skill?.content ?? doc.content,
@@ -151,7 +180,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
       return
     }
     catalogScrollTop.current = scrollRef.current?.scrollTop ?? 0
-    setCreating(true); setEditing(item.name); setName(item.name); setFeedback(null)
+    setCreating(true); setEditing(item.name); setEditingFolder((item as CapabilityFileInfo).folder); setName(item.name); setFeedback(null)
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
     if (tab === 'mcps') {
       const mcp = item as McpInfo
@@ -185,8 +214,10 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
   }
 
   const submit = async () => {
-    const cleanName = editing ?? name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-')
+    const cleanName = editing ?? fileName(name)
     if (!cleanName) { setFeedback('Add a name before saving.'); return }
+    const folder = tab !== 'rules' ? undefined : editing ? editingFolder : newRuleFolder
+    if (folder === '') { setFeedback('Choose the folder this rule is for.'); return }
     setSaving(true); setFeedback(null)
     try {
       if (tab === 'mcps') {
@@ -224,9 +255,10 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
       } else {
         let source = content
         if (tab === 'skills') source = `---\nname: ${cleanName}\ndescription: ${description.trim()}\n---\n\n${content.trim()}\n`
-        await saveFileCapability(tab, cleanName, source, documentRevision)
+        await saveFileCapability(tab, cleanName, source, documentRevision, folder)
+        if (folder) { rememberRuleFolder(folder); setSavedFolders(savedRuleFolders()) }
       }
-      await refresh(); closeEditor()
+      await refresh(folder); closeEditor()
     } catch (error) { setFeedback(error instanceof Error ? error.message : 'Failed to save capability.') }
     finally { setSaving(false) }
   }
@@ -234,7 +266,7 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
     if (!editing) return
     if (!confirmDelete) { setConfirmDelete(true); return }
     setSaving(true); setFeedback(null)
-    try { await deleteCapability(tab, editing, documentRevision); await onRefresh(); await refresh(); closeEditor() }
+    try { await deleteCapability(tab, editing, documentRevision, editingFolder); await onRefresh(); await refresh(); closeEditor() }
     catch (error) { setFeedback(error instanceof Error ? error.message : 'Failed to delete capability.') }
     finally { setSaving(false) }
   }
@@ -279,13 +311,13 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
         </DocumentPanel> : tab === 'hooks' ? <DocumentPanel>
           <DocumentPanelGroup title="Trigger">
             <DocumentField title="Event" description="The event source that starts this hook."><ContextSelect appearance="row" value={event} onChange={setEvent} ariaLabel="Hook event" options={[{ value: 'webhook', label: 'Webhook' }, { value: 'cron', label: 'Cron' }, { value: 'telegram', label: 'Telegram' }, { value: 'file', label: 'File' }]} contentWidth="w-72" side="bottom" /></DocumentField>
-            {(event === 'webhook' || event === 'file') && <DocumentField htmlFor={`${fieldId}-path`} title="Path" description={event === 'webhook' ? 'The incoming webhook route.' : 'The file path to watch.'}><input id={`${fieldId}-path`} aria-describedby={`${fieldId}-path-description`} value={detail} onChange={e => setDetail(e.target.value)} className={inputClass} placeholder={event === 'webhook' ? '/webhook/github' : '/tmp/nubols-trigger'} /></DocumentField>}
-            {event === 'webhook' && <DocumentField htmlFor={`${fieldId}-secret`} title="HMAC secret" description="Secret or environment reference used to verify requests."><input id={`${fieldId}-secret`} aria-describedby={`${fieldId}-secret-description`} value={secret} onChange={e => setSecret(e.target.value)} className={inputClass} placeholder="$GITHUB_WEBHOOK_SECRET" /></DocumentField>}
+            {(event === 'webhook' || event === 'file') && <DocumentField htmlFor={`${fieldId}-path`} title="Path" description={event === 'webhook' ? 'The incoming webhook route.' : 'The file path to watch.'}><input id={`${fieldId}-path`} aria-describedby={`${fieldId}-path-description`} value={detail} onChange={e => setDetail(e.target.value)} className={fieldClass} placeholder={event === 'webhook' ? '/webhook/github' : '/tmp/nubols-trigger'} /></DocumentField>}
+            {event === 'webhook' && <DocumentField htmlFor={`${fieldId}-secret`} title="HMAC secret" description="Secret or environment reference used to verify requests."><input id={`${fieldId}-secret`} aria-describedby={`${fieldId}-secret-description`} value={secret} onChange={e => setSecret(e.target.value)} className={fieldClass} placeholder="$GITHUB_WEBHOOK_SECRET" /></DocumentField>}
             {event === 'cron' && <div className="grid grid-cols-2 gap-3">
-              <DocumentField htmlFor={`${fieldId}-interval`} title="Interval"><input id={`${fieldId}-interval`} value={every} onChange={e => setEvery(e.target.value)} className={inputClass} placeholder="30m" /></DocumentField>
-              <DocumentField htmlFor={`${fieldId}-time`} title="Time of day"><input id={`${fieldId}-time`} value={at} onChange={e => setAt(e.target.value)} className={inputClass} placeholder="09:00" /></DocumentField>
+              <DocumentField htmlFor={`${fieldId}-interval`} title="Interval"><input id={`${fieldId}-interval`} value={every} onChange={e => setEvery(e.target.value)} className={fieldClass} placeholder="30m" /></DocumentField>
+              <DocumentField htmlFor={`${fieldId}-time`} title="Time of day"><input id={`${fieldId}-time`} value={at} onChange={e => setAt(e.target.value)} className={fieldClass} placeholder="09:00" /></DocumentField>
             </div>}
-            {event === 'telegram' && <DocumentField htmlFor={`${fieldId}-telegram`} title="Telegram token" description="Bot token or environment reference."><input id={`${fieldId}-telegram`} aria-describedby={`${fieldId}-telegram-description`} value={telegramToken} onChange={e => setTelegramToken(e.target.value)} className={inputClass} placeholder="$TELEGRAM_BOT_TOKEN" /></DocumentField>}
+            {event === 'telegram' && <DocumentField htmlFor={`${fieldId}-telegram`} title="Telegram token" description="Bot token or environment reference."><input id={`${fieldId}-telegram`} aria-describedby={`${fieldId}-telegram-description`} value={telegramToken} onChange={e => setTelegramToken(e.target.value)} className={fieldClass} placeholder="$TELEGRAM_BOT_TOKEN" /></DocumentField>}
             <DocumentField htmlFor={`${fieldId}-filter`} title="Payload filter" description="Optional JSON conditions for incoming events."><textarea id={`${fieldId}-filter`} aria-describedby={`${fieldId}-filter-description`} value={filterJson} onChange={e => setFilterJson(e.target.value)} className={cn(inputClass, 'min-h-20 font-mono leading-5')} placeholder={'{\n  "ref": "refs/heads/main"\n}'} /></DocumentField>
           </DocumentPanelGroup>
           <DocumentPanelGroup title="Sessions">
@@ -308,27 +340,44 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
                 <ContextSelect appearance="row" value={transport} onChange={setTransport} ariaLabel="MCP transport" options={[{ value: 'http', label: 'HTTP', icon: <Globe2 size={14} /> }, { value: 'stdio', label: 'Local process', icon: <Terminal size={14} /> }]} contentWidth="w-52" side="bottom" />
               </DocumentField>
               <DocumentField htmlFor={`${fieldId}-connection`} title={transport === 'http' ? 'Server URL' : 'Launch command'}>
-                <input id={`${fieldId}-connection`} value={detail} onChange={e => setDetail(e.target.value)} className={cn(inputClass, 'font-mono')} placeholder={transport === 'http' ? 'https://example.com/mcp' : 'python3 .nubols/servers/example.py'} />
+                <input id={`${fieldId}-connection`} value={detail} onChange={e => setDetail(e.target.value)} className={cn(fieldClass, 'font-mono')} placeholder={transport === 'http' ? 'https://example.com/mcp' : 'python3 .nubols/servers/example.py'} />
               </DocumentField>
             </div>
             <DocumentField htmlFor={`${fieldId}-options`} title={transport === 'http' ? 'HTTP headers' : 'Environment variables'} description="Optional JSON object passed to the connection.">
               <textarea id={`${fieldId}-options`} aria-describedby={`${fieldId}-options-description`} value={transport === 'http' ? headersJson : envJson} onChange={e => transport === 'http' ? setHeadersJson(e.target.value) : setEnvJson(e.target.value)} className={cn(inputClass, 'min-h-28 font-mono leading-5')} placeholder={transport === 'http' ? '{\n  "Authorization": "Bearer $TOKEN"\n}' : '{\n  "API_TOKEN": "$API_TOKEN"\n}'} />
             </DocumentField>
-          </DocumentSection> : <DocumentSection className="flex flex-1 flex-col" title={tab === 'hooks' || tab === 'commands' ? 'Prompt template' : tab === 'rules' ? 'Rule content' : 'Instructions'}>
+          </DocumentSection> : <>{tab === 'rules' && !editing && <DocumentSection title="Where it applies">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-full sm:w-64"><ContextSelect value={place} onChange={setPlace} ariaLabel="Where the rule applies" side="bottom" contentWidth="w-64" options={[
+                { value: ALL_CHATS, label: 'All chats', icon: <MessagesSquare size={14} /> },
+                // Two projects of the same name are told apart by their paths.
+                ...folders.slice(0, 8).map(folder => ({ value: folder, icon: <Folder size={14} />,
+                  label: folders.some(other => other !== folder && projectDirectoryLabel(other) === projectDirectoryLabel(folder)) ? folder : projectDirectoryLabel(folder) })),
+                { value: OTHER_FOLDER, label: 'Another folder…', icon: <FolderOpen size={14} /> },
+              ]} /></div>
+              {place === OTHER_FOLDER && <>
+                <input value={otherFolder} onChange={e => setOtherFolder(e.target.value)} aria-label="Project folder" placeholder="/path/to/project" className={cn(fieldClass, 'min-w-0 flex-1 font-mono sm:max-w-md')} />
+                {getRuntimeHostServices().chooseDirectory && <Button variant="secondary" onClick={() => {
+                  void getRuntimeHostServices().chooseDirectory!().then(path => { if (path) setOtherFolder(path) }).catch(error => setFeedback(error instanceof Error ? error.message : String(error)))
+                }}><FolderOpen size={13} />Browse</Button>}
+              </>}
+            </div>
+            {(place === ALL_CHATS ? rulesDirectory : newRuleFolder) && <p className="mt-2 text-ui-xs text-[var(--color-text-subtle)]">Saved as <span className="font-mono break-all">{newRuleFolder ? `${newRuleFolder.replace(/[\\/]+$/, '')}/.nubols/rules/` : rulesDirectory}{fileName(name) || 'title'}.md</span></p>}
+          </DocumentSection>}<DocumentSection className="flex flex-1 flex-col" title={tab === 'hooks' || tab === 'commands' ? 'Prompt template' : tab === 'rules' ? 'Rule content' : 'Instructions'}>
             <DocumentBody
               value={content}
               onChange={event => setContent(event.target.value)}
               placeholder={tab === 'hooks' ? 'Describe what the agent should do when this hook runs.' : tab === 'commands' ? '---\ndescription: Review a file\n---\nReview $ARGUMENTS for bugs. Current changes:\n!`git diff --stat`' : tab === 'rules' ? 'Write the rule here.' : 'Describe how the agent should use this skill.'}
               className={cn(tab === 'commands' && 'font-mono')}
             />
-          </DocumentSection>}
+          </DocumentSection></>}
           {(editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>}
         </DocumentLayout>
       </DocumentEditor>}
 
       {!creating && <SkeletonWhen key={tab} loading={!catalogLoaded} delayMs={350} label={`Loading ${tab}`}><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {(items as Array<McpInfo | CapabilityFileInfo | HookInfo>).map((item, index) => <CapabilityCard key={`${tab}:${item.name}`} tab={tab} item={item} index={index} onClick={() => { void editItem(item) }} />)}
-        {catalogLoaded && items.length === 0 && <div className="col-span-full flex min-h-[164px] items-center justify-center rounded-[var(--radius-surface)] bg-[var(--color-surface-glass-subtle)] p-10 text-center text-xs text-white/40 backdrop-blur-[var(--blur-glass)]">No {tab} are configured yet.</div>}
+        {(items as Array<McpInfo | CapabilityFileInfo | HookInfo>).map((item, index) => <CapabilityCard key={`${tab}:${(item as CapabilityFileInfo).folder ?? ''}:${item.name}`} tab={tab} item={item} index={index} onClick={() => { void editItem(item) }} />)}
+        {catalogLoaded && items.length === 0 && <EmptyCard tab={tab} onCreate={beginNew} />}
       </div></SkeletonWhen>}
     </motion.main></ContentContainer></div>
   </div>
@@ -353,10 +402,20 @@ function CapabilityStatus({ tab, item }: { tab: Tab; item: McpInfo | CapabilityF
   return <div className={statusClass}><span><span className="text-white/65">Scope</span> {file.scope}</span>{file.source && <span className="min-w-0 truncate"><span className="text-white/65">Source</span> {file.source}</span>}</div>
 }
 
+/** Stands where the first card will, and opens the editor that makes it. */
+function EmptyCard({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
+  const kind = tabs.find(value => value.id === tab)!
+  return <button type="button" onClick={onCreate} style={surfaceShadow} className="ui-border-surface flex min-h-[164px] cursor-pointer flex-col rounded-[var(--radius-surface)] bg-[var(--color-surface-panel)] p-4 text-left transition-colors hover:bg-[var(--color-surface-raised)] focus-visible:[outline:var(--focus-ring-width-strong)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-2">
+    <span className="flex items-center gap-2"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.07] text-white/55">{kind.icon}</span><span className="text-ui-lg font-semibold text-white/85">No {tab === 'mcps' ? 'MCPs' : tab} yet</span></span>
+    <span className="mt-4 text-ui-sm leading-relaxed text-white/48">{capabilityHelp[tab].text}</span>
+    <span className="mt-auto flex items-center gap-1.5 pt-3 text-ui-sm font-medium text-white/80"><Plus size={14} />New {kind.label.slice(0, -1)}</span>
+  </button>
+}
+
 function CapabilityCard({ tab, item, index, onClick }: { tab: Tab; item: McpInfo | CapabilityFileInfo | HookInfo; index: number; onClick: () => void }) {
   const reduceMotion = useReducedMotion()
   const description = tab === 'mcps' ? ((item as McpInfo).description || 'External tool connection.') : tab === 'hooks' ? ((item as HookInfo).prompt || 'Automated event trigger.') : ((item as CapabilityFileInfo).description || `${tabs.find(value => value.id === tab)?.detail}.`)
-  const badge = tab === 'mcps' ? (item as McpInfo).transport : tab === 'hooks' ? (item as HookInfo).event : (item as CapabilityFileInfo).scope
+  const badge = tab === 'mcps' ? (item as McpInfo).transport : tab === 'hooks' ? (item as HookInfo).event : (item as CapabilityFileInfo).folder ? projectDirectoryLabel((item as CapabilityFileInfo).folder!) : (item as CapabilityFileInfo).scope
   const icon = tabs.find(value => value.id === tab)?.icon
   const status = tab === 'mcps'
     ? ((item as McpInfo).loaded ? 'Connected' : ((item as McpInfo).state || 'Configured'))

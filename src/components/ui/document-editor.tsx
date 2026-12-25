@@ -203,7 +203,7 @@ export function DocumentField({
   const Label = htmlFor ? 'label' : 'p'
   return (
     <div className={cn('py-2', className)}>
-      <Label htmlFor={htmlFor} className="text-ui-sm font-medium text-[var(--color-text-primary)]">{title}</Label>
+      <Label htmlFor={htmlFor} className="block text-ui-sm font-medium text-[var(--color-text-primary)]">{title}</Label>
       {description && <p id={htmlFor ? `${htmlFor}-description` : undefined} className="mt-0.5 text-ui-xs leading-4 text-[var(--color-text-subtle)]">{description}</p>}
       <div className="mt-2 min-w-0 [&>*]:!w-full [&>[data-skeleton]>*]:!w-full">{children}</div>
     </div>
