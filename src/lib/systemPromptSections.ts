@@ -1,3 +1,4 @@
+import { formatName } from '../components/layout/formatName'
 import type { SystemPromptPart, SystemPromptPayload } from './api'
 
 export interface PromptSection {
@@ -15,8 +16,8 @@ const folder = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0
 
 function describe({ kind, name, path }: SystemPromptPart): Pick<PromptSection, 'title' | 'detail'> {
   switch (kind) {
-    case 'instructions': return { title: `${name} instructions`, detail: folder(path) }
-    case 'agent': return { title: `${name} agent`, detail: folder(path) }
+    case 'instructions': return { title: `${formatName(name)} instructions`, detail: folder(path) }
+    case 'agent': return { title: `${formatName(name)} agent`, detail: folder(path) }
     case 'session': return { title: name, detail: 'Working directory and security mode' }
     case 'mcps': case 'skills': return { title: name, detail: 'What the agent can load' }
     default: return { title: path ? fileName(path) : name, detail: folder(path) }
