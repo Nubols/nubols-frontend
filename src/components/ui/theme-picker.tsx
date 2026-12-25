@@ -4,7 +4,7 @@ import { codeForeground, prismSyntaxStyle } from '#nubols/lib/prismStyle'
 import { cn } from '#nubols/lib/utils'
 import {
   CODE_THEMES, setCodeTheme, setPalette, THEMES, useCodeTheme, usePalette, useThemePreference,
-  type ResolvedTheme, type ThemeOption,
+  type ResolvedTheme,
 } from '#nubols/theme/theme'
 
 function Choice({ label, selected, onSelect, children }: {
@@ -55,22 +55,14 @@ function ThemePreview({ mode, id }: { mode: ResolvedTheme; id: string }) {
 
 function ModeThemes({ mode }: { mode: ResolvedTheme }) {
   const chosen = usePalette(mode)
-  const show = (themes: readonly ThemeOption[]) => themes.map(({ id, label }) => (
-    <Choice key={id} label={label} selected={id === chosen} onSelect={() => setPalette(mode, id)}>
-      <ThemePreview mode={mode} id={id} />
-    </Choice>
-  ))
-  const variants = THEMES[mode].filter(theme => theme.variant)
   return (
-    <>
-      <Choices label={`${mode === 'dark' ? 'Dark' : 'Light'} theme`}>{show(THEMES[mode].filter(theme => !theme.variant))}</Choices>
-      {variants.length > 0 && (
-        <div>
-          <p className="mb-2 mobile-secondary text-ui-sm text-[var(--color-text-muted)]">Nubols variants, to try out</p>
-          <Choices label="Nubols variants">{show(variants)}</Choices>
-        </div>
-      )}
-    </>
+    <Choices label={`${mode === 'dark' ? 'Dark' : 'Light'} theme`}>
+      {THEMES[mode].map(({ id, label }) => (
+        <Choice key={id} label={label} selected={id === chosen} onSelect={() => setPalette(mode, id)}>
+          <ThemePreview mode={mode} id={id} />
+        </Choice>
+      ))}
+    </Choices>
   )
 }
 

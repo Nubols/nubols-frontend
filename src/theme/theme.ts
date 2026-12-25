@@ -15,19 +15,19 @@ const SYSTEM_THEME_QUERY = '(prefers-color-scheme: dark)'
  * `--color-surface-page` from themes.css for the browser and the desktop
  * window, which are coloured before the stylesheet is read.
  */
-export interface ThemeOption { id: string; label: string; page: string; variant?: boolean }
+export interface ThemeOption { id: string; label: string; page: string }
 export const THEMES: Record<ResolvedTheme, readonly ThemeOption[]> = {
   dark: [
     { id: 'nubols', label: 'Nubols', page: '#080808' },
+    { id: 'nubols-soft', label: 'Nubols Soft', page: '#121212' },
+    { id: 'nubols-cool', label: 'Nubols Cool', page: '#090b0e' },
+    { id: 'nubols-warm', label: 'Nubols Warm', page: '#0c0a09' },
     { id: 'oled', label: 'OLED', page: '#000000' },
     { id: 'slate', label: 'Slate', page: '#222529' },
     { id: 'midnight', label: 'Midnight', page: '#0a0f1d' },
     { id: 'pine', label: 'Pine', page: '#09130f' },
     { id: 'umber', label: 'Umber', page: '#15100c' },
     { id: 'plum', label: 'Plum', page: '#150e16' },
-    { id: 'nubols-soft', label: 'Nubols Soft', page: '#121212', variant: true },
-    { id: 'nubols-cool', label: 'Nubols Cool', page: '#090b0e', variant: true },
-    { id: 'nubols-warm', label: 'Nubols Warm', page: '#0c0a09', variant: true },
   ],
   light: [
     { id: 'nubols', label: 'Nubols', page: '#f5f5f5' },
