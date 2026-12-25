@@ -1009,7 +1009,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
             else if (event.key === 'Escape') { setPathDraft(rootDirectory.absolutePath); setPathError('') }
           }}
           placeholder={rootDirectory.absolutePath}
-          className="edge-fade h-(--control-height-sm) min-w-0 flex-1 rounded border-0 bg-transparent px-1 text-ui-md text-[var(--color-text-secondary)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
+          className="edge-fade min-w-0 flex-1 rounded border-0 bg-transparent px-1 py-1.5 text-ui-md text-[var(--color-text-secondary)] outline-none shadow-none focus:border-0 focus-visible:outline-none focus-visible:ring-0 aria-invalid:text-[var(--color-status-danger)]"
         />
         {rootLoading && <LoaderCircle size={13} className="shrink-0 animate-spin text-[var(--color-text-subtle)]" aria-label="Loading directory" />}
         <PanelHeaderButton label="Refresh workspace files" onClick={() => setManualRevision(value => value + 1)}><RefreshCw size={14} /></PanelHeaderButton>
