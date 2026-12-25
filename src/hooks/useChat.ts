@@ -185,6 +185,12 @@ function joinRunSteps(messages: ChatMessage[]): ChatMessage[] {
   return out
 }
 
+/** A command's row holds its result beside the blocks, which only the saved copy fills. */
+function sameContent(shown: ChatMessage, saved: ChatMessage): boolean {
+  if (saved.role === 'command') return shown.command === saved.command && shown.commandResult?.content === saved.commandResult?.content
+  return JSON.stringify(shown.blocks) === JSON.stringify(saved.blocks)
+}
+
 /** Refresh durable metadata without remounting rows already shown by a live stream. */
 export function reconcileChatHistory(previous: ChatMessage[], history: import('#nubols/lib/api').Message[], liveAssistantId?: string | null): ChatMessage[] {
   const saved = chatMessagesFromHistory(history)
@@ -214,7 +220,7 @@ export function reconcileChatHistory(previous: ChatMessage[], history: import('#
       candidate.historyStartIndex !== undefined && candidate.historyStartIndex === message.historyStartIndex &&
       (candidate.forkCreatedAtMs ?? candidate.createdAtMs) === message.createdAtMs && candidate.requestId === message.requestId)
       ?? previous.find(candidate => !used.has(candidate.id) && candidate.historyStartIndex === undefined &&
-        candidate.role === message.role && JSON.stringify(candidate.blocks) === JSON.stringify(message.blocks))
+        candidate.role === message.role && sameContent(candidate, message))
     if (!old) return message
     used.add(old.id)
     return { ...message, id: old.id }

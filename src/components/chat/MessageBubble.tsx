@@ -515,13 +515,17 @@ function commandHeading(command: string | undefined) {
 
 function CommandBubble({ message }: { message: ChatMessage }) {
   const result = message.commandResult
+  const reduceMotion = useReducedMotion()
+  // A result that just arrived takes the place of "Running /command".
+  const [arrived] = useState(() => message.historyStartIndex === undefined)
   if (!result) return null
   const data = result.data
   // Fork has its own button under each reply, so the app leaves it out.
   const commands = (Array.isArray(data.commands) ? data.commands as { name: string; description: string }[] : [])
     .filter(command => !hiddenAppCommands.has(command.name))
   return (
-    <section className="relative mt-1 mb-1 w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)] text-xs" aria-label={`/${message.command ?? 'command'} result`}>
+    <motion.section initial={arrived && !reduceMotion ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: 'easeOut' }}
+      className="relative mt-1 mb-1 w-full overflow-hidden rounded-xl bg-[var(--color-surface-panel)] text-xs" aria-label={`/${message.command ?? 'command'} result`}>
       <header className="flex min-h-(--control-height-md) items-center justify-between gap-3 px-3 py-1">
         <span className="text-ui-xs leading-6 font-mono text-white/40 select-none">
           {result.format === 'context' ? 'Context' : result.format === 'help' ? 'Commands' : commandHeading(message.command)}
@@ -532,7 +536,7 @@ function CommandBubble({ message }: { message: ChatMessage }) {
       : result.format === 'config' ? <ConfigurationSnapshot data={data} />
       : result.format === 'help' ? <CommandList commands={commands} />
       : <CommandOutput command={message.command} output={result.output} data={data} content={result.content} />}
-    </section>
+    </motion.section>
   )
 }
 
