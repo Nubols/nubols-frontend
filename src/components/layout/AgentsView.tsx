@@ -201,7 +201,6 @@ export function AgentsView({
               ? <span className="flex min-w-0 items-center gap-1.5 max-sm:text-xl"><span className="truncate">{`${editingName ? 'Edit' : 'Create'} Agent`}</span><HelpHint label={capabilityHelp.agents.question}>{capabilityHelp.agents.text}</HelpHint></span>
               : 'Agents'}
             description={creating ? undefined : 'Reusable configurations for focused sessions.'}
-            withBackdrop={!creating}
             responsive={creating ? false : undefined}
             action={creating ? (
               <div className="document-header-actions flex items-center gap-2">

@@ -9,8 +9,6 @@ their original copyright and license terms.
   uploaded by SVG Repo under CC0-1.0. Original: https://www.svgrepo.com/svg/54167/galaxy.
   Geometry comparison and file checksums are in `licenses/nubols-mark.json`.
 
-- **Courier Prime**: SIL Open Font License 1.1. The font's original copyright,
-  reserved names and terms are preserved in `licenses/CourierPrime-OFL.txt`.
 - **Provider icons from LobeHub Icons**: MIT, copyright 2023 LobeHub.
   See `licenses/LobeHub-MIT.txt`. Pinned upstream revisions, individual source
   URLs and checksums are recorded in `licenses/provider-icons.json`.

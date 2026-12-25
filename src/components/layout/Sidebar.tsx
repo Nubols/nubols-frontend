@@ -925,11 +925,11 @@ export const Sidebar = memo(function Sidebar({ directory, chats, chatsLoading = 
               variant="ghost"
               onClick={onBrandSelect ? () => selectFromSidebar(onBrandSelect) : undefined}
               disabled={!onBrandSelect}
-              className="h-auto min-w-0 items-center justify-start gap-2 overflow-hidden border-0 p-0 text-left hover:!bg-transparent disabled:pointer-events-none disabled:opacity-100"
+              className="h-auto min-w-0 items-center justify-start gap-[6.5px] rounded-none border-0 p-0 text-left hover:!bg-transparent disabled:pointer-events-none disabled:opacity-100"
               aria-label={`${brandLabel} workspace`}
             >
               <NebulaMark />
-              <span className="nubols-wordmark font-semibold tracking-tight select-none whitespace-nowrap">
+              <span className="nubols-wordmark select-none whitespace-nowrap">
                 {brandLabel}
               </span>
             </Button>

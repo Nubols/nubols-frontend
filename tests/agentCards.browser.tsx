@@ -101,6 +101,7 @@ const check = async () => {
   const teal = getComputedStyle(probe).color; probe.remove()
   await until(() => getComputedStyle(card('Freehand').querySelector('.lucide-rocket')!).color === teal, "the icon has the app's teal")
   assert(option('Teal')?.ariaSelected === 'true', 'the colors stay open and show the choice')
+  assert([...document.querySelectorAll('[role=listbox][aria-label="Icon"] svg')].every(item => getComputedStyle(item).color === teal), 'every icon to choose from has it')
   if (stop === 'colors') { await wait(400); return 'PASS: stopped at the colors' }
   await settled()
   press(card('Freehand').querySelector('[aria-label^="Security mode"]'), 'security'); await wait(200); press(option('Sandbox'), 'Sandbox')

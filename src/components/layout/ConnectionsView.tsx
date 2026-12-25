@@ -253,7 +253,6 @@ export function ConnectionsView({ mcps, onRefresh }: Props) {
           ? <span className="flex min-w-0 items-center gap-1.5 max-sm:text-xl"><span className="truncate">{`${editing ? 'Edit' : 'Create'} ${singular}`}</span><HelpHint label={capabilityHelp[tab].question}>{capabilityHelp[tab].text}</HelpHint></span>
           : 'Capabilities'}
         description={creating ? undefined : 'Build the tools, knowledge, automation, and rules available to your agents.'}
-        withBackdrop={!creating}
         responsive={creating ? false : undefined}
         action={creating
           ? <div className="flex items-center gap-2"><Button variant="primary" disabled={saving || !hasChanges} onClick={submit}><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button><IconButton label="Close capability editor" variant="primary" onClick={closeEditor}><X size={15} /></IconButton></div>

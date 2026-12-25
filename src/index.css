@@ -33,20 +33,6 @@
   --text-ui-xl: var(--type-ui-xl);
 }
 
-@font-face {
-  font-family: 'Courier Prime';
-  src: url('./assets/fonts/CourierPrime-Regular.ttf') format('truetype');
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Courier Prime';
-  src: url('./assets/fonts/CourierPrime-Bold.ttf') format('truetype');
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
 @source "./";
 
 /* One surface covers caption + body. Content can pass through the transparent
@@ -718,13 +704,16 @@ html[data-theme='light'] .runtime-shader-vignette {
   opacity: 1;
 }
 
+/* The landing page's logo, beside the 24px mark: the mark is 0.95 of the
+   logo's size and the name 0.9. */
 .nubols-wordmark {
-  position: relative;
-  top: 2px;
   color: var(--color-text-primary);
-  font-family: 'Courier Prime', 'Courier New', monospace;
-  font-size: 16px;
+  font-size: calc(24px * 0.9 / 0.95);
+  /* What the landing's 500 becomes on Windows, whose Segoe UI has no medium. */
+  font-weight: 600;
+  letter-spacing: -0.06em;
   line-height: 1;
+  transform: translateY(-0.065em);
 }
 
 .nubols-mark {
@@ -873,18 +862,6 @@ html[data-runtime-workspace] .overflow-x-auto {
 }
 
 
-/* Fade page backdrops on every edge without overflowing the scroll viewport. */
-.page-heading-blob::before {
-  inset: 0 -1rem -1rem;
-  filter: none;
-  transform: none;
-  border-radius: 0;
-  mask-image:
-    linear-gradient(to right, transparent, black 3rem, black calc(100% - 3rem), transparent),
-    linear-gradient(to bottom, transparent, black 25%, black 75%, transparent);
-  mask-composite: intersect;
-}
-
 .desktop-window-button {
   display: grid;
   height: 100%;
@@ -942,6 +919,27 @@ html[data-runtime-workspace] .overflow-x-auto {
     transparent 100%
   );
 }
+
+/* The same at the top, over the whole width, so page titles and the window
+   buttons stay readable on the bright parts. Fixed: this goes to the top of the window. */
+.shader-bottom-fade::before {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 18rem;
+  content: "";
+  background: linear-gradient(
+    to bottom,
+    rgb(var(--shader-fade) / 88%) 0%,
+    rgb(var(--shader-fade) / 80%) 22%,
+    rgb(var(--shader-fade) / 64%) 42%,
+    rgb(var(--shader-fade) / 36%) 62%,
+    rgb(var(--shader-fade) / 12%) 82%,
+    transparent 100%
+  );
+  --shader-fade: 8 8 8;
+}
+html[data-theme='light'] .shader-bottom-fade::before { --shader-fade: 245 245 245; }
+body:has(.shader-bottom-fade) .desktop-window-controls::before { display: none; }
 
 html[data-theme='light'] .shader-bottom-fade {
   background: linear-gradient(
