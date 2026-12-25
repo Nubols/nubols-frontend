@@ -58,6 +58,16 @@ async function run() {
   await pause(900)
   const newButtons = () => [...document.querySelectorAll<HTMLButtonElement>('main button')].filter(item => /^New /.test(item.textContent!))
   assert(document.querySelector('main h2')!.textContent === 'No MCPs yet' && !document.querySelector('article') && newButtons().length === 2, 'an empty list says so, without a card')
+  // Everything in the empty state stays put between tabs.
+  const places = new Set<string>()
+  for (const kind of ['Skills', 'Commands', 'Hooks', 'Rules', 'MCPs']) {
+    await openTab(kind)
+    const text = document.querySelector('main h2 + p')!, range = document.createRange()
+    range.selectNodeContents(text)
+    const lines = new Set([...range.getClientRects()].map(box => Math.round(box.top))).size
+    places.add([lines, ...[document.querySelector('main h2')!, text, newButtons()[1]].map(item => item.getBoundingClientRect().top)].join())
+  }
+  assert(places.size === 1, `same lines and places in every tab: ${[...places].join(' | ')}`)
   if (stay === 'empty') return
   newButtons()[1].click(); await pause(700)
   const transport = field('MCP transport').getBoundingClientRect(), url = field('https://example.com/mcp').getBoundingClientRect()
