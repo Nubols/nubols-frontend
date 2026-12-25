@@ -502,6 +502,13 @@ export async function fetchConfigurationDocument(kind: ConfigurationDocumentKind
   return res.json() as Promise<ConfigurationDocument>
 }
 
+/** Runtimes before 0.4.0 ignore `folder` and would save the rule for every chat.
+    They answer this with a document; newer ones refuse a folder that isn't a full path. */
+export async function requireProjectRules(): Promise<void> {
+  const res = await runtimeRequest('/configuration/documents/rules/new?folder=.')
+  if (res.ok) throw new Error('This runtime is too old to keep rules in a project. Restart it to update it, or choose All chats.')
+}
+
 export async function saveAgent(name: string, agentMd: string, expectedRevision: string): Promise<void> {
   const res = await runtimeRequest(`/agents/${encodeURIComponent(name)}`, {
     method: 'PUT',
