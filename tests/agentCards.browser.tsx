@@ -141,6 +141,13 @@ const check = async () => {
   press(card('Freehand').querySelector('h2 button'), 'open')
   await until(() => document.querySelector('.document-panel'), 'a click on the card opens its editor'); await wait(400)
   assert(!button('Reset to original'), 'only Default has shipped instructions to go back to')
+  const instructions = [...document.querySelectorAll('textarea')].find(item => item.value === 'Work freely.')!
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(instructions, ''); instructions.dispatchEvent(new Event('input', { bubbles: true })); await wait(50)
+  press(button('Save changes'), 'save without instructions')
+  await until(() => files.freehand.endsWith('\n---\n\n\n'), 'an agent is saved without instructions')
+  await until(() => card('Freehand'), 'the cards after saving'); await wait(400)
+  press(card('Freehand').querySelector('h2 button'), 'open it again')
+  await until(() => document.querySelector('.document-panel'), 'the editor again'); await wait(400)
   const fields = [...document.querySelectorAll('.document-panel [aria-haspopup=listbox]')] as HTMLButtonElement[]
   const servers = fields.find(item => item.closest('div')?.parentElement?.textContent?.includes('Outside services'))
   assert(servers && !servers.disabled, 'with no MCP servers the list can still be opened')
