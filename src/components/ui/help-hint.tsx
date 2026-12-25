@@ -9,20 +9,24 @@ const contentClassName = 'max-w-xs whitespace-normal text-left text-ui-sm font-n
 
 /**
  * A "?" beside a heading that explains it: on hover or keyboard focus, and on
- * touch screens, which have no hover, on a tap.
+ * touch screens, which have no hover, on a tap. With `term`, that word in a text
+ * is explained instead, underlined.
  */
-export function HelpHint({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+export function HelpHint({ label, term, children, className }: { label: string; term?: ReactNode; children: ReactNode; className?: string }) {
   const touch = useMediaQuery('(hover: none)')
   const button = (
     <button
       type="button"
       aria-label={label}
       className={cn(
-        'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--color-text-muted)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)]',
+        'outline-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)]',
+        term
+          ? 'cursor-help rounded-sm underline decoration-dotted underline-offset-[3px]'
+          : 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]',
         className,
       )}
     >
-      <CircleHelp size={15} strokeWidth={1.75} aria-hidden="true" />
+      {term ?? <CircleHelp size={15} strokeWidth={1.75} aria-hidden="true" />}
     </button>
   )
   if (touch) {

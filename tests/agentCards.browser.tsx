@@ -28,7 +28,7 @@ const parse = (name: string): AgentInfo => {
 const ordinary = { bash: 'allow', read_file: 'allow', web_search: 'allow' }
 const revision = (name: string) => files[name] ? `r${files[name].length}-${files[name].slice(4, 40)}` : 'missing'
 const saves: string[] = []
-const shipped = 'You are Nubols. Today is {{date}}.\n\n## Working Style\n\n- Read the relevant code before editing.\n'
+const shipped = 'You are Nubols on {{model}}.\n\n## Working Style\n\n- Read the relevant code before editing.\n'
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 configureRuntimeTransport({ request: async (path: string, init?: RequestInit) => {
   await new Promise(resolve => setTimeout(resolve, 30))
