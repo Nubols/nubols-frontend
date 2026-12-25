@@ -1,4 +1,4 @@
-import { createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
+import { memo, createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowUp, Square, Paperclip, ChevronDown, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil, Server } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
@@ -180,7 +180,8 @@ export interface ComposerRuntime {
   onSelect?: (id: string) => void
 }
 
-export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
+/** Kept as it is while a reply is written: only its own props redraw it. */
+export const ChatInput = memo(function ChatInput({ runtime, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
@@ -942,5 +943,5 @@ export function ChatInput({ runtime, settingsPending = false, onSend, onAbort, s
       </div>
     </div>
   )
-}
+})
 

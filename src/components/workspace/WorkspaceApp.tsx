@@ -897,6 +897,15 @@ export default function WorkspaceApp({
   const selectWorkbenchTab = useCallback((view: WorkbenchView | null) => {
     setActiveWorkbenchView(view)
   }, [])
+  const composerRuntime = useMemo(() => runtimeDirectory && {
+    label: runtimeDirectory.label,
+    options: [
+      { id: runtimeDirectory.id ?? 'current', label: runtimeDirectory.label, active: true },
+      ...runtimeDirectory.peers.map(peer => ({ id: peer.id, label: peer.label, active: false })),
+    ],
+    // Once a session exists it stays on its runtime.
+    onSelect: !activeChat ? runtimeDirectory.select : undefined,
+  }, [runtimeDirectory, activeChat])
   const sidebarOverShader = selectedExternalView
     ? selectedExternalView.background === 'shader'
     : activeView !== 'search' && (activeView !== 'sessions' || activeChat === null)
@@ -996,15 +1005,7 @@ export default function WorkspaceApp({
             <FileLinkContext.Provider value={openFileLink}>
             <WorkspacePathContext.Provider value={resolveFile}>
             <ChatPanel
-              runtime={runtimeDirectory && {
-                label: runtimeDirectory.label,
-                options: [
-                  { id: runtimeDirectory.id ?? 'current', label: runtimeDirectory.label, active: true },
-                  ...runtimeDirectory.peers.map(peer => ({ id: peer.id, label: peer.label, active: false })),
-                ],
-                // Once a session exists it stays on its runtime.
-                onSelect: !activeChat ? runtimeDirectory.select : undefined,
-              }}
+              runtime={composerRuntime}
               onFork={handleForkMessage}
               onEdit={handleEditMessage}
               chatName={activeChat}
