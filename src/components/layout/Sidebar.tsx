@@ -8,7 +8,7 @@ import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, typ
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
 import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
@@ -576,7 +576,8 @@ let sidebarEntered = false
 // runtime is in the one list, so its position holds whichever is current.
 const sidebarScroll = new Map<string, number>()
 
-export function Sidebar({ directory, chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
+/** Kept as it is while a reply is written: its props only change with the chats or the view. */
+export const Sidebar = memo(function Sidebar({ directory, chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   const [mobile, setMobile] = useState(isMobileSidebar)
   const [collapsed, setCollapsed] = useState(isMobileSidebar)
   // The icon rail is a desktop layout; a phone drawer always shows its full content.
@@ -1062,7 +1063,7 @@ export function Sidebar({ directory, chats, chatsLoading = false, activeChat, on
       </div>
     </TooltipProvider>
   )
-}
+})
 
 // ── Nav button ────────────────────────────────────────────────────────────────
 

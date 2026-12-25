@@ -46,6 +46,8 @@ const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workb
   .then(module => ({ default: module.WorkspaceWorkbench })))
 const isText = (value: unknown): value is string => typeof value === 'string'
 const EMPTY_NAVIGATION: RuntimeNavigationItem[] = []
+const NO_SECTIONS: NonNullable<RuntimeWorkspaceProps['additionalSettingsSections']> = []
+const NO_MENU_ITEMS: RuntimeIdentityMenuItem[] = []
 
 function settingsFocusTarget(): HTMLElement | null {
   const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -171,7 +173,7 @@ export default function WorkspaceApp({
   enableWelcome = false,
   environment = 'local',
   profileStorage,
-  additionalSettingsSections = [],
+  additionalSettingsSections = NO_SECTIONS,
   initialSettingsSection,
   settingsRequest = null,
   transport,
@@ -180,7 +182,7 @@ export default function WorkspaceApp({
   brandLabel = 'Nubols',
   identityLabel = 'Local workspace',
   identityInitial = 'L',
-  identityMenuItems = [],
+  identityMenuItems = NO_MENU_ITEMS,
   onBrandSelect,
   externalNavigation = EMPTY_NAVIGATION,
   initialView = 'sessions',
@@ -664,6 +666,13 @@ export default function WorkspaceApp({
     void refreshAgents()
   }, [refreshAgents])
 
+  const handleShowSearch = useCallback(() => {
+    setActiveExternalView(null)
+    setActiveWorkbenchView(null)
+    setWorkbenchOpen(false)
+    setActiveView('search')
+  }, [])
+
   const handleShowConnections = useCallback(() => {
     setActiveExternalView(null)
     setActiveWorkbenchView(null)
@@ -818,7 +827,7 @@ export default function WorkspaceApp({
     [externalNavigation],
   )
   const terminalItem = rightPanelItems.find(item => item.id === 'terminal')
-  const runtimeNavigation = externalNavigation.filter(item => !item.rightPanel).map(item => ({
+  const runtimeNavigation = useMemo(() => externalNavigation.filter(item => !item.rightPanel).map(item => ({
     ...item,
     active: item.id === activeExternalView
       || (activeExternalView === null && item.active),
@@ -839,7 +848,7 @@ export default function WorkspaceApp({
       }
       item.onSelect()
     },
-  }))
+  })), [externalNavigation, activeExternalView])
   const closeExternalView = useCallback(() => {
     setActiveExternalView(null)
   }, [])
@@ -928,7 +937,7 @@ export default function WorkspaceApp({
           activeView={activeExternalView === null ? activeView : null}
           onAgents={handleShowAgents}
           onConnections={handleShowConnections}
-          onSearch={() => { setActiveExternalView(null); setActiveWorkbenchView(null); setWorkbenchOpen(false); setActiveView('search') }}
+          onSearch={handleShowSearch}
           onSettings={handleShowSettings}
           brandLabel={brandLabel}
           identityLabel={enableWelcome && environment === 'local' && profile.name ? profile.name : identityLabel}
