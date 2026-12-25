@@ -515,8 +515,9 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
 
   return (
     <div ref={listRef} onMouseLeave={() => setHoveredTurn(null)} className="mx-auto flex w-full min-w-0 max-w-[var(--content-width-reading)] flex-col gap-8 overflow-x-hidden overflow-y-hidden px-4 py-8 sm:px-6">
-      {older?.hasMore && (
-        <PageLoading label={older.loading ? 'Loading earlier messages…' : undefined} />
+      {/* Also for loaded messages that are not drawn yet: they wait for a swipe to end. */}
+      {(older?.hasMore || start > 0) && (
+        <PageLoading label={older?.loading || start > 0 ? 'Loading earlier messages…' : undefined} />
       )}
       {messages.map((msg, index) => {
         if (index < start) return null

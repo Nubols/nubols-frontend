@@ -71,6 +71,28 @@ async function run() {
   view().dispatchEvent(new WheelEvent('wheel', { deltaY: -500 })); view().scrollTop = 0
   await wait(150)
   assert(rows() === 120, 'scrolling up right away draws the rest')
+  // A swipe right after opening, on a phone: the rest is not drawn until the
+  // swipe has ended, and the top says so meanwhile.
+  show(null); await wait(300)
+  show('fourth'); await frame(); await frame()
+  const touch = (name: string) => view().dispatchEvent(new Event(name, { bubbles: true }))
+  touch('touchstart')
+  const speed = view().scrollTop / 15
+  let place = view().scrollTop
+  for (let i = 0; i < 50; i++) {
+    if (i === 5) touch('touchend')
+    place = Math.max(0, place - speed)
+    view().scrollTop = place; view().dispatchEvent(new Event('scroll'))
+    await frame()
+  }
+  const line = document.querySelector('[data-page-loading]')
+  assert(rows() < 120, 'nothing is added during the swipe')
+  assert(line?.textContent === 'Loading earlier messages…' && line.getBoundingClientRect().bottom > 0, `the top says more is coming (${line?.textContent})`)
+  const reading = document.querySelector<HTMLElement>('[data-message-id]')!
+  const before = reading.getBoundingClientRect().top
+  await wait(600)
+  assert(rows() === 120 && !document.querySelector('[data-page-loading]'), `then the rest is there (${rows()})`)
+  assert(Math.abs(reading.getBoundingClientRect().top - before) <= 1, `in place (${reading.getBoundingClientRect().top - before})`)
   return `PASS: ${first} of 120 rows first, then all, in place; prompts and scrolling reach the rest`
 }
 run().then(text => { document.getElementById('results')!.textContent = text }, error => { document.getElementById('results')!.textContent = `FAIL: ${error.message}` })
