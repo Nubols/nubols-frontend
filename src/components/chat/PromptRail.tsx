@@ -54,10 +54,13 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
   // The row of each prompt the chat shows.
   const rows = useMemo(() => new Map(messages.flatMap(message => message.role === 'user' && message.historyStartIndex !== undefined
     ? [[message.historyStartIndex, message.id] as const] : [])), [messages])
+  const positions = useMemo(() => new Map(messages.map(message => [message.id, message.historyStartIndex ?? Infinity])), [messages])
   const [hovered, setHovered] = useState<{ index: number; top: number } | null>(null)
   const [visible, setVisible] = useState('')
   /** A prompt whose part of the chat is on its way. */
   const targetRef = useRef<number | null>(null)
+  /** The ticks have been at the prompts on screen. */
+  const placedRef = useRef(false)
   const [hidden, setHidden] = useState({ above: 0, below: 0 })
 
   const row = useCallback((entry: PromptEntry) => {
@@ -74,6 +77,10 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
       timer = 0
       const view = viewport.getBoundingClientRect()
       const tops = entries.map(entry => row(entry)?.getBoundingClientRect().top)
+      // The first row drawn can be in the middle of a long turn, its prompt further up.
+      const firstRow = positions.get(viewport.querySelector<HTMLElement>('[data-message-id]')?.dataset.messageId ?? '')
+      const turn = firstRow === undefined ? -1 : entries.findLastIndex(entry => (entry.index ?? Infinity) <= firstRow)
+      if (turn >= 0) tops[turn] ??= -Infinity
       setVisible(entries.filter((_, index) => {
         const top = tops[index]
         return top !== undefined && top < view.bottom - 120 && (tops[index + 1] ?? Infinity) > view.top + 40
@@ -86,7 +93,7 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
     const observer = new ResizeObserver(schedule)
     observer.observe(viewport)
     return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); viewport.removeEventListener('scroll', schedule); observer.disconnect() }
-  }, [entries, row, viewportRef])
+  }, [entries, row, positions, viewportRef])
 
   // How many ticks are past each edge.
   const countHidden = useCallback(() => {
@@ -106,11 +113,17 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
     return () => observer.disconnect()
   }, [shows, countHidden])
 
-  // The ticks follow the chat, unless the mouse is on them.
+  // The ticks follow the chat, unless the mouse is on them. A chat opens at
+  // its end, and so do they until the prompts on screen are known.
   const pointing = hovered !== null
   useLayoutEffect(() => {
     const ticks = ticksRef.current
-    if (!ticks || pointing || !visible) return
+    if (!ticks || pointing) return
+    if (!visible) {
+      if (!placedRef.current) ticks.scrollTop = ticks.scrollHeight
+      return
+    }
+    placedRef.current = true
     const lit = new Set(visible.split('\n'))
     const first = entries.findIndex(entry => lit.has(entry.key))
     if (first < 0) return

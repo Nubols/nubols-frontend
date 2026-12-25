@@ -99,6 +99,9 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
   const viewportRef = useRef<HTMLDivElement>(null)
   const [composerHeight, setComposerHeight] = useState(0)
   const [approvalHeight, setApprovalHeight] = useState(0)
+  const [commandListHeight, setCommandListHeight] = useState(0)
+  /** The panel now above the composer: the command list covers the others. */
+  const drawerHeight = commandListHeight || approvalHeight
   // The room kept under the chat for the panel above the composer (queue,
   // terminals, approvals). While a turn runs it only grows: a queued message
   // leaving the panel turns into a chat row of about the same height, so
@@ -265,7 +268,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
 
           {!showEmptyState && (
             // Over the composer and its panel, whose lower edge sits behind the composer.
-            <div style={{ bottom: approvalHeight > 0 ? `calc(100% + ${approvalHeight}px - var(--composer-drawer-overlap))` : '100%' }}
+            <div style={{ bottom: drawerHeight > 0 ? `calc(100% + ${drawerHeight}px - var(--composer-drawer-overlap))` : '100%' }}
               className="pointer-events-none absolute inset-x-0 mb-3 flex flex-col items-center gap-2 transition-[bottom] duration-[260ms]">
               {overlapComposer && <ConnectionNotice connection={connection} />}
               <ScrollToBottomButton viewportRef={viewportRef} working={visibleStreaming || busy} more={Boolean(chatName && older?.away)} />
@@ -274,6 +277,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
           <ChatInput
             runtime={runtime}
             onPriorityPanelHeightChange={setApprovalHeight}
+            onCommandListHeightChange={setCommandListHeight}
             onSend={onSend}
             onAbort={onAbort}
             streaming={visibleStreaming}

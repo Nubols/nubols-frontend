@@ -66,6 +66,8 @@ interface Props {
   onSwitchModel?: (model: string | 'default') => void
   priorityPanel?: ReactNode
   onPriorityPanelHeightChange?: (height: number) => void
+  /** The slash-command list's height, 0 while it is closed. */
+  onCommandListHeightChange?: (height: number) => void
   /** A turn is running: sending queues the message. */
   busy?: boolean
   /** What waits to run next: the user's messages and hooks, in order. */
@@ -181,7 +183,7 @@ export interface ComposerRuntime {
 }
 
 /** Kept as it is while a reply is written: only its own props redraw it. */
-export const ChatInput = memo(function ChatInput({ runtime, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
+export const ChatInput = memo(function ChatInput({ runtime, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, onCommandListHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
@@ -213,6 +215,8 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
     if (content) observer.observe(content)
     return () => observer.disconnect()
   }, [reservedPanel, panelElement, onPriorityPanelHeightChange])
+  // What floats over the composer moves above the command list.
+  const [commandList, setCommandList] = useState<HTMLDivElement | null>(null)
   const [value, setValue]     = useState('')
   const [files, setFiles]     = useState<File[]>([])
   const filesRef = useRef(files)
@@ -568,6 +572,14 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
   // stops it; once there is text, it queues.
   const stopping = busy && !canSend
   const panel = priorityPanel ? 'priority' : commandOpen ? 'commands' : queue.length || heldCommand || terminals.length ? 'queue' : null
+  useEffect(() => {
+    if (panel !== 'commands' || !commandList) return
+    const measure = () => onCommandListHeightChange?.(commandList.offsetHeight)
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(commandList)
+    return () => { observer?.disconnect(); onCommandListHeightChange?.(0) }
+  }, [panel, commandList, onCommandListHeightChange])
   const takeBack = (id: string) => {
     void onTakeBackQueued?.(id).then(text => {
       if (!text) return
@@ -582,7 +594,7 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
         <AnimatePresence>
           {panel && (
             <motion.div
-              ref={panel === 'commands' ? undefined : setPanelElement}
+              ref={panel === 'commands' ? setCommandList : setPanelElement}
               // Terminals/queue and an approval share one surface: swapping
               // between them resizes it in place (PanelSwap) instead of
               // sliding one panel out over the other.
@@ -599,7 +611,8 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
                 // composer's rounded corners show this surface behind them.
                 'composer-drawer absolute inset-x-0 bottom-[calc(100%-var(--composer-drawer-overlap))] z-0 rounded-t-xl',
                 panel === 'commands'
-                  ? 'scrollbar-menu max-h-56 overflow-y-auto pb-[calc(var(--composer-drawer-overlap)+0.25rem)] pt-2'
+                  ? // The scrollbar (6px) has its room in the right margin, so the rows are even.
+                    'scrollbar-menu max-h-56 overflow-y-auto pb-[calc(var(--composer-drawer-overlap)+0.5rem)] pl-2 pr-0.5 pt-2 [scrollbar-gutter:stable]'
                   : cn('overflow-hidden pb-[var(--composer-drawer-overlap)]', panelType),
               )}
             >
@@ -628,7 +641,7 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
                   onMouseEnter={() => setCommandIndex(index)}
                   onClick={() => chooseCommand(command)}
                   className={cn(
-                    'flex w-full items-baseline gap-3 px-4 py-2 text-left',
+                    'flex w-full items-baseline gap-3 rounded-[var(--radius-control)] px-2 py-2 text-left',
                     index === commandIndex ? 'bg-white/[0.07]' : 'hover:bg-white/[0.045]',
                   )}
                 >
