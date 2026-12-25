@@ -17,6 +17,20 @@ test('completion preserves the live reply identity while attaching durable fork 
   expect(reconcileChatHistory(result, saved).map(message => message.id)).toEqual(['user', 'live'])
 })
 
+test('a command result keeps its card when its saved copy arrives', () => {
+  const user: ChatMessage = { id: 'user', role: 'user', blocks: [{ type: 'text', content: '/usage' }], commandInput: true }
+  const card = (id: string, content: string): ChatMessage => ({ id, role: 'command', command: 'usage', blocks: [],
+    commandResult: { format: 'usage', content, data: { days: 7 } } })
+  const saved: Message[] = [
+    { role: 'user', content: '/usage', command_input: true, history_start_index: 0 },
+    { role: 'command', command: 'usage', content: '25M tokens', format: 'usage', data: { days: 7 }, history_start_index: 1 },
+  ]
+  const result = reconcileChatHistory([user, card('live', '25M tokens')], saved, 'live')
+  expect(result.map(message => message.id)).toEqual(['user', 'live'])
+  expect(result[1].historyStartIndex).toBe(1)
+  expect(reconcileChatHistory([user, card('live', 'another result')], saved, 'live')[1].id).not.toBe('live')
+})
+
 test('a stale refresh cannot assign the live reply identity to an earlier turn', () => {
   const previous: ChatMessage[] = [
     { id: 'user', role: 'user', blocks: [{ type: 'text', content: 'Same text' }], requestId: 'new' },
