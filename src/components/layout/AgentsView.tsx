@@ -385,22 +385,22 @@ function AgentBuilder({
       </DocumentPanelGroup>
 
       <DocumentPanelGroup title="Capabilities">
-        <DocumentField title="MCP servers" description={capabilities && mcps.length === 0 ? 'No connections configured in this workspace.' : undefined}>
-          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<McpIcon size={14} />} options={mcps.map(mcp => ({ value: mcp.name, label: formatName(mcp.name), description: mcp.transport }))} value={draft.mcps} onChange={value => onUpdate('mcps', value)} placeholder="None" disabled={mcps.length === 0} /></SkeletonWhen>
+        <DocumentField title="MCP servers" description="Outside services whose tools it can use.">
+          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<McpIcon size={14} />} options={mcps.map(mcp => ({ value: mcp.name, label: formatName(mcp.name), description: mcp.transport }))} value={draft.mcps} onChange={value => onUpdate('mcps', value)} placeholder="None" empty="No MCP servers yet. Add one in Capabilities." /></SkeletonWhen>
         </DocumentField>
-        {editingName === 'Default' && <DocumentField title="Skill inheritance">
+        {editingName === 'Default' && <DocumentField title="Skill inheritance" description="Whether it gets every skill or only those you pick.">
           <Checkbox appearance="field" checked={draft.inheritSkills} onChange={e => onUpdate('inheritSkills', e.target.checked)} label={draft.inheritSkills ? 'All workspace skills' : 'Selected skills only'} />
         </DocumentField>}
-        <DocumentField title="Skills">
-          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<SkillIcon size={14} />} options={(capabilities?.skills ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: item.description }))} value={draft.skills} onChange={value => onUpdate('skills', value)} placeholder={draft.inheritSkills ? 'All workspace skills' : 'None'} disabled={draft.inheritSkills} /></SkeletonWhen>
+        <DocumentField title="Skills" description="Procedures it loads only when a task needs them.">
+          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<SkillIcon size={14} />} options={(capabilities?.skills ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: item.description }))} value={draft.skills} onChange={value => onUpdate('skills', value)} placeholder={draft.inheritSkills ? 'All workspace skills' : 'None'} empty="No skills yet. Add one in Capabilities." disabled={draft.inheritSkills} /></SkeletonWhen>
         </DocumentField>
         <DocumentField title="Hooks" description="Events that can start work automatically.">
-          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<HookIcon size={14} />} options={(capabilities?.hooks ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: item.event }))} value={draft.hooks} onChange={value => onUpdate('hooks', value)} placeholder="None" /></SkeletonWhen>
+          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<HookIcon size={14} />} options={(capabilities?.hooks ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: item.event }))} value={draft.hooks} onChange={value => onUpdate('hooks', value)} placeholder="None" empty="No hooks yet. Add one in Capabilities." /></SkeletonWhen>
         </DocumentField>
-        <DocumentField title="Rules">
-          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<RuleIcon size={14} />} options={(capabilities?.rules ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: 'Reusable workspace rule' }))} value={draft.rules} onChange={value => onUpdate('rules', value)} placeholder="None" /></SkeletonWhen>
+        <DocumentField title="Rules" description="Guidance it always has, in every message.">
+          <SkeletonWhen loading={capabilities === null} label="Loading capabilities"><MultiSelect appearance="row" icon={<RuleIcon size={14} />} options={(capabilities?.rules ?? []).map(item => ({ value: item.name, label: formatName(item.name), description: 'Reusable workspace rule' }))} value={draft.rules} onChange={value => onUpdate('rules', value)} placeholder="None" empty="No rules yet. Add one in Capabilities." /></SkeletonWhen>
         </DocumentField>
-        <DocumentField title="Tools" description="Native actions exposed to the model.">
+        <DocumentField title="Tools" description="Built-in actions, like editing files.">
           <ToolPolicyPicker names={toolNames} tools={draft.tools} ordinary={ordinaryTools} onChange={tools => onUpdate('tools', tools)}>
             <button type="button" className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-ui-sm font-medium text-[var(--color-text-secondary)] outline-none transition-colors duration-[var(--motion-duration-fast)] hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1">
               <span className="flex min-w-0 items-center gap-2"><Wrench size={14} className="shrink-0 text-[var(--color-text-muted)]" /><span className="truncate">{toolSummary}</span></span><ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />

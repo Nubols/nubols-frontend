@@ -16,12 +16,14 @@ interface MultiSelectProps {
   value: string[]
   onChange: (value: string[]) => void
   placeholder?: string
+  /** Shown in the list when there is nothing to choose from. */
+  empty?: string
   disabled?: boolean
   appearance?: 'field' | 'row'
   icon?: ReactNode
 }
 
-export function MultiSelect({ options, value, onChange, placeholder = 'Select options', disabled, appearance = 'field', icon }: MultiSelectProps) {
+export function MultiSelect({ options, value, onChange, placeholder = 'Select options', empty = 'No options available.', disabled, appearance = 'field', icon }: MultiSelectProps) {
   const selectedLabels = options.filter(option => value.includes(option.value)).map(option => option.label)
   const label = selectedLabels.length === 0
     ? placeholder
@@ -64,7 +66,7 @@ export function MultiSelect({ options, value, onChange, placeholder = 'Select op
       >
         <div role="listbox" aria-multiselectable="true" className="max-h-52 overflow-y-auto">
           {options.length === 0 ? (
-            <p className="px-2 py-2 text-ui-sm text-[var(--color-text-disabled)]">No options available.</p>
+            <p className="px-2 py-2 text-ui-sm text-[var(--color-text-disabled)]">{empty}</p>
           ) : options.map(option => {
             const selected = value.includes(option.value)
             return (
