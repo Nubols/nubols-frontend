@@ -402,20 +402,29 @@ function CapabilityStatus({ tab, item }: { tab: Tab; item: McpInfo | CapabilityF
   return <div className={statusClass}><span><span className="text-white/65">Scope</span> {file.scope}</span>{file.source && <span className="min-w-0 truncate"><span className="text-white/65">Source</span> {file.source}</span>}</div>
 }
 
-/** Nothing of this kind yet. Open, not a card, so it can't pass for an item of the list. */
+/** About as long as each other: they take the same lines, so nothing moves between tabs. */
+const emptyText: Record<Tab, string> = {
+  mcps: 'Connect external tools and services, so agents can use them next to the built-in ones.',
+  skills: 'Save a procedure, like a release checklist, that the agent loads only when it needs it.',
+  commands: 'Save a prompt you use often, then send it by typing its name after a slash in any chat.',
+  hooks: 'Start an agent from an event: a schedule, a file change, a webhook or a Telegram message.',
+  rules: 'Write down what the agent should always know, like running the tests before finishing.',
+}
+
+/** Nothing of this kind yet. Not a card, so it can't pass for an item of the list. */
 function EmptyState({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
   const kind = capabilityMetadata[tab]
   const Icon = kind.icon
   const tile = 'ui-border-surface absolute rounded-2xl bg-[var(--color-surface-panel)]'
-  return <div className="col-span-full flex min-h-[min(26rem,55dvh)] flex-col items-center justify-center py-8 text-center">
+  return <div className="ui-border-surface col-span-full flex min-h-[min(24rem,55dvh)] flex-col items-center justify-center rounded-[var(--radius-surface)] bg-[color-mix(in_srgb,var(--color-surface-page)_50%,transparent)] px-5 py-8 text-center backdrop-blur-[var(--blur-glass)]">
     <div aria-hidden="true" className="relative h-20 w-40">
       <span className={cn(tile, 'left-3 top-4 size-14 -rotate-12 opacity-80')} />
       <span className={cn(tile, 'right-3 top-4 size-14 rotate-12 opacity-80')} />
       <span style={surfaceShadow} className={cn(tile, 'left-1/2 top-0 flex size-[4.5rem] -translate-x-1/2 items-center justify-center text-[var(--color-text-primary)]')}><Icon size={28} strokeWidth={1.5} /></span>
     </div>
-    <div className="shader-legible mt-5 max-w-md">
+    <div className="shader-legible mt-5 max-w-64 sm:max-w-sm">
       <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">No {tab === 'mcps' ? 'MCPs' : tab} yet</h2>
-      <p className="mt-2 text-ui-sm leading-relaxed text-[var(--color-text-muted)]">{capabilityHelp[tab].text}</p>
+      <p className="mt-2 min-h-[3lh] text-balance text-ui-sm leading-relaxed text-[var(--color-text-muted)] sm:min-h-[2lh]">{emptyText[tab]}</p>
     </div>
     <Button variant="secondary" onClick={onCreate} className="ui-border-surface mt-5 gap-1.5 bg-[var(--color-surface-raised)] text-[var(--color-text-primary)]"><Plus size={14} />New {kind.singular}</Button>
   </div>
