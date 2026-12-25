@@ -927,10 +927,10 @@ html[data-runtime-workspace] .overflow-x-auto {
 body:has(.shader-bottom-fade) {
   --shader-shadow: var(--color-surface-page);
 }
-body:has(.shader-bottom-fade) .page-heading {
+body:has(.shader-bottom-fade) :is(.page-heading, .shader-legible) {
   text-shadow: 0 0 2px color-mix(in srgb, var(--shader-shadow) 70%, transparent), 0 0 8px color-mix(in srgb, var(--shader-shadow) 75%, transparent), 0 0 20px color-mix(in srgb, var(--shader-shadow) 70%, transparent);
 }
-body:has(.shader-bottom-fade) .page-heading p {
+body:has(.shader-bottom-fade) :is(.page-heading, .shader-legible) p {
   color: color-mix(in srgb, var(--color-text-primary) 88%, transparent);
 }
 body:has(.shader-bottom-fade) .desktop-window-controls::before { display: none; }

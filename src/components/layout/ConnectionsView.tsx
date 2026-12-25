@@ -377,7 +377,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
 
       {!creating && <SkeletonWhen key={tab} loading={!catalogLoaded} delayMs={350} label={`Loading ${tab}`}><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(items as Array<McpInfo | CapabilityFileInfo | HookInfo>).map((item, index) => <CapabilityCard key={`${tab}:${(item as CapabilityFileInfo).folder ?? ''}:${item.name}`} tab={tab} item={item} index={index} onClick={() => { void editItem(item) }} />)}
-        {catalogLoaded && items.length === 0 && <EmptyCard tab={tab} onCreate={beginNew} />}
+        {catalogLoaded && items.length === 0 && <EmptyState tab={tab} onCreate={beginNew} />}
       </div></SkeletonWhen>}
     </motion.main></ContentContainer></div>
   </div>
@@ -402,14 +402,23 @@ function CapabilityStatus({ tab, item }: { tab: Tab; item: McpInfo | CapabilityF
   return <div className={statusClass}><span><span className="text-white/65">Scope</span> {file.scope}</span>{file.source && <span className="min-w-0 truncate"><span className="text-white/65">Source</span> {file.source}</span>}</div>
 }
 
-/** Stands where the first card will, and opens the editor that makes it. */
-function EmptyCard({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
-  const kind = tabs.find(value => value.id === tab)!
-  return <button type="button" onClick={onCreate} style={surfaceShadow} className="ui-border-surface flex min-h-[164px] cursor-pointer flex-col rounded-[var(--radius-surface)] bg-[var(--color-surface-panel)] p-4 text-left transition-colors hover:bg-[var(--color-surface-raised)] focus-visible:[outline:var(--focus-ring-width-strong)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-2">
-    <span className="flex items-center gap-2"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.07] text-white/55">{kind.icon}</span><span className="text-ui-lg font-semibold text-white/85">No {tab === 'mcps' ? 'MCPs' : tab} yet</span></span>
-    <span className="mt-4 text-ui-sm leading-relaxed text-white/48">{capabilityHelp[tab].text}</span>
-    <span className="mt-auto flex items-center gap-1.5 pt-3 text-ui-sm font-medium text-white/80"><Plus size={14} />New {kind.label.slice(0, -1)}</span>
-  </button>
+/** Nothing of this kind yet. Open, not a card, so it can't pass for an item of the list. */
+function EmptyState({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
+  const kind = capabilityMetadata[tab]
+  const Icon = kind.icon
+  const tile = 'ui-border-surface absolute rounded-2xl bg-[var(--color-surface-panel)]'
+  return <div className="col-span-full flex min-h-[min(26rem,55dvh)] flex-col items-center justify-center py-8 text-center">
+    <div aria-hidden="true" className="relative h-20 w-40">
+      <span className={cn(tile, 'left-3 top-4 size-14 -rotate-12 opacity-80')} />
+      <span className={cn(tile, 'right-3 top-4 size-14 rotate-12 opacity-80')} />
+      <span style={surfaceShadow} className={cn(tile, 'left-1/2 top-0 flex size-[4.5rem] -translate-x-1/2 items-center justify-center text-[var(--color-text-primary)]')}><Icon size={28} strokeWidth={1.5} /></span>
+    </div>
+    <div className="shader-legible mt-5 max-w-md">
+      <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">No {tab === 'mcps' ? 'MCPs' : tab} yet</h2>
+      <p className="mt-2 text-ui-sm leading-relaxed text-[var(--color-text-muted)]">{capabilityHelp[tab].text}</p>
+    </div>
+    <Button variant="secondary" onClick={onCreate} className="ui-border-surface mt-5 gap-1.5 bg-[var(--color-surface-raised)] text-[var(--color-text-primary)]"><Plus size={14} />New {kind.singular}</Button>
+  </div>
 }
 
 function CapabilityCard({ tab, item, index, onClick }: { tab: Tab; item: McpInfo | CapabilityFileInfo | HookInfo; index: number; onClick: () => void }) {
