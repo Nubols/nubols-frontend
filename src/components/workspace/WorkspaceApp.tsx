@@ -308,7 +308,7 @@ export default function WorkspaceApp({
     document.addEventListener('visibilitychange', read)
     return () => document.removeEventListener('visibilitychange', read)
   }, [unreadOnScreen, markRead])
-  const { messages, synced, hasOlderMessages, loadingOlder, loadOlderMessages, loading, streaming, busy, queue, terminals, terminalsKnown, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult, runtimeDirectory?.id)
+  const { messages, rows: messageRows, older: olderMessages, synced, loading, streaming, busy, queue, terminals, terminalsKnown, pendingInput, send, abort, respond, steerQueued, takeBackQueued, stopTerminal } = useChat(activeChat, activeRun, handleCommandResult, runtimeDirectory?.id)
   // An agent terminal the user asked to see; the host's terminal panel opens it as a tab.
   const [agentTerminal, setAgentTerminal] = useState<AgentTerminalRequest | null>(null)
   const agentTerminalIdRef = useRef(0)
@@ -1013,7 +1013,8 @@ export default function WorkspaceApp({
               onEdit={handleEditMessage}
               chatName={activeChat}
               messages={messages}
-              older={{ hasMore: hasOlderMessages, loading: loadingOlder, load: loadOlderMessages }}
+              rows={messageRows}
+              older={olderMessages}
               loading={loading}
               connection={connection === 'online' && !synced ? 'connecting' : connection}
               settingsPending={Boolean(activeChat) && settingsChat !== activeChat}

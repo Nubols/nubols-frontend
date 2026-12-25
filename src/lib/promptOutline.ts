@@ -3,8 +3,7 @@ import type { OutlineEntry } from '#nubols/lib/api'
 
 export interface PromptEntry {
   key: string
-  /** The loaded message, or undefined for a prompt further up than what is loaded. */
-  messageId?: string
+  /** Where it is in the chat's history; a prompt just sent has none yet. */
   index?: number
   prompt: string
   reply: string
@@ -22,18 +21,23 @@ export const plainPreview = (value: string) => value
 export const plainSnippet = (value: string) => plainPreview(value
   .replace(/^(…?)[^\s()[\]]*\/[^\s()[\]]*\)\s*/, '$1').replace(/^([^[\]]*)\]\([^)\s]*\)/, '$1').replace(/!?\[([^\]]*)\]\([^)]*$/, '$1')) || value.trim()
 
-/** Every prompt of the chat with the start of its answer: the older ones from the runtime's outline, the rest from the loaded messages. */
-export function promptOutline(messages: ChatMessage[], older: OutlineEntry[]): PromptEntry[] {
-  const loaded: PromptEntry[] = []
+/** The prompts among these messages, each with the start of its answer. */
+export function promptEntries(messages: ChatMessage[]): PromptEntry[] {
+  const entries: PromptEntry[] = []
   for (const message of messages) {
-    const last = loaded.at(-1)
+    const last = entries.at(-1)
     if (message.role === 'user' && !message.steered) {
-      loaded.push({ key: message.id, messageId: message.id, index: message.historyStartIndex, prompt: plainPreview(text(message).join(' ')) || 'Attachment', reply: '' })
+      entries.push({ key: message.id, index: message.historyStartIndex, prompt: plainPreview(text(message).join(' ')) || 'Attachment', reply: '' })
     } else if (message.role === 'assistant' && last && !last.reply) {
       last.reply = plainPreview(text(message)[0]?.slice(0, 600) ?? '')
     }
   }
-  const first = messages.find(message => message.historyStartIndex !== undefined)?.historyStartIndex
+  return entries
+}
+
+/** Every prompt of the chat: the older ones from the runtime's outline, the rest from the latest messages, always loaded. */
+export function promptOutline(latest: ChatMessage[], older: OutlineEntry[]): PromptEntry[] {
+  const first = latest.find(message => message.historyStartIndex !== undefined)?.historyStartIndex
   const before = first === undefined ? [] : older.filter(entry => entry.index < first)
-  return [...before.map(entry => ({ key: `older:${entry.index}`, index: entry.index, prompt: plainPreview(entry.prompt) || 'Attachment', reply: plainPreview(entry.reply) })), ...loaded]
+  return [...before.map(entry => ({ key: `older:${entry.index}`, index: entry.index, prompt: plainPreview(entry.prompt) || 'Attachment', reply: plainPreview(entry.reply) })), ...promptEntries(latest)]
 }
