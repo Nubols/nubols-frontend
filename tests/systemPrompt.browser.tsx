@@ -48,8 +48,11 @@ async function run() {
 
   expect(rows()[5].textContent!.includes('Freehand agent'), 'an agent is named like its card')
   expect(!document.querySelector('[data-orientation=vertical]')?.getClientRects().length, 'no scrollbar behind the titles')
+  const places = () => [...button(rows()[0]).children].slice(1).map(item => item.getBoundingClientRect().top - button(rows()[0]).getBoundingClientRect().top).join()
+  const closed = places()
   button(rows()[0]).click(); button(rows()[4]).click(); button(rows()[6]).click()
   await pause(500)
+  expect(places() === closed, `opening a row does not move what is in it: ${closed} then ${places()}`)
   expect(numbers(rows()[0]).length === 120 && numbers(rows()[0])[0] === '1', 'instructions numbered 1 to 120')
   expect(numbers(rows()[4]).join() === '1', 'a rule has its own numbers')
   expect(numbers(rows()[6])[0] === '1' && rows()[6].textContent!.includes('"parameters"'), 'a tool opens to its definition')

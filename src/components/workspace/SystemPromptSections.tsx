@@ -81,7 +81,7 @@ function PromptSectionRow({ section, open, onToggle }: { section: PromptSection;
       {/* The title stays in view while its text scrolls under it. */}
       <button type="button" aria-expanded={open} onClick={press}
         className={cn('group/section sticky top-0 z-10 flex h-(--control-height-lg) w-full cursor-pointer items-center gap-2 bg-[var(--color-surface-sidebar)] pl-2 pr-3 text-left outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring-color)]',
-          open && 'border-b border-[var(--color-border-subtle)]')}>
+          open && 'shadow-[inset_0_-1px_0_var(--color-border-subtle)]')}>
         <span aria-hidden="true" className="absolute inset-0 transition-colors group-hover/section:bg-[var(--color-surface-hover)]" />
         <ChevronRight aria-hidden="true" size={14} className={cn('relative shrink-0 text-[var(--color-text-muted)] transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-90')} />
         {createElement(iconFor(section), { 'aria-hidden': true, size: 15, className: 'relative shrink-0 text-[var(--color-text-secondary)]' })}
