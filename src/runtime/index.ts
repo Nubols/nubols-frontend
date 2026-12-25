@@ -47,6 +47,9 @@ export {
   resolveTheme,
   setBrowserChromeColor,
   setThemePreference,
+  getPalette,
+  setPalette,
+  THEMES,
   useThemePreference,
 } from '#nubols/theme/theme'
 export {

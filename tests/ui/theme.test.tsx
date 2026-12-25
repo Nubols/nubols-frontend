@@ -12,7 +12,8 @@ describe('color mode', () => {
     expect(markup).toContain('Color mode')
     expect(markup).toContain('role="radiogroup"')
     for (const label of ['System', 'Light', 'Dark']) expect(markup).toContain(`aria-label="${label}"`)
-    expect(markup.match(/role="radio" aria-checked="true"/g)?.length).toBe(1)
+    // One each for the mode, its theme and the code colours.
+    expect(markup.match(/role="radio" aria-checked="true"/g)?.length).toBe(3)
   })
 
   test('zoom is offered where the app can scale its window, with the saved level', () => {

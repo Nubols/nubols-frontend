@@ -1,0 +1,396 @@
+/*
+ * Themes. Each belongs to the dark or the light mode and only replaces its
+ * colours; everything else, such as status and chart colours, is the mode's.
+ * The page colours are repeated in theme/theme.ts, which needs them before
+ * this sheet is read. `data-theme-preview` marks the picker's small previews.
+ */
+
+/* Pixels that are off: the page and the sidebar are pure black. */
+:is(html, [data-theme-preview])[data-palette='oled'] {
+  --color-surface-page: #000000;
+  --color-surface-sidebar: #000000;
+  --color-surface-panel: #0b0b0b;
+  --color-surface-raised: #161616;
+  --color-surface-recessed: #000000;
+  --color-surface-input: #131313;
+  --color-surface-composer-drawer: #151515;
+  --color-surface-segment-selected: #1b1b1b;
+  --color-surface-overlay: #191919;
+  --color-surface-control: #1c1c1c;
+  --color-surface-control-hover: #222222;
+  --color-surface-overlay-field: #262626;
+  --color-surface-overlay-field-focus: #2d2d2d;
+  --color-surface-hover: #111111;
+  --color-surface-field: rgb(38 38 38 / 50%);
+  --color-surface-field-focus: rgb(38 38 38 / 50%);
+  --color-surface-field-autofill: rgb(38 38 38 / 50%);
+  --color-surface-glass: rgb(0 0 0 / 92%);
+  --color-control-on-primary: #000000;
+}
+
+/* The lightest dark theme, a blue-grey. */
+:is(html, [data-theme-preview])[data-palette='slate'] {
+  --color-surface-page: #222529;
+  --color-surface-sidebar: #2a2d32;
+  --color-surface-panel: #2e3135;
+  --color-surface-raised: #383a3f;
+  --color-surface-recessed: #27292e;
+  --color-surface-input: #35383c;
+  --color-surface-composer-drawer: #373a3e;
+  --color-surface-segment-selected: #3c3f44;
+  --color-surface-overlay: #3a3d42;
+  --color-surface-control: #3d4044;
+  --color-surface-control-hover: #42454a;
+  --color-surface-overlay-field: #45484d;
+  --color-surface-overlay-field-focus: #4b4e53;
+  --color-surface-hover: #33363b;
+  --color-surface-field: rgb(69 72 77 / 50%);
+  --color-surface-field-focus: rgb(69 72 77 / 50%);
+  --color-surface-field-autofill: rgb(69 72 77 / 50%);
+  --color-surface-glass: rgb(42 45 50 / 92%);
+  --color-text-primary: #f4f6f9;
+  --color-text-secondary: #d5d8dd;
+  --color-text-muted: #b6b9be;
+  --color-text-subtle: #a3a6ab;
+  --color-text-disabled: #797c81;
+  --color-control-on-primary: #222529;
+}
+
+/* Deep navy. */
+:is(html, [data-theme-preview])[data-palette='midnight'] {
+  --color-surface-page: #0a0f1d;
+  --color-surface-sidebar: #131927;
+  --color-surface-panel: #171d2c;
+  --color-surface-raised: #222938;
+  --color-surface-recessed: #0f1523;
+  --color-surface-input: #1f2635;
+  --color-surface-composer-drawer: #212837;
+  --color-surface-segment-selected: #272e3e;
+  --color-surface-overlay: #252c3c;
+  --color-surface-control: #282f3f;
+  --color-surface-control-hover: #2e3545;
+  --color-surface-overlay-field: #323a4a;
+  --color-surface-overlay-field-focus: #394151;
+  --color-surface-hover: #1d2433;
+  --color-surface-field: rgb(50 58 74 / 50%);
+  --color-surface-field-focus: rgb(50 58 74 / 50%);
+  --color-surface-field-autofill: rgb(50 58 74 / 50%);
+  --color-surface-glass: rgb(19 25 39 / 92%);
+  --color-text-primary: #f4f6fb;
+  --color-text-secondary: #c8ccd6;
+  --color-text-muted: #aaaeb7;
+  --color-text-subtle: #979ba4;
+  --color-text-disabled: #6e727a;
+  --color-accent: #9ebef8;
+  --color-accent-strong: #c1d8ff;
+  --color-accent-surface: rgb(158 190 248 / 11%);
+  --color-accent-surface-strong: rgb(158 190 248 / 20%);
+  --color-control-on-primary: #0a0f1d;
+}
+
+/* Dark green, near black. */
+:is(html, [data-theme-preview])[data-palette='pine'] {
+  --color-surface-page: #09130f;
+  --color-surface-sidebar: #121d19;
+  --color-surface-panel: #17211d;
+  --color-surface-raised: #222d28;
+  --color-surface-recessed: #0e1814;
+  --color-surface-input: #1f2a25;
+  --color-surface-composer-drawer: #212c27;
+  --color-surface-segment-selected: #27322d;
+  --color-surface-overlay: #25302b;
+  --color-surface-control: #28332e;
+  --color-surface-control-hover: #2e3935;
+  --color-surface-overlay-field: #323d39;
+  --color-surface-overlay-field-focus: #394540;
+  --color-surface-hover: #1d2723;
+  --color-surface-field: rgb(50 61 57 / 50%);
+  --color-surface-field-focus: rgb(50 61 57 / 50%);
+  --color-surface-field-autofill: rgb(50 61 57 / 50%);
+  --color-surface-glass: rgb(18 29 25 / 92%);
+  --color-text-primary: #f3f7f5;
+  --color-text-secondary: #c6cecb;
+  --color-text-muted: #a8b0ad;
+  --color-text-subtle: #959d99;
+  --color-text-disabled: #6c7470;
+  --color-accent: #8bceb8;
+  --color-accent-strong: #b5e3d3;
+  --color-accent-surface: rgb(139 206 184 / 11%);
+  --color-accent-surface-strong: rgb(139 206 184 / 20%);
+  --color-control-on-primary: #09130f;
+}
+
+/* Warm brown with sand accents. */
+:is(html, [data-theme-preview])[data-palette='umber'] {
+  --color-surface-page: #15100c;
+  --color-surface-sidebar: #1f1a15;
+  --color-surface-panel: #241e1a;
+  --color-surface-raised: #2f2925;
+  --color-surface-recessed: #1b1511;
+  --color-surface-input: #2c2622;
+  --color-surface-composer-drawer: #2e2824;
+  --color-surface-segment-selected: #352e2a;
+  --color-surface-overlay: #332c28;
+  --color-surface-control: #362f2b;
+  --color-surface-control-hover: #3c3631;
+  --color-surface-overlay-field: #403a35;
+  --color-surface-overlay-field-focus: #48413c;
+  --color-surface-hover: #2a2420;
+  --color-surface-field: rgb(64 58 53 / 50%);
+  --color-surface-field-focus: rgb(64 58 53 / 50%);
+  --color-surface-field-autofill: rgb(64 58 53 / 50%);
+  --color-surface-glass: rgb(31 26 21 / 92%);
+  --color-text-primary: #f9f5f2;
+  --color-text-secondary: #d3cac5;
+  --color-text-muted: #b4aca7;
+  --color-text-subtle: #a19994;
+  --color-text-disabled: #77706b;
+  --color-accent: #dab787;
+  --color-accent-strong: #ecd3b2;
+  --color-accent-surface: rgb(218 183 135 / 11%);
+  --color-accent-surface-strong: rgb(218 183 135 / 20%);
+  --color-control-on-primary: #15100c;
+}
+
+/* Muted purple. */
+:is(html, [data-theme-preview])[data-palette='plum'] {
+  --color-surface-page: #150e16;
+  --color-surface-sidebar: #1f1720;
+  --color-surface-panel: #231b25;
+  --color-surface-raised: #2f2730;
+  --color-surface-recessed: #1b131c;
+  --color-surface-input: #2c242d;
+  --color-surface-composer-drawer: #2e262f;
+  --color-surface-segment-selected: #342c36;
+  --color-surface-overlay: #322a34;
+  --color-surface-control: #362d37;
+  --color-surface-control-hover: #3c333d;
+  --color-surface-overlay-field: #403741;
+  --color-surface-overlay-field-focus: #473e49;
+  --color-surface-hover: #2a222b;
+  --color-surface-field: rgb(64 55 65 / 50%);
+  --color-surface-field-focus: rgb(64 55 65 / 50%);
+  --color-surface-field-autofill: rgb(64 55 65 / 50%);
+  --color-surface-glass: rgb(31 23 32 / 92%);
+  --color-text-primary: #f8f4f8;
+  --color-text-secondary: #d0cad1;
+  --color-text-muted: #b2acb3;
+  --color-text-subtle: #9e989f;
+  --color-text-disabled: #756f76;
+  --color-accent: #d0b0df;
+  --color-accent-strong: #e5cef0;
+  --color-accent-surface: rgb(208 176 223 / 11%);
+  --color-accent-surface-strong: rgb(208 176 223 / 20%);
+  --color-control-on-primary: #150e16;
+}
+
+/* The default with a softer black. */
+:is(html, [data-theme-preview])[data-palette='nubols-soft'] {
+  --color-surface-page: #121212;
+  --color-surface-sidebar: #1b1b1b;
+  --color-surface-panel: #1f1f1f;
+  --color-surface-raised: #292929;
+  --color-surface-recessed: #171717;
+  --color-surface-input: #262626;
+  --color-surface-composer-drawer: #282828;
+  --color-surface-segment-selected: #2e2e2e;
+  --color-surface-overlay: #2c2c2c;
+  --color-surface-control: #2f2f2f;
+  --color-surface-control-hover: #353535;
+  --color-surface-overlay-field: #393939;
+  --color-surface-overlay-field-focus: #3f3f3f;
+  --color-surface-hover: #252525;
+  --color-surface-field: rgb(57 57 57 / 50%);
+  --color-surface-field-focus: rgb(57 57 57 / 50%);
+  --color-surface-field-autofill: rgb(57 57 57 / 50%);
+  --color-surface-glass: rgb(27 27 27 / 92%);
+  --color-text-primary: #f6f6f6;
+  --color-text-secondary: #cccccc;
+  --color-text-muted: #aeaeae;
+  --color-text-subtle: #9b9b9b;
+  --color-text-disabled: #727272;
+  --color-control-on-primary: #121212;
+}
+
+/* The default with a hint of blue. */
+:is(html, [data-theme-preview])[data-palette='nubols-cool'] {
+  --color-surface-page: #090b0e;
+  --color-surface-sidebar: #121417;
+  --color-surface-panel: #16181b;
+  --color-surface-raised: #212427;
+  --color-surface-recessed: #0e1013;
+  --color-surface-input: #1e2024;
+  --color-surface-composer-drawer: #202326;
+  --color-surface-segment-selected: #26292c;
+  --color-surface-overlay: #24272a;
+  --color-surface-control: #272a2d;
+  --color-surface-control-hover: #2d3033;
+  --color-surface-overlay-field: #313437;
+  --color-surface-overlay-field-focus: #383b3e;
+  --color-surface-hover: #1c1e22;
+  --color-surface-field: rgb(49 52 55 / 50%);
+  --color-surface-field-focus: rgb(49 52 55 / 50%);
+  --color-surface-field-autofill: rgb(49 52 55 / 50%);
+  --color-surface-glass: rgb(18 20 23 / 92%);
+  --color-control-on-primary: #090b0e;
+}
+
+/* The default with a hint of warmth. */
+:is(html, [data-theme-preview])[data-palette='nubols-warm'] {
+  --color-surface-page: #0c0a09;
+  --color-surface-sidebar: #161412;
+  --color-surface-panel: #1a1816;
+  --color-surface-raised: #252321;
+  --color-surface-recessed: #11100e;
+  --color-surface-input: #22201e;
+  --color-surface-composer-drawer: #242220;
+  --color-surface-segment-selected: #2a2826;
+  --color-surface-overlay: #282624;
+  --color-surface-control: #2b2927;
+  --color-surface-control-hover: #312f2d;
+  --color-surface-overlay-field: #353331;
+  --color-surface-overlay-field-focus: #3c3a38;
+  --color-surface-hover: #201e1c;
+  --color-surface-field: rgb(53 51 49 / 50%);
+  --color-surface-field-focus: rgb(53 51 49 / 50%);
+  --color-surface-field-autofill: rgb(53 51 49 / 50%);
+  --color-surface-glass: rgb(22 20 18 / 92%);
+  --color-text-primary: #f7f5f4;
+  --color-text-secondary: #ceccc9;
+  --color-text-muted: #b0adab;
+  --color-text-subtle: #9d9a97;
+  --color-text-disabled: #74716f;
+  --color-control-on-primary: #0c0a09;
+}
+
+/* A pure white page. */
+:is(html, [data-theme-preview])[data-palette='white'] {
+  --color-surface-page: #ffffff;
+  --color-surface-sidebar: #f6f6f6;
+  --color-surface-panel: #ffffff;
+  --color-surface-raised: #fafafa;
+  --color-surface-recessed: #f3f3f3;
+  --color-surface-input: #efefef;
+  --color-surface-composer-drawer: #f3f3f3;
+  --color-surface-field-autofill: #efefef;
+  --color-surface-segment-selected: #ffffff;
+  --color-surface-control: #f2f2f2;
+  --color-surface-control-hover: #ebebeb;
+  --color-surface-overlay: #ffffff;
+  --color-surface-overlay-field: #f2f2f2;
+  --color-surface-overlay-field-focus: #e8e8e8;
+  --color-surface-hover: #f1f1f1;
+  --color-surface-settings-block: #f6f6f6;
+  --color-surface-glass: rgb(255 255 255 / 92%);
+  --color-surface-auth: rgb(255 255 255 / 92%);
+}
+
+/* Warm cream, like book paper. */
+:is(html, [data-theme-preview])[data-palette='paper'] {
+  --color-surface-page: #f8f3ea;
+  --color-surface-sidebar: #efeae1;
+  --color-surface-panel: #fdf8ef;
+  --color-surface-raised: #f3eee5;
+  --color-surface-recessed: #ece7de;
+  --color-surface-input: #e8e3da;
+  --color-surface-composer-drawer: #ece7de;
+  --color-surface-field-autofill: #e8e3da;
+  --color-surface-segment-selected: #fffefb;
+  --color-surface-control: #ebe6dd;
+  --color-surface-control-hover: #e4dfd6;
+  --color-surface-overlay: #faf5ec;
+  --color-surface-overlay-field: #ebe6dd;
+  --color-surface-overlay-field-focus: #e1dcd3;
+  --color-surface-hover: #eae5dc;
+  --color-surface-settings-block: #efeae1;
+  --color-surface-glass: rgb(253 248 239 / 92%);
+  --color-surface-auth: rgb(253 248 239 / 92%);
+  --color-text-primary: #262522;
+  --color-text-secondary: #34312a;
+  --color-text-muted: #625f57;
+  --color-text-subtle: #79756e;
+  --color-text-disabled: #9d9992;
+  --color-accent: #834b20;
+  --color-accent-strong: #6d3706;
+  --color-accent-surface: rgb(131 75 32 / 10%);
+  --color-accent-surface-strong: rgb(131 75 32 / 18%);
+}
+
+/* Pale blue-grey. */
+:is(html, [data-theme-preview])[data-palette='mist'] {
+  --color-surface-page: #ecf1f8;
+  --color-surface-sidebar: #e3e8ef;
+  --color-surface-panel: #f1f6fd;
+  --color-surface-raised: #e7ecf3;
+  --color-surface-recessed: #e0e5ec;
+  --color-surface-input: #dce1e8;
+  --color-surface-composer-drawer: #e0e5ec;
+  --color-surface-field-autofill: #dce1e8;
+  --color-surface-segment-selected: #f9fbfd;
+  --color-surface-control: #dfe4eb;
+  --color-surface-control-hover: #d8dde4;
+  --color-surface-overlay: #eef3fa;
+  --color-surface-overlay-field: #dfe4eb;
+  --color-surface-overlay-field-focus: #d5dae1;
+  --color-surface-hover: #dee3ea;
+  --color-surface-settings-block: #e3e8ef;
+  --color-surface-glass: rgb(241 246 253 / 92%);
+  --color-surface-auth: rgb(241 246 253 / 92%);
+  --color-text-primary: #232528;
+  --color-text-secondary: #2c3238;
+  --color-text-muted: #596067;
+  --color-text-subtle: #70767e;
+  --color-text-disabled: #949ba3;
+  --color-accent: #2b5c97;
+  --color-accent-strong: #164781;
+  --color-accent-surface: rgb(43 92 151 / 10%);
+  --color-accent-surface-strong: rgb(43 92 151 / 18%);
+}
+
+/* Pale grey-green. */
+:is(html, [data-theme-preview])[data-palette='sage'] {
+  --color-surface-page: #ebf4ec;
+  --color-surface-sidebar: #e2ebe3;
+  --color-surface-panel: #f0f9f1;
+  --color-surface-raised: #e6efe7;
+  --color-surface-recessed: #dfe8e0;
+  --color-surface-input: #dbe4dc;
+  --color-surface-composer-drawer: #dfe8e0;
+  --color-surface-field-autofill: #dbe4dc;
+  --color-surface-segment-selected: #f9fbf9;
+  --color-surface-control: #dee7df;
+  --color-surface-control-hover: #d7e0d8;
+  --color-surface-overlay: #edf6ee;
+  --color-surface-overlay-field: #dee7df;
+  --color-surface-overlay-field-focus: #d4ddd5;
+  --color-surface-hover: #dde6de;
+  --color-surface-settings-block: #e2ebe3;
+  --color-surface-glass: rgb(240 249 241 / 92%);
+  --color-surface-auth: rgb(240 249 241 / 92%);
+  --color-text-primary: #232624;
+  --color-text-secondary: #2d332e;
+  --color-text-muted: #5a615b;
+  --color-text-subtle: #717872;
+  --color-text-disabled: #959c96;
+  --color-accent: #25694f;
+  --color-accent-strong: #0a553d;
+  --color-accent-surface: rgb(37 105 79 / 10%);
+  --color-accent-surface-strong: rgb(37 105 79 / 18%);
+}
+
+/* The animated background is drawn on black: let the theme's page through it. */
+html[data-theme='dark'][data-palette] [data-shader-mode] {
+  mix-blend-mode: screen;
+}
+html[data-theme='light'][data-palette] [data-shader-mode] {
+  mix-blend-mode: multiply;
+}
+html[data-palette] .app-heading-blob::before {
+  background: radial-gradient(
+    ellipse 68% 72% at 50% 48%,
+    color-mix(in srgb, var(--color-surface-page) 78%, transparent) 0%,
+    color-mix(in srgb, var(--color-surface-page) 48%, transparent) 38%,
+    color-mix(in srgb, var(--color-surface-page) 18%, transparent) 68%,
+    transparent 100%
+  );
+}

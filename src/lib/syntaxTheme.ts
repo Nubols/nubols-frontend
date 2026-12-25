@@ -1,13 +1,13 @@
 import { HighlightStyle } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
-import type { ResolvedTheme } from '#nubols/theme/theme'
+import type { CodeThemeId, ResolvedTheme } from '#nubols/theme/theme'
 import { codeForeground, prismSyntaxStyle } from '#nubols/lib/prismStyle'
 
-export { codeForeground, codeTypography, prismSyntaxStyle } from '#nubols/lib/prismStyle'
+export { codeForeground, codeTypography, prismSyntaxStyle, useSyntaxTheme } from '#nubols/lib/prismStyle'
 
-function editorStyle(theme: ResolvedTheme): HighlightStyle {
-  const prism = prismSyntaxStyle(theme)
-  const color = (token: string) => String(prism[token]?.color ?? codeForeground(theme))
+function editorStyle(theme: ResolvedTheme, code: CodeThemeId): HighlightStyle {
+  const prism = prismSyntaxStyle(theme, code)
+  const color = (token: string) => String(prism[token]?.color ?? codeForeground(theme, code))
   return HighlightStyle.define([
     { tag: tags.comment, color: color('comment'), fontStyle: 'italic' },
     { tag: tags.keyword, color: color('keyword') },
@@ -23,4 +23,12 @@ function editorStyle(theme: ResolvedTheme): HighlightStyle {
   ])
 }
 
-export const editorSyntaxStyles = { dark: editorStyle('dark'), light: editorStyle('light') }
+const made = new Map<string, HighlightStyle>()
+
+/** The same object each time, so callers can compare it. */
+export function editorSyntaxStyle(theme: ResolvedTheme, code: CodeThemeId = 'nubols'): HighlightStyle {
+  const key = `${theme} ${code}`
+  const style = made.get(key) ?? editorStyle(theme, code)
+  made.set(key, style)
+  return style
+}

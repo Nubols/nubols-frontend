@@ -4,8 +4,7 @@ import { LanguageDescription, syntaxHighlighting } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { Compartment } from '@codemirror/state'
 import { EditorView, drawSelection, highlightSpecialChars, keymap, lineNumbers } from '@codemirror/view'
-import { useThemePreference } from '#nubols/theme/theme'
-import { codeForeground, codeTypography, editorSyntaxStyles } from '#nubols/lib/syntaxTheme'
+import { codeForeground, codeTypography, editorSyntaxStyle, useSyntaxTheme } from '#nubols/lib/syntaxTheme'
 
 interface Props {
   path: string
@@ -44,7 +43,8 @@ export function WorkspaceCodeEditor({ path, content, readOnly, wrap = false, onC
   const highlighting = useRef(new Compartment())
   const language = useRef(new Compartment())
   const wrapping = useRef(new Compartment())
-  const { resolvedTheme } = useThemePreference()
+  const syntaxTheme = useSyntaxTheme()
+  const syntaxStyle = editorSyntaxStyle(...syntaxTheme)
   useLayoutEffect(() => { callbacks.current = { onChange, onSave } }, [onChange, onSave])
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export function WorkspaceCodeEditor({ path, content, readOnly, wrap = false, onC
         lineNumbers(),
         editorTheme,
         editable.current.of(EditorView.editable.of(!readOnly)),
-        highlighting.current.of(syntaxHighlighting(editorSyntaxStyles[resolvedTheme])),
+        highlighting.current.of(syntaxHighlighting(syntaxStyle)),
         language.current.of([]),
         wrapping.current.of(wrap ? EditorView.lineWrapping : []),
         keymap.of([{ key: 'Mod-s', run: current => { callbacks.current.onSave(current.state.doc.toString()); return true } }]),
@@ -95,8 +95,8 @@ export function WorkspaceCodeEditor({ path, content, readOnly, wrap = false, onC
   }, [wrap])
 
   useEffect(() => {
-    view.current?.dispatch({ effects: highlighting.current.reconfigure(syntaxHighlighting(editorSyntaxStyles[resolvedTheme])) })
-  }, [resolvedTheme])
+    view.current?.dispatch({ effects: highlighting.current.reconfigure(syntaxHighlighting(syntaxStyle)) })
+  }, [syntaxStyle])
 
-  return <div ref={host} aria-label={`Edit ${path}`} className="workspace-code-editor h-full min-h-0 w-full" style={{ color: codeForeground(resolvedTheme) }} />
+  return <div ref={host} aria-label={`Edit ${path}`} className="workspace-code-editor h-full min-h-0 w-full" style={{ color: codeForeground(...syntaxTheme) }} />
 }
