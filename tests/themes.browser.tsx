@@ -44,6 +44,13 @@ async function run() {
         const ratio = contrast(color(`surface-${surface}`), color('surface-page'))
         if (ratio < 1.04) faint.push(`${where}: ${surface} on the page ${ratio.toFixed(3)}`)
       }
+      // Fields and pickers have no outline either.
+      for (const control of ['control', 'input', 'overlay-field']) for (const surface of ['panel', 'overlay']) {
+        // The composer's own fill is not used on menus and dialogs.
+        if (control === 'input' && surface === 'overlay') continue
+        const ratio = contrast(color(`surface-${control}`), color(`surface-${surface}`))
+        if (ratio < (control === 'control' && surface === 'overlay' ? 1.03 : 1.07)) faint.push(`${where}: ${control} on ${surface} ${ratio.toFixed(3)}`)
+      }
       for (const surface of ['page', 'sidebar', 'panel', 'overlay']) {
         for (const [text, least] of [['text-primary', 7], ['text-secondary', 7], ['text-muted', 4.5], ['text-subtle', 3.6], ['accent', 3.6]] as const) {
           const ratio = contrast(color(text), color(`surface-${surface}`))
