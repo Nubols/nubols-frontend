@@ -164,8 +164,8 @@ export function AgentsView({
 
   const submit = async () => {
     const name = editingName ?? draft.name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-')
-    if (!name || (!draft.prompt.trim() && name.toLowerCase() !== 'default')) {
-      setFeedback('Add an agent name and instructions before saving.')
+    if (!name) {
+      setFeedback('Add an agent name before saving.')
       return
     }
     setSaving(true)
