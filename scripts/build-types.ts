@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile, copyFile, mkdir } from 'node:fs/promises'
+import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'node:path'
 
 async function rewrite(directory: string): Promise<void> {
@@ -19,4 +19,3 @@ async function rewrite(directory: string): Promise<void> {
 }
 await rewrite(resolve('dist/types'))
 await mkdir('dist/licenses', { recursive: true })
-await copyFile('src/assets/fonts/OFL.txt', 'dist/licenses/CourierPrime-OFL.txt')

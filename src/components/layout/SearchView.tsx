@@ -80,7 +80,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
   return (
     <section data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
       <ContentContainer gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col">
-        <PageHeader title="Search" description="Find a conversation. Pick up where you left off." withBackdrop={false} />
+        <PageHeader title="Search" description="Find a conversation. Pick up where you left off." />
         <div className="ui-border-surface relative z-20 flex h-12 shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
             <Search aria-hidden="true" size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
             <input

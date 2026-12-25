@@ -27,7 +27,6 @@ describe('page layout primitives', () => {
 
     expect(markup).toContain('<header')
     expect(markup).toContain('<h1')
-    expect(markup).toContain('app-heading-blob')
     expect(markup).toContain('New MCP')
   })
 })

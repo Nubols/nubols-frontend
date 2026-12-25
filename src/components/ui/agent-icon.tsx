@@ -39,7 +39,7 @@ export function AgentIconPicker({ agent, onChange, className }: {
             <button key={name} type="button" role="option" aria-selected={name === current} aria-label={name}
               onClick={() => { if (name !== current) onChange({ icon: name }); setOpen(false) }}
               className={cn('flex size-9 items-center justify-center rounded-lg text-white/60 outline-none transition-colors hover:bg-[var(--color-surface-menu-hover)] hover:text-white/90 focus-visible:bg-[var(--color-surface-menu-hover)]', name === current && 'bg-white/[0.08] text-white/90')}>
-              {createElement(agentIcons[name], { size: 16, style: name === current ? { color: tint } : undefined, 'aria-hidden': true })}
+              {createElement(agentIcons[name], { size: 16, style: { color: tint }, 'aria-hidden': true })}
             </button>
           ))}
         </div>
