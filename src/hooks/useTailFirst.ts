@@ -28,8 +28,9 @@ const viewLines = () => Math.ceil(window.innerHeight / LINE_PX)
  * Opening a long chat draws only its end, what the screen shows, so the click
  * answers at once; the messages above fill in after it, some at a time.
  * `start` is the first message to draw, `end` where the first drawn ones began.
+ * Nothing fills in above while `moving` (a swipe).
  */
-export function useTailFirst(messages: ChatMessage[]): { start: number; end: number; showAll: () => void } {
+export function useTailFirst(messages: ChatMessage[], moving?: () => boolean): { start: number; end: number; showAll: () => void } {
   // The first message drawn: undefined until there are messages, null for all.
   const [from, setFrom] = useState<string | null>()
   const [origin, setOrigin] = useState<string | null>(null)
@@ -48,14 +49,17 @@ export function useTailFirst(messages: ChatMessage[]): { start: number; end: num
   const filling = useRef(false)
   useEffect(() => {
     if (start === 0) return
-    const timer = window.setTimeout(() => {
+    let timer = 0
+    const fill = () => {
+      if (moving?.()) { timer = window.setTimeout(fill, NEXT_FILL_MS); return }
       filling.current = true
       const rows = messagesRef.current
       const next = tailStart(rows, start, viewLines() * 2)
       startTransition(() => setFrom(next > 0 ? rows[next].id : null))
-    }, filling.current ? NEXT_FILL_MS : FIRST_FILL_MS)
+    }
+    timer = window.setTimeout(fill, filling.current ? NEXT_FILL_MS : FIRST_FILL_MS)
     return () => window.clearTimeout(timer)
-  }, [start])
+  }, [start, moving])
 
   const showAll = useCallback(() => setFrom(current => current ? null : current), [])
   return { start, end, showAll }

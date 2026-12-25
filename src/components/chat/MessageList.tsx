@@ -14,8 +14,8 @@ import { DETACH_BOTTOM_EVENT, FOLLOW_BOTTOM_EVENT } from './ScrollToBottomButton
 export interface OlderMessages {
   hasMore: boolean
   loading: boolean
-  /** Loads the page above; `view` tells which rows are still near the screen once it is there. */
-  load: (view?: () => RowsInView) => void | Promise<void>
+  /** Loads the page above, and adds it once the view is `still`; `view` tells which rows are near the screen then. */
+  load: (view?: () => RowsInView, still?: () => Promise<void>) => void | Promise<void>
   /** The rows end before the chat's latest messages. */
   away?: boolean
   /** Some rows are from further up than the latest messages. */
@@ -48,6 +48,10 @@ interface Props {
 const KEEP_SCREENS = 4
 /** The view has come to rest: rows above it can go without cutting a swipe short. */
 const REST_MS = 300
+/** A swipe has ended: the finger is up and the view has not moved for this long. */
+const SWIPE_REST_MS = 120
+/** Pages load this many screens ahead under a finger, as they wait for the swipe to end. */
+const SWIPE_AHEAD = 3
 
 /** Follow-bottom spring, critically damped. It is soft near the end, so the
  *  lines of a streaming reply blend into one steady glide instead of a push
@@ -57,7 +61,15 @@ const FOLLOW_FIRM = 16
 const followStrength = (distance: number) => Math.min(FOLLOW_FIRM, FOLLOW_SOFT + Math.max(0, distance - 56) / 16)
 
 export function MessageList({ messages, older, bottomInset = 0, working = false, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
-  const { start, end, showAll } = useTailFirst(messages)
+  // A swipe glides on after the finger is lifted, and iPhones then ignore a
+  // scrollTop written to keep the rows in place. So rows above wait for its end.
+  const swipeRef = useRef({ touch: false, moving: false, timer: 0, waiting: [] as (() => void)[] })
+  const moving = useCallback(() => swipeRef.current.moving, [])
+  const still = useCallback(() => new Promise<void>(resolve => {
+    if (swipeRef.current.moving) swipeRef.current.waiting.push(resolve)
+    else resolve()
+  }), [])
+  const { start, end, showAll } = useTailFirst(messages, moving)
   const startRef = useRef(start)
   useLayoutEffect(() => { startRef.current = start })
   const listRef = useRef<HTMLDivElement>(null)
@@ -216,20 +228,21 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
   const loadNearEdges = useCallback(() => {
     const element = viewport()
     const current = olderRef.current
+    const near = Math.max(600, element?.clientHeight ?? 0) * (swipeRef.current.touch ? SWIPE_AHEAD : 1)
     if (element && current?.away && !current.loading && !current.loadingNewer &&
-      element.scrollHeight - element.clientHeight - element.scrollTop < Math.max(600, element.clientHeight)) {
+      element.scrollHeight - element.clientHeight - element.scrollTop < near) {
       void current.loadNewer?.()
       return
     }
     // The loaded messages come first.
     if (startRef.current > 0) {
-      if (element && userScrolledRef.current && element.scrollTop < Math.max(600, element.clientHeight)) showAll()
+      if (element && userScrolledRef.current && element.scrollTop < near) void still().then(() => { noteAnchor(); flushSync(showAll) })
       return
     }
     if (!element || !current?.hasMore || current.loading || current.loadingNewer) return
     if (!userScrolledRef.current && element.scrollHeight > element.clientHeight + 1) return
-    if (element.scrollTop < Math.max(600, element.clientHeight)) void current.load(rowsInView)
-  }, [showAll, viewport, rowsInView])
+    if (element.scrollTop < near) void current.load(rowsInView, still)
+  }, [showAll, viewport, rowsInView, noteAnchor, still])
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current
@@ -303,9 +316,21 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
     let rest = 0
     const drop = () => {
       const first = rowsInView().first
-      if (first && !touchingRef.current && frameRef.current === null && startRef.current === 0) olderRef.current?.dropBefore?.(first)
+      if (first && !touchingRef.current && !swipeRef.current.moving && frameRef.current === null && startRef.current === 0) flushSync(() => olderRef.current?.dropBefore?.(first))
+    }
+    const swipe = swipeRef.current
+    const endSwipe = () => {
+      window.clearTimeout(swipe.timer)
+      swipe.timer = window.setTimeout(() => {
+        if (touchingRef.current) return
+        // Stretched past the top: it springs back first.
+        if (element.scrollTop < 0) { endSwipe(); return }
+        swipe.moving = false
+        for (const go of swipe.waiting.splice(0)) go()
+      }, SWIPE_REST_MS)
     }
     const updatePinnedState = () => {
+      if (swipe.moving && !touchingRef.current) endSwipe()
       noteAnchor()
       loadNearEdges()
       window.clearTimeout(rest)
@@ -339,10 +364,14 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
     const takeScrollControl = () => stopFollowing()
     const startTouch = () => {
       touchingRef.current = true
+      swipe.touch = true
+      swipe.moving = true
+      window.clearTimeout(swipe.timer)
       stopFollowing()
     }
     const endTouch = () => {
       touchingRef.current = false
+      endSwipe()
       updatePinnedState()
       if (pinnedToBottomRef.current) followBottom()
     }
@@ -403,6 +432,9 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
     element.addEventListener('keydown', takeKeyboardControl)
     return () => {
       window.clearTimeout(rest)
+      window.clearTimeout(swipe.timer)
+      swipe.moving = false
+      for (const go of swipe.waiting.splice(0)) go()
       if (momentumFrame !== null) {
         window.cancelAnimationFrame(momentumFrame)
         element.style.overflowY = ''
