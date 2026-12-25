@@ -1030,7 +1030,10 @@ export const Sidebar = memo(function Sidebar({ directory, chats, chatsLoading = 
               </TooltipTrigger>
               {rail && <TooltipContent side="right">{footerLabel}</TooltipContent>}
             </Tooltip>
-            <PopoverContent side={rail ? 'right' : 'top'} align="start" sideOffset={8} className="w-56 p-1.5">
+            <PopoverContent
+              // Settings, opened from here, may already hold the focus.
+              onCloseAutoFocus={event => { if (document.activeElement?.closest('[aria-modal="true"]')) event.preventDefault() }}
+              side={rail ? 'right' : 'top'} align="start" sideOffset={8} className="w-56 p-1.5">
               <div className="mb-1 border-b border-[var(--color-border-subtle)] px-2 py-2">
                 <p className="truncate text-ui-sm font-medium text-white/80">{footerLabel}</p>
               </div>

@@ -5,26 +5,26 @@
  * this sheet is read. `data-theme-preview` marks the picker's small previews.
  */
 
-/* Pixels that are off: the page and the sidebar are pure black. */
+/* Pixels that are off: the page is pure black. The panels stand out by fill, as borders can be off. */
 :is(html, [data-theme-preview])[data-palette='oled'] {
   --color-surface-page: #000000;
-  --color-surface-sidebar: #000000;
-  --color-surface-panel: #0b0b0b;
-  --color-surface-raised: #161616;
-  --color-surface-recessed: #000000;
-  --color-surface-input: #131313;
-  --color-surface-composer-drawer: #151515;
-  --color-surface-segment-selected: #1b1b1b;
-  --color-surface-overlay: #191919;
-  --color-surface-control: #1c1c1c;
-  --color-surface-control-hover: #222222;
-  --color-surface-overlay-field: #262626;
-  --color-surface-overlay-field-focus: #2d2d2d;
-  --color-surface-hover: #111111;
-  --color-surface-field: rgb(38 38 38 / 50%);
-  --color-surface-field-focus: rgb(38 38 38 / 50%);
-  --color-surface-field-autofill: rgb(38 38 38 / 50%);
-  --color-surface-glass: rgb(0 0 0 / 92%);
+  --color-surface-sidebar: #101010;
+  --color-surface-panel: #181818;
+  --color-surface-raised: #232323;
+  --color-surface-recessed: #080808;
+  --color-surface-input: #202020;
+  --color-surface-composer-drawer: #222222;
+  --color-surface-segment-selected: #282828;
+  --color-surface-overlay: #262626;
+  --color-surface-control: #292929;
+  --color-surface-control-hover: #2f2f2f;
+  --color-surface-overlay-field: #333333;
+  --color-surface-overlay-field-focus: #3a3a3a;
+  --color-surface-hover: #1e1e1e;
+  --color-surface-field: rgb(51 51 51 / 50%);
+  --color-surface-field-focus: rgb(51 51 51 / 50%);
+  --color-surface-field-autofill: rgb(51 51 51 / 50%);
+  --color-surface-glass: rgb(16 16 16 / 92%);
   --color-control-on-primary: #000000;
 }
 
@@ -53,6 +53,10 @@
   --color-text-muted: #b6b9be;
   --color-text-subtle: #a3a6ab;
   --color-text-disabled: #797c81;
+  --shadow-sidebar: 4px 0 28px rgb(0 0 0 / 19%);
+  --shadow-sidebar-right: -4px 0 28px rgb(0 0 0 / 19%);
+  --shadow-surface: 0 8px 40px rgb(0 0 0 / 21%), 0 2px 12px rgb(0 0 0 / 14%);
+  --shadow-surface-subtle: 0 8px 40px rgb(0 0 0 / 19%), 0 2px 12px rgb(0 0 0 / 12%);
   --color-control-on-primary: #222529;
 }
 
@@ -85,6 +89,10 @@
   --color-accent-strong: #c1d8ff;
   --color-accent-surface: rgb(158 190 248 / 11%);
   --color-accent-surface-strong: rgb(158 190 248 / 20%);
+  --shadow-sidebar: 4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-sidebar-right: -4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-surface: 0 8px 40px rgb(0 0 0 / 36%), 0 2px 12px rgb(0 0 0 / 24%);
+  --shadow-surface-subtle: 0 8px 40px rgb(0 0 0 / 33%), 0 2px 12px rgb(0 0 0 / 21%);
   --color-control-on-primary: #0a0f1d;
 }
 
@@ -117,6 +125,10 @@
   --color-accent-strong: #b5e3d3;
   --color-accent-surface: rgb(139 206 184 / 11%);
   --color-accent-surface-strong: rgb(139 206 184 / 20%);
+  --shadow-sidebar: 4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-sidebar-right: -4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-surface: 0 8px 40px rgb(0 0 0 / 36%), 0 2px 12px rgb(0 0 0 / 24%);
+  --shadow-surface-subtle: 0 8px 40px rgb(0 0 0 / 33%), 0 2px 12px rgb(0 0 0 / 21%);
   --color-control-on-primary: #09130f;
 }
 
@@ -149,6 +161,10 @@
   --color-accent-strong: #ecd3b2;
   --color-accent-surface: rgb(218 183 135 / 11%);
   --color-accent-surface-strong: rgb(218 183 135 / 20%);
+  --shadow-sidebar: 4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-sidebar-right: -4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-surface: 0 8px 40px rgb(0 0 0 / 36%), 0 2px 12px rgb(0 0 0 / 24%);
+  --shadow-surface-subtle: 0 8px 40px rgb(0 0 0 / 33%), 0 2px 12px rgb(0 0 0 / 21%);
   --color-control-on-primary: #15100c;
 }
 
@@ -181,6 +197,10 @@
   --color-accent-strong: #e5cef0;
   --color-accent-surface: rgb(208 176 223 / 11%);
   --color-accent-surface-strong: rgb(208 176 223 / 20%);
+  --shadow-sidebar: 4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-sidebar-right: -4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-surface: 0 8px 40px rgb(0 0 0 / 36%), 0 2px 12px rgb(0 0 0 / 24%);
+  --shadow-surface-subtle: 0 8px 40px rgb(0 0 0 / 33%), 0 2px 12px rgb(0 0 0 / 21%);
   --color-control-on-primary: #150e16;
 }
 
@@ -209,6 +229,10 @@
   --color-text-muted: #aeaeae;
   --color-text-subtle: #9b9b9b;
   --color-text-disabled: #727272;
+  --shadow-sidebar: 4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-sidebar-right: -4px 0 28px rgb(0 0 0 / 33%);
+  --shadow-surface: 0 8px 40px rgb(0 0 0 / 36%), 0 2px 12px rgb(0 0 0 / 24%);
+  --shadow-surface-subtle: 0 8px 40px rgb(0 0 0 / 33%), 0 2px 12px rgb(0 0 0 / 21%);
   --color-control-on-primary: #121212;
 }
 
@@ -263,15 +287,15 @@
   --color-control-on-primary: #0c0a09;
 }
 
-/* A pure white page. */
+/* A pure white page, with grey blocks and panels. */
 :is(html, [data-theme-preview])[data-palette='white'] {
   --color-surface-page: #ffffff;
-  --color-surface-sidebar: #f6f6f6;
-  --color-surface-panel: #ffffff;
+  --color-surface-sidebar: #f3f3f3;
+  --color-surface-panel: #f4f4f4;
   --color-surface-raised: #fafafa;
   --color-surface-recessed: #f3f3f3;
   --color-surface-input: #efefef;
-  --color-surface-composer-drawer: #f3f3f3;
+  --color-surface-composer-drawer: #e9e9e9;
   --color-surface-field-autofill: #efefef;
   --color-surface-segment-selected: #ffffff;
   --color-surface-control: #f2f2f2;
@@ -280,9 +304,9 @@
   --color-surface-overlay-field: #f2f2f2;
   --color-surface-overlay-field-focus: #e8e8e8;
   --color-surface-hover: #f1f1f1;
-  --color-surface-settings-block: #f6f6f6;
-  --color-surface-glass: rgb(255 255 255 / 92%);
-  --color-surface-auth: rgb(255 255 255 / 92%);
+  --color-surface-settings-block: #f3f3f3;
+  --color-surface-glass: rgb(244 244 244 / 92%);
+  --color-surface-auth: rgb(244 244 244 / 92%);
 }
 
 /* Warm cream, like book paper. */

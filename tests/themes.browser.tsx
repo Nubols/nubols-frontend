@@ -31,14 +31,19 @@ async function run() {
     choice('Color mode', mode === 'dark' ? 'Dark' : 'Light').click()
     await wait()
     for (const theme of [...THEMES[mode]].reverse()) {
-      choice(theme.variant ? 'Nubols variants' : `${mode === 'dark' ? 'Dark' : 'Light'} theme`, theme.label).click()
+      choice(`${mode === 'dark' ? 'Dark' : 'Light'} theme`, theme.label).click()
       await wait()
       const where = `${mode} ${theme.id}`
       assert(page.dataset.theme === mode && (page.dataset.palette ?? 'nubols') === theme.id, `${where} is applied`)
       assert(color('surface-page') === theme.page, `${where}: the page colour in theme.ts matches the stylesheet: ${color('surface-page')}`)
       assert(document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content === theme.page, `${where} colours the browser too`)
-      const preview = choice(theme.variant ? 'Nubols variants' : `${mode === 'dark' ? 'Dark' : 'Light'} theme`, theme.label).querySelector('[data-theme-preview]')!
+      const preview = choice(`${mode === 'dark' ? 'Dark' : 'Light'} theme`, theme.label).querySelector('[data-theme-preview]')!
       assert(getComputedStyle(preview).getPropertyValue('--color-surface-page').trim() === theme.page, `${where}: its preview shows its own colours`)
+      // Borders can be off, so blocks, the message box and side panels must show by fill alone.
+      for (const surface of ['sidebar', 'panel']) {
+        const ratio = contrast(color(`surface-${surface}`), color('surface-page'))
+        if (ratio < 1.04) faint.push(`${where}: ${surface} on the page ${ratio.toFixed(3)}`)
+      }
       for (const surface of ['page', 'sidebar', 'panel', 'overlay']) {
         for (const [text, least] of [['text-primary', 7], ['text-secondary', 7], ['text-muted', 4.5], ['text-subtle', 3.6], ['accent', 3.6]] as const) {
           const ratio = contrast(color(text), color(`surface-${surface}`))
@@ -54,7 +59,7 @@ async function run() {
       }
     }
   }
-  assert(!faint.length, `readable text:\n${faint.join('\n')}`)
+  assert(!faint.length, `readable text and visible surfaces:\n${faint.join('\n')}`)
   choice('Light theme', 'Paper').click()
   await wait()
   choice('Color mode', 'Dark').click()
