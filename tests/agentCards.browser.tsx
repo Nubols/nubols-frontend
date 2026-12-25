@@ -141,6 +141,13 @@ const check = async () => {
   press(card('Freehand').querySelector('h2 button'), 'open')
   await until(() => document.querySelector('.document-panel'), 'a click on the card opens its editor'); await wait(400)
   assert(!button('Reset to original'), 'only Default has shipped instructions to go back to')
+  const fields = [...document.querySelectorAll('.document-panel [aria-haspopup=listbox]')] as HTMLButtonElement[]
+  const servers = fields.find(item => item.closest('div')?.parentElement?.textContent?.includes('Outside services'))
+  assert(servers && !servers.disabled, 'with no MCP servers the list can still be opened')
+  press(servers, 'MCP servers'); await wait(250)
+  assert(document.body.textContent!.includes('No MCP servers yet. Add one in Capabilities.'), 'it says where to add one')
+  if (stop === 'empty') return 'PASS: stopped at the empty list'
+  await settled()
   press(button('Runtime overrides'), 'overrides'); await wait(350)
   if (stop === 'editor') return 'PASS: stopped at the editor'
   press([...document.querySelectorAll('label')].find(item => item.textContent?.includes('own instructions')), 'own instructions'); await wait(50)
