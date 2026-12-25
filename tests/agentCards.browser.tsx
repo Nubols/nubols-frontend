@@ -117,6 +117,12 @@ const check = async () => {
   const reader = document.querySelector('[role=region][aria-label$="own instructions"]')!.closest('[data-scroll-viewport]')!
   assert(reader.clientHeight < 300 && reader.scrollHeight > reader.clientHeight && reader.hasAttribute('data-fade-end'), `a long shipped text scrolls in its own space: ${reader.clientHeight}, ${reader.scrollHeight}`)
   assert(button('Reset to original'), 'a changed text can be reset')
+  const name = document.querySelector<HTMLInputElement>('input[aria-label="Name"]')!
+  const pen = document.createElement('canvas').getContext('2d')!; pen.font = getComputedStyle(name).font
+  const font = pen.measureText('F'), line = name.getBoundingClientRect(), icon = name.parentElement!.querySelector('button')!.getBoundingClientRect()
+  const middle = line.top + line.height / 2 + (font.fontBoundingBoxAscent - font.fontBoundingBoxDescent - font.actualBoundingBoxAscent) / 2
+  assert(getComputedStyle(name.previousElementSibling!, '::before').content === '"\u200b"', 'what aligns them is invisible')
+  assert(Math.abs(middle - (icon.top + icon.bottom) / 2) <= 0.75, `the name's capitals are level with its icon: ${middle} and ${(icon.top + icon.bottom) / 2}`)
   if (stop === 'default') { await wait(500); return 'PASS: stopped at Default' }
   const view = field().closest('[data-scroll-viewport]')!
   const edges = () => `${view.hasAttribute('data-fade-start') ? 'top' : ''}${view.hasAttribute('data-fade-end') ? 'bottom' : ''}`
@@ -143,6 +149,15 @@ const check = async () => {
   await until(() => document.querySelector('.document-panel') && field()?.value === 'You are Bob.' && !starts(), 'the edited text is shown')
   press(button('Reset to original'), 'reset'); await wait(50)
   assert(field().value === '' && starts() && !button('Reset to original'), 'reset brings the shipped text back')
+  // Turning them off also brings the Reset button in and fills the text.
+  const places = () => [...document.querySelectorAll('.document-layout input, .document-layout h2, .document-layout label, .document-layout [role=switch], .document-layout [data-scroll-viewport]')]
+    .map(item => { const box = item.getBoundingClientRect(); return `${item.tagName} ${box.top.toFixed(2)}+${box.height.toFixed(2)}` })
+  await wait(500)
+  const still = places()
+  press(own(), 'switch off'); await wait(300)
+  const moved = places().flatMap((place, index) => place === still[index] ? [] : `${still[index]} > ${place}`)
+  assert(button('Reset to original') && !moved.length, `the switch moves nothing: ${moved.join(', ')}`)
+  press(own(), 'switch on'); await wait(50)
   press(button('Save changes'), 'save the reset')
   await until(() => !files.Default.includes('base_instructions') && !files.Default.includes('You are'), 'the shipped text is not copied into the file')
   assert(files.Default.includes('model: anthropic/claude-haiku-5-5'), 'reset keeps the model')

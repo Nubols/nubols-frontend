@@ -35,8 +35,10 @@ export function DocumentIdentity({
 }: DocumentIdentityProps) {
   return (
     <div className={cn('mb-8', className)} {...props}>
-      <div className="flex items-center gap-3">
-        {icon}
+      <div className="flex items-baseline gap-3">
+        {/* Level with the middle of the name's capitals in any font: fonts leave
+            different space above and below their letters. */}
+        {icon && <span className="flex shrink-0 items-center text-[clamp(1.85rem,4vw,2.65rem)] font-semibold leading-none before:w-0 before:content-['\200b'] before:[text-box:trim-both_cap_alphabetic] max-md:text-base">{icon}</span>}
         <input
           aria-label="Name"
           value={name}
@@ -71,7 +73,8 @@ export function DocumentSection({ className, title, description, action, childre
       <div className="mb-2.5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-ui-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">{title}</h2>
-          {action}
+          {/* Takes no height: the section stays put when its button comes and goes. */}
+          {action && <div className="flex h-0 shrink-0 items-center">{action}</div>}
         </div>
         {description && <p className="mt-1 text-ui-sm leading-5 text-[var(--color-text-subtle)]">{description}</p>}
       </div>
