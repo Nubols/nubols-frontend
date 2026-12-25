@@ -248,6 +248,8 @@ export interface AgentInfo {
   description?: string
   /** Its icon's name, '' for the usual one; undefined on runtimes from before v0.4.0. */
   icon?: string
+  /** The color of that icon, a name in agentColors; none when empty. */
+  color?: string
   model?: string
   temperature?: number
   max_tokens?: number

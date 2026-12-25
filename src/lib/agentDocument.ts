@@ -12,6 +12,7 @@ export interface AgentDraft {
   name: string
   description: string
   icon: string
+  color: string
   prompt: string
   /** Nubols' own instructions come before the prompt; otherwise the prompt takes their place. */
   baseInstructions: boolean
@@ -35,7 +36,7 @@ export interface AgentDraft {
 }
 
 export function emptyDraft(): AgentDraft {
-  return { name: '', description: '', icon: '', prompt: '', baseInstructions: true, model: '', reasoningEffort: 'default', thinking: false, mcps: [], tools: {}, skills: [], hooks: [], rules: [], commands: [], securityMode: 'default', contextLimit: '', autoSummarize: false, temperature: '', maxTokens: '', inheritSkills: false, emptyLists: [] }
+  return { name: '', description: '', icon: '', color: '', prompt: '', baseInstructions: true, model: '', reasoningEffort: 'default', thinking: false, mcps: [], tools: {}, skills: [], hooks: [], rules: [], commands: [], securityMode: 'default', contextLimit: '', autoSummarize: false, temperature: '', maxTokens: '', inheritSkills: false, emptyLists: [] }
 }
 
 export function draftFromAgent(agent: AgentInfo): AgentDraft {
@@ -47,6 +48,7 @@ export function draftFromAgent(agent: AgentInfo): AgentDraft {
     name: source.name,
     description: source.description ?? '',
     icon: source.icon ?? '',
+    color: source.color ?? '',
     prompt: source.prompt ?? '',
     baseInstructions: source.base_instructions !== false,
     model: source.model ?? '',
@@ -89,6 +91,7 @@ export function toMarkdown(draft: AgentDraft) {
   const lines = ['---']
   if (draft.description.trim()) lines.push(`description: ${draft.description.trim().replace(/\n/g, ' ')}`)
   if (draft.icon) lines.push(`icon: ${draft.icon}`)
+  if (draft.color) lines.push(`color: ${draft.color}`)
   if (draft.model.trim()) lines.push(`model: ${draft.model.trim()}`)
   if (draft.reasoningEffort !== 'default') lines.push(`reasoning_effort: ${draft.reasoningEffort}`)
   if (draft.thinking) lines.push('thinking: true')
@@ -115,6 +118,7 @@ export function toMarkdown(draft: AgentDraft) {
 /** Settings changed on an agent's card. null returns one to the default. */
 export interface AgentChange {
   icon?: string | null
+  color?: string | null
   model?: string | null
   reasoning_effort?: AgentInfo['reasoning_effort'] | null
   security_mode?: Exclude<SecurityMode, 'default'> | null
@@ -132,6 +136,7 @@ export function withAgentChange(agent: AgentInfo, change: AgentChange): AgentInf
   const { tools, ...rest } = change
   const next = { ...agent, ...rest, profile: apply(agent.profile ?? {}) } as AgentInfo
   if (rest.icon === null) next.icon = ''
+  if (rest.color === null) delete next.color
   if (tools) next.tools = Object.keys(tools).length ? tools : agent.ordinary_tools
   return next
 }
@@ -155,6 +160,7 @@ export function changeAgentMarkdown(content: string, change: AgentChange): strin
     settings.splice(at < 0 ? settings.length : at, 0, ...replacement)
   }
   if (change.icon !== undefined) set(['icon'], change.icon ? [`icon: ${change.icon}`] : [])
+  if (change.color !== undefined) set(['color'], change.color ? [`color: ${change.color}`] : [])
   if (change.model !== undefined) set(['model'], change.model ? [`model: ${change.model}`] : [])
   if (change.reasoning_effort !== undefined)
     set(['reasoning_effort', 'thinking'], change.reasoning_effort ? [`reasoning_effort: ${change.reasoning_effort}`, 'thinking: true'] : [])
