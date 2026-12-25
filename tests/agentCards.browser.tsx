@@ -112,6 +112,20 @@ const check = async () => {
   assert(field().value === `${shipped.trim()}\n\nBe brief.`, `Default shows the shipped text and what its file adds: ${field().value}`)
   assert(button('Reset to original'), 'a changed text can be reset')
   if (stop === 'default') { await wait(500); return 'PASS: stopped at Default' }
+  const view = field().closest('[data-scroll-viewport]')!
+  const edges = () => `${view.hasAttribute('data-fade-start') ? 'top' : ''}${view.hasAttribute('data-fade-end') ? 'bottom' : ''}`
+  assert(edges() === '' && field().getBoundingClientRect().height >= view.clientHeight - 1, 'a short text fills the space without a fade')
+  const space = view.clientHeight
+  type(Array.from({ length: 80 }, (_, line) => `Nubols line ${line + 1}`).join('\n')); await wait(300)
+  assert(view.clientHeight === space && view.scrollHeight > space * 1.5, `a long text scrolls in the same space: ${space}, ${view.clientHeight}, ${view.scrollHeight}`)
+  assert(edges() === 'bottom', `at the top only the bottom fades: ${edges()}`)
+  view.scrollTop = 300; await wait(200)
+  assert(edges() === 'topbottom', `in the middle both fade: ${edges()}`)
+  const thumb = view.parentElement!.querySelector('[data-orientation=vertical] > *')!
+  assert(getComputedStyle(thumb).cursor === 'pointer', 'the scrollbar shows the pointer')
+  if (stop === 'long') return 'PASS: stopped at a long text'
+  view.scrollTop = 99999; await wait(200)
+  assert(edges() === 'top', `at the end only the top fades: ${edges()}`)
   type('You are Bob.'); await wait(50); press(button('Save changes'), 'save')
   await until(() => files.Default.includes('base_instructions: false') && files.Default.endsWith('\n\nYou are Bob.\n'), 'an edited text replaces the shipped one')
   await until(() => card('Default'), 'back at the cards'); await wait(400)
