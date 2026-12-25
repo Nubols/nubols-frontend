@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
+import { menuIconClassName } from './floating-variants'
 import { SecurityModeIcon } from './runtime-metadata'
 import type { SecurityMode } from '#nubols/lib/api'
 import { cn } from '#nubols/lib/utils'
@@ -82,7 +83,7 @@ export function SecurityModeSelect({
               selectedMode === option.mode ? 'bg-white/[0.08]' : 'hover:bg-[var(--color-surface-menu-hover)]',
             )}
           >
-            <span className="lead-icon"><SecurityModeIcon mode={option.mode} /></span>
+            <span className={menuIconClassName}><SecurityModeIcon mode={option.mode} /></span>
             <span className="min-w-0">
               <span className={cn('mobile-menu-label block text-ui-sm font-medium', selectedMode === option.mode ? 'text-white/90' : 'text-white/65')}>{option.title}</span>
               <span className="mobile-menu-description mt-0.5 block text-ui-xs leading-4 text-white/35">{option.description}</span>

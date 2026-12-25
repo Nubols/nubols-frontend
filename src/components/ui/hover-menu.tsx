@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
-import { floatingSurfaceVariants } from './floating-variants'
+import { floatingSurfaceVariants, menuIconClassName } from './floating-variants'
 import { chooseOption } from './selection'
 import { debugSafePolygon, insideConvex, safePolygon, safePolygonView, type Point } from './safe-polygon'
 
@@ -211,7 +211,7 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDri
                     ),
                 )}
               >
-                {item.icon && <span className={cn('lead-icon', item.tone === 'danger' ? 'text-current' : 'text-[var(--color-text-muted)]')}>{item.icon}</span>}
+                {item.icon && <span className={cn(menuIconClassName, item.tone === 'danger' ? 'text-current' : 'text-[var(--color-text-muted)]')}>{item.icon}</span>}
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.detail && <span className="inline-small shrink-0 text-[0.92em] text-[var(--color-text-disabled)]">{item.detail}</span>}
                 {item.active && <Check aria-label="Current" className="text-[var(--color-text-secondary)]" />}
