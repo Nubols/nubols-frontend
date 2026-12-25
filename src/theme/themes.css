@@ -290,20 +290,20 @@
 /* A pure white page, with grey blocks and panels. */
 :is(html, [data-theme-preview])[data-palette='white'] {
   --color-surface-page: #ffffff;
-  --color-surface-sidebar: #f3f3f3;
+  --color-surface-sidebar: #ededed;
   --color-surface-panel: #f4f4f4;
-  --color-surface-raised: #fafafa;
-  --color-surface-recessed: #f3f3f3;
-  --color-surface-input: #efefef;
+  --color-surface-raised: #eaeaea;
+  --color-surface-recessed: #e6e6e6;
+  --color-surface-input: #e3e3e3;
   --color-surface-composer-drawer: #e9e9e9;
-  --color-surface-field-autofill: #efefef;
+  --color-surface-field-autofill: #e3e3e3;
   --color-surface-segment-selected: #ffffff;
-  --color-surface-control: #f2f2f2;
-  --color-surface-control-hover: #ebebeb;
+  --color-surface-control: #e3e3e3;
+  --color-surface-control-hover: #dbdbdb;
   --color-surface-overlay: #ffffff;
-  --color-surface-overlay-field: #f2f2f2;
-  --color-surface-overlay-field-focus: #e8e8e8;
-  --color-surface-hover: #f1f1f1;
+  --color-surface-overlay-field: #e3e3e3;
+  --color-surface-overlay-field-focus: #d9d9d9;
+  --color-surface-hover: #e6e6e6;
   --color-surface-settings-block: #f3f3f3;
   --color-surface-glass: rgb(244 244 244 / 92%);
   --color-surface-auth: rgb(244 244 244 / 92%);
