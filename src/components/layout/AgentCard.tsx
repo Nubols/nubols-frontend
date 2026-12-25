@@ -57,7 +57,7 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
           ? { duration: 0 }
           : { duration: 0.42, delay: Math.min(index, 8) * 0.045, ease: [0.22, 1, 0.36, 1] }}>
         <div className="flex items-center gap-2">
-          <AgentIconPicker agent={agent} className="relative z-10" onChange={current ? icon => onChange({ icon }) : undefined} />
+          <AgentIconPicker agent={agent} className="relative z-10" onChange={current ? onChange : undefined} />
           <h2 className="min-w-0 flex-1 text-ui-lg font-semibold text-white/85">
             {/* Covers the card, so a click beside the controls opens the agent. */}
             <button type="button" onClick={onOpen}

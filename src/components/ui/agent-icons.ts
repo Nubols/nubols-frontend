@@ -17,3 +17,14 @@ export function agentIconName(agent?: { name: string; icon?: string } | null): s
   if (agent?.icon && Object.hasOwn(agentIcons, agent.icon)) return agent.icon
   return agent?.name.toLowerCase() === 'configurer' ? 'sliders' : 'bot'
 }
+
+/** The colors its icon can have, by the name its file keeps: the charts' colors, which suit both themes. */
+export const agentColors: Record<string, string> = {
+  blue: 'var(--color-data-series-1)', teal: 'var(--color-data-series-6)', green: 'var(--color-data-series-3)', yellow: 'var(--color-data-series-5)',
+  orange: 'var(--color-data-series-2)', pink: 'var(--color-data-series-7)', purple: 'var(--color-data-series-4)',
+}
+
+/** Its icon's color as CSS; undefined keeps the color of the text around it. */
+export function agentColor(agent?: { color?: string } | null): string | undefined {
+  return agent?.color && Object.hasOwn(agentColors, agent.color) ? agentColors[agent.color] : undefined
+}

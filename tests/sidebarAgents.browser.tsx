@@ -8,7 +8,7 @@ import '../src/index.css'
 
 const noop = () => {}
 const nothing = async () => {}
-const agents = [{ name: 'Default' }, { name: 'freehand', icon: 'science' }, { name: 'configurer' }] as AgentInfo[]
+const agents = [{ name: 'Default' }, { name: 'freehand', icon: 'science', color: 'green' }, { name: 'configurer' }] as AgentInfo[]
 const chats = [
   { name: 'a', display_name: 'Greeting and Initial Chat about many things', agent: 'freehand' },
   { name: 'b', display_name: 'Test', agent: 'Default' },
@@ -28,6 +28,7 @@ const icon = (title: string) => row(title).querySelector<HTMLElement>('[aria-lab
 async function run() {
   await new Promise(resolve => setTimeout(resolve, 1000))
   assert(icon('Greeting')?.ariaLabel === 'Agent: Freehand' && icon('Greeting')!.querySelector('.lucide-flask-conical'), `the icon chosen for the agent: ${icon('Greeting')?.innerHTML}`)
+  assert(icon('Greeting')!.querySelector('svg')!.style.color === 'var(--color-data-series-3)' && !icon('Create')!.querySelector('svg')!.style.color, 'in the color chosen for it')
   assert(!icon('Test') && !icon('Another pinned'), 'Default shows none')
   assert(icon('Create')!.querySelector('svg') && icon('gone')!.querySelector('.lucide-bot'), 'built-in and missing agents have one too')
   assert(!/Freehand$|Configurer/.test(row('Greeting').textContent! + row('Create').textContent!), 'the name is no longer written out')

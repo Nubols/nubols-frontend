@@ -29,6 +29,9 @@ test('a card changes only its own setting', () => {
   expect(changeAgentMarkdown(file, { icon: 'bug' })).toBe(file.replace('thinking: true\n---', 'thinking: true\nicon: bug\n---'))
   expect(changeAgentMarkdown(file, { reasoning_effort: 'high' })).toBe(file.replace('thinking: true\n', 'reasoning_effort: high\nthinking: true\n'))
   expect(changeAgentMarkdown(file, {})).toBe(file)
+  const colored = changeAgentMarkdown(file, { color: 'teal' })
+  expect(colored).toBe(file.replace('thinking: true\n---', 'thinking: true\ncolor: teal\n---'))
+  expect(changeAgentMarkdown(colored, { color: '' })).toBe(file)
 })
 
 test('files without settings and with Windows line ends', () => {
@@ -46,8 +49,8 @@ test('the card shows a change before it is saved', () => {
 })
 
 test('the editor keeps the icon and lists left empty on purpose', () => {
-  const saved = toMarkdown(draftFromAgent({ name: 'a', icon: 'bug', mcp: [], prompt: 'Hi' }))
-  expect(saved).toContain('icon: bug\n')
+  const saved = toMarkdown(draftFromAgent({ name: 'a', icon: 'bug', color: 'pink', mcp: [], prompt: 'Hi' }))
+  expect(saved).toContain('icon: bug\ncolor: pink\n')
   expect(saved).toContain('mcp: []\n')
   expect(saved).not.toContain('rules')
 })

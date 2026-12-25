@@ -20,7 +20,7 @@ const parse = (name: string): AgentInfo => {
     const [key, value] = line.trim().split(/:\s*(.*)/)
     if (line.startsWith(' ')) { if (tools) tools[key] = value; continue }
     tools = key === 'tools' ? agent.tools = {} as Record<string, string> : null
-    if (['description', 'icon', 'model', 'reasoning_effort', 'security_mode'].includes(key)) agent[key] = value
+    if (['description', 'icon', 'color', 'model', 'reasoning_effort', 'security_mode'].includes(key)) agent[key] = value
     if (key === 'base_instructions') agent[key] = value === 'true'
   }
   return agent as unknown as AgentInfo
@@ -95,6 +95,14 @@ const check = async () => {
   press(card('Freehand').querySelector('[aria-label="Change icon"]'), 'icon'); await wait(200); press(option('rocket'), 'rocket')
   await until(() => files.freehand.includes('icon: rocket'), 'the icon is saved')
   await until(() => card('Freehand').querySelector('.lucide-rocket'), 'the icon is shown')
+  press(card('Freehand').querySelector('[aria-label="Change icon"]'), 'icon again'); await wait(200); press(option('Teal'), 'teal')
+  await until(() => files.freehand.includes('color: teal'), 'the color is saved')
+  const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--color-data-series-6)'
+  const teal = getComputedStyle(probe).color; probe.remove()
+  await until(() => getComputedStyle(card('Freehand').querySelector('.lucide-rocket')!).color === teal, "the icon has the app's teal")
+  assert(option('Teal')?.ariaSelected === 'true', 'the colors stay open and show the choice')
+  if (stop === 'colors') { await wait(400); return 'PASS: stopped at the colors' }
+  await settled()
   press(card('Freehand').querySelector('[aria-label^="Security mode"]'), 'security'); await wait(200); press(option('Sandbox'), 'Sandbox')
   await until(() => files.freehand.includes('security_mode: sandbox'), 'security is saved')
   press(card('Configurer').querySelector('[aria-label^="Model and"]'), 'model'); await wait(200); press(option('Claude Sonnet 5.6'), 'Sonnet')

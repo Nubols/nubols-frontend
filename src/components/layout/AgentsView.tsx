@@ -447,7 +447,7 @@ function AgentBuilder({
     <DocumentEditor>
       <DocumentLayout aside={settings}>
         <DocumentIdentity
-          icon={currentRuntime && <AgentIconPicker agent={draft} onChange={icon => onUpdate('icon', icon)} className="size-10 [&>svg]:size-[18px]" />}
+          icon={currentRuntime && <AgentIconPicker agent={draft} onChange={change => 'icon' in change ? onUpdate('icon', change.icon) : onUpdate('color', change.color)} className="size-10 [&>svg]:size-[18px]" />}
           name={editingName ? formatName(editingName) : draft.name}
           description={draft.description}
           nameDisabled={Boolean(editingName)}
