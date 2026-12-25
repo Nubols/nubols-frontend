@@ -1,6 +1,9 @@
 import { RuntimeSection, type RuntimeDirectory } from './RuntimeSessions'
 import { useChats } from '#nubols/hooks/useChats'
 import { OverflowText } from '../ui/overflow-text'
+import { AgentIcon } from '../ui/agent-icon'
+import { AgentCatalogContext } from '#nubols/hooks/agentCatalog'
+import { formatName } from './formatName'
 import { RunSpinner } from '../ui/run-spinner'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { chatFamilies, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
@@ -8,7 +11,7 @@ import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, typ
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
 import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
@@ -1114,12 +1117,6 @@ function NavBtn({
 
 // ── Session item ──────────────────────────────────────────────────────────────
 
-function formatChatName(chatName: string): string {
-  return chatName
-    .replace(/[-_]+/g, ' ')
-    .replace(/\b\w/g, char => char.toUpperCase())
-}
-
 /**
  * For each ancestor level of a subagent, whether that ancestor has a later
  * sibling, so its vertical guide continues past this row.
@@ -1309,7 +1306,8 @@ function SessionItem({
   useEffect(() => cancelPress, [])
   const [confirmOpen, setConfirmOpen] = useState(initialConfirmOpen)
   const [renaming, setRenaming] = useState(false)
-  const label = chat.agent?.toLowerCase() === 'default' ? '' : (chat.agent ?? '')
+  const agentName = chat.agent?.toLowerCase() === 'default' ? '' : (chat.agent ?? '')
+  const agent = useContext(AgentCatalogContext).find(item => item.name === agentName) ?? { name: agentName }
   const isSubagent = chat.kind === 'subagent'
   const pinned = (chat.pinned_at_ms ?? 0) > 0
   const displayName = isGeneratedChatName(chat.name)
@@ -1435,16 +1433,21 @@ function SessionItem({
               className="flex min-w-0 flex-1 items-center self-stretch rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-status-info)]"
             >
               <SessionName name={displayName} isSubagent={isSubagent} />
-              {label && (
-                <span className={cn(
-                  'text-ui-xs max-sm:text-sm text-white/30 ml-2 flex-shrink-0 group-hover:hidden',
-                  open && 'hidden',
-                )}>
-                  {formatChatName(label)}
-                </span>
-              )}
             </button>}
       </span>
+      {agentName && !renaming && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span role="img" aria-label={`Agent: ${formatName(agentName)}`} className={cn(
+              'ml-1 flex size-5 shrink-0 items-center justify-center text-white/40 transition-[margin] duration-150 group-hover:duration-0',
+              !pinned && !reordering && (open ? 'mr-0' : 'mr-[var(--sidebar-row-out)] group-hover:mr-0'),
+            )}>
+              <AgentIcon agent={agent} size={ICON_SIZE} />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{formatName(agentName)}</TooltipContent>
+        </Tooltip>
+      )}
       {pinned && (
         <Tooltip>
           <TooltipTrigger asChild>

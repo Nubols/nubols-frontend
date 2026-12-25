@@ -1,4 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { AgentCatalogContext } from '#nubols/hooks/agentCatalog'
 import { SettingsPage } from '#nubols/components/ui/settings-layout'
 import { UsageRequestContext } from '../../dashboard/dashboardRequest'
 import type { HoverMenuItem } from '#nubols/components/ui/hover-menu'
@@ -927,6 +928,7 @@ export default function WorkspaceApp({
     <UnavailableProvidersContext.Provider value={availability}>
     <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
+        <AgentCatalogContext.Provider value={agents}>
         <Sidebar
           directory={runtimeDirectory}
           chats={chats}
@@ -957,6 +959,7 @@ export default function WorkspaceApp({
           initialDeleteChat={initialDeleteChat}
           overShader={sidebarOverShader}
         />
+        </AgentCatalogContext.Provider>
 
         <LayoutGroup id="workspace-chat-input">
           {/* Content scrolls through the transparent caption; only scrollbar
