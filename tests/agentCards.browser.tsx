@@ -74,7 +74,7 @@ const settled = async () => { press(document.body, 'body'); document.activeEleme
 const check = async () => {
   await until(() => card('Freehand'), 'cards')
   await wait(700)
-  assert(/Claude Haiku 5\.5.*Medium.*\(Default\)/.test(card('Configurer').textContent!), `the inherited model is named: ${card('Configurer').textContent}`)
+  assert(/Claude Haiku 5\.5.*Medium/.test(card('Configurer').textContent!) && !card('Configurer').textContent!.includes('(Default)'), `an inherited model with an effort of its own is not the default: ${card('Configurer').textContent}`)
   assert(card('Default').textContent!.includes('(Default)') && !card('Freehand').textContent!.includes('(Default)'), 'the Default agent has the default model, an agent with its own does not')
   assert(card('Freehand').textContent!.includes('Add a description'), 'an agent without a description invites one')
   assert(!card('Default').querySelector('[aria-label^="Delete"]') && !card('Configurer').querySelector('[aria-label^="Delete"]'), 'built-in agents cannot be deleted')
@@ -100,7 +100,6 @@ const check = async () => {
   press(card('Configurer').querySelector('[aria-label^="Model and"]'), 'model'); await wait(200); press(option('Claude Sonnet 5.6'), 'Sonnet')
   await until(() => files.configurer.includes('model: anthropic/claude-sonnet-5-6'), 'the model is saved')
   assert(files.configurer.includes('reasoning_effort: medium'), 'the effort stays')
-  await until(() => !card('Configurer').textContent!.includes('(Default)'), 'the chosen model is not marked')
   press(option('Claude Haiku 5.5'), 'Haiku')
   await until(() => !files.configurer.includes('\nmodel:'), 'choosing the default model inherits it again')
   await settled()

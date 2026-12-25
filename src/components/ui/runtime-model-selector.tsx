@@ -46,7 +46,7 @@ export function RuntimeModelSelector({
   inheritedReasoningEffort?: ReasoningEffort
   streaming?: boolean
   appearance?: 'compact' | 'field' | 'card'
-  /** The model is not the agent's own: marked as the default one. */
+  /** Neither the model nor the effort is the agent's own: marked as the default. */
   inherits?: boolean
   onSwitchModel: (choice: string | 'default') => void
   onSwitchReasoningEffort: (choice: ReasoningEffortChoice) => void

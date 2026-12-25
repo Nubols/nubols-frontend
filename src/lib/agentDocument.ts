@@ -4,6 +4,10 @@ import type { ToolPolicies } from './toolPolicy'
 /** Agents that are part of Nubols: they can be changed, not deleted. */
 export const isBuiltInAgent = (name: string) => ['default', 'configurer'].includes(name.toLowerCase())
 
+/** Whether an agent runs on the default model and effort, which are the Default agent's own. With an effort of its own it does not. */
+export const usesDefaultModel = (agent: Pick<AgentInfo, 'name' | 'model' | 'reasoning_effort'>) =>
+  agent.name === 'Default' || (!agent.model && !agent.reasoning_effort)
+
 export interface AgentDraft {
   name: string
   description: string

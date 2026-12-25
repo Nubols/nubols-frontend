@@ -509,7 +509,7 @@ function AgentRuntimeSelect({ model, effort, defaultModel, isDefaultAgent, model
           className="mobile-control ui-border-control flex h-[var(--control-height-field)] w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 text-left text-ui-sm text-white/80 outline-none transition-colors hover:bg-[var(--color-surface-field-focus)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1"
         >
           <ModelIdentity model={selected} name={selectedInfo?.display_name} provider={selectedInfo?.provider} effort={effectiveEffort} className="min-w-0" />
-          <span className="flex-1 text-[var(--color-text-subtle)]">{(!model || isDefaultAgent) && '(Default)'}</span>
+          <span className="flex-1 text-[var(--color-text-subtle)]">{(isDefaultAgent || (!model && effort === 'default')) && '(Default)'}</span>
           <ChevronsUpDown size={13} className="shrink-0 text-[var(--color-text-disabled)]" />
         </button>
       </PopoverTrigger>

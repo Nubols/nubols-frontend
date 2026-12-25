@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { changeAgentMarkdown, defaultInstructions, savedInstructions, draftFromAgent, isBuiltInAgent, toMarkdown, withAgentChange } from '../src/lib/agentDocument'
+import { changeAgentMarkdown, defaultInstructions, savedInstructions, draftFromAgent, isBuiltInAgent, toMarkdown, usesDefaultModel, withAgentChange } from '../src/lib/agentDocument'
 
 const file = `---
 description: Reviews: carefully
@@ -67,4 +67,11 @@ test("Default's instructions are kept in its file only once they differ from the
   expect(defaultInstructions(own, shipped)).toBe('You are Bob.')
   expect(savedInstructions('You are Nubols.', own, shipped)).toEqual(none)
   expect(toMarkdown({ ...draftFromAgent({ name: 'Default' }), ...own })).toBe('---\nbase_instructions: false\nskills: []\n---\n\nYou are Bob.\n')
+})
+
+test('the default is a model and an effort', () => {
+  expect(usesDefaultModel({ name: 'plain' })).toBe(true)
+  expect(usesDefaultModel({ name: 'configurer', reasoning_effort: 'medium' })).toBe(false)
+  expect(usesDefaultModel({ name: 'reviewer', model: 'a' })).toBe(false)
+  expect(usesDefaultModel({ name: 'Default', model: 'a', reasoning_effort: 'low' })).toBe(true)
 })

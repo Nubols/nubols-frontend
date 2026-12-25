@@ -1,4 +1,5 @@
 import { createElement } from 'react'
+import { usesDefaultModel } from '#nubols/lib/agentDocument'
 import type { AgentInfo, ModelInfo } from '#nubols/lib/api'
 import { shownPolicy } from '#nubols/lib/toolPolicy'
 import { InlineCapabilityCount, ModelIdentity, SecurityModeIcon } from '../ui/runtime-metadata'
@@ -48,7 +49,7 @@ export function AgentDetailPanel({ agent, fallback, models = [] }: {
             <span className="inline-flex min-w-0 max-w-full items-center gap-1">
               <ModelIdentity model={model} name={modelInfo?.display_name} provider={modelInfo?.provider}
                 effort={agent.reasoning_effort ?? fallback?.reasoning_effort} />
-              {(!agent.model || agent.name === 'Default') && <span className="shrink-0 text-[var(--color-text-subtle)]">(Default)</span>}
+              {usesDefaultModel(agent) && <span className="shrink-0 text-[var(--color-text-subtle)]">(Default)</span>}
             </span>
           )}
           <span aria-label={`Security mode: ${securityModeLabel(securityMode)}`} className="inline-flex shrink-0 items-center gap-1">

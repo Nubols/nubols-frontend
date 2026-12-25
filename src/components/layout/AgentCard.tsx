@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { Wrench } from 'lucide-react'
 import type { AgentInfo, ModelInfo, ReasoningEffort, SecurityMode } from '#nubols/lib/api'
-import { isBuiltInAgent, type AgentChange } from '#nubols/lib/agentDocument'
+import { isBuiltInAgent, type AgentChange, usesDefaultModel } from '#nubols/lib/agentDocument'
 import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/toolPolicy'
 import { AgentIconPicker } from '../ui/agent-icon'
 import { AgentDeleteButton } from './AgentDeleteButton'
@@ -82,7 +82,7 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
               model={isDefault ? agent.model ?? defaults.model : defaults.model}
               inheritedModel={isDefault ? agent.model ?? defaults.model : defaults.model}
               modelOverride={isDefault ? null : agent.model ?? null}
-              inherits={isDefault || !agent.model}
+              inherits={usesDefaultModel(agent)}
               reasoningEffort={agent.reasoning_effort ?? defaults.effort}
               reasoningEffortOverride={isDefault ? null : agent.reasoning_effort ?? null}
               inheritedReasoningEffort={isDefault ? agent.reasoning_effort ?? defaults.effort : defaults.effort}
