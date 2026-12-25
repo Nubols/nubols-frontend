@@ -1113,7 +1113,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
           <div className="flex h-full min-w-0 w-full flex-col">
             <SearchField value={filter} onChange={setFilter} placeholder="Search files" label="Search workspace files" className="m-2" />
             {pathError && <div role="alert" className="px-3 pb-2 text-ui-2xs text-[var(--color-status-danger)]">{pathError}</div>}
-            <div className="min-h-0 flex-1 px-2 pb-2">
+            <div className="min-h-0 flex-1 pb-2 pl-2">
               <div ref={treeContainer} className="h-full overflow-hidden">
                 {treeSize.height > 100 && (
                   <SkeletonWhen loading={treeLoading} label="Loading files">
@@ -1125,6 +1125,7 @@ function FilesView({ cwd, workspaceRoot, active, refreshRevision, openRequest }:
                     onToggle={path => {
                       if (tree.current?.isOpen(path)) void loadDirectory(path)
                     }}
+                    className="file-tree"
                     rowClassName="file-tree-row"
                     openByDefault={false}
                     data={treeLoading ? PLACEHOLDER_TREE : nodes}
