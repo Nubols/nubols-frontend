@@ -1003,7 +1003,7 @@ export default function WorkspaceApp({
           ) : activeView === 'search' ? (
             <SearchView onSelectChat={handleSelect} onNewChat={handleNew} revision={chats.map(chat => `${chat.name}:${chat.display_name}:${chat.cwd}:${chat.cwd_updated_at_ms}`).join('\n')} />
           ) : activeView === 'connections' ? (
-            <ConnectionsView mcps={mcps} onRefresh={refreshMcps} />
+            <ConnectionsView mcps={mcps} onRefresh={refreshMcps} chatFolders={chats.map(chat => chat.cwd)} runtimeFolder={runtimeFolder} />
           ) : (
             <FileLinkContext.Provider value={openFileLink}>
             <WorkspacePathContext.Provider value={resolveFile}>
