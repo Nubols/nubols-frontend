@@ -15,6 +15,11 @@ export const MAX_WORD_GAP_MS = 40
 /** The last word of a chunk starts fading at most this long after it arrived. */
 export const CHUNK_SPREAD_MS = 250
 /**
+ * Words that start fading this close together share one element. The eye
+ * cannot tell them apart, and each element has an animation of its own.
+ */
+export const FADE_GROUP_MS = 40
+/**
  * Most words that may fade at once; past it, new ones show without a fade.
  * Every fading word is an element with an animation of its own, so a long
  * answer arriving in one burst would otherwise take hundreds of MB. It is
@@ -144,16 +149,21 @@ export function rehypeWordFade(clock: WordFadeClock) {
           children.push(child)
           continue
         }
-        let plain = ''
+        let space = ''
+        let group: { start: number; text: HastText } | null = null
         for (const part of (child as HastText).value.split(/(\s+)/)) {
           if (!part) continue
-          if (/^\s+$/.test(part)) { plain += part; continue }
+          if (/^\s+$/.test(part)) { space += part; continue }
           const start = starts[index++]
-          if (plain) children.push({ type: 'text', value: plain })
-          plain = ''
-          children.push(fadingSpan(start, [{ type: 'text', value: part }]))
+          if (group && start - group.start < FADE_GROUP_MS) group.text.value += space + part
+          else {
+            if (space) children.push({ type: 'text', value: space })
+            group = { start, text: { type: 'text', value: part } }
+            children.push(fadingSpan(start, [group.text]))
+          }
+          space = ''
         }
-        if (plain) children.push({ type: 'text', value: plain })
+        if (space) children.push({ type: 'text', value: space })
       }
       node.children = children
     }

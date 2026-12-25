@@ -87,8 +87,8 @@ test('inline code fades in as one unit; code blocks stay whole', () => {
   expect(timeline.starts).toHaveLength(5)
   const paragraph = tree.children[0].children as { tagName?: string; children?: { tagName?: string }[] }[]
   const wrapped = paragraph.filter(child => child.tagName === 'span')
-  expect(wrapped).toHaveLength(4)
-  expect(wrapped[2].children?.[0].tagName).toBe('code')
+  expect(wrapped).toHaveLength(3) // "running the" start together
+  expect(wrapped[1].children?.[0].tagName).toBe('code')
   expect(tree.children[1].children).toEqual([code('a b c')])
 })
 

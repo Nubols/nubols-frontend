@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { MessageList, type OlderMessages } from '#nubols/components/chat/MessageList'
 import { Skeleton } from '#nubols/components/ui/skeleton'
@@ -85,6 +85,11 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
   const permissionTool = visiblePendingInput
     ? visibleMessages.flatMap(message => message.blocks).reverse().find(block => block.type === 'tool_call' && block.result === undefined)
     : null
+  const priorityPanel = useMemo(() => visiblePendingInput
+    ? visiblePendingInput.options.length === 2 || visiblePendingInput.options[1] === 'Yes, and auto-accept for this turn'
+      ? <ConfirmBanner pending={visiblePendingInput} onRespond={onRespond} />
+      : <OptionPicker pending={visiblePendingInput} onRespond={onRespond} />
+    : undefined, [visiblePendingInput, onRespond])
   const isEmpty = visibleMessages.length === 0 && !visibleLoading
   const showEmptyState = isEmpty && !compactEmpty
   const reduceMotion = useReducedMotion()
@@ -286,11 +291,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
             lockedAgent={lockedAgent}
             securityMode={securityMode}
             securityModeOverride={securityModeOverride}
-            onSwitchSecurityMode={onSwitchSecurityMode
-              ? mode => {
-                  onSwitchSecurityMode(mode)
-                }
-              : undefined}
+            onSwitchSecurityMode={onSwitchSecurityMode}
             cwd={cwd}
             workspaceRoot={workspaceRoot}
             onSwitchCwd={onSwitchCwd}
@@ -303,11 +304,7 @@ export function ChatPanel({ runtime, chatName, messages, older, loading, connect
             modelOverride={modelOverride}
             inheritedModel={inheritedModel}
             onSwitchModel={onSwitchModel}
-            priorityPanel={visiblePendingInput
-              ? visiblePendingInput.options.length === 2 || visiblePendingInput.options[1] === 'Yes, and auto-accept for this turn'
-                ? <ConfirmBanner pending={visiblePendingInput} onRespond={onRespond} />
-                : <OptionPicker pending={visiblePendingInput} onRespond={onRespond} />
-              : undefined}
+            priorityPanel={priorityPanel}
           />
         </motion.div>
       </div>

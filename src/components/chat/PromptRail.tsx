@@ -9,6 +9,14 @@ import { DETACH_BOTTOM_EVENT } from './ScrollToBottomButton'
 /** Tick widths by distance from the hovered one. */
 const WIDTHS = [24, 17, 12]
 const REST = 8
+/** How often the prompts on screen are looked up while the chat scrolls. */
+const MEASURE_MS = 100
+
+const sameEntries = (left: PromptEntry[], right: PromptEntry[]) => left.length === right.length && left.every((entry, index) => {
+  const other = right[index]
+  return entry.key === other.key && entry.messageId === other.messageId && entry.index === other.index
+    && entry.prompt === other.prompt && entry.reply === other.reply
+})
 
 /** The last outline of each chat, by runtime: shown on the way back until the new one arrives. */
 const outlines = new WeakMap<object, Map<string, OutlineEntry[]>>()
@@ -51,7 +59,10 @@ export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
     }).catch(() => { /* the loaded prompts still show */ })
     return () => { active = false }
   }, [chatName, hasOlder, synced])
-  const entries = useMemo(() => promptOutline(messages, outline), [messages, outline])
+  const latest = useMemo(() => promptOutline(messages, outline), [messages, outline])
+  // A reply being written rarely changes the list; the same list needs no new measuring.
+  const [entries, setEntries] = useState(latest)
+  if (latest !== entries && !sameEntries(latest, entries)) setEntries(latest)
   const [hovered, setHovered] = useState<{ index: number; top: number } | null>(null)
   const [visible, setVisible] = useState('')
   const [target, setTarget] = useState<number | null>(null)
@@ -63,9 +74,9 @@ export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
   useLayoutEffect(() => {
     const viewport = viewportRef.current
     if (!viewport) return
-    let frame = 0
+    let timer = 0
     const measure = () => {
-      frame = 0
+      timer = 0
       const view = viewport.getBoundingClientRect()
       const tops = entries.map(entry => row(entry)?.getBoundingClientRect().top)
       setVisible(entries.filter((_, index) => {
@@ -73,12 +84,13 @@ export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
         return top !== undefined && top < view.bottom - 120 && (tops[index + 1] ?? Infinity) > view.top + 40
       }).map(entry => entry.key).join('\n'))
     }
-    const schedule = () => { frame ||= window.requestAnimationFrame(measure) }
-    schedule()
+    // The chat scrolls on every frame while a reply is written: a few times a second is enough.
+    const schedule = () => { timer ||= window.setTimeout(measure, MEASURE_MS) }
+    const frame = window.requestAnimationFrame(measure)
     viewport.addEventListener('scroll', schedule, { passive: true })
     const observer = new ResizeObserver(schedule)
     observer.observe(viewport)
-    return () => { window.cancelAnimationFrame(frame); viewport.removeEventListener('scroll', schedule); observer.disconnect() }
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); viewport.removeEventListener('scroll', schedule); observer.disconnect() }
   }, [entries, row, viewportRef])
 
   const goTo = useCallback((entry: PromptEntry) => {
