@@ -1282,6 +1282,11 @@ html[data-theme='light'] .nubols-static-image {
 .file-tree-row {
   min-width: 0 !important;
 }
+/* The scrollbar runs along the panel's edge, in the 8px the rows keep free
+   there; they keep it free without a scrollbar too. */
+.file-tree {
+  scrollbar-gutter: stable;
+}
 
 .overflow-text-track {
   display: flex;
