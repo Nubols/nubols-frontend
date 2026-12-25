@@ -14,7 +14,7 @@ import { Checkbox } from '../ui/form'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_CAPABILITIES } from '#nubols/lib/placeholders'
 import {
-  deleteCapability, fetchConfigurationEntry, fetchConfigurationDocument, fetchCapabilities, isCapabilityCatalog, runtimeTransport, saveFileCapability, saveHook, saveMcp,
+  deleteCapability, fetchConfigurationEntry, fetchConfigurationDocument, fetchCapabilities, isCapabilityCatalog, requireProjectRules, runtimeTransport, saveFileCapability, saveHook, saveMcp,
   type CapabilityCatalog, type CapabilityFileInfo, type HookInfo, type McpInfo,
 } from '#nubols/lib/api'
 import { cn } from '#nubols/lib/utils'
@@ -255,6 +255,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
       } else {
         let source = content
         if (tab === 'skills') source = `---\nname: ${cleanName}\ndescription: ${description.trim()}\n---\n\n${content.trim()}\n`
+        if (folder) await requireProjectRules()
         await saveFileCapability(tab, cleanName, source, documentRevision, folder)
         if (folder) { rememberRuleFolder(folder); setSavedFolders(savedRuleFolders()) }
       }

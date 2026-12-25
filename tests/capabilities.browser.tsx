@@ -10,6 +10,7 @@ localStorage.removeItem('nubols-rule-folders')
 type Rule = { name: string; content: string; scope: string; source: string; folder?: string }
 const rules: Rule[] = []
 const requests: string[] = []
+let oldRuntime = false
 configureRuntimeTransport({
   async request(path, init) {
     const url = new URL(path, 'http://runtime'), method = init?.method ?? 'GET', folder = url.searchParams.get('folder') ?? undefined
@@ -20,6 +21,7 @@ configureRuntimeTransport({
       const asked = url.searchParams.getAll('folder')
       return Response.json({ mcps: [], skills: [], commands: [], hooks: [], tools: [], rules: rules.filter(rule => !rule.folder || asked.includes(rule.folder)) })
     }
+    if (folder === '.' && !oldRuntime) return Response.json({ error: 'Choose an existing project folder' }, { status: 400 })
     const at = rules.findIndex(rule => rule.source === source)
     if (method === 'PUT') { rules.push({ name, content: JSON.parse(String(init!.body)).content, scope: folder ? 'project' : 'workspace', source, folder }); return Response.json({ ok: true }) }
     if (method === 'DELETE') { rules.splice(at, 1); return Response.json({ ok: true }) }
@@ -84,7 +86,9 @@ async function run() {
   assert(options.join() === 'All chats,api,web,Another folder…', `the projects of the chats: ${options.join()}`)
   assert(document.body.textContent!.includes('/work/api/.nubols/rules/use-tabs.md'), 'shows the project path')
   if (stay === 'rule') { await choose('Another folder…'); type(field('Project folder'), '/work/other'); return }
-  button('Save').click(); await pause(700)
+  oldRuntime = true; button('Save').click(); await pause()
+  assert(document.body.textContent!.includes('This runtime is too old') && !requests.length, 'an old runtime, which would save it for all chats, is not asked to')
+  oldRuntime = false; button('Save').click(); await pause(700)
   assert(requests.at(-1) === 'PUT /capabilities/rules/use-tabs?folder=%2Fwork%2Fapi', `saved in the project: ${requests.at(-1)}`)
   assert(card('use-tabs')?.textContent!.includes('api'), 'listed with its project')
 
