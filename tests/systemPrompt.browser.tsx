@@ -46,6 +46,8 @@ async function run() {
   expect(rows().every(row => button(row).ariaExpanded === 'false' && !row.querySelector('code')), 'all start collapsed')
   expect(rows().every(row => row.scrollWidth <= row.clientWidth + 1), 'rows fit the panel')
 
+  expect(rows()[5].textContent!.includes('Freehand agent'), 'an agent is named like its card')
+  expect(!document.querySelector('[data-orientation=vertical]')?.getClientRects().length, 'no scrollbar behind the titles')
   button(rows()[0]).click(); button(rows()[4]).click(); button(rows()[6]).click()
   await pause(500)
   expect(numbers(rows()[0]).length === 120 && numbers(rows()[0])[0] === '1', 'instructions numbered 1 to 120')

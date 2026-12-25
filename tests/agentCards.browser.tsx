@@ -28,7 +28,7 @@ const parse = (name: string): AgentInfo => {
 const ordinary = { bash: 'allow', read_file: 'allow', web_search: 'allow' }
 const revision = (name: string) => files[name] ? `r${files[name].length}-${files[name].slice(4, 40)}` : 'missing'
 const saves: string[] = []
-const shipped = 'You are Nubols on {{model}}.\n\n## Working Style\n\n- Read the relevant code before editing.\n'
+const shipped = 'You are Nubols on {{model}}.\n\n## Working Style\n\n- Read the relevant code before editing.\n' + '- Keep changes small.\n'.repeat(40)
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 configureRuntimeTransport({ request: async (path: string, init?: RequestInit) => {
   await new Promise(resolve => setTimeout(resolve, 30))
@@ -106,10 +106,16 @@ const check = async () => {
 
   press(card('Default').querySelector('h2 button'), 'open Default')
   await until(() => document.querySelector('.document-panel'), 'the Default editor')
-  const field = () => [...document.querySelectorAll('textarea')].find(item => item.value.includes('Nubols') || item.value.includes('Bob'))!
+  const field = () => document.querySelector<HTMLTextAreaElement>('textarea[placeholder^="What should this agent always know"]')!
+  const own = () => [...document.querySelectorAll('label')].find(item => item.textContent?.includes('own instructions'))!
+  const starts = () => document.getElementById(own().htmlFor)!.getAttribute('aria-checked') === 'true'
   const type = (text: string) => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field(), text); field().dispatchEvent(new Event('input', { bubbles: true })) }
   const button = (text: string) => [...document.querySelectorAll('button')].find(item => item.textContent?.includes(text))
-  assert(field().value === `${shipped.trim()}\n\nBe brief.`, `Default shows the shipped text and what its file adds: ${field().value}`)
+  assert(field().value === 'Be brief.' && starts(), `Default shows what its file adds, like any agent: ${field().value}`)
+  press(button('Read them'), 'Read them'); await wait(100)
+  assert(document.querySelector('[role=region][aria-label$="own instructions"]')?.textContent === shipped.trim(), 'the shipped text can be read')
+  const reader = document.querySelector('[role=region][aria-label$="own instructions"]')!.closest('[data-scroll-viewport]')!
+  assert(reader.clientHeight < 300 && reader.scrollHeight > reader.clientHeight && reader.hasAttribute('data-fade-end'), `a long shipped text scrolls in its own space: ${reader.clientHeight}, ${reader.scrollHeight}`)
   assert(button('Reset to original'), 'a changed text can be reset')
   if (stop === 'default') { await wait(500); return 'PASS: stopped at Default' }
   const view = field().closest('[data-scroll-viewport]')!
@@ -126,13 +132,17 @@ const check = async () => {
   if (stop === 'long') return 'PASS: stopped at a long text'
   view.scrollTop = 99999; await wait(200)
   assert(edges() === 'top', `at the end only the top fades: ${edges()}`)
-  type('You are Bob.'); await wait(50); press(button('Save changes'), 'save')
+  type(''); await wait(50); press(own(), 'leave them out'); await wait(50)
+  assert(field().value === shipped.trim() && !starts(), 'without a text of its own it gets the shipped one to edit')
+  press(own(), 'use them again'); await wait(50)
+  assert(field().value === '' && starts(), 'the unedited copy goes away')
+  press(own(), 'leave them out again'); await wait(50); type('You are Bob.'); await wait(50); press(button('Save changes'), 'save')
   await until(() => files.Default.includes('base_instructions: false') && files.Default.endsWith('\n\nYou are Bob.\n'), 'an edited text replaces the shipped one')
   await until(() => card('Default'), 'back at the cards'); await wait(400)
   press(card('Default').querySelector('h2 button'), 'open Default again')
-  await until(() => document.querySelector('.document-panel') && field()?.value === 'You are Bob.', 'the edited text is shown')
+  await until(() => document.querySelector('.document-panel') && field()?.value === 'You are Bob.' && !starts(), 'the edited text is shown')
   press(button('Reset to original'), 'reset'); await wait(50)
-  assert(field().value === shipped.trim() && !button('Reset to original'), 'reset brings the shipped text back')
+  assert(field().value === '' && starts() && !button('Reset to original'), 'reset brings the shipped text back')
   press(button('Save changes'), 'save the reset')
   await until(() => !files.Default.includes('base_instructions') && !files.Default.includes('You are'), 'the shipped text is not copied into the file')
   assert(files.Default.includes('model: anthropic/claude-haiku-5-5'), 'reset keeps the model')
@@ -140,6 +150,7 @@ const check = async () => {
 
   press(card('Freehand').querySelector('h2 button'), 'open')
   await until(() => document.querySelector('.document-panel'), 'a click on the card opens its editor'); await wait(400)
+  assert(document.querySelector<HTMLInputElement>('input[aria-label="Name"]')!.value === 'Freehand', 'the name starts with a capital, like its card')
   assert(!button('Reset to original'), 'only Default has shipped instructions to go back to')
   const instructions = [...document.querySelectorAll('textarea')].find(item => item.value === 'Work freely.')!
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(instructions, ''); instructions.dispatchEvent(new Event('input', { bubbles: true })); await wait(50)
@@ -157,8 +168,7 @@ const check = async () => {
   await settled()
   press(button('Runtime overrides'), 'overrides'); await wait(350)
   if (stop === 'editor') return 'PASS: stopped at the editor'
-  press([...document.querySelectorAll('label')].find(item => item.textContent?.includes('own instructions')), 'own instructions'); await wait(50)
-  assert(button('Runtime overrides')!.textContent!.includes('Customized'), 'leaving out the shipped instructions counts as an override')
+  assert(starts() && field().value === '', 'every agent has the same choice above its instructions')
   const panel = document.querySelector('.document-panel')!.getBoundingClientRect(), title = document.querySelector('.document-panel h3')!
   const range = document.createRange(); range.selectNodeContents(title)
   const text = range.getBoundingClientRect()

@@ -1,6 +1,6 @@
 import { EffortSlider } from '../ui/effort-slider'
 import { useModelAccent } from '#nubols/hooks/useModelAccent'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useId } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronDown, ChevronsUpDown, Plus, Save, Wrench, X, RotateCcw } from 'lucide-react'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
@@ -11,7 +11,10 @@ import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
-import { defaultInstructions, savedInstructions, draftFromAgent, emptyDraft, isBuiltInAgent, toMarkdown, type AgentDraft } from '#nubols/lib/agentDocument'
+import { ScrollArea } from '#nubols/components/ui/scroll-area'
+import { Switch } from '#nubols/components/ui/switch'
+import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
+import { withBaseInstructions, draftFromAgent, emptyDraft, isBuiltInAgent, toMarkdown, type AgentDraft } from '#nubols/lib/agentDocument'
 import { useAgentEdits } from '#nubols/hooks/useAgentEdits'
 import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/toolPolicy'
 import { AgentCard } from './AgentCard'
@@ -75,8 +78,6 @@ export function AgentsView({
   const editorRequest = useRef(0)
   const [editingName, setEditingName] = useState<string | null>(null)
   const [draft, setDraft] = useState<AgentDraft>(emptyDraft)
-  /** How Default's file keeps its instructions; the draft has the whole text. */
-  const [savedText, setSavedText] = useState<Pick<AgentDraft, 'prompt' | 'baseInstructions'>>(emptyDraft)
   const [originalDraft, setOriginalDraft] = useState<AgentDraft | null>(null)
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -108,8 +109,6 @@ export function AgentsView({
   const profile = agents.find(agent => agent.name === 'Default')
   // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
   const currentRuntime = profile?.icon !== undefined
-  // Default's editor shows Nubols' own instructions as its text.
-  const shipped = editingName === 'Default' ? profile?.instructions : undefined
   const defaults = {
     model: profile?.model || models[0]?.slug || '',
     effort: profile?.reasoning_effort ?? 'medium' as const,
@@ -137,8 +136,6 @@ export function AgentsView({
       const source = doc.agent ? { ...doc.agent, name: agent.name,
         ...(agent.name === 'Default' ? { profile: doc.agent } : {}) } : agent
       const nextDraft = draftFromAgent(source)
-      setSavedText({ prompt: nextDraft.prompt, baseInstructions: nextDraft.baseInstructions })
-      if (agent.name === 'Default' && profile?.instructions !== undefined) nextDraft.prompt = defaultInstructions(nextDraft, profile.instructions)
       setDocumentRevision(doc.revision)
       showEditor(); setCreating(true); setEditingName(agent.name)
       setDraft(nextDraft); setOriginalDraft(nextDraft); setFeedback(null)
@@ -171,7 +168,7 @@ export function AgentsView({
     setSaving(true)
     setFeedback(null)
     try {
-      await saveAgent(name, toMarkdown({ ...draft, ...(shipped !== undefined ? savedInstructions(draft.prompt, savedText, shipped) : {}), name }), documentRevision)
+      await saveAgent(name, toMarkdown({ ...draft, name }), documentRevision)
       await onRefreshAgents()
       setFeedback(`${editingName ? 'Saved changes to' : 'Saved'} ${formatName(name)}.`)
       setDraft(emptyDraft())
@@ -257,8 +254,7 @@ export function AgentsView({
               ordinaryTools={ordinaryTools}
               editingName={editingName}
               currentRuntime={currentRuntime}
-              variables={profile?.instructions !== undefined}
-              shipped={shipped}
+              shipped={profile?.instructions}
             />
           ) : (
             <>
@@ -320,7 +316,7 @@ export function AgentsView({
 }
 
 function AgentBuilder({
-  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, currentRuntime, variables, shipped, onUpdate,
+  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, currentRuntime, shipped, onUpdate,
 }: {
   draft: AgentDraft
   mcps: McpInfo[]
@@ -334,12 +330,14 @@ function AgentBuilder({
   ordinaryTools?: ToolPolicies
   onUpdate: <K extends keyof AgentDraft>(key: K, value: AgentDraft[K]) => void
   currentRuntime: boolean
-  /** The runtime fills in {{date}} and {{model}}, and can leave its own instructions out. */
-  variables: boolean
-  /** Default only: the instructions Nubols ships, to go back to. */
+  /** Nubols' own instructions. Runtimes from before v0.4.0 do not send them, leave them out or fill in {{date}} and {{model}}. */
   shipped?: string
 }) {
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const setInstructions = ({ prompt, baseInstructions }: Pick<AgentDraft, 'prompt' | 'baseInstructions'>) => {
+    onUpdate('prompt', prompt)
+    onUpdate('baseInstructions', baseInstructions)
+  }
   const selectedModel = draft.model || defaultModel
   const selectedModelInfo = modelForSlug(models, selectedModel)
   const effortOptions = selectedModelInfo?.reasoning_efforts?.length
@@ -419,7 +417,7 @@ function AgentBuilder({
         >
           <span>
             <span className="block text-ui-sm font-medium text-[var(--color-text-primary)]">Runtime overrides</span>
-            <span className="mt-0.5 block text-ui-xs text-[var(--color-text-subtle)]">{draft.temperature || draft.maxTokens || draft.contextLimit || draft.autoSummarize || (shipped === undefined && !draft.baseInstructions) ? 'Customized' : 'Using defaults'}</span>
+            <span className="mt-0.5 block text-ui-xs text-[var(--color-text-subtle)]">{draft.temperature || draft.maxTokens || draft.contextLimit || draft.autoSummarize ? 'Customized' : 'Using defaults'}</span>
           </span>
           <ChevronDown size={13} className={cn('shrink-0 text-[var(--color-text-disabled)] transition-transform duration-[var(--motion-duration-deliberate)] ease-[var(--motion-ease-emphasized)]', advancedOpen && 'rotate-180')} />
         </button>
@@ -438,7 +436,6 @@ function AgentBuilder({
               <Field label="Maximum output tokens"><input value={draft.maxTokens} onChange={e => onUpdate('maxTokens', e.target.value.replace(/\D/g, ''))} placeholder="Use configured default" className={inputClass} /></Field>
               <Field label="Context limit"><input value={draft.contextLimit} onChange={e => onUpdate('contextLimit', e.target.value.replace(/\D/g, ''))} placeholder="Use configured default" className={inputClass} /></Field>
               <Checkbox appearance="field" className="!bg-[var(--color-surface-input)] hover:!bg-[var(--color-surface-input)]" checked={draft.autoSummarize} onChange={e => onUpdate('autoSummarize', e.target.checked)} label="Summarize long sessions" />
-              {variables && shipped === undefined && <Checkbox appearance="field" className="!bg-[var(--color-surface-input)] hover:!bg-[var(--color-surface-input)]" checked={draft.baseInstructions} onChange={e => onUpdate('baseInstructions', e.target.checked)} label="Start with Nubols’ own instructions" />}
             </div>
           </div>
         </div>
@@ -451,7 +448,7 @@ function AgentBuilder({
       <DocumentLayout aside={settings}>
         <DocumentIdentity
           icon={currentRuntime && <AgentIconPicker agent={draft} onChange={icon => onUpdate('icon', icon)} className="size-10 [&>svg]:size-[18px]" />}
-          name={draft.name}
+          name={editingName ? formatName(editingName) : draft.name}
           description={draft.description}
           nameDisabled={Boolean(editingName)}
           onNameChange={value => onUpdate('name', value)}
@@ -459,17 +456,45 @@ function AgentBuilder({
           onDescriptionChange={value => onUpdate('description', value)}
         />
         <DocumentSection title="Instructions" className="flex flex-1 flex-col"
-          description={variables ? <><HelpHint label="About the date variable" term={<code>{'{{date}}'}</code>}>Changes once a day. The first message of a chat after that misses the provider’s cache, so the whole conversation is read again at full price. Without it, the agent can still check the date with a command.</HelpHint> and <code>{'{{model}}'}</code> become today’s date and the current model.</> : undefined}
-          action={shipped !== undefined && draft.prompt.trim() !== shipped.trim() && (
-            <Button variant="ghost" size="compact" className="-my-1 shrink-0 gap-1.5 text-ui-xs" onClick={() => onUpdate('prompt', shipped.trim())}>
+          description={shipped !== undefined ? <><HelpHint label="About the date variable" term={<code>{'{{date}}'}</code>}>Changes once a day. The first message of a chat after that misses the provider’s cache, so the whole conversation is read again at full price. Without it, the agent can still check the date with a command.</HelpHint> and <code>{'{{model}}'}</code> become today’s date and the current model.</> : undefined}
+          action={editingName === 'Default' && shipped !== undefined && (!draft.baseInstructions || draft.prompt.trim()) && (
+            <Button variant="ghost" size="compact" className="-my-1 shrink-0 gap-1.5 text-ui-xs" onClick={() => setInstructions({ prompt: '', baseInstructions: true })}>
               <RotateCcw size={13} /> Reset to original
             </Button>
           )}>
+          {shipped !== undefined && <BaseInstructions checked={draft.baseInstructions} text={shipped} onChange={checked => setInstructions(withBaseInstructions(draft, checked, shipped))} />}
           <DocumentBody value={draft.prompt} onChange={event => onUpdate('prompt', event.target.value)} placeholder="What should this agent always know, and how should it behave? Add its role, knowledge, rules and limits." />
         </DocumentSection>
         {feedback && <p className="mt-5 text-ui-sm text-[var(--color-status-danger)]">{feedback}</p>}
       </DocumentLayout>
     </DocumentEditor>
+  )
+}
+
+/** Whether the agent's text is added to Nubols' own instructions, which can be read here, or takes their place. */
+function BaseInstructions({ checked, text, onChange }: { checked: boolean; text: string; onChange: (checked: boolean) => void }) {
+  const [shown, setShown] = useState(false)
+  const fade = useEdgeFade<HTMLDivElement>('y')
+  const id = useId()
+  return (
+    <div className="mb-4 shrink-0 border-y border-[var(--color-border-subtle)] py-3">
+      <div className="flex items-center justify-between gap-6">
+        <div className="min-w-0">
+          <label htmlFor={id} className="cursor-pointer text-ui-md text-[var(--color-text-primary)]">Start with Nubols’ own instructions</label>
+          <p className="mt-0.5 text-ui-sm leading-5 text-[var(--color-text-subtle)]">
+            {checked ? 'Your text below is added after them. ' : 'Only your text below is used.'}
+            {checked && <button type="button" aria-expanded={shown} onClick={() => setShown(value => !value)}
+              className="cursor-pointer rounded-sm text-[var(--color-text-secondary)] underline decoration-[var(--color-border-focus)] underline-offset-[3px] outline-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]">{shown ? 'Hide them' : 'Read them'}</button>}
+          </p>
+        </div>
+        <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      </div>
+      {checked && shown && (
+        <ScrollArea type="auto" className="mt-3" viewportRef={fade} viewportClassName="edge-fade-y max-h-72">
+          <div role="region" aria-label="Nubols’ own instructions" className="whitespace-pre-wrap break-words pr-4 text-ui-md leading-6 text-[var(--color-text-muted)]">{text.trim()}</div>
+        </ScrollArea>
+      )}
+    </div>
   )
 }
 

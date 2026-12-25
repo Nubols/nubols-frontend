@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { changeAgentMarkdown, defaultInstructions, savedInstructions, draftFromAgent, isBuiltInAgent, toMarkdown, usesDefaultModel, withAgentChange } from '../src/lib/agentDocument'
+import { changeAgentMarkdown, draftFromAgent, isBuiltInAgent, toMarkdown, usesDefaultModel, withBaseInstructions, withAgentChange } from '../src/lib/agentDocument'
 
 const file = `---
 description: Reviews: carefully
@@ -56,17 +56,14 @@ test('built-in agents', () => {
   expect(['Default', 'configurer', 'reviewer'].map(isBuiltInAgent)).toEqual([true, true, false])
 })
 
-test("Default's instructions are kept in its file only once they differ from the shipped ones", () => {
-  const shipped = 'You are Nubols.\n', none = { prompt: '', baseInstructions: true }, added = { prompt: 'Be brief.', baseInstructions: true }
-  expect(defaultInstructions(none, shipped)).toBe('You are Nubols.')
-  expect(savedInstructions('You are Nubols.', none, shipped)).toEqual(none)
-  expect(defaultInstructions(added, shipped)).toBe('You are Nubols.\n\nBe brief.')
-  expect(savedInstructions('You are Nubols.\n\nBe brief.', added, shipped)).toEqual(added)
-  const own = savedInstructions('You are Bob.', added, shipped)
-  expect(own).toEqual({ prompt: 'You are Bob.', baseInstructions: false })
-  expect(defaultInstructions(own, shipped)).toBe('You are Bob.')
-  expect(savedInstructions('You are Nubols.', own, shipped)).toEqual(none)
-  expect(toMarkdown({ ...draftFromAgent({ name: 'Default' }), ...own })).toBe('---\nbase_instructions: false\nskills: []\n---\n\nYou are Bob.\n')
+test("leaving Nubols' instructions out gives an agent without a text of its own a copy to edit", () => {
+  const shipped = 'You are Nubols.\n'
+  const copy = withBaseInstructions({ prompt: ' ' }, false, shipped)
+  expect(copy).toEqual({ prompt: 'You are Nubols.', baseInstructions: false })
+  expect(withBaseInstructions(copy, true, shipped)).toEqual({ prompt: '', baseInstructions: true })
+  expect(withBaseInstructions({ prompt: 'Be brief.' }, false, shipped)).toEqual({ prompt: 'Be brief.', baseInstructions: false })
+  expect(withBaseInstructions({ prompt: 'You are Bob.' }, true, shipped)).toEqual({ prompt: 'You are Bob.', baseInstructions: true })
+  expect(toMarkdown({ ...draftFromAgent({ name: 'Default' }), prompt: 'You are Bob.', baseInstructions: false })).toBe('---\nbase_instructions: false\nskills: []\n---\n\nYou are Bob.\n')
 })
 
 test('the default is a model and an effort', () => {

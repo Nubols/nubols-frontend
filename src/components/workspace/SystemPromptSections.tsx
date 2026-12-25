@@ -39,7 +39,8 @@ export function SystemPromptSections({ payload }: { payload: SystemPromptPayload
     </SectionGroup>
   )
   return (
-    <ScrollArea className="min-h-0 min-w-0 flex-1" viewportClassName="[&>div]:!block">
+    // The titles that stay in view would cover a scrollbar.
+    <ScrollArea className="min-h-0 min-w-0 flex-1" viewportClassName="[&>div]:!block" scrollbarClassName="hidden">
       {group('Context', context)}
       {tools.length > 0 && group('Tools', tools)}
     </ScrollArea>

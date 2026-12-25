@@ -70,16 +70,14 @@ export function draftFromAgent(agent: AgentInfo): AgentDraft {
 
 type Instructions = Pick<AgentDraft, 'prompt' | 'baseInstructions'>
 
-/** The whole text the Default agent works by: Nubols' own instructions, with what its file adds, or the text that replaces them. */
-export function defaultInstructions(saved: Instructions, shipped: string): string {
-  return saved.baseInstructions ? [shipped.trim(), saved.prompt.trim()].filter(Boolean).join('\n\n') : saved.prompt
-}
-
-/** How the Default agent's file keeps an edited text. The shipped text is not copied into it, so it keeps updating with Nubols. */
-export function savedInstructions(text: string, saved: Instructions, shipped: string): Instructions {
-  if (text.trim() === shipped.trim()) return { prompt: '', baseInstructions: true }
-  if (text === defaultInstructions(saved, shipped)) return { prompt: saved.prompt, baseInstructions: saved.baseInstructions }
-  return { prompt: text, baseInstructions: false }
+/**
+ * What the checkbox does to the text. Without a text of its own, an agent that
+ * stops using Nubols' instructions gets a copy of them to edit; an unedited
+ * copy goes away when it uses them again.
+ */
+export function withBaseInstructions({ prompt }: Pick<AgentDraft, 'prompt'>, baseInstructions: boolean, shipped: string): Instructions {
+  if (!baseInstructions) return { prompt: prompt.trim() ? prompt : shipped.trim(), baseInstructions }
+  return { prompt: prompt.trim() === shipped.trim() ? '' : prompt, baseInstructions }
 }
 
 const toolLines = (tools: ToolPolicies) => {
