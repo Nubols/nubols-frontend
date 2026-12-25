@@ -92,9 +92,21 @@ export interface WorkspaceFileContent {
   too_large?: boolean
 }
 
+/** One piece of the system prompt, in the order the model reads them. */
+export interface SystemPromptPart {
+  /** What it is: instructions, session, mcps, skills, or where a rule comes from (project, rules, agent). */
+  kind: string
+  name: string
+  /** The file it comes from; empty when it has none. */
+  path: string
+  text: string
+}
+
 export interface SystemPromptPayload {
   chat: string
   system_prompt: string
+  /** Older runtimes only send the whole prompt. */
+  parts?: SystemPromptPart[]
   tools: unknown[]
 }
 

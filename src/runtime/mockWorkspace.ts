@@ -91,7 +91,14 @@ export function createMockWorkspace(chat: string, extraChanges: () => WorkspaceC
       if (method === 'POST' && changeMatch?.[2]) change.status = changeMatch[2] === 'revert' ? 'reverted' : 'applied'
       return Response.json({ ok: true, change })
     }
-    if (/^\/chat\/[^/]+\/system-prompt$/.test(route)) return Response.json({ chat, system_prompt: '# Preview system instructions\n\nYou help review the shared UI workspace.\n\n## Workflow\nRead the relevant files, make focused changes, and report checks.\n\n## Permissions\nAsk before destructive actions. Preserve unrelated work.\n\n## Response style\nUse clear explanations and link to changed files.\n', tools: [{ name: 'read_file', description: 'Read a workspace file.' }, { name: 'search_files', description: 'Find matching text in the workspace.' }, { name: 'edit_file', description: 'Apply a focused file edit.' }] })
+    if (/^\/chat\/[^/]+\/system-prompt$/.test(route)) {
+      const instructions = '# Preview system instructions\n\nYou help review the shared UI workspace.\n\n## Workflow\nRead the relevant files, make focused changes, and report checks.\n\n## Permissions\nAsk before destructive actions. Preserve unrelated work.\n\n## Response style\nUse clear explanations and link to changed files.\n'
+      const project = '## Instructions from /workspace/AGENTS.md\n\nRun the related tests before finishing.\n'
+      return Response.json({ chat, system_prompt: `${instructions}\n---\n\n${project}`, parts: [
+        { kind: 'instructions', name: 'Nubols', path: '', text: instructions },
+        { kind: 'project', name: 'AGENTS.md', path: '/workspace/AGENTS.md', text: project },
+      ], tools: [{ name: 'read_file', description: 'Read a workspace file.' }, { name: 'search_files', description: 'Find matching text in the workspace.' }, { name: 'edit_file', description: 'Apply a focused file edit.' }] })
+    }
     const stop = route.match(/^\/chat\/[^/]+\/terminals\/([^/]+)\/stop$/)
     if (stop && method === 'POST') {
       const terminal = terminals.find(item => item.name === decodeURIComponent(stop[1]))
