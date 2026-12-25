@@ -1406,7 +1406,16 @@ function SessionItem({
           ? <span role="img" aria-label="Unread" className="unread-dot" />
           : chat.has_hooks
             ? <HookIndicator chat={chat} onToggleHooks={onToggleHooks} />
-            : null}
+            : agentName
+              ? <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span role="img" aria-label={`Agent: ${formatName(agentName)}`} className="flex text-white/40">
+                      <AgentIcon agent={agent} size={ICON_SIZE} />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{formatName(agentName)}</TooltipContent>
+                </Tooltip>
+              : null}
       </span>
       <span className="flex min-w-0 flex-1 items-center self-stretch text-left">
         {(chat.depth ?? 0) > 0 && (
@@ -1438,19 +1447,6 @@ function SessionItem({
               <SessionName name={displayName} isSubagent={isSubagent} />
             </button>}
       </span>
-      {agentName && !renaming && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span role="img" aria-label={`Agent: ${formatName(agentName)}`} className={cn(
-              'ml-1 flex size-5 shrink-0 items-center justify-center text-white/40 transition-[margin] duration-150 group-hover:duration-0',
-              !pinned && !reordering && (open ? 'mr-0' : 'mr-[var(--sidebar-row-out)] group-hover:mr-0'),
-            )}>
-              <AgentIcon agent={agent} size={ICON_SIZE} />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{formatName(agentName)}</TooltipContent>
-        </Tooltip>
-      )}
       {pinned && (
         <Tooltip>
           <TooltipTrigger asChild>
