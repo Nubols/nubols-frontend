@@ -1,5 +1,7 @@
 import { forwardRef, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { cn } from '#nubols/lib/utils'
+import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
+import { ScrollArea } from './scroll-area'
 
 export function DocumentEditor({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return <section className={cn('w-full min-w-0', className)} {...props} />
@@ -78,21 +80,30 @@ export function DocumentSection({ className, title, description, action, childre
   )
 }
 
+/**
+ * The document's text. Plain like the title: no box. It fills its column and
+ * scrolls on its own once it is longer than the space, fading at an edge with
+ * more past it. The text grows inside a scroll area, so the scrollbar stays
+ * out of the fade and can show the pointer; a text field's own bar cannot.
+ */
 export const DocumentBody = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function DocumentBody(
   { className, ...props },
   ref,
 ) {
+  const fade = useEdgeFade<HTMLDivElement>('y')
   return (
-    <textarea
-      ref={ref}
-      className={cn(
-        // Plain like the title: no box. It fills its column and scrolls on its
-        // own, so a scrollbar appears only once the text is longer than the space.
-        'block min-h-[16rem] w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent py-1 pl-0 pr-2 text-ui-md leading-6 text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-disabled)]',
-        className,
-      )}
-      {...props}
-    />
+    <div className="relative min-h-[16rem] flex-1">
+      <ScrollArea type="auto" className="!absolute inset-0" viewportRef={fade} viewportClassName="edge-fade-y scroll-py-8 [&>div]:!grid [&>div]:min-h-full">
+        <textarea
+          ref={ref}
+          className={cn(
+            'block w-full resize-none border-0 bg-transparent py-1 pl-0 pr-4 text-ui-md leading-6 text-[var(--color-text-primary)] outline-none [field-sizing:content] placeholder:text-[var(--color-text-disabled)]',
+            className,
+          )}
+          {...props}
+        />
+      </ScrollArea>
+    </div>
   )
 })
 

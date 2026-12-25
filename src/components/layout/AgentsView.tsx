@@ -459,7 +459,7 @@ function AgentBuilder({
           onDescriptionChange={value => onUpdate('description', value)}
         />
         <DocumentSection title="Instructions" className="flex flex-1 flex-col"
-          description={variables ? <><code>{'{{date}}'}</code> and <code>{'{{model}}'}</code> are filled in when a message is sent.</> : undefined}
+          description={variables ? <><code>{'{{date}}'}</code> and <code>{'{{model}}'}</code> become today’s date and the current model.</> : undefined}
           action={shipped !== undefined && draft.prompt.trim() !== shipped.trim() && (
             <Button variant="ghost" size="compact" className="-my-1 shrink-0 gap-1.5 text-ui-xs" onClick={() => onUpdate('prompt', shipped.trim())}>
               <RotateCcw size={13} /> Reset to original
