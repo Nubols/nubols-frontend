@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
+import { LoaderCircle } from 'lucide-react'
 import { type ChatMessage } from '#nubols/hooks/useChat'
 import { useTailFirst } from '#nubols/hooks/useTailFirst'
 import { hookRow, startsHookTurn, turnReplies } from '#nubols/lib/turns'
+import { RunningText } from '#nubols/components/ui/running-text'
 import { MessageBubble } from './MessageBubble'
 import { cn } from '#nubols/lib/utils'
 import type { RowsInView } from '#nubols/lib/chatWindow'
@@ -514,9 +516,7 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
   return (
     <div ref={listRef} onMouseLeave={() => setHoveredTurn(null)} className="mx-auto flex w-full min-w-0 max-w-[var(--content-width-reading)] flex-col gap-8 overflow-x-hidden overflow-y-hidden px-4 py-8 sm:px-6">
       {older?.hasMore && (
-        <div aria-live="polite" className="flex h-6 items-center justify-center text-xs text-muted-foreground">
-          {older.loading ? 'Loading earlier messages…' : ''}
-        </div>
+        <PageLoading label={older.loading ? 'Loading earlier messages…' : undefined} />
       )}
       {messages.map((msg, index) => {
         if (index < start) return null
@@ -603,8 +603,20 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
           </motion.div>
         )
       })}
-      {older?.away && <div aria-live="polite" className="flex h-6 items-center justify-center text-xs text-muted-foreground">{older.loadingNewer ? 'Loading later messages…' : ''}</div>}
+      {older?.away && <PageLoading label={older.loadingNewer ? 'Loading later messages…' : undefined} />}
       <div ref={bottomRef} />
+    </div>
+  )
+}
+
+/** The line where a page of messages is loading, like "Thinking". Its room is there before and after, so nothing moves. */
+function PageLoading({ label }: { label?: string }) {
+  return (
+    <div role="status" aria-label={label} data-page-loading className="flex h-7 items-center justify-center gap-2 text-sm leading-7 max-sm:text-base">
+      {label && <>
+        <LoaderCircle aria-hidden="true" className="size-[1.1em] shrink-0 animate-spin text-[var(--color-text-muted)]" />
+        <RunningText text={label} />
+      </>}
     </div>
   )
 }
