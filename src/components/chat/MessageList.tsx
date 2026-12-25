@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { type ChatMessage } from '#nubols/hooks/useChat'
+import { useTailFirst } from '#nubols/hooks/useTailFirst'
 import { hookRow, startsHookTurn, turnReplies } from '#nubols/lib/turns'
 import { MessageBubble } from './MessageBubble'
 import { cn } from '#nubols/lib/utils'
@@ -36,6 +38,9 @@ const FOLLOW_FIRM = 16
 const followStrength = (distance: number) => Math.min(FOLLOW_FIRM, FOLLOW_SOFT + Math.max(0, distance - 56) / 16)
 
 export function MessageList({ messages, older, bottomInset = 0, working = false, chatName, cwd, onFork, onEdit, onOpenReviewChange }: Props) {
+  const { start, end, showAll } = useTailFirst(messages)
+  const startRef = useRef(start)
+  useLayoutEffect(() => { startRef.current = start })
   const listRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<number | null>(null)
@@ -169,15 +174,25 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
   const loadOlderNearTop = useCallback(() => {
     const element = viewport()
     const current = olderRef.current
+    // The loaded messages come first.
+    if (startRef.current > 0) {
+      if (element && userScrolledRef.current && element.scrollTop < Math.max(600, element.clientHeight)) showAll()
+      return
+    }
     if (!element || !current?.hasMore || current.loading) return
     if (!userScrolledRef.current && element.scrollHeight > element.clientHeight + 1) return
     if (element.scrollTop < Math.max(600, element.clientHeight)) void current.load()
-  }, [viewport])
+  }, [showAll, viewport])
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current
     const element = viewport()
-    if (anchor && element && messages[0]?.id !== anchor.id) {
+    if (anchor && element && messages[start]?.id !== anchor.id && mountedRef.current && pinnedToBottomRef.current && frameRef.current === null) {
+      // At rest at its end: that is exact, while a row may still be entering.
+      followBottom(true)
+      positionRef.current = element.scrollTop
+      lastScrollTopRef.current = element.scrollTop
+    } else if (anchor && element && messages[start]?.id !== anchor.id) {
       const top = rowTop(anchor.id)
       if (top !== undefined && top !== anchor.top) {
         element.scrollTop += top - anchor.top
@@ -186,11 +201,11 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
       }
     }
     noteAnchor()
-  }, [messages, noteAnchor, rowTop, viewport])
+  }, [messages, start, followBottom, noteAnchor, rowTop, viewport])
 
   useEffect(() => {
     if (older?.hasMore && !older.loading) loadOlderNearTop()
-  }, [older?.hasMore, older?.loading, messages.length, loadOlderNearTop])
+  }, [older?.hasMore, older?.loading, messages.length, start, loadOlderNearTop])
 
   useLayoutEffect(() => {
     const userId = [...messages].reverse().find(message => message.role === 'user')?.id
@@ -288,9 +303,15 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
       })
     }
 
+    // Something is about to scroll to a message: it has to be there.
+    const detach = () => {
+      if (startRef.current > 0) flushSync(showAll)
+      stopFollowing()
+    }
+
     updatePinnedState()
     element.addEventListener(FOLLOW_BOTTOM_EVENT, resumeFollowing)
-    element.addEventListener(DETACH_BOTTOM_EVENT, stopFollowing)
+    element.addEventListener(DETACH_BOTTOM_EVENT, detach)
     element.addEventListener('scroll', updatePinnedState, { passive: true })
     element.addEventListener('wheel', takeUpwardWheelControl, { passive: true })
     element.addEventListener('touchstart', startTouch, { passive: true })
@@ -304,7 +325,7 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
         element.style.overflowY = ''
       }
       element.removeEventListener(FOLLOW_BOTTOM_EVENT, resumeFollowing)
-      element.removeEventListener(DETACH_BOTTOM_EVENT, stopFollowing)
+      element.removeEventListener(DETACH_BOTTOM_EVENT, detach)
       element.removeEventListener('scroll', updatePinnedState)
       element.removeEventListener('wheel', takeUpwardWheelControl)
       element.removeEventListener('touchstart', startTouch)
@@ -314,7 +335,7 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
       element.removeEventListener('pointerdown', takeScrollControl)
       element.removeEventListener('keydown', takeKeyboardControl)
     }
-  }, [followBottom, stopFollowing, viewport, noteAnchor, loadOlderNearTop])
+  }, [followBottom, stopFollowing, viewport, noteAnchor, loadOlderNearTop, showAll])
 
   useLayoutEffect(() => {
     if (reduceMotion) {
@@ -382,6 +403,7 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
       )}
       <AnimatePresence>
         {messages.map((msg, index) => {
+          if (index < start) return null
           const previous = messages[index - 1]
           if (msg.role === 'assistant' && msg.blocks.length === 0 && previous?.event === 'compaction') return null
           // A steered message joins the running turn: it never starts one.
@@ -436,8 +458,9 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
               key={msg.id}
               data-message-id={msg.id}
               onMouseEnter={() => setHoveredTurn(msg.role === 'user' ? null : turns.keyOf.get(msg.id) ?? null)}
-              // A turn rejoined after a reload was already on screen: no entrance.
-              initial={reduceMotion || msg.replayUntilMs ? false : { opacity: 0, y: 3, filter: 'blur(2px)' }}
+              // A turn rejoined after a reload was already on screen, and rows
+              // filled in above are off it: no entrance.
+              initial={reduceMotion || msg.replayUntilMs || index < end ? false : { opacity: 0, y: 3, filter: 'blur(2px)' }}
               animate={revealReady
                 ? { opacity: 1, y: 0, filter: 'blur(0px)' }
                 : { opacity: 0, y: 3, filter: 'blur(2px)' }}

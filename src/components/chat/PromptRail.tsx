@@ -95,9 +95,11 @@ export function PromptRail({ chatName, synced, messages, older, viewportRef }: {
 
   const goTo = useCallback((entry: PromptEntry) => {
     const viewport = viewportRef.current
-    const element = row(entry)
-    if (!viewport || !element) return false
+    if (!viewport || !entry.messageId) return false
+    // Before looking for it: this also draws the messages not drawn yet.
     viewport.dispatchEvent(new Event(DETACH_BOTTOM_EVENT))
+    const element = row(entry)
+    if (!element) return false
     const top = viewport.scrollTop + element.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 32
     viewport.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     return true
