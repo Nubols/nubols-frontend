@@ -704,11 +704,10 @@ html[data-theme='light'] .runtime-shader-vignette {
   opacity: 1;
 }
 
-/* The landing page's logo, beside the 24px mark: the mark is 0.95 of the
-   logo's size and the name 0.9. */
+/* The landing page's logo, with a smaller name to suit the sidebar's text. */
 .nubols-wordmark {
   color: var(--color-text-primary);
-  font-size: calc(24px * 0.9 / 0.95);
+  font-size: 18px;
   /* What the landing's 500 becomes on Windows, whose Segoe UI has no medium. */
   font-weight: 600;
   letter-spacing: -0.06em;
@@ -920,26 +919,28 @@ html[data-runtime-workspace] .overflow-x-auto {
   );
 }
 
-/* The same at the top, over the whole width, so page titles and the window
-   buttons stay readable on the bright parts. Fixed: this goes to the top of the window. */
-.shader-bottom-fade::before {
-  position: fixed;
-  inset: 0 0 auto;
-  height: 18rem;
-  content: "";
-  background: linear-gradient(
-    to bottom,
-    rgb(var(--shader-fade) / 88%) 0%,
-    rgb(var(--shader-fade) / 80%) 22%,
-    rgb(var(--shader-fade) / 64%) 42%,
-    rgb(var(--shader-fade) / 36%) 62%,
-    rgb(var(--shader-fade) / 12%) 82%,
-    transparent 100%
-  );
-  --shader-fade: 8 8 8;
+/* Over the animated background, a shadow in the shape of the letters and icons
+   themselves keeps them readable on its bright parts. */
+body:has(.shader-bottom-fade) {
+  --shader-shadow: 8 8 8;
 }
-html[data-theme='light'] .shader-bottom-fade::before { --shader-fade: 245 245 245; }
+html[data-theme='light'] body:has(.shader-bottom-fade) {
+  --shader-shadow: 245 245 245;
+}
+body:has(.shader-bottom-fade) .page-heading {
+  text-shadow: 0 0 2px rgb(var(--shader-shadow) / 70%), 0 0 8px rgb(var(--shader-shadow) / 75%), 0 0 20px rgb(var(--shader-shadow) / 70%);
+}
+body:has(.shader-bottom-fade) .page-heading p {
+  color: color-mix(in srgb, var(--color-text-primary) 88%, transparent);
+}
 body:has(.shader-bottom-fade) .desktop-window-controls::before { display: none; }
+body:has(.shader-bottom-fade) .desktop-window-button:not(:hover) {
+  color: var(--color-text-secondary);
+}
+body:has(.shader-bottom-fade) .desktop-window-button svg {
+  overflow: visible;
+  filter: drop-shadow(0 0 1.5px rgb(var(--shader-shadow) / 80%)) drop-shadow(0 0 5px rgb(var(--shader-shadow) / 80%));
+}
 
 html[data-theme='light'] .shader-bottom-fade {
   background: linear-gradient(
