@@ -57,6 +57,7 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
   // (and spring it back after): writing scrollTop then cuts the stretch short.
   const touchingRef = useRef(false)
   const lastScrollTopRef = useRef(0)
+  const lastScrollHeightRef = useRef(0)
   const revealFrameRef = useRef<number | null>(null)
   // Older pages are prepended above the rows on screen: the row that was
   // first stays where it was, wherever the browser's own scroll anchoring
@@ -239,12 +240,15 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
     const element = viewport()
     if (!element) return
     lastScrollTopRef.current = element.scrollTop
+    lastScrollHeightRef.current = element.scrollHeight
 
     const updatePinnedState = () => {
       noteAnchor()
       loadOlderNearTop()
       const distanceFromBottom = element.scrollHeight - element.clientHeight - element.scrollTop
+      const movedUp = element.scrollTop < lastScrollTopRef.current - 1 && element.scrollHeight === lastScrollHeightRef.current
       lastScrollTopRef.current = element.scrollTop
+      lastScrollHeightRef.current = element.scrollHeight
 
       if (userDetachedRef.current) {
         // Still held: the finger decides, even at (or past) the end.
@@ -257,7 +261,10 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
         }
         return
       }
-      pinnedToBottomRef.current = distanceFromBottom <= 48
+      // Far from the end without the view having moved up: the chat grew before
+      // the browser reported the list's own scroll. It still follows its end.
+      if (distanceFromBottom <= 48) pinnedToBottomRef.current = true
+      else if (movedUp) pinnedToBottomRef.current = false
     }
     const takeScrollControl = () => stopFollowing()
     const startTouch = () => {
@@ -386,6 +393,8 @@ export function MessageList({ messages, older, bottomInset = 0, working = false,
     observer.observe(list)
     const scrollContent = viewport()?.firstElementChild
     if (scrollContent) observer.observe(scrollContent)
+    const scroller = viewport()
+    if (scroller) observer.observe(scroller)
     return () => observer.disconnect()
   }, [followBottom, viewport])
 

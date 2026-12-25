@@ -37,6 +37,27 @@ async function run() {
   await wait(300); low = Math.min(low, top()); high = Math.max(high, top())
   assert(high - low <= 1, `the end stays in place while the rest fills in (${low} to ${high})`)
 
+  // What grows between the list's own scroll and the browser reporting it is not the user scrolling up.
+  const gap = () => Math.round(view().scrollHeight - view().clientHeight - view().scrollTop)
+  const grow = row('a59')!.appendChild(document.createElement('div'))
+  grow.style.height = '200px'
+  view().dispatchEvent(new Event('scroll'))
+  await wait(1500)
+  assert(gap() <= 1, `it follows late growth to its end (${gap()} away)`)
+  // Rows replaced by the saved ones: shorter for a moment, then longer.
+  grow.style.height = '0px'; void view().scrollHeight; view().scrollTop = 1e6
+  grow.style.height = '320px'
+  view().dispatchEvent(new Event('scroll'))
+  await wait(1500)
+  assert(gap() <= 1, `and rows replaced by taller ones (${gap()} away)`)
+  // Moved without the wheel or a key, as Find in page does: it stays there.
+  view().scrollTop -= 700
+  await wait(600)
+  const away = gap()
+  grow.style.height = '360px'; await wait(600)
+  assert(away > 600 && gap() > 600, `moving the view up stops following (${away}, ${gap()})`)
+  grow.remove()
+
   show(null); await wait(300)
   show('other'); await frame(); await frame()
   assert(!row('u3'), 'a chat opened again also starts with its end')
