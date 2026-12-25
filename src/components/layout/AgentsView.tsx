@@ -458,7 +458,7 @@ function AgentBuilder({
         <DocumentSection title="Instructions" className="flex flex-1 flex-col"
           description={shipped !== undefined ? <><HelpHint label="About the date variable" term={<code>{'{{date}}'}</code>}>Changes once a day. The first message of a chat after that misses the provider’s cache, so the whole conversation is read again at full price. Without it, the agent can still check the date with a command.</HelpHint> and <code>{'{{model}}'}</code> become today’s date and the current model.</> : undefined}
           action={editingName === 'Default' && shipped !== undefined && (!draft.baseInstructions || draft.prompt.trim()) && (
-            <Button variant="ghost" size="compact" className="-my-1 shrink-0 gap-1.5 text-ui-xs" onClick={() => setInstructions({ prompt: '', baseInstructions: true })}>
+            <Button variant="ghost" size="compact" className="shrink-0 gap-1.5 text-ui-xs" onClick={() => setInstructions({ prompt: '', baseInstructions: true })}>
               <RotateCcw size={13} /> Reset to original
             </Button>
           )}>

@@ -46,7 +46,7 @@ async function run() {
   expect(rows().every(row => button(row).ariaExpanded === 'false' && !row.querySelector('code')), 'all start collapsed')
   expect(rows().every(row => row.scrollWidth <= row.clientWidth + 1), 'rows fit the panel')
 
-  expect(rows()[5].textContent!.includes('Freehand agent'), 'an agent is named like its card')
+  expect(rows()[5].textContent!.includes('Freehand agent') && rows()[5].textContent!.includes('/home/me/.nubols/agents/freehand.md'), 'an agent is named like its card, with its file')
   expect(!document.querySelector('[data-orientation=vertical]')?.getClientRects().length, 'no scrollbar behind the titles')
   const places = () => [...button(rows()[0]).children].slice(1).map(item => item.getBoundingClientRect().top - button(rows()[0]).getBoundingClientRect().top).join()
   const closed = places()

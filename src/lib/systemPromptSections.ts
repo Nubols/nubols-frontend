@@ -5,22 +5,21 @@ export interface PromptSection {
   id: string
   kind: string
   title: string
-  /** What tells it apart from the others: its folder, or what it holds. */
+  /** What tells it apart from the others: its file, or what it holds. */
   detail: string
   text: string
   language: 'markdown' | 'json'
 }
 
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-const folder = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0))
 
 function describe({ kind, name, path }: SystemPromptPart): Pick<PromptSection, 'title' | 'detail'> {
   switch (kind) {
-    case 'instructions': return { title: `${formatName(name)} instructions`, detail: folder(path) }
-    case 'agent': return { title: `${formatName(name)} agent`, detail: folder(path) }
+    case 'instructions': return { title: `${formatName(name)} instructions`, detail: path }
+    case 'agent': return { title: `${formatName(name)} agent`, detail: path }
     case 'session': return { title: name, detail: 'Working directory and security mode' }
     case 'mcps': case 'skills': return { title: name, detail: 'What the agent can load' }
-    default: return { title: path ? fileName(path) : name, detail: folder(path) }
+    default: return { title: path ? fileName(path) : name, detail: path }
   }
 }
 
