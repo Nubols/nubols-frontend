@@ -1661,7 +1661,7 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
  * with a pill's end.
  */
 @utility lead-icon {
-  --icon: calc(var(--cap) * 1.5);
+  --icon: max(var(--cap) * 1.5, var(--icon-min, 0px));
   display: block;
   flex-shrink: 0;
   width: var(--icon);

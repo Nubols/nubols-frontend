@@ -14,6 +14,9 @@ export const floatingSurfaceVariants = cva(
   },
 )
 
+/** Icons at the start of a menu's rows, as big as the sidebar's. */
+export const menuIconClassName = 'lead-icon [--icon-min:15px]'
+
 export const menuItemVariants = cva(
   'mobile-menu-control flex w-full cursor-pointer items-center rounded-[var(--radius-control)] px-2 py-1.5 text-left text-xs outline-none transition-colors duration-[var(--motion-duration-fast)] focus-visible:bg-[var(--color-surface-menu-hover)] focus-visible:text-[var(--color-text-primary)] disabled:pointer-events-none disabled:opacity-40',
   {
