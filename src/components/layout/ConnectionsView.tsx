@@ -99,6 +99,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
   const [telegramToken, setTelegramToken] = useState('')
   const [feedback, setFeedback] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [loadingItem, setLoadingItem] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const catalogScrollTop = useRef(0)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -127,7 +128,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
   }, [mcps, folders, setCatalog])
 
   const resetExtended = () => { setEnvJson(''); setHeadersJson(''); setIncludeText(''); setExcludeText(''); setExcluded(false); setHookDefault(false); setFilterJson(''); setEvery(''); setAt(''); setSecret(''); setTelegramToken('') }
-  const resetEditor = () => { editorRequest.current++; setDocumentRevision('missing'); setSharedRevision(''); setCreating(false); setEditing(null); setName(''); setDescription(''); setContent(''); setTransport('http'); setEvent('webhook'); setDetail(''); resetExtended(); setPlace(ALL_CHATS); setOtherFolder(''); setEditingFolder(undefined); setFeedback(null); setConfirmDelete(false); setOriginalSignature(emptySignature) }
+  const resetEditor = () => { editorRequest.current++; setLoadingItem(false); setDocumentRevision('missing'); setSharedRevision(''); setCreating(false); setEditing(null); setName(''); setDescription(''); setContent(''); setTransport('http'); setEvent('webhook'); setDetail(''); resetExtended(); setPlace(ALL_CHATS); setOtherFolder(''); setEditingFolder(undefined); setFeedback(null); setConfirmDelete(false); setOriginalSignature(emptySignature) }
   const closeEditor = () => {
     resetEditor()
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: catalogScrollTop.current }))
@@ -159,29 +160,8 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
   const currentSignature = capabilitySignature(currentEditor)
   const hasChanges = currentSignature !== originalSignature
 
-  const editItem = async (item: McpInfo | CapabilityFileInfo | HookInfo) => {
-    const request = ++editorRequest.current
-    try {
-      if (tab === 'mcps' || tab === 'hooks') {
-        const entry = await fetchConfigurationEntry(tab, item.name)
-        if (request !== editorRequest.current) return
-        setDocumentRevision(entry.revision)
-        setSharedRevision(entry.shared_revision ?? '')
-        if (entry.exists) item = { ...item, ...entry.value } as McpInfo | HookInfo
-      } else {
-        const doc = await fetchConfigurationDocument(tab, item.name, (item as CapabilityFileInfo).folder)
-        if (request !== editorRequest.current) return
-        setDocumentRevision(doc.revision)
-        if (doc.exists) item = { ...item, content: doc.skill?.content ?? doc.content,
-          description: doc.skill?.description ?? (item as CapabilityFileInfo).description }
-      }
-    } catch (error) {
-      if (request === editorRequest.current) setFeedback(error instanceof Error ? error.message : 'Failed to load capability.')
-      return
-    }
-    catalogScrollTop.current = scrollRef.current?.scrollTop ?? 0
+  const showItem = (item: McpInfo | CapabilityFileInfo | HookInfo) => {
     setCreating(true); setEditing(item.name); setEditingFolder((item as CapabilityFileInfo).folder); setName(item.name); setFeedback(null)
-    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
     if (tab === 'mcps') {
       const mcp = item as McpInfo
       const nextDescription = mcp.description ?? ''
@@ -211,6 +191,35 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
       resetExtended()
       setOriginalSignature(capabilitySignature({ ...blankEditor, name: item.name, description: nextDescription, content: nextContent }))
     }
+  }
+
+  const editItem = async (listed: McpInfo | CapabilityFileInfo | HookInfo) => {
+    const request = ++editorRequest.current
+    catalogScrollTop.current = scrollRef.current?.scrollTop ?? 0
+    // Opens at once with what the list has. It can be changed when the saved
+    // values are here, as the list may leave some out.
+    setLoadingItem(true); showItem(listed)
+    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
+    let item = listed
+    try {
+      if (tab === 'mcps' || tab === 'hooks') {
+        const entry = await fetchConfigurationEntry(tab, item.name)
+        if (request !== editorRequest.current) return
+        setDocumentRevision(entry.revision)
+        setSharedRevision(entry.shared_revision ?? '')
+        if (entry.exists) item = { ...item, ...entry.value } as McpInfo | HookInfo
+      } else {
+        const doc = await fetchConfigurationDocument(tab, item.name, (item as CapabilityFileInfo).folder)
+        if (request !== editorRequest.current) return
+        setDocumentRevision(doc.revision)
+        if (doc.exists) item = { ...item, content: doc.skill?.content ?? doc.content,
+          description: doc.skill?.description ?? (item as CapabilityFileInfo).description }
+      }
+    } catch (error) {
+      if (request === editorRequest.current) setFeedback(error instanceof Error ? error.message : 'Failed to load capability.')
+      return
+    }
+    showItem(item); setLoadingItem(false)
   }
 
   const submit = async () => {
@@ -288,7 +297,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
         description={creating ? undefined : 'Build the tools, knowledge, automation, and rules available to your agents.'}
         responsive={creating ? false : undefined}
         action={creating
-          ? <div className="flex items-center gap-2"><Button variant="primary" disabled={saving || !hasChanges} onClick={submit}><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button><IconButton label="Close capability editor" variant="primary" onClick={closeEditor}><X size={15} /></IconButton></div>
+          ? <div className="flex items-center gap-2"><Button variant="primary" disabled={saving || loadingItem || !hasChanges} onClick={submit}><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button><IconButton label="Close capability editor" variant="primary" onClick={closeEditor}><X size={15} /></IconButton></div>
           : <Button variant="primary" onClick={beginNew} className="gap-1.5 pl-2"><Plus size={14} />{`New ${tabs.find(value => value.id === tab)?.label.slice(0, -1)}`}</Button>}
       />
 
@@ -300,7 +309,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
         </TabsList>
       </Tabs>}
 
-      {creating && <DocumentEditor className="mb-5">
+      {creating && <DocumentEditor className="mb-5" inert={loadingItem}>
         <DocumentLayout aside={tab === 'mcps' ? <DocumentPanel>
           <DocumentPanelGroup title="Tools">
             <DocumentField htmlFor={`${fieldId}-include`} title="Included tools" description="Allowlist, one tool per line."><textarea id={`${fieldId}-include`} aria-describedby={`${fieldId}-include-description`} value={includeText} onChange={e => setIncludeText(e.target.value)} className={cn(inputClass, 'min-h-24 font-mono leading-5')} placeholder="All tools" /></DocumentField>
@@ -372,7 +381,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
               className={cn(tab === 'commands' && 'font-mono')}
             />
           </DocumentSection></>}
-          {(editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>}
+          {(editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving || loadingItem} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>}
         </DocumentLayout>
       </DocumentEditor>}
 
