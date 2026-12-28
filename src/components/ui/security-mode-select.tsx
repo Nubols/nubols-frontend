@@ -52,7 +52,7 @@ export function SecurityModeSelect({
                 appearance === 'composer'
                   ? 'mobile-compact-control h-(--control-height-xs) rounded-lg px-2 hover:bg-white/[0.06] sm:px-2.5'
                   : appearance === 'card'
-                    ? 'mobile-compact-control h-(--control-height-xs) shrink-0 rounded-lg px-2 hover:bg-white/[0.06] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)]'
+                    ? 'mobile-compact-control mobile-card-control h-(--control-height-xs) shrink-0 rounded-lg px-2 hover:bg-white/[0.06] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)]'
                   : appearance === 'field'
                     ? 'ui-border-control h-[var(--control-height-field)] w-full justify-between rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-3 hover:bg-[var(--color-surface-field-focus)]'
                     : 'ui-border-control h-[var(--control-height-field)] w-full justify-between rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3 sm:w-52 hover:bg-[var(--color-surface-field-focus)]',

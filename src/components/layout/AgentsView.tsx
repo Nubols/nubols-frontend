@@ -14,7 +14,7 @@ import { capabilityHelp } from '#nubols/lib/capabilityHelp'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import { Switch } from '#nubols/components/ui/switch'
 import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
-import { withBaseInstructions, draftFromAgent, emptyDraft, isBuiltInAgent, toMarkdown, type AgentDraft } from '#nubols/lib/agentDocument'
+import { withBaseInstructions, withDraftChanges, draftFromAgent, emptyDraft, isBuiltInAgent, toMarkdown, type AgentDraft } from '#nubols/lib/agentDocument'
 import { useAgentEdits } from '#nubols/hooks/useAgentEdits'
 import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/toolPolicy'
 import { AgentCard } from './AgentCard'
@@ -76,6 +76,8 @@ export function AgentsView({
   const [creating, setCreating] = useState(initialCreating)
   const [documentRevision, setDocumentRevision] = useState('missing')
   const editorRequest = useRef(0)
+  /** The editor shows the listed agent while its file is still on the way. */
+  const [loadingFile, setLoadingFile] = useState(false)
   const [editingName, setEditingName] = useState<string | null>(null)
   const [draft, setDraft] = useState<AgentDraft>(emptyDraft)
   const [originalDraft, setOriginalDraft] = useState<AgentDraft | null>(null)
@@ -122,6 +124,7 @@ export function AgentsView({
 
   const closeEditor = () => {
     editorRequest.current++
+    setLoadingFile(false)
     setDocumentRevision('missing')
     setCreating(false); setEditingName(null); setDraft(emptyDraft()); setOriginalDraft(null); setFeedback(null)
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: catalogScrollTop.current }))
@@ -130,17 +133,22 @@ export function AgentsView({
   const openAgent = async (agent: AgentInfo) => {
     const request = ++editorRequest.current
     setProblem(null)
+    // The list has all of the agent, so it opens at once. The file follows with
+    // the revision a save needs; what was changed meanwhile stays.
+    const listed = draftFromAgent(agent)
+    setLoadingFile(true); setDocumentRevision('missing')
+    showEditor(); setCreating(true); setEditingName(agent.name)
+    setDraft(listed); setOriginalDraft(listed); setFeedback(null)
     try {
       const doc = await fetchConfigurationDocument('agents', agent.name)
       if (request !== editorRequest.current) return
       const source = doc.agent ? { ...doc.agent, name: agent.name,
         ...(agent.name === 'Default' ? { profile: doc.agent } : {}) } : agent
       const nextDraft = draftFromAgent(source)
-      setDocumentRevision(doc.revision)
-      showEditor(); setCreating(true); setEditingName(agent.name)
-      setDraft(nextDraft); setOriginalDraft(nextDraft); setFeedback(null)
+      setDocumentRevision(doc.revision); setLoadingFile(false)
+      setDraft(current => withDraftChanges(nextDraft, listed, current)); setOriginalDraft(nextDraft)
     } catch (error) {
-      if (request === editorRequest.current) setProblem(error instanceof Error ? error.message : 'Failed to load agent.')
+      if (request === editorRequest.current) setFeedback(`Could not load the latest ${formatName(agent.name)}, so it can't be saved. Close it and open it again. (${error instanceof Error ? error.message : String(error)})`)
     }
   }
 
@@ -208,7 +216,7 @@ export function AgentsView({
                 <Button
                   onClick={submit}
                   variant="primary"
-                  disabled={saving || (editingName !== null && !hasChanges)}
+                  disabled={saving || loadingFile || (editingName !== null && !hasChanges)}
                   className="gap-1.5"
                 >
                   {saving ? <span className="animate-pulse">Saving...</span> : <><Save size={13} /> <span className="max-sm:hidden">{editingName ? 'Save changes' : 'Save agent'}</span><span className="sm:hidden">Save</span></>}
@@ -228,7 +236,7 @@ export function AgentsView({
               </div>
             ) : (
               <Button
-                onClick={() => { editorRequest.current++; setDocumentRevision('missing'); showEditor(); setCreating(true); setEditingName(null); setDraft(emptyDraft()); setOriginalDraft(null); setFeedback(null) }}
+                onClick={() => { editorRequest.current++; setLoadingFile(false); setDocumentRevision('missing'); showEditor(); setCreating(true); setEditingName(null); setDraft(emptyDraft()); setOriginalDraft(null); setFeedback(null) }}
                 variant="primary"
                 className="gap-1.5 pl-2"
               >

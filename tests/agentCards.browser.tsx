@@ -28,6 +28,8 @@ const parse = (name: string): AgentInfo => {
 const ordinary = { bash: 'allow', read_file: 'allow', web_search: 'allow' }
 const revision = (name: string) => files[name] ? `r${files[name].length}-${files[name].slice(4, 40)}` : 'missing'
 const saves: string[] = []
+/** How the server answers when asked for a file. */
+const documents = { after: 0, fails: false }
 const shipped = 'You are Nubols on {{model}}.\n\n## Working Style\n\n- Read the relevant code before editing.\n' + '- Keep changes small.\n'.repeat(40)
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 configureRuntimeTransport({ request: async (path: string, init?: RequestInit) => {
@@ -37,6 +39,11 @@ configureRuntimeTransport({ request: async (path: string, init?: RequestInit) =>
     const profile = parse('Default')
     return json({ default: { tools: ordinary, ...profile, description: 'Default session configuration', ordinary_tools: ordinary, instructions: shipped, profile },
       agents: Object.keys(files).filter(key => key !== 'Default').map(parse) })
+  }
+  if (path.startsWith('/configuration/documents/')) {
+    const now = { ...documents }
+    await wait(now.after)
+    if (now.fails) return json({ error: 'offline' }, 503)
   }
   if (path.startsWith('/configuration/documents/agents/')) return files[name]
     ? json({ content: files[name], revision: revision(name), exists: true, source: '', agent: parse(name) }) : json({ content: '', revision: 'missing', exists: false, source: '' })
@@ -113,6 +120,39 @@ const check = async () => {
   await until(() => !files.configurer.includes('\nmodel:'), 'choosing the default model inherits it again')
   await settled()
 
+  // On phones, one highlight height and the description's text size; a finger gets more than the highlight.
+  const controls = [...card('Default').querySelectorAll<HTMLElement>('[aria-label^="Model and"], [aria-label^="Security mode"], [aria-label^="Tools"]')]
+  const heights = controls.map(item => item.getBoundingClientRect().height)
+  assert(controls.length === 3 && new Set(heights).size === 1, `the last row's controls are as high as each other: ${heights}`)
+  if (innerWidth < 640) {
+    const size = (element: Element) => getComputedStyle(element).fontSize
+    assert(controls.every(item => size(item) === size(card('Default').querySelector('p')!)), `they have the description's text size: ${controls.map(size)}`)
+    const box = controls[1].getBoundingClientRect()
+    assert(box.height === 32 && document.elementFromPoint(box.left + 16, box.bottom + 5) === controls[1], 'a tap just below the highlight still counts')
+  }
+
+  // The list has all of an agent: a slow server does not hold the editor back.
+  documents.after = 1200
+  files.freehand = files.freehand.replace('Work freely.', 'Work freely, from another device.')
+  press(card('Freehand').querySelector('h2 button'), 'open on a slow connection')
+  await wait(100)
+  const draft = (label: string) => document.querySelector<HTMLInputElement>(label)!
+  const save = () => [...document.querySelectorAll('button')].find(item => /^\s*Save/.test(item.textContent ?? ''))!
+  assert(document.querySelector('.document-panel') && [...document.querySelectorAll('textarea')].some(item => item.value === 'Work freely.'), 'the editor opens before its file arrives')
+  const about = draft('[aria-label="Description"]')
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(about), 'value')!.set!.call(about, 'Typed early'); about.dispatchEvent(new Event('input', { bubbles: true })); await wait(50)
+  assert(save().disabled, 'it cannot be saved before its file arrives')
+  await until(() => !save().disabled, 'then it can')
+  assert(about.value === 'Typed early' && [...document.querySelectorAll('textarea')].some(item => item.value === 'Work freely, from another device.'), 'what was typed stays, the rest is the latest')
+  press(document.querySelector('[aria-label="Close agent builder"]'), 'close'); await until(() => card('Freehand'), 'the cards'); await wait(400)
+  documents.after = 0; documents.fails = true
+  press(card('Freehand').querySelector('h2 button'), 'open without a connection')
+  await until(() => document.body.textContent!.includes('Could not load the latest Freehand'), 'it says why it cannot be saved')
+  assert(save().disabled, 'and does not save')
+  documents.fails = false
+  press(document.querySelector('[aria-label="Close agent builder"]'), 'close again'); await until(() => card('Freehand'), 'the cards again'); await wait(400)
+  files.freehand = files.freehand.replace(', from another device', '')
+
   press(card('Default').querySelector('h2 button'), 'open Default')
   await until(() => document.querySelector('.document-panel'), 'the Default editor')
   const field = () => document.querySelector<HTMLTextAreaElement>('textarea[placeholder^="What should this agent always know"]')!
@@ -165,7 +205,8 @@ const check = async () => {
   const still = places()
   press(own(), 'switch off'); await wait(300)
   const moved = places().flatMap((place, index) => place === still[index] ? [] : `${still[index]} > ${place}`)
-  assert(button('Reset to original') && !moved.length, `the switch moves nothing: ${moved.join(', ')}`)
+  // On a phone the Reset button takes a line of its own.
+  assert(button('Reset to original') && (innerWidth < 640 || !moved.length), `the switch moves nothing: ${moved.join(', ')}`)
   press(own(), 'switch on'); await wait(50)
   press(button('Save changes'), 'save the reset')
   await until(() => !files.Default.includes('base_instructions') && !files.Default.includes('You are'), 'the shipped text is not copied into the file')
@@ -197,7 +238,7 @@ const check = async () => {
   const range = document.createRange(); range.selectNodeContents(title)
   const text = range.getBoundingClientRect()
   const bin = document.querySelector('.document-header-actions [aria-label="Delete Freehand"]')!
-  assert(Math.abs(bin.getBoundingClientRect().left - panel.left) < 1, `the bin starts where the settings card does: ${bin.getBoundingClientRect().left} and ${panel.left}`)
+  assert(innerWidth < 640 || Math.abs(bin.getBoundingClientRect().left - panel.left) < 1, `the bin starts where the settings card does: ${bin.getBoundingClientRect().left} and ${panel.left}`)
   press(bin, 'Delete'); await wait(250)
   assert(files.freehand, 'deleting asks first')
   press([...document.querySelectorAll('[role=dialog] button')].find(item => item.textContent === 'Delete'), 'confirm')

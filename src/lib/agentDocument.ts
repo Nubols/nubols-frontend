@@ -70,6 +70,12 @@ export function draftFromAgent(agent: AgentInfo): AgentDraft {
   }
 }
 
+/** `next`, with the fields changed between `before` and `after`. */
+export function withDraftChanges(next: AgentDraft, before: AgentDraft, after: AgentDraft): AgentDraft {
+  const changed = Object.entries(after).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof AgentDraft]))
+  return { ...next, ...Object.fromEntries(changed) }
+}
+
 type Instructions = Pick<AgentDraft, 'prompt' | 'baseInstructions'>
 
 /**

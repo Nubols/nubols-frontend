@@ -134,7 +134,7 @@ export function RuntimeModelSelector({
           'inline-flex items-center text-ui-sm text-[var(--color-text-muted)] underline underline-offset-4 transition-colors hover:text-[var(--color-text-primary)]',
           appearance === 'field'
             ? 'ui-border-control h-[var(--control-height-field)] w-full rounded-[var(--radius-control)] bg-[var(--color-surface-field)] px-3'
-            : cn('h-(--control-height-xs) px-2', appearance === 'card' && 'text-ui-xs'),
+            : cn('h-(--control-height-xs) px-2', appearance === 'card' && 'text-ui-xs max-sm:text-ui-sm'),
         )}
       >
         Configure your provider
@@ -145,7 +145,8 @@ export function RuntimeModelSelector({
     // Its own provider, as settings and onboarding have none around it. In the
     // composer it appears at once, like the tooltips of the controls beside it.
     <TooltipProvider delayDuration={appearance === 'compact' ? 0 : 250} disableHoverableContent>
-      <Popover modal open={runtimeOpen} onOpenChange={next => {
+      {/* Modal in settings, so its list scrolls over the dialog. Elsewhere a tap on another control opens that one at once. */}
+      <Popover modal={appearance === 'field'} open={runtimeOpen} onOpenChange={next => {
         setRuntimeOpen(next)
         // It may be running by now.
         if (next && unavailable) refresh()
@@ -161,7 +162,7 @@ export function RuntimeModelSelector({
                   appearance === 'field'
                     ? 'mobile-control flex h-(--control-height-sm) w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-control)] px-2.5 text-left text-ui-sm text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-surface-control-hover)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1 disabled:opacity-40'
                     : appearance === 'card'
-                      ? 'mobile-control flex h-(--control-height-xs) min-w-0 items-center gap-1.5 rounded-lg px-2 text-ui-xs outline-none transition-colors hover:bg-white/[0.06] hover:text-white/90 focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] disabled:opacity-40'
+                      ? 'mobile-control mobile-card-control flex h-(--control-height-xs) min-w-0 items-center gap-1.5 rounded-lg px-2 text-ui-xs outline-none transition-colors hover:bg-white/[0.06] hover:text-white/90 focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] disabled:opacity-40'
                       : 'mobile-control mobile-compact-control flex h-(--control-height-xs) max-w-60 items-center gap-1.5 rounded-lg px-2 text-ui-sm font-medium sm:px-2.5 text-white/60 transition-colors duration-150 hover:bg-white/[0.06] hover:text-white/90 disabled:opacity-40',
                   runtimeOpen && appearance !== 'field' && 'bg-white/[0.06] text-white/90',
                 )}

@@ -74,7 +74,7 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
         <p className={`mt-4 line-clamp-3 min-h-[54px] text-ui-sm leading-relaxed ${agent.description ? 'text-white/48' : 'text-[var(--color-text-disabled)]'}`}>
           {agent.description || 'Add a description'}
         </p>
-        <div className="-mx-2 -mb-1.5 mt-auto flex min-w-0 flex-wrap items-center gap-y-1 pt-2 text-ui-xs text-[var(--color-text-muted)]">
+        <div className="-mx-2 -mb-1.5 mt-auto flex min-w-0 flex-wrap items-center gap-y-1 pt-2 text-ui-xs max-sm:text-ui-sm text-[var(--color-text-muted)]">
           <div className="relative z-10 flex min-w-0 max-w-full items-center">
             <RuntimeModelSelector
               appearance="card"
@@ -97,8 +97,8 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
             />
             <ToolPolicyPicker names={toolNames} tools={tools} ordinary={ordinary} onChange={next => onChange({ tools: next })} side="top">
               <button type="button" aria-label={`Tools: ${toolCount} on`}
-                className="mobile-control flex h-(--control-height-xs) shrink-0 items-center gap-1 rounded-lg px-2 text-ui-xs outline-none transition-colors hover:bg-white/[0.06] hover:text-white/90 focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] aria-expanded:bg-white/[0.06] aria-expanded:text-white/90">
-                <Wrench size={12} aria-hidden="true" />{toolCount}
+                className="mobile-control mobile-card-control flex h-(--control-height-xs) shrink-0 items-center gap-1 rounded-lg px-2 text-ui-xs outline-none transition-colors hover:bg-white/[0.06] hover:text-white/90 focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] aria-expanded:bg-white/[0.06] aria-expanded:text-white/90">
+                <Wrench size={12} className="max-sm:size-3.5" aria-hidden="true" />{toolCount}
               </button>
             </ToolPolicyPicker>
           </div>
