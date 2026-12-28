@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Smartphone, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '#nubols/components/ui/button'
+import { ContextSelect } from '#nubols/components/ui/context-select'
+import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { ConfirmPopover } from '#nubols/components/ui/confirm-popover'
 import { SettingsPage, SettingsRow, SettingsSection } from '#nubols/components/ui/settings-layout'
 import { Switch } from '#nubols/components/ui/switch'
 import { openExternalUrl } from '#nubols/lib/externalLink'
-import { createPhoneCode, fetchPhoneAccess, removePhone, setPhoneAccess, type PhoneAccess } from '#nubols/lib/phoneAccess'
+import { fetchChats, type ChatSession } from '#nubols/lib/api'
+import { answerPhone, changePhone, createPhoneCode, fetchPhoneAccess, removePhone, setPhoneAccess, type Phone, type PhoneAccess, type PhoneLevel } from '#nubols/lib/phoneAccess'
 import { qrCode } from '#nubols/lib/qrCode'
 
 const POLL_MS = 1500
@@ -31,10 +34,45 @@ function QrCode({ text }: { text: string }) {
   )
 }
 
+const LEVELS: { value: PhoneLevel; label: string; description: string }[] = [
+  { value: 'view', label: 'View only', description: 'Reads sessions. It cannot send messages.' },
+  { value: 'ask', label: 'Ask first', description: 'Sends messages. Commands and file changes wait for your approval on this computer.' },
+  { value: 'full', label: 'Full access', description: 'Approves and runs anything, as you do here. Only for a phone you keep locked.' },
+]
+
+function PhoneRows({ phone, on, sessions, onChange, onRemove }: {
+  phone: Phone
+  on: boolean
+  sessions: ChatSession[]
+  onChange: (change: Partial<Pick<Phone, 'level' | 'sessions'>>) => void
+  onRemove: () => void
+}) {
+  return <>
+    <SettingsRow label={<><Smartphone size={15} aria-hidden="true" />{phone.name}</>} description={on ? lastUsed(phone.seen) : 'Cannot connect while this is off'}>
+      <ConfirmPopover title={`Remove ${phone.name}?`} description="It loses access at once. To use it again, connect it with a new code."
+        onConfirm={onRemove}
+        trigger={<IconButton label={`Remove ${phone.name}`} variant="ghost"><Trash2 size={15} /></IconButton>} />
+    </SettingsRow>
+    <SettingsRow label="Access" description={LEVELS.find(level => level.value === phone.level)?.description}>
+      <ContextSelect ariaLabel={`Access of ${phone.name}`} appearance="row" side="bottom" value={phone.level} options={LEVELS} onChange={level => onChange({ level })} />
+    </SettingsRow>
+    <SettingsRow label="Sessions" description={phone.sessions ? 'It sees only the sessions you choose, and cannot start new ones.' : 'It sees every session, and can start new ones.'}>
+      <ContextSelect ariaLabel={`Sessions of ${phone.name}`} appearance="row" side="bottom" value={phone.sessions ? 'chosen' : 'all'}
+        options={[{ value: 'all', label: 'All sessions' }, { value: 'chosen', label: 'Chosen sessions' }]}
+        onChange={value => onChange({ sessions: value === 'all' ? null : [] })} />
+      {phone.sessions && (
+        <MultiSelect appearance="row" value={phone.sessions} onChange={chosen => onChange({ sessions: chosen })} placeholder="None chosen" empty="No sessions yet."
+          options={sessions.map(session => ({ value: session.name, label: session.display_name || session.name }))} />
+      )}
+    </SettingsRow>
+  </>
+}
+
 /** Lets the user's own phones use this computer's runtime. Loaded when opened. */
 export function PhoneSettings() {
   const [access, setAccess] = useState<PhoneAccess | null>(null)
-  const [pairing, setPairing] = useState<{ link: string; known: string[] } | null>(null)
+  const [pairing, setPairing] = useState<{ link: string } | null>(null)
+  const [sessions, setSessions] = useState<ChatSession[]>([])
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const run = async (work: () => Promise<void>) => {
@@ -49,8 +87,16 @@ export function PhoneSettings() {
     return () => { current = false }
   }, [])
 
+  const choosing = Boolean(access?.phones.some(phone => phone.sessions))
+  useEffect(() => {
+    if (!choosing) return
+    const stop = new AbortController()
+    fetchChats(undefined, stop.signal).then(all => setSessions(all.filter(session => session.kind !== 'subagent'))).catch(() => { /* the names stay hidden */ })
+    return () => stop.abort()
+  }, [choosing])
+
   // Only while something is about to change: the address, or a phone pairing.
-  const waiting = Boolean(access?.on && (!access.ready || pairing))
+  const waiting = Boolean(access?.on && (!access.ready || pairing || access.request))
   useEffect(() => {
     if (!waiting) return
     let current = true
@@ -59,7 +105,7 @@ export function PhoneSettings() {
         if (!current) return
         setAccess(next)
         if (!next.ready) setPairing(null)
-        else setPairing(shown => shown && next.phones.some(phone => !shown.known.includes(phone.id)) ? null : shown)
+        else if (next.request) setPairing(null)
       }).catch(() => { /* the next try may work */ })
     }, POLL_MS)
     return () => { current = false; clearInterval(timer) }
@@ -68,7 +114,15 @@ export function PhoneSettings() {
   const connect = () => run(async () => {
     const code = await createPhoneCode()
     setCopied(false)
-    setPairing({ link: code.link, known: access?.phones.map(phone => phone.id) ?? [] })
+    setPairing({ link: code.link })
+  })
+  const answer = (number: string, accept: boolean) => run(async () => {
+    try {
+      setAccess(await answerPhone(number, accept))
+    } catch (reason) {
+      setAccess(await fetchPhoneAccess())
+      throw reason
+    }
   })
   // A code lasts minutes: take an old one off the screen instead of letting it fail.
   useEffect(() => {
@@ -107,7 +161,15 @@ export function PhoneSettings() {
           </SettingsRow>
         )}
 
-        {access?.ready && !pairing && (
+        {access?.request && (
+          <SettingsRow label={<><Smartphone size={15} aria-hidden="true" />{access.request.name} wants to connect</>}
+            description={<>Accept it only if your phone shows <strong className="font-semibold tabular-nums text-[var(--color-text-primary)]">{access.request.number}</strong>.</>}>
+            <Button variant="ghost" size="small" onClick={() => void answer(access.request!.number, false)}>Refuse</Button>
+            <Button variant="primary" size="small" onClick={() => void answer(access.request!.number, true)}>Accept</Button>
+          </SettingsRow>
+        )}
+
+        {access?.ready && !pairing && !access.request && (
           <SettingsRow label="Connect a phone" description="Shows a code to scan. It works once, for five minutes.">
             <Button variant="secondary" size="small" onClick={() => void connect()}>Show code</Button>
           </SettingsRow>
@@ -120,8 +182,8 @@ export function PhoneSettings() {
               <ol className="list-decimal space-y-1.5 pl-4">
                 <li>Install Tailscale on your phone and sign in with the same account as on this computer.</li>
                 <li>Point the phone's camera at the code and open the link.</li>
+                <li>Check that both screens show the same number, and accept it here.</li>
               </ol>
-              <p>Only scan it with your own phone: whoever does can use this computer like you.</p>
               <div className="flex gap-2">
                 <Button variant="secondary" size="small" onClick={() => void run(async () => { await navigator.clipboard.writeText(pairing.link); setCopied(true) })}>
                   {copied ? 'Copied' : 'Copy link'}
@@ -134,13 +196,11 @@ export function PhoneSettings() {
       </SettingsSection>
 
       {access && access.phones.length > 0 && (
-        <SettingsSection title="Your phones">
+        <SettingsSection title="Your phones" description="A phone you do not use for 10 days is removed.">
           {access.phones.map(phone => (
-            <SettingsRow key={phone.id} label={<><Smartphone size={15} aria-hidden="true" />{phone.name}</>} description={access.on ? lastUsed(phone.seen) : 'Cannot connect while this is off'}>
-              <ConfirmPopover title={`Remove ${phone.name}?`} description="It loses access at once. To use it again, connect it with a new code."
-                onConfirm={() => void run(async () => setAccess(await removePhone(phone.id)))}
-                trigger={<IconButton label={`Remove ${phone.name}`} variant="ghost"><Trash2 size={15} /></IconButton>} />
-            </SettingsRow>
+            <PhoneRows key={phone.id} phone={phone} on={access.on} sessions={sessions}
+              onChange={change => void run(async () => setAccess(await changePhone(phone.id, change)))}
+              onRemove={() => void run(async () => setAccess(await removePhone(phone.id)))} />
           ))}
         </SettingsSection>
       )}

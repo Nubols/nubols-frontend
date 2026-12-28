@@ -35,6 +35,8 @@ interface Props {
   settingsPending?: boolean
   streaming: boolean
   pendingInput: PendingInput | null
+  /** Shown instead of the approval buttons when approvals are given on another device. */
+  approvalNote?: string
   session: SessionInfo | null
   agents: AgentInfo[]
   pendingAgent: string | null
@@ -76,7 +78,7 @@ interface Props {
 
 const NO_TERMINALS: TerminalItem[] = []
 
-export function ChatPanel({ runtime, chatName, messages, rows = messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
+export function ChatPanel({ runtime, chatName, messages, rows = messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, approvalNote, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
   // chat synchronously so it cannot flash inside the empty-session layout.
   const visibleMessages = chatName ? messages : []
@@ -89,9 +91,9 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
     : null
   const priorityPanel = useMemo(() => visiblePendingInput
     ? visiblePendingInput.options.length === 2 || visiblePendingInput.options[1] === 'Yes, and auto-accept for this turn'
-      ? <ConfirmBanner pending={visiblePendingInput} onRespond={onRespond} />
+      ? <ConfirmBanner pending={visiblePendingInput} note={approvalNote} onRespond={onRespond} />
       : <OptionPicker pending={visiblePendingInput} onRespond={onRespond} />
-    : undefined, [visiblePendingInput, onRespond])
+    : undefined, [visiblePendingInput, approvalNote, onRespond])
   const isEmpty = visibleMessages.length === 0 && !visibleLoading
   const showEmptyState = isEmpty && !compactEmpty
   const reduceMotion = useReducedMotion()
@@ -362,9 +364,12 @@ const approvalButton = 'control flex items-baseline whitespace-nowrap text-[0.92
 
 export function ConfirmBanner({
   pending,
+  note,
   onRespond,
 }: {
   pending: PendingInput
+  /** Shown instead of the answers when they are given on another device. */
+  note?: string
   onRespond: (choice: number) => void
 }) {
   const { prompt, options } = pending
@@ -379,7 +384,7 @@ export function ConfirmBanner({
       <PanelScroll className="min-h-0 min-w-0 flex-1">
         <ApprovalCallout prompt={prompt} className="pl-[var(--px)]" />
       </PanelScroll>
-      <div className="flex shrink-0 items-center justify-end gap-[0.25em] max-sm:pl-[var(--px)]">
+      {note ? <p role="status" className="shrink-0 text-[0.92em] text-[var(--color-text-secondary)] max-sm:pl-[var(--px)]">{note}</p> : <div className="flex shrink-0 items-center justify-end gap-[0.25em] max-sm:pl-[var(--px)]">
         <button type="button" onClick={() => onRespond(0)}
           className={cn(approvalButton, 'bg-[var(--color-status-success-surface-emphasis)] text-[var(--color-status-success-strong)] hover:bg-[var(--color-status-success-surface-strong)]')}>
           <span className="lead-icon" aria-hidden><Check /></span>Approve
@@ -394,7 +399,7 @@ export function ConfirmBanner({
           className={cn(approvalButton, 'bg-[var(--color-status-danger-surface)] text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-surface-strong)] hover:text-[var(--color-status-danger-strong)]')}>
           <span className="lead-icon" aria-hidden><X /></span>Reject
         </button>
-      </div>
+      </div>}
     </div>
   )
 }

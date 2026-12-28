@@ -155,6 +155,8 @@ export interface RuntimeWorkspaceProps {
   identityInitial?: string
   identityMenuItems?: RuntimeIdentityMenuItem[]
   onBrandSelect?: () => void
+  /** Replaces the approval buttons when this device may not approve. */
+  approvalNote?: string
   externalNavigation?: RuntimeNavigationItem[]
   /** Initial view used by deterministic previews and controlled embedders. */
   initialView?: RuntimeWorkspaceView
@@ -188,6 +190,7 @@ export default function WorkspaceApp({
   identityInitial = 'L',
   identityMenuItems = NO_MENU_ITEMS,
   onBrandSelect,
+  approvalNote,
   externalNavigation = EMPTY_NAVIGATION,
   initialView = 'sessions',
   initialChat = null,
@@ -1040,6 +1043,7 @@ export default function WorkspaceApp({
               onOpenTerminal={terminalItem ? openAgentTerminal : undefined}
               onStopTerminal={stopTerminal}
               pendingInput={pendingInput}
+              approvalNote={approvalNote}
               session={sessionInfo}
               agents={agents}
               pendingAgent={selectedAgent}
