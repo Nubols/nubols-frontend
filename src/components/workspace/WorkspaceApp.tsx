@@ -5,7 +5,7 @@ import { UsageRequestContext } from '../../dashboard/dashboardRequest'
 import type { HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
-import { Bot, Cpu, Gauge, Palette, PlugZap, Settings, Settings2 } from 'lucide-react'
+import { Bot, Cpu, Gauge, Palette, PlugZap, Settings, Settings2, Smartphone } from 'lucide-react'
 import { Sidebar } from '#nubols/components/layout/Sidebar'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
 import { WorkbenchMenu, type WorkbenchView } from '#nubols/components/workspace/WorkbenchMenu'
@@ -45,6 +45,9 @@ import { workspaceFileLink } from '#nubols/lib/workspacePath'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
   .then(module => ({ default: module.WorkspaceWorkbench })))
+const PhoneSettings = lazy(() => import('#nubols/components/workspace/PhoneSettings')
+  .then(module => ({ default: module.PhoneSettings })))
+const BUILT_IN_SECTIONS = ['general', 'providers', 'models', 'phone', 'workspace', 'appearance']
 const isText = (value: unknown): value is string => typeof value === 'string'
 const EMPTY_NAVIGATION: RuntimeNavigationItem[] = []
 const NO_SECTIONS: NonNullable<RuntimeWorkspaceProps['additionalSettingsSections']> = []
@@ -272,6 +275,15 @@ export default function WorkspaceApp({
     void preloadProviders(activeTransport, !settingsOpen)
     for (const section of settingsSectionsRef.current) section.preload?.(!settingsOpen)
   }, [activeTransport, settingsOpen])
+  // Only this computer's own runtime has it; others, and older ones, answer 404.
+  const [phoneAccess, setPhoneAccess] = useState(false)
+  useEffect(() => {
+    if (!settingsOpen || environment !== 'local') return
+    let current = true
+    void activeTransport.request('/phone-access').then(response => { if (current) setPhoneAccess(response.ok) })
+      .catch(() => { /* offline: the page is not offered */ })
+    return () => { current = false }
+  }, [settingsOpen, environment, activeTransport])
   const [runtimeFolder, setRuntimeFolder] = useRemembered<string | undefined, string>(activeTransport, 'workspace-folder', undefined, isText, true)
   useEffect(() => {
     if (!settingsOpen && runtimeFolder) return
@@ -772,9 +784,10 @@ export default function WorkspaceApp({
     { id: 'general', label: 'General', group: 'Runtime', icon: <Settings2 size={15} /> },
     { id: 'providers', label: 'Providers', group: 'Runtime', icon: <PlugZap size={15} /> },
     { id: 'models', label: 'Models', group: 'Runtime', icon: <Bot size={15} /> },
+    ...(phoneAccess ? [{ id: 'phone', label: 'Phone', group: 'Runtime', icon: <Smartphone size={15} /> }] : []),
     { id: 'workspace', label: 'Workspace', group: 'Workspace', icon: <Cpu size={15} /> },
     { id: 'appearance', label: 'Appearance', group: 'Personalize', icon: <Palette size={15} /> },
-    ...additionalSettingsSections.filter(section => !['general', 'providers', 'models', 'workspace', 'appearance'].includes(section.id)),
+    ...additionalSettingsSections.filter(section => !BUILT_IN_SECTIONS.includes(section.id)),
   ]
 
   // ── Send ──────────────────────────────────────────────────────────────────────
@@ -1132,7 +1145,7 @@ export default function WorkspaceApp({
                 onSectionChange={setSettingsSection}
                 onClose={() => setSettingsOpen(false)}
               >
-                {additionalSettingsSections.some(section => section.id === settingsSection && !['general', 'providers', 'models', 'workspace', 'appearance'].includes(section.id)) ? (
+                {additionalSettingsSections.some(section => section.id === settingsSection && !BUILT_IN_SECTIONS.includes(section.id)) ? (
                   additionalSettingsSections.find(section => section.id === settingsSection)?.content
                 ) : settingsSection === 'providers' ? (
                   <SettingsPage title="Providers" description="Sign-ins and keys stay in this runtime; the app only sees whether each provider is connected.">
@@ -1145,6 +1158,8 @@ export default function WorkspaceApp({
                   </SettingsPage>
                 ) : settingsSection === 'appearance' ? (
                   <AppearanceSettings />
+                ) : settingsSection === 'phone' ? (
+                  <Suspense fallback={null}><PhoneSettings /></Suspense>
                 ) : (
                   <LocalSettings key={settingsSection} environment={environment} section={settingsSection} profile={profile} models={models}
                     runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
