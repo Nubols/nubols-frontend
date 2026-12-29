@@ -38,11 +38,13 @@ export interface RuntimeDirectory {
  * show bare. w-0 min-w-full: a long title
  * must not widen the scroll area, which would cut every row's faded edge.
  */
-export function RuntimeSection({ label, connection, open, onToggle, children }: { label: string | null; connection: Connection; open: boolean; onToggle: () => void; children: ReactNode }) {
+export function RuntimeSection({ label, connection, unread, open, onToggle, children }: { label: string | null; connection: Connection; /** Its sessions were never read. */ unread: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
   if (label === null) return <>{children}</>
   return <section aria-label={label} className={open ? 'w-0 min-w-full pb-2' : 'w-0 min-w-full'}>
     <RuntimeHeader label={label} connection={connection} open={open} onToggle={onToggle} />
-    <Collapse open={open}>{children}</Collapse>
+    <Collapse open={open}>{unread && connection === 'offline'
+      ? <p className="ml-0.5 pl-[calc((var(--control-height-row)-15px)/2)] pr-3 pb-1 text-ui-sm leading-5 text-[var(--color-text-muted)]">Can’t reach it. Check that it’s on and awake.</p>
+      : children}</Collapse>
   </section>
 }
 

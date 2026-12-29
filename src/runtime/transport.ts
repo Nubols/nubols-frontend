@@ -17,6 +17,17 @@ export interface RuntimeReconnectOptions<T> extends RuntimeStreamCallbacks<T> {
   retryDelayMs?: number
   maxRetryDelayMs?: number
   retryBackoffFactor?: number
+  /**
+   * For a stream with a heartbeat: with nothing received for this long, also
+   * while connecting, it ends with a `RuntimeSilentError` and is tried again.
+   * A computer that is switched off or asleep refuses nothing, so waiting for
+   * a failure could take forever.
+   */
+  silentAfterMs?: number
+}
+
+export class RuntimeSilentError extends Error {
+  constructor() { super('The runtime stopped answering.') }
 }
 
 export interface RuntimeSubscription {
@@ -61,6 +72,7 @@ function joinUrl(baseUrl: string, path: string): string {
 async function consumeSse<T>(
   response: Response,
   onEvent: (event: T) => void,
+  onReceived?: () => void,
 ): Promise<void> {
   if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`)
 
@@ -83,6 +95,7 @@ async function consumeSse<T>(
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
+      onReceived?.()
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() ?? ''
@@ -112,7 +125,7 @@ export function createHttpRuntimeTransport(
     })
   }
 
-  const stream = <T>(path: string, options: RuntimeStreamOptions<T>): RuntimeSubscription => {
+  const stream = <T>(path: string, options: RuntimeStreamOptions<T>, onReceived?: () => void): RuntimeSubscription => {
     const controller = new AbortController()
     request(path, { ...options.init, signal: controller.signal })
       .then(async response => {
@@ -126,7 +139,7 @@ export function createHttpRuntimeTransport(
         }
         await consumeSse<T>(response, event => {
           if (!controller.signal.aborted) options.onEvent(event)
-        })
+        }, onReceived)
         if (!controller.signal.aborted) options.onDone?.()
       })
       .catch(error => {
@@ -143,6 +156,17 @@ export function createHttpRuntimeTransport(
     let active: RuntimeSubscription | null = null
     let retryTimer: ReturnType<typeof setTimeout> | null = null
     let failedAttempts = 0
+    let silence: ReturnType<typeof setTimeout> | undefined
+
+    const waitForSilence = () => {
+      clearTimeout(silence)
+      if (options.silentAfterMs === undefined) return
+      silence = setTimeout(() => {
+        active?.cancel()
+        options.onError(new RuntimeSilentError())
+        scheduleReconnect(true)
+      }, options.silentAfterMs)
+    }
 
     const scheduleReconnect = (failed: boolean) => {
       if (cancelled || retryTimer !== null) return
@@ -164,6 +188,7 @@ export function createHttpRuntimeTransport(
 
     const connect = () => {
       if (cancelled) return
+      waitForSilence()
       active = stream<T>(path, {
         init: options.init,
         onEvent: event => {
@@ -171,14 +196,16 @@ export function createHttpRuntimeTransport(
           options.onEvent(event)
         },
         onDone: () => {
+          clearTimeout(silence)
           options.onDone?.()
           scheduleReconnect(false)
         },
         onError: error => {
+          clearTimeout(silence)
           options.onError(error)
           scheduleReconnect(true)
         },
-      })
+      }, waitForSilence)
     }
 
     connect()
@@ -195,13 +222,14 @@ export function createHttpRuntimeTransport(
       cancel: () => {
         cancelled = true
         stopListening()
+        clearTimeout(silence)
         active?.cancel()
         if (retryTimer !== null) clearTimeout(retryTimer)
       },
     }
   }
 
-  return { request, stream, reconnectingStream }
+  return { request, stream: (path, options) => stream(path, options), reconnectingStream }
 }
 
 /** Transport used by standalone browser and desktop shells. */

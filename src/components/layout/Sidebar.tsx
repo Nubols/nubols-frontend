@@ -567,7 +567,7 @@ function PeerSessions({ peer, tree, onOpen }: {
   // Open by default, as the current runtime is: a runtime keeps its fold when
   // it becomes current or stops being so.
   const [open, setOpen] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, true)
-  return <RuntimeSection label={peer.label} connection={data.connection} open={open} onToggle={() => setOpen(value => !value)}>
+  return <RuntimeSection label={peer.label} connection={data.status} unread={data.loading} open={open} onToggle={() => setOpen(value => !value)}>
     <SessionTree {...tree} runtimeId={peer.id} chats={data.chats} chatsLoading={data.loading} activeChat={null}
       onSelect={onOpen} onDelete={data.remove} onDeleteProject={data.removeMany} onToggleHooks={data.toggleHooks}
       onRename={data.rename} onPin={data.pin} order={data.order} onReorder={data.reorder} onMove={data.move} />
@@ -994,7 +994,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               : runtime.peer
               ? <PeerSessions key={runtime.id} peer={runtime.peer} tree={treeShared}
                   onOpen={chat => directory!.open(runtime.id, chat)} />
-              : <RuntimeSection key={runtime.id} label={directory ? directory.label : null} connection={connection} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
+              : <RuntimeSection key={runtime.id} label={directory ? directory.label : null} connection={connection} unread={chatsLoading} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
                   <SessionTree {...treeShared} runtimeId={directory?.id} chats={chats} chatsLoading={chatsLoading}
                     activeChat={activeChat} onSelect={onSelect} onNewInProject={onNewInProject} onDelete={onDelete}
                     onDeleteProject={onDeleteProject} onToggleHooks={onToggleHooks} onRename={onRename} onPin={onPin}

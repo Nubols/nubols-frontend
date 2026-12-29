@@ -1158,6 +1158,8 @@ export function streamRunStatus(
     retryDelayMs: 250,
     maxRetryDelayMs: 4000,
     retryBackoffFactor: 2,
+    // The runtime sends a heartbeat every 2 seconds.
+    silentAfterMs: 10_000,
     onEvent,
     onError,
   })

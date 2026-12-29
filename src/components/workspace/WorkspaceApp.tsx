@@ -238,7 +238,7 @@ export default function WorkspaceApp({
   })
   const [welcomeOpen, setWelcomeOpen] = useState(() => enableWelcome && !profile.welcomeComplete)
 
-  const { connection, chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, markRead, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats(undefined, runtimeDirectory?.id)
+  const { connection, status: runtimeStatus, chats, loading: chatsLoading, refresh: refreshChats, remove, removeMany, add, toggleHooks, rename: renameChat, pin: pinChat, markRead, order: sidebarOrder, reorder: reorderSidebar, move: moveChat, noteTerminals } = useChats(undefined, runtimeDirectory?.id)
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   // Switching runtime mounts this workspace again with a chat already open.
   const [first] = useState(() => initialChat ? recallSettings(activeTransport, initialChat) : undefined)
@@ -962,7 +962,7 @@ export default function WorkspaceApp({
         <AgentCatalogContext.Provider value={agents}>
         <Sidebar
           directory={runtimeDirectory}
-          connection={connection}
+          connection={runtimeStatus}
           chats={chats}
           chatsLoading={chatsLoading}
           activeChat={activeExternalView === null ? activeChat : null}

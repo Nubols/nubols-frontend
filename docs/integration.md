@@ -80,7 +80,7 @@ row matches the built-in ones.
 
 ## Usage views
 
-`PersonalDashboard` accepts a `UsageDataSource` from its host. Import both from `@nebula/runtime-ui/dashboard`. Local usage stays local; the UI does not synchronize accounts across devices.
+`PersonalDashboard` accepts a `UsageDataSource` from its host. Import both from `@nebula/runtime-ui/dashboard`. `runtimeUsageDataSource(transport, cacheKey)` reads it from the runtime itself. Local usage stays local; the UI does not synchronize accounts across devices.
 
 The personal dashboard needs `GET /usage?days=7|30|90`. An older runtime may not provide it. Usage views distinguish subscription activity, estimated API costs and missing usage reports.
 

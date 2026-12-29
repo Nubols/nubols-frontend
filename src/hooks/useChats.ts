@@ -24,6 +24,9 @@ const TERMINAL_CHECK_MS = 3000
 /** How long a list that failed to load waits before asking again. */
 const RETRY_MS = 5000
 
+/** A list with no answer by now is asked again: a computer that is off never refuses. */
+const GIVE_UP_MS = 20_000
+
 // Each runtime's last list, by runtime id. Switching runtime remounts the
 // workspace; with this it shows the list at once instead of loading it again.
 const kept = new Map<string, { chats: ChatSession[]; order: SidebarOrder }>()
@@ -42,11 +45,11 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
   const [failed, setFailed] = useState(false)
   const [order, setOrder] = useState<SidebarOrder>(() => cached?.order ?? { chats: [], projects: [] })
   const deletedChats = useRef(new Set<string>())
-  const { connection, connected, disconnected } = useConnection()
+  const { connection, status, connected, disconnected } = useConnection(cacheKey)
 
   const refresh = useCallback(async () => {
     try {
-      const list = await fetchChats(owner)
+      const list = await fetchChats(owner, AbortSignal.timeout(GIVE_UP_MS))
       setChats(previous => {
         const previousByName = new Map(previous.map(chat => [chat.name, chat]))
         return list
@@ -90,6 +93,14 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
   }, [owner])
 
   useEffect(() => { refresh() }, [refresh])
+  // Back again: what it missed, at once.
+  const wasOffline = useRef(false)
+  useEffect(() => {
+    if (status === 'offline') wasOffline.current = true
+    if (status !== 'online' || !wasOffline.current) return
+    wasOffline.current = false
+    void refresh()
+  }, [status, refresh])
   useEffect(() => {
     let live = true
     fetchSidebarOrder(owner).then(saved => { if (live) setOrder(saved) }, () => {})
@@ -278,5 +289,5 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
     : chats.map(chat => terminalChats.has(chat.name) ? { ...chat, background_terminals: true } : chat),
   [chats, terminalChats])
 
-  return { connection, chats: shownChats, loading, order, refresh, remove, removeMany, add, toggleHooks, rename, pin, markRead, reorder, move, noteTerminals }
+  return { connection, status, chats: shownChats, loading, order, refresh, remove, removeMany, add, toggleHooks, rename, pin, markRead, reorder, move, noteTerminals }
 }

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   createHttpRuntimeTransport,
   createLocalRuntimeTransport,
+  RuntimeSilentError,
   type RuntimeTransport,
 } from '../src/runtime/transport'
 
@@ -219,3 +220,49 @@ for (const harness of harnesses) {
   })
 }
 
+
+describe('a stream that goes silent', () => {
+  const reads = (transport: RuntimeTransport, silentAfterMs: number) => {
+    const errors: Error[] = []
+    const events: unknown[] = []
+    const subscription = transport.reconnectingStream('/runs/events', { silentAfterMs, retryDelayMs: 5, onEvent: event => events.push(event), onError: error => errors.push(error) })
+    return { errors, events, subscription }
+  }
+  const hanging = (init?: RequestInit) => new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+
+  test('a machine that never answers is given up and asked again', async () => {
+    let asked = 0
+    const { errors, events, subscription } = reads(createHttpRuntimeTransport('/api', { fetch: (async (_: RequestInfo | URL, init?: RequestInit) => {
+      asked += 1
+      return asked < 3 ? hanging(init) : sseResponse(['data: {"type":"run_snapshot"}\n\n'])
+    }) as FetchImplementation }), 30)
+    await Bun.sleep(150)
+    subscription.cancel()
+    expect(errors.slice(0, 2).every(error => error instanceof RuntimeSilentError)).toBe(true)
+    expect(events.length).toBeGreaterThan(0)
+  })
+
+  test('heartbeats keep it open; silence after them ends it, once per try', async () => {
+    const encoder = new TextEncoder()
+    let asked = 0
+    const { errors, subscription } = reads(createHttpRuntimeTransport('/api', { fetch: (async () => {
+      asked += 1
+      let beats = 0
+      return new Response(new ReadableStream({ async pull(controller) {
+        if (beats++ < 6) { await Bun.sleep(20); controller.enqueue(encoder.encode(': heartbeat\n\n')) } else await new Promise(() => {})
+      } }), { status: 200 })
+    }) as unknown as FetchImplementation }), 60)
+    await Bun.sleep(110)
+    expect([asked, errors.length]).toEqual([1, 0])
+    await Bun.sleep(100)
+    subscription.cancel()
+    expect([asked, errors.length]).toEqual([2, 1])
+  })
+
+  test('cancelling ends the wait', async () => {
+    const { errors, subscription } = reads(createHttpRuntimeTransport('/api', { fetch: ((_: RequestInfo | URL, init?: RequestInit) => hanging(init)) as FetchImplementation }), 20)
+    subscription.cancel()
+    await Bun.sleep(40)
+    expect(errors).toEqual([])
+  })
+})
