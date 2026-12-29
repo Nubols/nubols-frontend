@@ -1,3 +1,4 @@
+import { WindowDragStrip } from '#nubols/components/ui/window-drag-strip'
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog'
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type HTMLAttributes } from 'react'
 import { cn } from '#nubols/lib/utils'
@@ -25,8 +26,8 @@ export const AlertDialogTrigger = forwardRef<
 export const AlertDialogOverlay = forwardRef<
   ElementRef<typeof AlertDialogPrimitive.Overlay>,
   ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Overlay>
->(function AlertDialogOverlay({ className, ...props }, ref) {
-  return <AlertDialogPrimitive.Overlay ref={ref} className={cn(dialogOverlayClassName, className)} {...props} />
+>(function AlertDialogOverlay({ className, children, ...props }, ref) {
+  return <AlertDialogPrimitive.Overlay ref={ref} className={cn(dialogOverlayClassName, className)} {...props}><WindowDragStrip />{children}</AlertDialogPrimitive.Overlay>
 })
 
 export const AlertDialogContent = forwardRef<

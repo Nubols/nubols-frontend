@@ -27,3 +27,11 @@ export function windowChromeStyle(chrome: WindowChrome, options: { extraRightCon
     '--desktop-sidebar-top-inset': chrome === 'controls-left' ? DESKTOP_TITLEBAR_HEIGHT : '0px',
   } as CSSProperties
 }
+
+/** The window's buttons, which a desktop host draws above everything. */
+export const WINDOW_CHROME = '[data-runtime-window-chrome]'
+
+/** They and a dialog's drag strip are outside the dialog, but using them does not dismiss it. */
+export function keepOpenForWindow(event: Event): void {
+  if (event.target instanceof Element && event.target.closest(`${WINDOW_CHROME}, [data-window-drag-strip]`)) event.preventDefault()
+}

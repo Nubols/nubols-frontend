@@ -3,6 +3,8 @@ import { X } from 'lucide-react'
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type HTMLAttributes } from 'react'
 import { cn } from '#nubols/lib/utils'
 import { IconButton } from './button'
+import { WindowDragStrip } from '#nubols/components/ui/window-drag-strip'
+import { keepOpenForWindow } from '#nubols/lib/windowChrome'
 import {
   dialogContentClassName,
   dialogDescriptionClassName,
@@ -33,8 +35,8 @@ export const DialogClose = forwardRef<
 export const DialogOverlay = forwardRef<
   ElementRef<typeof DialogPrimitive.Overlay>,
   ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(function DialogOverlay({ className, ...props }, ref) {
-  return <DialogPrimitive.Overlay ref={ref} className={cn(dialogOverlayClassName, className)} {...props} />
+>(function DialogOverlay({ className, children, ...props }, ref) {
+  return <DialogPrimitive.Overlay ref={ref} className={cn(dialogOverlayClassName, className)} {...props}><WindowDragStrip />{children}</DialogPrimitive.Overlay>
 })
 
 export interface DialogContentProps extends ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
@@ -43,11 +45,12 @@ export interface DialogContentProps extends ComponentPropsWithoutRef<typeof Dial
 }
 
 export const DialogContent = forwardRef<ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(
-  function DialogContent({ children, className, hideClose = false, overlayClassName, ...props }, ref) {
+  function DialogContent({ children, className, hideClose = false, overlayClassName, onInteractOutside, ...props }, ref) {
     return (
       <DialogPrimitive.Portal>
         <DialogOverlay className={overlayClassName} />
-        <DialogPrimitive.Content ref={ref} className={cn(dialogContentClassName, className)} {...props}>
+        <DialogPrimitive.Content ref={ref} className={cn(dialogContentClassName, className)} {...props}
+          onInteractOutside={event => { keepOpenForWindow(event); onInteractOutside?.(event) }}>
           {children}
           {!hideClose && (
             <DialogPrimitive.Close asChild>

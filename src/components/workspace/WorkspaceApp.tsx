@@ -26,6 +26,8 @@ import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } 
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
 import { SettingsShell, type SettingsSection } from '#nubols/components/workspace/SettingsShell'
 import { useChats } from '#nubols/hooks/useChats'
+import { WindowDragStrip } from '#nubols/components/ui/window-drag-strip'
+import { keepOpenForWindow } from '#nubols/lib/windowChrome'
 import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { useChat, type ChatMessage } from '#nubols/hooks/useChat'
 import { recallSettings, rememberSettings, sessionSecurityOverride, settingsFromSession, type ExplicitSecurityMode, type SessionSettings } from '#nubols/lib/sessionSettings'
@@ -1139,7 +1141,8 @@ export default function WorkspaceApp({
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
           >
-            <DialogPrimitive.Content forceMount asChild aria-modal="true" aria-describedby={undefined}
+            <WindowDragStrip />
+            <DialogPrimitive.Content forceMount asChild aria-modal="true" aria-describedby={undefined} onInteractOutside={keepOpenForWindow}
               onOpenAutoFocus={() => { settingsOpener.current ??= settingsFocusTarget() }}
               onCloseAutoFocus={event => {
                 event.preventDefault()
@@ -1151,7 +1154,7 @@ export default function WorkspaceApp({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.985 }}
               transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-5xl"
+              className="relative w-full max-w-5xl"
             >
               <DialogPrimitive.Title className="sr-only">Settings</DialogPrimitive.Title>
               <SettingsShell

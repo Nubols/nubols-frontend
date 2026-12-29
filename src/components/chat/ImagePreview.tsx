@@ -1,3 +1,4 @@
+import { keepOpenForWindow } from '#nubols/lib/windowChrome'
 import * as Dialog from '@radix-ui/react-dialog'
 import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
@@ -65,10 +66,7 @@ export function ImagePreview({ src, label, className, onError, filePath }: {
           <Dialog.Overlay forceMount asChild>
             <motion.div data-image-preview-backdrop className={`fixed inset-0 z-[110] ${MODAL_BACKDROP}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transition} onClick={() => setOpen(false)} />
           </Dialog.Overlay>
-          <Dialog.Content forceMount asChild aria-describedby={undefined} onInteractOutside={event => {
-            // Host window chrome must remain usable without dismissing the image.
-            if (event.target instanceof Element && event.target.closest('[data-runtime-window-chrome]')) event.preventDefault()
-          }}>
+          <Dialog.Content forceMount asChild aria-describedby={undefined} onInteractOutside={keepOpenForWindow}>
             <motion.div className="fixed z-[120] overflow-hidden outline-none" initial={reducedMotion ? expanded : collapsed} animate={expanded} exit={reducedMotion ? { opacity: 0 } : collapsed} transition={transition}>
               <Dialog.Title className="sr-only">{label}</Dialog.Title>
               <img data-image-preview="" data-file-path={filePath} src={src} alt={label} className="size-full object-cover" />

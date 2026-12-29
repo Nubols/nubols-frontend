@@ -59,6 +59,25 @@ async function run() {
   assert(dialog()?.contains(document.activeElement), 'opening from the account popover moves focus into settings')
   escape(); await pause()
   await waitFor(() => !dialog() && document.activeElement === identity, 'closing returns focus to the persistent account trigger, not its removed menu item')
+  assert(!document.querySelector('[data-window-drag-strip]'), 'a browser has no window to drag')
+  const chrome = document.createElement('header')
+  chrome.setAttribute('data-runtime-window-chrome', '')
+  chrome.innerHTML = '<button id="minimize" style="position:fixed;right:0;top:0;z-index:130;pointer-events:auto">Minimize</button>'
+  document.body.append(chrome)
+  await open()
+  const press = async (target: Element) => {
+    for (const type of ['pointerdown', 'pointerup']) target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'mouse' }))
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await pause()
+  }
+  await press(document.getElementById('minimize')!)
+  assert(dialog(), "the window's buttons leave settings open")
+  const strip = document.elementFromPoint(innerWidth / 2, 5)
+  assert(strip?.hasAttribute('data-tauri-drag-region'), 'the window can be dragged above settings: ' + strip?.outerHTML.slice(0, 120))
+  await press(strip!)
+  assert(dialog(), 'dragging leaves settings open')
+  await press(dialog()!.parentElement!)
+  await waitFor(() => !dialog(), 'the backdrop still closes settings')
   document.getElementById('results')!.textContent = 'PASS: settings focus containment, nested Escape, dismissal and focus restoration under Strict Mode'
 }
 void run().catch(error => { document.getElementById('results')!.textContent = `FAIL: ${error.stack}` })
