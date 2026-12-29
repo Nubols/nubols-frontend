@@ -1,9 +1,10 @@
 /**
  * Where the item held in the sidebar was grabbed: the pointer's distance from
- * its top, and its height. Set when a drag starts. `y` is where the pointer
+ * its top, and its height. Set when a drag starts. `slip` is how far the
+ * pointer moved before that. `y` is where the pointer
  * is, and `slot` the place in its list that a held session last opened.
  */
-export const hold: { current: { offset: number; height: number; startY: number; list: Element | null; y: number; slot: number } | null } = { current: null }
+export const hold: { current: { offset: number; height: number; startY: number; slip: number; list: Element | null; y: number; slot: number } | null } = { current: null }
 
 /**
  * An item's place in the layout, read from the page: dnd-kit's own

@@ -48,7 +48,8 @@ interface DndState {
   /** The held item follows a pointer, rather than the keyboard. */
   following: boolean
 }
-const DndStateContext = createContext<DndState>({ reordering: false, targetGroup: null, following: false })
+const IDLE: DndState = { reordering: false, targetGroup: null, following: false }
+const DndStateContext = createContext<DndState>(IDLE)
 const useSidebarDnd = () => useContext(DndStateContext)
 
 const itemOf = (data: unknown) => (data as { item?: DragItem } | undefined)?.item
@@ -130,7 +131,7 @@ const keepFolderInList: Modifier = ({ active, transform }) => {
   if (!hold.current?.list) return { ...transform, x: 0 }
   const list = hold.current.list.getBoundingClientRect()
   const start = hold.current.startY - hold.current.offset
-  const top = Math.max(list.top, Math.min(start + transform.y, list.bottom - hold.current.height))
+  const top = Math.max(list.top, Math.min(start + transform.y - hold.current.slip, list.bottom - hold.current.height))
   return { ...transform, x: 0, y: top - start }
 }
 
@@ -232,9 +233,10 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
     const rect = event.over?.rect
     onOver?.(from, to ?? null, rect ? pointerY > rect.top + rect.height / 2 : false, pointerY)
   }
-  if (!enabled) return <DndStateContext.Provider value={{ reordering: false, targetGroup: null, following: false }}>{children}</DndStateContext.Provider>
+  const state = useMemo(() => ({ reordering, targetGroup, following }), [reordering, targetGroup, following])
+  if (!enabled) return <DndStateContext.Provider value={IDLE}>{children}</DndStateContext.Provider>
   return (
-    <DndStateContext.Provider value={{ reordering, targetGroup, following }}>
+    <DndStateContext.Provider value={state}>
       <DndContext
         sensors={reordering ? all : mouseOnly}
         collisionDetection={collisions}
@@ -251,9 +253,11 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
           // not the first with its key: every machine can have a folder of that name.
           const node = (start.target as Element | null)?.closest(`[data-sortable-key="${window.CSS.escape(String(event.active.id))}"]`)
           const rect = node && layoutRect(node as HTMLElement)
+          // It leaves from where it lies: the pixels that started the drag are not made up for.
+          const slip = startY === undefined ? 0 : Math.max(-CLICK_SLIP, Math.min((pointerY ?? startY) - startY, CLICK_SLIP))
           // From the keyboard there is no pointer to follow.
           hold.current = rect && startY !== undefined ? {
-            offset: startY - rect.top, height: rect.height, startY, list: node!.parentElement,
+            offset: startY + slip - rect.top, height: rect.height, startY: startY + slip, slip, list: node!.parentElement,
             y: pointerY ?? startY, slot: sortOf(event.active.data.current)?.index ?? 0,
           } : null
           setFollowing(hold.current !== null)
@@ -297,11 +301,12 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
 }
 
 /**
- * Puts a held session where it was grabbed, under the pointer: whatever slot
- * it has, in whichever folder, and while the list scrolls.
+ * Puts a held item where it was grabbed, under the pointer: whatever slot a
+ * session has, in whichever folder, and while the list scrolls. dnd-kit's own
+ * transform comes a render late and wavers as it measures the moving item.
  */
 function placeHeld(element: HTMLElement | null) {
-  const list = element?.parentElement?.closest('[data-sortable-key]')?.parentElement?.getBoundingClientRect()
+  const list = (element?.parentElement?.closest('[data-sortable-key]')?.parentElement ?? hold.current?.list)?.getBoundingClientRect()
   if (!element || !list || !hold.current) return
   const top = Math.max(list.top, Math.min(hold.current.y - hold.current.offset, list.bottom - hold.current.height))
   element.style.transform = `translateY(${top - layoutRect(element).top}px)`
@@ -376,10 +381,15 @@ export function Sortable({ id, item, disabled = false, handleOnly = false, class
   })
   // Held over something outside its list (a project header), the held item
   // stays in its slot rather than shifting back to where the drag started.
-  const follows = isDragging && following && item.type === 'chat'
+  const follows = isDragging && following
   const shift = follows || (isDragging && overIndex === -1) ? null : transform
   const attachBoth = useFollowPointer(follows, attachNode)
   const whole = !reordering && !disabled && !handleOnly
+  // dnd-kit renders every Sortable at each step of a drag; what is in it is
+  // drawn again only when it changes, or a long list would freeze as one starts.
+  const handled = (reordering || handleOnly) && !disabled
+  const content = useMemo(() => children(handled ? { attributes, listeners, attach } : null, isDragging),
+    [children, handled, attributes, listeners, attach, isDragging])
   return (
     <div
       ref={attachBoth}
@@ -391,7 +401,7 @@ export function Sortable({ id, item, disabled = false, handleOnly = false, class
       style={{ transform: CSS.Translate.toString(shift), transition: follows ? undefined : transition }}
       {...(whole ? listeners : {})}
     >
-      {children((reordering || handleOnly) && !disabled ? { attributes, listeners, attach } : null, isDragging)}
+      {content}
     </div>
   )
 }

@@ -44,8 +44,8 @@ async function run() {
   await pause(900)
   assert(names() === 'a1,a2,sub,a3,b1,b2', 'six sessions: ' + names())
   const from = top('a1'), size = top('a2') - from, grabbed = from + 9, a2 = top('a2')
-  mouse('mousedown', button('a1'), x, grabbed)
-  await move(grabbed + 7)
+  mouse('mousedown', button('a1'), x, grabbed - 3)
+  await move(grabbed); assert(document.documentElement.hasAttribute('data-dragging'), 'held after 3px'); near(top('a1'), from, 'and it leaves from where it was')
   for (const by of [9, 16, Math.floor(size / 2) - 4]) { await move(grabbed + by); near(top('a1'), from + by, 'held') }
   await pause(250); near(top('a2'), a2, 'nothing makes room yet')
   // a2 has a subagent: both make room once past the last of them.
@@ -62,7 +62,7 @@ async function run() {
 
   // Into the other folder, never leaving the pointer, whatever makes room.
   const second = top('a1') + 9, target = top('b1')
-  mouse('mousedown', button('a1'), x, second)
+  mouse('mousedown', button('a1'), x, second - 3); await move(second)
   for (let y = second + 7; y < target + size * 0.8 + 9; y += 11) { await move(y); near(top('a1'), y - 9, 'held on its way to the other folder') }
   await pause(300)
   const end = target + size * 0.8 + 9
@@ -74,7 +74,7 @@ async function run() {
 
   // Let go where it was: back to it.
   const rest = top('b2'), before = saves
-  mouse('mousedown', button('b2'), x, rest + 9); await move(rest + 2); await move(rest + 1)
+  mouse('mousedown', button('b2'), x, rest + 12); await move(rest + 9); await move(rest + 2); await move(rest + 1)
   near(top('b2'), rest - 8, 'held a little higher')
   mouse('mouseup', document, x, rest + 1); await frame()
   assert(top('b2') < rest - 2, 'it slides back rather than jumping')

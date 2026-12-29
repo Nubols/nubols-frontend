@@ -48,9 +48,9 @@ async function run() {
   const height = top(next) - top(held)
   const section = (name: string) => header(name).closest<HTMLElement>('[data-sortable-key]')!
   const held1 = section(held)
-  mouse('mousedown', header(held).querySelector('button')!, x, grabbed)
+  mouse('mousedown', header(held).querySelector('button')!, x, grabbed - 3)
   const move = async (y: number) => { mouse('mousemove', document, x + 25, y); await pause(30) }
-  await move(grabbed + 7) // Starts the drag.
+  await move(grabbed) // Starts the drag, with the folder where it was.
   // It never leaves the pointer, wherever it goes.
   const nextHeight = section(next).getBoundingClientRect().height
   const swap = section(next).getBoundingClientRect().top + nextHeight / 2 - section(held).getBoundingClientRect().bottom
@@ -88,7 +88,7 @@ async function run() {
   assert(Math.abs(top(before[3]) - others[2]) < 1.5 && Math.abs(top(next) - (others[1] - height)) < 1.5, 'all in their places')
   // Let go where it was: back to it, and nothing saved.
   const rest = top(held)
-  mouse('mousedown', header(held).querySelector('button')!, x, rest + 9)
+  mouse('mousedown', header(held).querySelector('button')!, x, rest + 6); await move(rest + 9)
   mouse('mousemove', document, x, rest + 17); await pause(40)
   mouse('mousemove', document, x, rest + 21); await pause(40)
   assert(Math.abs(top(held) - rest - 12) < 1.5, 'held a little lower')
