@@ -25,6 +25,9 @@ const run = async () => {
   dot.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
   await pause(900)
   if (document.querySelector('[role=tooltip]')?.textContent !== 'Offline') throw new Error('no tooltip')
+  const tip = document.querySelector('[data-radix-popper-content-wrapper]')!.getBoundingClientRect()
+  const gap = dot.querySelector('[aria-hidden="true"]')!.getBoundingClientRect().top - tip.bottom
+  if (gap < 0 || gap > 10) throw new Error(`the tooltip is ${gap}px from the dot`)
   document.getElementById('results')!.textContent = 'PASS: each runtime shows whether it answers'
 }
 void run().catch(error => { document.getElementById('results')!.textContent = 'FAIL: ' + error.message })

@@ -74,10 +74,10 @@ export function RuntimeHeader({ label, connection, open, onToggle }: { label: st
     <span className="truncate">{label}</span>
     <Tooltip>
       <TooltipTrigger asChild>
-        {/* The space around the dot is part of what the pointer can hit. */}
-        <span className="flex shrink-0 self-stretch items-center px-1"><StatusDot tone={STATUS[connection].tone} /><span className="sr-only">{STATUS[connection].label}</span></span>
+        {/* A little more than the dot for the pointer to hit; as tall as the row, the tooltip would open far from it. */}
+        <span className="flex shrink-0 items-center p-1"><StatusDot tone={STATUS[connection].tone} className="opacity-55" /><span className="sr-only">{STATUS[connection].label}</span></span>
       </TooltipTrigger>
-      <TooltipContent side="top">{STATUS[connection].label}</TooltipContent>
+      <TooltipContent side="top" sideOffset={2}>{STATUS[connection].label}</TooltipContent>
     </Tooltip>
     {open ? <ChevronDown size={13} className={chevron} /> : <ChevronRight size={13} className={chevron} />}
   </button>

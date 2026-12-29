@@ -162,7 +162,7 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
               setAccess(value => value && { ...value, on, ready: false, problem: null })
               void run(async () => {
                 try {
-                  setAccess(await setPhoneAccess(on))
+                  setAccess(await setPhoneAccess(on, signedIn))
                 } catch (reason) {
                   setAccess(await fetchPhoneAccess()) // what is true, not what was asked
                   throw reason

@@ -53,7 +53,8 @@ async function ask<T>(path = '', method = 'GET', body?: unknown): Promise<T> {
 }
 
 export const fetchPhoneAccess = () => ask<PhoneAccess>()
-export const setPhoneAccess = (on: boolean) => ask<PhoneAccess>('', 'PUT', { on })
+/** With `account`, one switch does both: the owner's Cloud account lists it too. */
+export const setPhoneAccess = (on: boolean, account = false) => ask<PhoneAccess>('', 'PUT', { on, ...(on && account ? { account } : {}) })
 export const setPhoneAccount = (account: boolean) => ask<PhoneAccess>('', 'PUT', { account })
 export const createPhoneCode = () => ask<{ link: string; seconds: number }>('/code', 'POST')
 export const answerPhone = (number: string, accept: boolean) => ask<PhoneAccess>('/answer', 'POST', { number, accept })
