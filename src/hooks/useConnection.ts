@@ -19,6 +19,11 @@ export function useListedConnection(runtime: string | null | undefined): Connect
   return useSyncExternalStore(watch, () => (runtime ? known.get(runtime) : undefined) ?? 'connecting')
 }
 
+/** Which of these listed runtimes are known to be off, as one text that only changes when that does. */
+export function useOffline(runtimes: readonly string[]): string {
+  return useSyncExternalStore(watch, () => runtimes.filter(id => known.get(id) === 'offline').join('\n'))
+}
+
 /**
  * Whether the runtime can be reached, from the status stream that is always
  * open: the runtime answers it at once with a snapshot, and it reconnects by

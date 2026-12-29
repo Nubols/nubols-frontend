@@ -120,6 +120,9 @@ export interface UsageSessionSummary extends UsageTotals {
   sessionId: string
   displayName: string
   lastOccurredAt: number
+  /** With several machines: which one, and the session's name there. */
+  machine?: string
+  chatName?: string
 }
 export interface UsageModelSummary extends UsageTotals {
   provider: string
@@ -188,7 +191,10 @@ export interface UsageComparison {
 export interface UsageSnapshot {
   personal: UsageSummary
   comparison?: UsageComparison | null
+  /** With several machines: each one's own usage, or why it is not included. */
+  machines?: MachineUsage[]
 }
+export interface MachineUsage { id: string; label: string; usage?: UsageSummary; error?: string }
 export interface UsageDataSource {
   /** Isolates cached snapshots when the host changes identity/runtime. */
   cacheKey: string

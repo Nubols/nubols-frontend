@@ -86,7 +86,15 @@ one, which never changes the machine in use. Each entry says how to reach it
 - `look` and `onLook`: its icon and color, and how to save them. `MachineIcon` draws
   one. `useOwnMachine` and `saveOwnLook` keep this computer's in its runtime;
   `readMachineLook` and `saveMachineLook` keep another machine's on this device.
-- `locked`: why this device cannot change its providers and models.
+- `locked`: why this device cannot change its providers and models. Its agents and
+  capabilities are then only shown too.
+- `usage`: its `UsageDataSource`, when its own runtime does not keep its usage.
+
+The same list gives the sidebar's pages their machines. Agents and Capabilities
+get the menu. Search and `PersonalDashboard` ask every machine at once and show
+the results together, naming those that did not answer. The host does nothing
+more than pass the list; opening a result calls `runtimeDirectory.open`. With one
+machine, none of these pages mentions machines.
 
 `runtimeDirectory.device` says what the app itself is. The foot of the sidebar
 names it, whichever machine is in use.

@@ -15,7 +15,7 @@ import { ToolPolicyPicker } from '../ui/tool-policy-picker'
 import { WorkspaceCard } from '../ui/workspace-card'
 
 /** An agent. Its icon, model, security and tools change right here; the rest of the card opens its editor. */
-export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange, onDelete, index, reduceMotion }: {
+export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange, onDelete, index, reduceMotion, readOnly = false }: {
   agent: AgentInfo
   /** What an agent that leaves these out runs with. */
   defaults: { model: string; effort: ReasoningEffort; securityMode: SecurityMode }
@@ -26,6 +26,8 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
   onDelete: () => void
   index: number
   reduceMotion: boolean
+  /** It can be read here, not changed. */
+  readOnly?: boolean
 }) {
   const isDefault = agent.name === 'Default'
   // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
@@ -57,7 +59,7 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
           ? { duration: 0 }
           : { duration: 0.42, delay: Math.min(index, 8) * 0.045, ease: [0.22, 1, 0.36, 1] }}>
         <div className="flex items-center gap-2">
-          <AgentIconPicker agent={agent} className="relative z-10" onChange={current ? onChange : undefined} />
+          <AgentIconPicker agent={agent} className="relative z-10" onChange={current && !readOnly ? onChange : undefined} />
           <h2 className="min-w-0 flex-1 text-ui-lg font-semibold text-white/85">
             {/* Covers the card, so a click beside the controls opens the agent. */}
             <button type="button" onClick={onOpen}
@@ -66,7 +68,7 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
             </button>
           </h2>
           {isDefault && <span className="rounded-[var(--radius-pill)] bg-white/[0.08] px-2 py-0.5 text-ui-2xs text-white/45">Default</span>}
-          {current && !isBuiltInAgent(agent.name) && (
+          {current && !readOnly && !isBuiltInAgent(agent.name) && (
             <AgentDeleteButton name={agent.name} onDelete={onDelete} size="compact"
               className="relative z-10 opacity-0 transition-opacity focus-visible:opacity-100 aria-expanded:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100 [@media(hover:none)]:opacity-100" />
           )}
@@ -75,7 +77,7 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
           {agent.description || 'Add a description'}
         </p>
         <div className="-mx-2 -mb-1.5 mt-auto flex min-w-0 flex-wrap items-center gap-y-1 pt-2 text-ui-xs max-sm:text-ui-sm text-[var(--color-text-muted)]">
-          <div className="relative z-10 flex min-w-0 max-w-full items-center">
+          <div inert={readOnly} className="relative z-10 flex min-w-0 max-w-full items-center">
             <RuntimeModelSelector
               appearance="card"
               models={models}

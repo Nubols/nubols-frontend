@@ -7,19 +7,43 @@ import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { Pagination } from '#nubols/components/ui/pagination'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { useRemembered } from '#nubols/hooks/useRemembered'
-import { runtimeTransport, searchChats, type ChatSearchPage } from '#nubols/lib/api'
+import { runtimeTransport, searchChats, type ChatSearchPage, type ChatSearchResult } from '#nubols/lib/api'
+import { askMachines, firstResults, listNames, mergeResults } from '#nubols/lib/askMachines'
+import { useOffline } from '#nubols/hooks/useConnection'
+import { useListedMachines } from '#nubols/hooks/useListedMachines'
+import { MachineMenu, type SettingsMachine } from '#nubols/components/workspace/SettingsMachines'
 import { plainSnippet } from '#nubols/lib/promptOutline'
 import { displayChatTitle } from '#nubols/lib/chatTitle'
 import { cn } from '#nubols/lib/utils'
 
-const isSearchPage = (value: unknown): value is ChatSearchPage => typeof value === 'object' && value !== null
+interface Found extends Omit<ChatSearchPage, 'chats'> {
+  chats: Array<ChatSearchResult & { /** Its id, with several machines. */ machine?: string }>
+  /** Names of the machines whose chats are not in it. */
+  missing?: string[]
+}
+const NONE: SettingsMachine[] = []
+const isSearchPage = (value: unknown): value is Found => typeof value === 'object' && value !== null
 
-export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelectChat: (name: string) => void; onNewChat: () => void; revision?: string }) {
+export function SearchView({ onSelectChat, onNewChat, revision = '', machines: listed = NONE }: {
+  /** `machine`: the id of the one the chat is on, when there are several. */
+  onSelectChat: (name: string, machine?: string) => void
+  onNewChat: () => void
+  revision?: string
+  /** All of them, the one in use included. With several, their chats are searched together. */
+  machines?: SettingsMachine[]
+}) {
+  const machines = useListedMachines(listed)
+  const several = machines.length > 1
+  const [chosenId, setChosen] = useState<string | null>(null)
+  const chosen = several ? listed.find(machine => machine.id === chosenId) ?? null : null
+  const only = several ? machines.find(machine => machine.id === chosenId) ?? null : null
+  const offline = useOffline(several ? machines.map(machine => machine.id) : [])
+  const scope = several ? only?.id ?? 'all' : ''
   const [query, setQuery] = useState('')
   const [completedRequest, setCompletedRequest] = useState<string | null>(null)
-  const [found, setData] = useState<ChatSearchPage | null>(null)
+  const [found, setData] = useState<Found | null>(null)
   // The latest conversations, shown when Search opens again while they refresh.
-  const [latest, setLatest] = useRemembered<ChatSearchPage | null, ChatSearchPage>(runtimeTransport(), 'search', null, isSearchPage)
+  const [latest, setLatest] = useRemembered<Found | null, Found>(runtimeTransport(), several ? `search:${scope}` : 'search', null, isSearchPage)
   const [lastError, setError] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
   const [page, setPage] = useState(1)
@@ -43,7 +67,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
     return () => window.removeEventListener('focus', refresh)
   }, [])
 
-  const requestKey = JSON.stringify([query.trim(), pageSize, page, retry, revision])
+  const requestKey = JSON.stringify([query.trim(), pageSize, page, retry, revision, scope, offline])
   const busy = completedRequest !== requestKey
   const error = busy ? null : lastError
   const data = found ?? (busy && !lastError && !query.trim() ? latest : null)
@@ -51,7 +75,26 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      void searchChats(query.trim(), pageSize, (page - 1) * pageSize, controller.signal)
+      const search = async (): Promise<Found> => {
+        const text = query.trim(), offset = (page - 1) * pageSize
+        if (!several) return searchChats(text, pageSize, offset, controller.signal)
+        const off = offline.split('\n')
+        if (only) {
+          if (off.includes(only.id)) throw new Error(`Can’t reach ${only.label}. Check that it’s on and awake.`)
+          const result = await searchChats(text, pageSize, offset, controller.signal, only.transport)
+          return { ...result, chats: result.chats.map(chat => ({ ...chat, machine: only.id })) }
+        }
+        const asked = await askMachines(machines.filter(machine => !off.includes(machine.id)),
+          (machine, signal) => firstResults((limit, from) => searchChats(text, limit, from, signal, machine.transport), offset + pageSize), controller.signal)
+        const answers = asked.flatMap(({ machine, value }) => value ? [{ machine: machine.id, ...value }] : [])
+        if (!answers.length) throw new Error('None of your machines can be reached.')
+        return {
+          chats: mergeResults(answers).slice(offset, offset + pageSize), limit: pageSize, offset,
+          total: answers.reduce((sum, answer) => sum + answer.total, 0), total_chats: answers.reduce((sum, answer) => sum + answer.total_chats, 0),
+          missing: machines.filter(machine => !answers.some(answer => answer.machine === machine.id)).map(machine => machine.label),
+        }
+      }
+      void search()
         .then(result => {
           if (controller.signal.aborted) return
           setData(result)
@@ -68,19 +111,22 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
         .finally(() => { if (!controller.signal.aborted) setCompletedRequest(requestKey) })
     }, query.trim() ? 200 : 0)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [query, pageSize, page, retry, revision, requestKey, setLatest])
+  }, [query, pageSize, page, retry, revision, requestKey, setLatest, machines, several, only, offline])
 
   const results = data?.chats ?? []
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize))
   const currentPage = Math.min(page, pages)
   // The first page, before any result arrived, shows as a skeleton.
   const firstLoad = busy && !data && !lastError
-  const visible = firstLoad ? placeholderSearchResults(pageSize) : results
+  const missing = data?.missing ?? []
+  const visible: Found['chats'] = firstLoad ? placeholderSearchResults(pageSize) : results
 
   return (
     <section data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
       <ContentContainer gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col">
-        <PageHeader title="Search" description="Find a conversation. Pick up where you left off." />
+        <PageHeader title="Search"
+          aside={several ? <MachineMenu of="Search" machines={listed} value={chosen} onChange={id => { setChosen(id); setPage(1); setData(null) }} all={() => { setChosen(null); setPage(1); setData(null) }} /> : undefined}
+          description="Find a conversation. Pick up where you left off." />
         <label className="ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
             <Search aria-hidden="true" size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
             <input
@@ -96,18 +142,20 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
           <span role="status">{busy ? 'Searching…' : query.trim() ? 'Matching conversations' : 'Recent conversations'}</span>
           <span>{data ? `${data.total} ${query.trim() ? 'matching ' : ''}${data.total === 1 ? 'chat' : 'chats'}` : ''}</span>
         </div>
+        {missing.length > 0 && <p role="status" className="-mt-2 shrink-0 pb-3 text-xs text-[var(--color-status-warning)]">{listNames(missing)} can’t be reached, so {missing.length === 1 ? 'its' : 'their'} chats aren’t included.</p>}
         <div ref={listRef} className="min-h-0 flex-1 overflow-hidden" aria-busy={busy}>
           <SkeletonWhen loading={firstLoad} label="Loading conversations">
           <motion.div className="flex h-full flex-col" key={`${query.trim()}-${currentPage}`} initial={reducedMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: busy && !firstLoad ? 0.5 : 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
-            {visible.map(chat => <article key={chat.name} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name) } }} className="group relative flex h-[72px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-4 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
+            {visible.map(chat => <article key={`${chat.machine ?? ''}/${chat.name}`} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name, chat.machine) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name, chat.machine) } }} className="group relative flex h-[72px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-4 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
               <MessageSquare size={18} className="shrink-0 text-[var(--color-text-disabled)]" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{displayChatTitle(chat.display_name || chat.name)}</div>
                 <div className="mt-1 truncate text-xs text-[var(--color-text-muted)]">{chat.snippet ? plainSnippet(chat.snippet) : 'No messages yet.'}</div>
               </div>
-              <div className="w-[30%] min-w-0 max-w-48 shrink-0 text-right text-xs text-[var(--color-text-muted)]">
+              <div className={cn(chat.machine && !only ? 'w-[34%]' : 'w-[30%]', 'min-w-0 max-w-48 shrink-0 text-right text-xs text-[var(--color-text-muted)]')}>
                 <time dateTime={new Date(chat.updated_at_ms).toISOString()} title={new Date(chat.updated_at_ms).toLocaleString()} className="block leading-5">{new Date(chat.updated_at_ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
-                <span className="mt-1 flex items-center justify-end gap-1.5"><Folder size={12} className="shrink-0" /><span className="truncate">{chat.project}</span></span>
+                {chat.machine && !only && <MachineOf machine={listed.find(machine => machine.id === chat.machine)} />}
+                <span className={cn('flex items-center justify-end gap-1.5', chat.machine && !only ? 'mt-0.5' : 'mt-1')}><Folder size={12} className="shrink-0" /><span className="truncate">{chat.project}</span></span>
               </div>
             </article>)}
             {!busy && error && <div role="alert" className="py-10 text-center text-sm text-[var(--color-text-muted)]"><p>{error}</p><Button variant="ghost" className="mt-3" onClick={() => setRetry(current => current + 1)}>Retry</Button></div>}
@@ -119,4 +167,11 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
       </ContentContainer>
     </section>
   )
+}
+
+/** The machine a result is on. */
+function MachineOf({ machine }: { machine?: SettingsMachine }) {
+  return machine && <span className="flex items-center justify-end gap-1.5 text-[var(--color-text-secondary)]">
+    <span aria-hidden="true" className="shrink-0 [&>svg]:size-3">{machine.icon}</span><span className="truncate">{machine.label}</span>
+  </span>
 }

@@ -1,13 +1,14 @@
 import { chatRowTitle, isGeneratedChatName } from '../lib/chatTitle'
 import { sourcePresentation } from '../components/ui/model-icon-presentation'
 import { planWindowLabel } from '../components/workspace/planUsage'
+import type { RuntimeTransport } from '../runtime/transport'
 import { fetchPlanLimits, runtimeTransport, type PlanLimits, type PlanWindow } from '../lib/api'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { UsageMeter } from '#nubols/components/ui/usage-meter'
 import { Skeleton } from '../components/ui/skeleton'
 import { placeholderUsage } from '../lib/placeholders'
 import { usageSnapshotCache, usageSnapshotKey, type ReadyUsageState } from './usageSnapshots'
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { floatingSurfaceVariants } from '../components/ui/floating-variants'
 import { cn } from '#nubols/lib/utils'
 import { useModelColors, useModelName } from './modelPresentation'
@@ -15,7 +16,7 @@ import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { Pagination } from '#nubols/components/ui/pagination'
 import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalLink } from '../lib/externalLink'
-import { apiUsage, byUsage, costSourceSummary, currentWindow, missingLimitsNote, planColor, planRows, usedPercentLabel, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type UsageDataSource } from './usage'
+import { apiUsage, byUsage, costSourceSummary, currentWindow, missingLimitsNote, planColor, planRows, usedPercentLabel, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type MachineUsage, type UsageDataSource } from './usage'
 import {
   Button,
   ContentContainer,
@@ -34,6 +35,7 @@ import { BsAnthropic, BsOpenai } from 'react-icons/bs'
 import { SiX } from 'react-icons/si'
 import { FcGoogle } from 'react-icons/fc'
 import type { IconType } from 'react-icons'
+import { listNames } from '#nubols/lib/askMachines'
 import { usageSegments } from '#nubols/lib/usageSegments'
 
 export interface UsageDashboardProps {
@@ -41,7 +43,15 @@ export interface UsageDashboardProps {
   comparisonLabel?: string
   comparisonDescription?: string
   onClose?: () => void
+  /** Beside the title, to choose a machine. */
+  machineMenu?: ReactNode
+  /** Whose plan limits are asked; the machine in use by default. */
+  transport?: RuntimeTransport
+  /** How each machine of a shared summary is reached and shown. */
+  machineOf?: (id: string) => UsageMachine | undefined
 }
+
+export interface UsageMachine { icon: ReactNode; transport: RuntimeTransport }
 
 
 type UsageState =
@@ -66,24 +76,25 @@ const OpenCodeIcon: IconType = props => (
 const isPlanWindows = (value: unknown): value is PlanWindow[] => Array.isArray(value)
 
 /** One row per subscription: what this runtime used of it, and its limits when the provider reports them. */
-function PlansSection({ personal, headingId }: { personal: PersonalUsageResponse; headingId: string }) {
+function PlansSection({ personal, transport, machine }: { personal: PersonalUsageResponse; transport: RuntimeTransport; machine?: ReactNode }) {
+  const headingId = useId()
   // The summary has the limits as last reported; the providers are asked for
   // today's while those show.
-  const [latest, setLatest] = useRemembered<PlanWindow[] | null, PlanWindow[]>(runtimeTransport(), 'plan-limits', null, isPlanWindows)
+  const [latest, setLatest] = useRemembered<PlanWindow[] | null, PlanWindow[]>(transport, 'plan-limits', null, isPlanWindows)
   const [limits, setLimits] = useState<PlanLimits | null | 'failed'>(null)
   useEffect(() => {
     let active = true
-    void fetchPlanLimits()
+    void fetchPlanLimits(transport)
       .then(next => { if (active) { setLatest(next.windows); setLimits(next) } })
       .catch(() => { if (active) setLimits('failed') })
     return () => { active = false }
-  }, [personal, setLatest])
+  }, [personal, transport, setLatest])
   const rows = planRows(personal, latest)
   if (rows.length === 0) return null
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-base font-semibold text-[var(--color-text-primary)]">Plans</h2>
-      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Used through this runtime. Limits cover everything on the account.</p>
+      <h2 id={headingId} className="text-base font-semibold text-[var(--color-text-primary)]"><span className="flex flex-wrap items-center gap-x-2">Plans{machine}</span></h2>
+      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Used through this machine. Limits cover everything on the account.</p>
       <ul className="mt-3 divide-y divide-[var(--color-border-subtle)]">
         {rows.map(row => {
           const { name, usage, groups } = row
@@ -152,14 +163,37 @@ function PlanWindowMeter({ plan, window }: { plan: string; window: PlanWindow })
   )
 }
 
+function MachineName({ icon, label }: { icon: ReactNode; label: string }) {
+  return <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-[var(--color-text-secondary)]">
+    <span aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)] [&>svg]:size-[15px]">{icon}</span>
+    <span className="truncate">{label}</span>
+  </span>
+}
+
+/** What each machine adds to the totals above, and which ones are missing from them. */
+function MachinesSection({ machines, machineOf }: { machines: MachineUsage[]; machineOf?: (id: string) => UsageMachine | undefined }) {
+  const headingId = useId()
+  return <section aria-labelledby={headingId}>
+    <h2 id={headingId} className="text-base font-semibold text-[var(--color-text-primary)]">By machine</h2>
+    <ul className="mt-3 divide-y divide-[var(--color-border-subtle)]">
+      {machines.map(({ id, label, usage, error }) => <li key={id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-sm">
+        <MachineName icon={machineOf?.(id)?.icon} label={label} />
+        <p className="tabular-nums text-[var(--color-text-muted)]">{usage
+          ? `${formatNumber(usage.sessions.length)} ${plural(usage.sessions.length, 'session', 'sessions')} · ${formatNumber(usage.totals.totalTokens)} tokens · ${formatCurrencyMicrousd(usageCost(usage.totals))}`
+          : `Not included. ${error ?? 'It can’t be reached.'}`}</p>
+      </li>)}
+    </ul>
+  </section>
+}
+
 /** What ran on API keys or local models rather than on a plan, one row per provider. */
-function ApiSection({ personal }: { personal: PersonalUsageResponse }) {
+function ApiSection({ personal, several }: { personal: PersonalUsageResponse; several: boolean }) {
   const headingId = useId()
   const rows = apiUsage(personal)
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className="text-base font-semibold text-[var(--color-text-primary)]">API</h2>
-      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Used through this runtime outside your plans: API keys and local models.</p>
+      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Used through {several ? 'these machines' : 'this machine'} outside your plans: API keys and local models.</p>
       {rows.length === 0 ? <p className="py-3 text-sm text-[var(--color-text-muted)]">No API requests in this period.</p> : (
         <ul className="mt-3 divide-y divide-[var(--color-border-subtle)]">
           {rows.map(row => (
@@ -176,7 +210,7 @@ function ApiSection({ personal }: { personal: PersonalUsageResponse }) {
   )
 }
 
-export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDescription = 'Usage across this group.', onClose }: UsageDashboardProps) {
+export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDescription = 'Usage across this group.', onClose, machineMenu, transport = runtimeTransport(), machineOf }: UsageDashboardProps) {
   const cacheKey = dataSource.cacheKey
   const [rangeDays, setRangeDays] = useState<UsageRange>(30)
   const [metric, setMetric] = useState<UsageMetric>('tokens')
@@ -194,9 +228,9 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
   const loadUsage = useCallback((signal?: AbortSignal) => {
     const requestId = ++requestSequence.current
     const snapshotKey = usageSnapshotKey(cacheKey, rangeDays)
-    return dataSource.load(rangeDays, signal).then(({ personal, comparison: organization = null }) => {
+    return dataSource.load(rangeDays, signal).then(({ personal, comparison: organization = null, machines }) => {
       if (!signal?.aborted && requestId === requestSequence.current) {
-        const nextUsage: ReadyUsageState = { status: 'ready', personal, organization }
+        const nextUsage: ReadyUsageState = { status: 'ready', personal, organization, machines }
         const previousUsage = usageSnapshotCache.get(snapshotKey)
         const changed = previousUsage !== undefined
           && JSON.stringify(previousUsage) !== JSON.stringify(nextUsage)
@@ -235,6 +269,7 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
       <main>
         <PageHeader
           title="Usage"
+          aside={machineMenu}
           description="Track model activity across your sessions."
           action={(
             <div className="flex max-w-full flex-wrap items-center gap-3">
@@ -278,6 +313,7 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
           <Skeleton label="Loading usage">
             <UsageOverview
               personal={placeholderUsage(rangeDays)}
+              transport={transport}
               organization={null}
               comparisonLabel={comparisonLabel}
               comparisonDescription={comparisonDescription}
@@ -301,6 +337,9 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
             <UsageOverview
               personal={usage.personal}
               organization={usage.organization}
+              machines={usage.machines}
+              machineOf={machineOf}
+              transport={transport}
               comparisonLabel={comparisonLabel}
               comparisonDescription={comparisonDescription}
               metric={metric}
@@ -318,6 +357,9 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
 function UsageOverview({
   personal,
   organization,
+  machines,
+  machineOf,
+  transport,
   comparisonLabel,
   comparisonDescription,
   metric,
@@ -327,6 +369,9 @@ function UsageOverview({
 }: {
   personal: PersonalUsageResponse
   organization: OrganizationUsageResponse | null
+  machines?: MachineUsage[]
+  machineOf?: (id: string) => UsageMachine | undefined
+  transport: RuntimeTransport
   comparisonLabel: string
   comparisonDescription: string
   metric: UsageMetric
@@ -334,8 +379,8 @@ function UsageOverview({
   breakdownMode: BreakdownMode
   onBreakdownModeChange: (mode: BreakdownMode) => void
 }) {
-  const subscriptionHeadingId = useId()
   const planCost = personal.totals.planCostMicrousd ?? 0
+  const missing = (machines ?? []).filter(machine => !machine.usage).map(machine => machine.label)
   return (
     <TooltipProvider delayDuration={250}>
       <div className="space-y-10">
@@ -357,6 +402,7 @@ function UsageOverview({
                 : '* Provider-reported costs and list-price estimates; subscription charges excluded.'
               : `Across ${formatNumber(personal.sessions.length)} active ${plural(personal.sessions.length, 'session', 'sessions')}`}
           </p>
+          {missing.length > 0 && <p role="status" className="mt-2 text-xs text-[var(--color-status-warning)]">{listNames(missing)} {missing.length === 1 ? 'isn’t' : 'aren’t'} included in these totals.</p>}
           <p className="mt-2 text-xs text-[var(--color-text-muted)]">Calendar days in {personal.timezone}.</p>
           {personal.completeness && (
             <p className="mt-2 text-xs text-[var(--color-text-muted)]">
@@ -385,8 +431,14 @@ function UsageOverview({
         timeline={personal.timeline}
       />
 
-      <PlansSection personal={personal} headingId={subscriptionHeadingId} />
-      <ApiSection personal={personal} />
+      {machines && <MachinesSection machines={machines} machineOf={machineOf} />}
+      {machines
+        ? machines.map(({ id, label, usage }) => {
+            const machine = machineOf?.(id)
+            return usage && machine && <PlansSection key={id} personal={usage} transport={machine.transport} machine={<MachineName icon={machine.icon} label={label} />} />
+          })
+        : <PlansSection personal={personal} transport={transport} />}
+      <ApiSection personal={personal} several={Boolean(machines)} />
 
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
@@ -871,8 +923,8 @@ function BreakdownTable({ personal, mode, metric }: {
         }))
       : personal.sessions.map(session => ({
           id: session.sessionId,
-          label: chatRowTitle({ name: session.sessionId, display_name: isGeneratedChatName(session.displayName) ? null : session.displayName || null }),
-          detail: '',
+          label: chatRowTitle({ name: session.chatName ?? session.sessionId, display_name: isGeneratedChatName(session.displayName) ? null : session.displayName || null }),
+          detail: session.machine ?? '',
           ...session,
         }))
 
@@ -895,7 +947,7 @@ function BreakdownTable({ personal, mode, metric }: {
             {mode === 'model' ? (
               <ModelCompanyLabel provider={row.detail} model={row.label} />
             ) : (
-              <p className="truncate font-medium text-[var(--color-text-secondary)]">{row.label}</p>
+              <p className="truncate font-medium text-[var(--color-text-secondary)]">{row.label}{row.detail && <span className="font-normal text-[var(--color-text-muted)]"> · {row.detail}</span>}</p>
             )}
           </div>
           <span className="tabular-nums text-[var(--color-text-muted)]">{formatNumber(row.modelTurns)}</span>

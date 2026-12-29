@@ -23,19 +23,23 @@ export interface PageHeaderProps
     VariantProps<typeof pageHeaderVariants> {
   eyebrow?: ReactNode
   title: ReactNode
+  /** Beside the title, as the choice of a machine. */
+  aside?: ReactNode
   description?: ReactNode
   action?: ReactNode
 }
 
 export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(function PageHeader(
-  { action, children, className, description, eyebrow, responsive, spacing, title, ...props },
+  { action, aside, children, className, description, eyebrow, responsive, spacing, title, ...props },
   ref,
 ) {
   return (
     <header ref={ref} className={cn(pageHeaderVariants({ responsive, spacing }), className)} {...props}>
       <div className="page-heading min-w-0">
         {eyebrow && <p className="text-ui-xs font-semibold uppercase tracking-[0.2em] text-white/35">{eyebrow}</p>}
-        <h1 className={cn('text-2xl font-semibold text-white/90', eyebrow && 'mt-1')}>{title}</h1>
+        {aside
+          ? <div className={cn('flex min-w-0 flex-wrap items-center gap-x-2', eyebrow && 'mt-1')}><h1 className="text-2xl font-semibold text-white/90">{title}</h1>{aside}</div>
+          : <h1 className={cn('text-2xl font-semibold text-white/90', eyebrow && 'mt-1')}>{title}</h1>}
         {description && <p className="mt-1 max-w-3xl text-sm text-white/45">{description}</p>}
         {children}
       </div>

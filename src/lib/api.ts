@@ -490,8 +490,8 @@ export interface ConfigurationEntry {
   source: string
 }
 
-export async function fetchConfigurationEntry(kind: 'hooks' | 'mcps', name: string): Promise<ConfigurationEntry> {
-  const res = await runtimeRequest(`/configuration/entries/${kind}/${encodeURIComponent(name)}`)
+export async function fetchConfigurationEntry(kind: 'hooks' | 'mcps', name: string, owner: RuntimeTransport = transport): Promise<ConfigurationEntry> {
+  const res = await owner.request(`/configuration/entries/${kind}/${encodeURIComponent(name)}`)
   if (!res.ok) return configurationWriteError(res, 'load configuration')
   return res.json() as Promise<ConfigurationEntry>
 }
@@ -499,21 +499,21 @@ export async function fetchConfigurationEntry(kind: 'hooks' | 'mcps', name: stri
 const inFolder = (folder?: string) => folder ? `?folder=${encodeURIComponent(folder)}` : ''
 
 /** `folder` picks a project's own rule; other kinds have none. */
-export async function fetchConfigurationDocument(kind: ConfigurationDocumentKind, name: string, folder?: string): Promise<ConfigurationDocument> {
-  const res = await runtimeRequest(`/configuration/documents/${kind}/${encodeURIComponent(name)}${inFolder(folder)}`)
+export async function fetchConfigurationDocument(kind: ConfigurationDocumentKind, name: string, folder?: string, owner: RuntimeTransport = transport): Promise<ConfigurationDocument> {
+  const res = await owner.request(`/configuration/documents/${kind}/${encodeURIComponent(name)}${inFolder(folder)}`)
   if (!res.ok) return configurationWriteError(res, 'load configuration')
   return res.json() as Promise<ConfigurationDocument>
 }
 
 /** Runtimes before 0.4.0 ignore `folder` and would save the rule for every chat.
     They answer this with a document; newer ones refuse a folder that isn't a full path. */
-export async function requireProjectRules(): Promise<void> {
-  const res = await runtimeRequest('/configuration/documents/rules/new?folder=.')
+export async function requireProjectRules(owner: RuntimeTransport = transport): Promise<void> {
+  const res = await owner.request('/configuration/documents/rules/new?folder=.')
   if (res.ok) throw new Error('This runtime is too old to keep rules in a project. Restart it to update it, or choose All chats.')
 }
 
-export async function saveAgent(name: string, agentMd: string, expectedRevision: string): Promise<void> {
-  const res = await runtimeRequest(`/agents/${encodeURIComponent(name)}`, {
+export async function saveAgent(name: string, agentMd: string, expectedRevision: string, owner: RuntimeTransport = transport): Promise<void> {
+  const res = await owner.request(`/agents/${encodeURIComponent(name)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ agent_md: agentMd, expected_revision: expectedRevision }),
@@ -521,8 +521,8 @@ export async function saveAgent(name: string, agentMd: string, expectedRevision:
   if (!res.ok) await configurationWriteError(res, 'save agent')
 }
 
-export async function fetchMcps(): Promise<McpInfo[]> {
-  const res = await runtimeRequest('/mcps')
+export async function fetchMcps(owner: RuntimeTransport = transport): Promise<McpInfo[]> {
+  const res = await owner.request('/mcps')
   if (!res.ok) throw new Error(`Failed to load connections (${res.status})`)
   const data = await res.json() as { mcps: McpInfo[] }
   return data.mcps
@@ -531,33 +531,33 @@ export async function fetchMcps(): Promise<McpInfo[]> {
 export const isCapabilityCatalog = (value: unknown): value is CapabilityCatalog => typeof value === 'object' && value !== null
 
 /** `folders`: projects whose own rules are listed too. */
-export async function fetchCapabilities(folders: string[] = []): Promise<CapabilityCatalog> {
+export async function fetchCapabilities(folders: string[] = [], owner: RuntimeTransport = transport): Promise<CapabilityCatalog> {
   const query = folders.map(folder => `folder=${encodeURIComponent(folder)}`).join('&')
-  const res = await runtimeRequest(`/capabilities${query && `?${query}`}`)
+  const res = await owner.request(`/capabilities${query && `?${query}`}`)
   if (!res.ok) throw new Error(`Failed to load capabilities (${res.status})`)
   return res.json() as Promise<CapabilityCatalog>
 }
 
 export async function saveFileCapability(
-  kind: 'skills' | 'rules' | 'commands', name: string, content: string, expectedRevision: string, folder?: string,
+  kind: 'skills' | 'rules' | 'commands', name: string, content: string, expectedRevision: string, folder?: string, owner: RuntimeTransport = transport,
 ): Promise<void> {
-  const res = await runtimeRequest(`/capabilities/${kind}/${encodeURIComponent(name)}${inFolder(folder)}`, {
+  const res = await owner.request(`/capabilities/${kind}/${encodeURIComponent(name)}${inFolder(folder)}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ content, expected_revision: expectedRevision }),
   })
   if (!res.ok) await configurationWriteError(res, `save ${kind.slice(0, -1)}`)
 }
 
-export async function saveHook(name: string, hook: Omit<HookInfo, 'name'>, expectedRevision: string, expectedSharedRevision: string): Promise<void> {
-  const res = await runtimeRequest(`/capabilities/hooks/${encodeURIComponent(name)}`, {
+export async function saveHook(name: string, hook: Omit<HookInfo, 'name'>, expectedRevision: string, expectedSharedRevision: string, owner: RuntimeTransport = transport): Promise<void> {
+  const res = await owner.request(`/capabilities/hooks/${encodeURIComponent(name)}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...hook, expected_revision: expectedRevision, expected_shared_revision: expectedSharedRevision }),
   })
   if (!res.ok) await configurationWriteError(res, 'save hook')
 }
 
-export async function deleteCapability(kind: 'agents' | 'mcps' | 'skills' | 'rules' | 'commands' | 'hooks', name: string, expectedRevision: string, folder?: string): Promise<void> {
-  const res = await runtimeRequest(`/capabilities/${kind}/${encodeURIComponent(name)}${inFolder(folder)}`, { method: 'DELETE', headers: expectedRevision ? { 'If-Match': expectedRevision } : undefined })
+export async function deleteCapability(kind: 'agents' | 'mcps' | 'skills' | 'rules' | 'commands' | 'hooks', name: string, expectedRevision: string, folder?: string, owner: RuntimeTransport = transport): Promise<void> {
+  const res = await owner.request(`/capabilities/${kind}/${encodeURIComponent(name)}${inFolder(folder)}`, { method: 'DELETE', headers: expectedRevision ? { 'If-Match': expectedRevision } : undefined })
   if (!res.ok) await configurationWriteError(res, 'delete capability')
 }
 
@@ -574,8 +574,8 @@ export interface NewMcpInput {
   excluded_by_default?: boolean
 }
 
-export async function saveMcp(input: NewMcpInput, expectedRevision: string): Promise<void> {
-  const res = await runtimeRequest('/mcps', {
+export async function saveMcp(input: NewMcpInput, expectedRevision: string, owner: RuntimeTransport = transport): Promise<void> {
+  const res = await owner.request('/mcps', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...input, expected_revision: expectedRevision }),
@@ -653,8 +653,8 @@ export interface PlanLimits {
 }
 
 /** Asks every connected plan for its windows (seconds, at most once a minute). */
-export async function fetchPlanLimits(): Promise<PlanLimits> {
-  const res = await runtimeRequest('/usage/limits?refresh=1')
+export async function fetchPlanLimits(owner: RuntimeTransport = transport): Promise<PlanLimits> {
+  const res = await owner.request('/usage/limits?refresh=1')
   if (res.status === 404) return { windows: [] }
   const data = await successJson(res)
   return {
@@ -704,9 +704,9 @@ export interface ChatSearchPage {
   offset: number
 }
 
-export async function searchChats(query: string, limit = 20, offset = 0, signal?: AbortSignal): Promise<ChatSearchPage> {
+export async function searchChats(query: string, limit = 20, offset = 0, signal?: AbortSignal, owner: RuntimeTransport = transport): Promise<ChatSearchPage> {
   const params = new URLSearchParams({ q: query, limit: String(limit), offset: String(offset) })
-  const res = await runtimeRequest(`/chats/search?${params}`, { signal })
+  const res = await owner.request(`/chats/search?${params}`, { signal })
   if (!res.ok) throw new Error(`Failed to search chats (${res.status})`)
   const data = await res.json()
   if (!Array.isArray(data.chats) || !Number.isInteger(data.total) || data.total < 0

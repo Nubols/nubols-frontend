@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { fetchAgents, fetchModels, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, type AgentInfo, type ModelCatalog, type ModelInfo, type RuntimeDefaults } from '#nubols/lib/api'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { fetchAgents, fetchChats, fetchMcps, fetchModels, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, type AgentInfo, type McpInfo, type ModelCatalog, type ModelInfo, type RuntimeDefaults } from '#nubols/lib/api'
 import { fetchPhoneAccess } from '#nubols/lib/phoneAccess'
 import { configuredModels, unavailableProviders } from '#nubols/lib/providerConfigurationContext'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
@@ -28,6 +28,33 @@ export function useRemoteControls(transport: RuntimeTransport | null, paused: bo
   }, [transport, paused])
   const known = state !== null && state.of === transport
   return { available: known, waiting: known && state.waiting && !paused }
+}
+
+/** What Agents and Capabilities show of a machine that is not the one in use. */
+export function useMachineCatalog(transport: RuntimeTransport) {
+  const [catalog, setCatalog] = useState<ModelCatalog | null>(null)
+  const [saved, setAgents] = useState<AgentInfo[] | null>(null)
+  const [mcps, setMcps] = useState<McpInfo[]>([])
+  const [chatFolders, setChatFolders] = useState<Array<string | undefined>>([])
+  const [folder, setFolder] = useState<string>()
+  const [failed, setFailed] = useState(false)
+  const refreshAgents = useCallback(async () => { setAgents(await fetchAgents(transport)) }, [transport])
+  const refreshMcps = useCallback(async () => { setMcps(await fetchMcps(transport)) }, [transport])
+  const refreshModels = useCallback(() => { void fetchModels(transport).then(setCatalog).catch(() => {}) }, [transport])
+  useEffect(() => {
+    let live = true
+    void fetchAgents(transport).then(next => { if (live) { setAgents(next); setFailed(false) } }).catch(() => { if (live) setFailed(true) })
+    void fetchModels(transport).then(next => { if (live) setCatalog(next) }).catch(() => {})
+    void fetchMcps(transport).then(next => { if (live) setMcps(next) }).catch(() => { /* a remote control only gets them with the capabilities */ })
+    void fetchChats(transport).then(next => { if (live) setChatFolders(next.map(chat => chat.cwd)) }).catch(() => {})
+    void fetchWorkspaceRoot(transport).then(next => { if (live) setFolder(next) }).catch(() => {})
+    return () => { live = false }
+  }, [transport])
+  const models = useMemo(() => catalog ? configuredModels(catalog) : [], [catalog])
+  const unavailable = useMemo(() => catalog ? unavailableProviders(catalog) : new Map<string, string>(), [catalog])
+  const agents = useMemo(() => saved?.map(agent => agent.name === 'Default' && !agent.model
+    ? { ...agent, model: catalog?.default_model || undefined } : agent) ?? null, [saved, catalog])
+  return { agents, models, unavailable, mcps, chatFolders, folder, failed, refreshAgents, refreshMcps, refreshModels }
 }
 
 /** What General and Models show of a machine that is not the one in use. */

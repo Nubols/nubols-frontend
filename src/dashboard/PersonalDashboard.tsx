@@ -1,11 +1,16 @@
-import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { BarChart3, BookOpen } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ContentContainer, PageHeader } from './components'
 import { WorkspaceCard } from '../components/ui/workspace-card'
 import { Badge } from '../components/ui/badge'
 import { UsageDashboard } from './UsageDashboard'
-import { UsageRequestContext } from './dashboardRequest'
+import { DashboardMachinesContext, UsageRequestContext } from './dashboardRequest'
+import { allMachinesDataSource } from './allMachines'
+import { runtimeUsageDataSource } from './runtimeUsage'
+import { MachineMenu, type SettingsMachine } from '../components/workspace/SettingsMachines'
+import { useOffline } from '../hooks/useConnection'
+import { useListedMachines } from '../hooks/useListedMachines'
 import { openExternalUrl } from '../lib/externalLink'
 import type { UsageDataSource } from './usage'
 
@@ -42,7 +47,7 @@ export function PersonalDashboard({ active = true, dataSource, description = 'Yo
   ]
   return <div data-workspace-surface={view === 'overview' ? 'shader' : 'page'} className={`relative h-full min-w-0 flex-1 overflow-hidden ${view === 'overview' ? 'bg-transparent' : 'bg-[var(--color-surface-page)]'}`} style={{ '--caption-scroll-inset': 'var(--desktop-titlebar-height,0px)' } as CSSProperties}>
     <div className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
-      {view === 'usage' ? <UsageDashboard dataSource={dataSource} onClose={() => setView('overview')} /> : <ContentContainer asChild gutter="workspace" spacing="page" width="workspace">
+      {view === 'usage' ? <MachinesUsage dataSource={dataSource} onClose={() => setView('overview')} /> : <ContentContainer asChild gutter="workspace" spacing="page" width="workspace">
         <motion.main
           key={active ? 'active' : 'inactive'}
           initial={reducedMotion ? false : { opacity: 0, y: 6, filter: 'blur(2px)' }}
@@ -58,4 +63,28 @@ export function PersonalDashboard({ active = true, dataSource, description = 'Yo
       </ContentContainer>}
     </div>
   </div>
+}
+
+const NONE: SettingsMachine[] = []
+
+/** The usage of all the machines the workspace lists, or of one of them. */
+function MachinesUsage({ dataSource, onClose }: { dataSource: UsageDataSource; onClose: () => void }) {
+  const context = useContext(DashboardMachinesContext)
+  const listed = context?.machines ?? NONE
+  const current = context?.current
+  // The hosts list them anew on every render; these change when a machine does.
+  const machines = useListedMachines(listed)
+  const offline = useOffline(machines.map(machine => machine.id))
+  const [chosen, setChosen] = useState<string | null>(null)
+  const sources = useMemo(() => machines.map(machine => ({
+    id: machine.id, label: machine.label, offline: offline.split('\n').includes(machine.id),
+    source: machine.id === current ? dataSource : machine.usage ?? runtimeUsageDataSource(machine.transport, `machine:${machine.id}`),
+  })), [machines, offline, current, dataSource])
+  const all = useMemo(() => sources.length > 1 ? allMachinesDataSource(sources) : null, [sources])
+  const machineOf = useCallback((id: string) => listed.find(machine => machine.id === id), [listed])
+  if (!all) return <UsageDashboard dataSource={dataSource} onClose={onClose} />
+  const machine = listed.find(item => item.id === chosen) ?? null
+  return <UsageDashboard dataSource={sources.find(item => item.id === machine?.id)?.source ?? all} onClose={onClose}
+    transport={machine?.transport} machineOf={machineOf}
+    machineMenu={<MachineMenu of="Usage" machines={listed} value={machine} onChange={setChosen} all={() => setChosen(null)} />} />
 }

@@ -21,6 +21,7 @@ import { cn } from '#nubols/lib/utils'
 import { getRuntimeHostServices } from '#nubols/runtime/hostServices'
 import { rememberRuleFolder, ruleFolders, savedRuleFolders } from '#nubols/lib/ruleFolders'
 import { projectDirectoryLabel } from '#nubols/lib/workspacePath'
+import type { RuntimeTransport } from '#nubols/runtime/transport'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 
 interface Props {
@@ -29,6 +30,16 @@ interface Props {
   /** Folders of the user's chats: the projects a rule can belong to. */
   chatFolders?: Array<string | undefined>
   runtimeFolder?: string
+  /** The machine whose capabilities these are; the one in use by default. */
+  owner?: RuntimeTransport
+  /** Beside the title, to choose another machine. */
+  machineMenu?: React.ReactNode
+  /** Why these cannot be changed from here: they are only shown. */
+  locked?: string
+  /** In place of the list, when the machine cannot be reached. */
+  unreachable?: string
+  /** Whether this computer's folder picker shows that machine's folders. */
+  canBrowse?: boolean
 }
 /** Where a new rule goes, besides a project's folder. */
 const ALL_CHATS = 'all', OTHER_FOLDER = 'other'
@@ -66,12 +77,12 @@ function parseCommandLine(value: string): string[] {
   return tokens
 }
 
-export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }: Props) {
+export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, owner = runtimeTransport(), machineMenu, locked, unreachable, canBrowse = true }: Props) {
   const fieldId = useId()
   const reduceMotion = useReducedMotion()
   const [tab, setTab] = useState<Tab>('mcps')
   // Null until loaded. Kept between visits: reopening shows the last catalog while it refreshes.
-  const [loadedCatalog, setCatalog] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(runtimeTransport(), 'capabilities-and-projects', null, isCapabilityCatalog)
+  const [loadedCatalog, setCatalog] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(owner, 'capabilities-and-projects', null, isCapabilityCatalog)
   const [catalogFailed, setCatalogFailed] = useState(false)
   const catalogLoaded = loadedCatalog !== null || catalogFailed
   const catalog = useMemo(() => loadedCatalog ?? { ...emptyCatalog, mcps }, [loadedCatalog, mcps])
@@ -117,15 +128,15 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
   const newRuleFolder = place === OTHER_FOLDER ? otherFolder.trim() : place === ALL_CHATS ? undefined : place
 
   const refresh = useCallback(async (extra?: string) => {
-    const next = await fetchCapabilities(extra && !folders.includes(extra) ? [extra, ...folders] : folders)
+    const next = await fetchCapabilities(extra && !folders.includes(extra) ? [extra, ...folders] : folders, owner)
     setCatalog(next)
-  }, [folders, setCatalog])
+  }, [owner, folders, setCatalog])
   useEffect(() => {
     let active = true
-    void fetchCapabilities(folders).then(next => { if (active) setCatalog(next) })
+    void fetchCapabilities(folders, owner).then(next => { if (active) setCatalog(next) })
       .catch(() => { if (active) setCatalogFailed(true) })
     return () => { active = false }
-  }, [mcps, folders, setCatalog])
+  }, [mcps, owner, folders, setCatalog])
 
   const resetExtended = () => { setEnvJson(''); setHeadersJson(''); setIncludeText(''); setExcludeText(''); setExcluded(false); setHookDefault(false); setFilterJson(''); setEvery(''); setAt(''); setSecret(''); setTelegramToken('') }
   const resetEditor = () => { editorRequest.current++; setLoadingItem(false); setDocumentRevision('missing'); setSharedRevision(''); setCreating(false); setEditing(null); setName(''); setDescription(''); setContent(''); setTransport('http'); setEvent('webhook'); setDetail(''); resetExtended(); setPlace(ALL_CHATS); setOtherFolder(''); setEditingFolder(undefined); setFeedback(null); setConfirmDelete(false); setOriginalSignature(emptySignature) }
@@ -137,11 +148,11 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
     catalogScrollTop.current = scrollRef.current?.scrollTop ?? 0
     resetEditor(); setCreating(true); setOriginalSignature(emptySignature)
     if (tab === 'rules') {
-      void fetchConfigurationDocument('rules', 'new').then(doc => setRulesDirectory(doc.source.replace(/[^\\/]*$/, ''))).catch(() => {})
+      void fetchConfigurationDocument('rules', 'new', undefined, owner).then(doc => setRulesDirectory(doc.source.replace(/[^\\/]*$/, ''))).catch(() => {})
     }
     if (tab === 'hooks') {
       const request = editorRequest.current
-      void fetchConfigurationEntry('hooks', '__new__').then(entry => {
+      void fetchConfigurationEntry('hooks', '__new__', owner).then(entry => {
         if (request === editorRequest.current) setSharedRevision(entry.shared_revision ?? '')
       }).catch(error => {
         if (request === editorRequest.current) setFeedback(error instanceof Error ? error.message : 'Failed to load shared hook configuration.')
@@ -200,16 +211,17 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
     // values are here, as the list may leave some out.
     setLoadingItem(true); showItem(listed)
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
+    if (locked) return
     let item = listed
     try {
       if (tab === 'mcps' || tab === 'hooks') {
-        const entry = await fetchConfigurationEntry(tab, item.name)
+        const entry = await fetchConfigurationEntry(tab, item.name, owner)
         if (request !== editorRequest.current) return
         setDocumentRevision(entry.revision)
         setSharedRevision(entry.shared_revision ?? '')
         if (entry.exists) item = { ...item, ...entry.value } as McpInfo | HookInfo
       } else {
-        const doc = await fetchConfigurationDocument(tab, item.name, (item as CapabilityFileInfo).folder)
+        const doc = await fetchConfigurationDocument(tab, item.name, (item as CapabilityFileInfo).folder, owner)
         if (request !== editorRequest.current) return
         setDocumentRevision(doc.revision)
         if (doc.exists) item = { ...item, content: doc.skill?.content ?? doc.content,
@@ -244,7 +256,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
           headers: transport === 'http' ? headers : undefined,
           include,
           exclude,
-          excluded_by_default: excluded }, documentRevision)
+          excluded_by_default: excluded }, documentRevision, owner)
         await onRefresh()
       } else if (tab === 'hooks') {
         let filter: Record<string, unknown> | undefined
@@ -260,12 +272,12 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
         if (event === 'webhook') hook.secret = secret.trim()
         if (event === 'cron') { hook.every = every.trim(); hook.at = at.trim() }
         if (event === 'telegram' && telegramToken.trim()) hook.telegram_token = telegramToken.trim()
-        await saveHook(cleanName, hook, documentRevision, sharedRevision)
+        await saveHook(cleanName, hook, documentRevision, sharedRevision, owner)
       } else {
         let source = content
         if (tab === 'skills') source = `---\nname: ${cleanName}\ndescription: ${description.trim()}\n---\n\n${content.trim()}\n`
-        if (folder) await requireProjectRules()
-        await saveFileCapability(tab, cleanName, source, documentRevision, folder)
+        if (folder) await requireProjectRules(owner)
+        await saveFileCapability(tab, cleanName, source, documentRevision, folder, owner)
         if (folder) { rememberRuleFolder(folder); setSavedFolders(savedRuleFolders()) }
       }
       await refresh(folder); closeEditor()
@@ -276,7 +288,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
     if (!editing) return
     if (!confirmDelete) { setConfirmDelete(true); return }
     setSaving(true); setFeedback(null)
-    try { await deleteCapability(tab, editing, documentRevision, editingFolder); await onRefresh(); await refresh(); closeEditor() }
+    try { await deleteCapability(tab, editing, documentRevision, editingFolder, owner); await onRefresh(); await refresh(); closeEditor() }
     catch (error) { setFeedback(error instanceof Error ? error.message : 'Failed to delete capability.') }
     finally { setSaving(false) }
   }
@@ -292,16 +304,19 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
     >
       <PageHeader
         title={creating
-          ? <span className="flex min-w-0 items-center gap-1.5 max-sm:text-xl"><span className="truncate">{`${editing ? 'Edit' : 'Create'} ${singular}`}</span><HelpHint label={capabilityHelp[tab].question}>{capabilityHelp[tab].text}</HelpHint></span>
+          ? <span className="flex min-w-0 items-center gap-1.5 max-sm:text-xl"><span className="truncate">{locked ? singular : `${editing ? 'Edit' : 'Create'} ${singular}`}</span><HelpHint label={capabilityHelp[tab].question}>{capabilityHelp[tab].text}</HelpHint></span>
           : 'Capabilities'}
+        aside={creating ? undefined : machineMenu}
         description={creating ? undefined : 'Build the tools, knowledge, automation, and rules available to your agents.'}
         responsive={creating ? false : undefined}
         action={creating
-          ? <div className="flex items-center gap-2"><Button variant="primary" disabled={saving || loadingItem || !hasChanges} onClick={submit}><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button><IconButton label="Close capability editor" variant="primary" onClick={closeEditor}><X size={15} /></IconButton></div>
-          : <Button variant="primary" onClick={beginNew} className="gap-1.5 pl-2"><Plus size={14} />{`New ${tabs.find(value => value.id === tab)?.label.slice(0, -1)}`}</Button>}
+          ? <div className="flex items-center gap-2">{!locked && <Button variant="primary" disabled={saving || loadingItem || !hasChanges} onClick={submit}><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button>}<IconButton label="Close capability editor" variant="primary" onClick={closeEditor}><X size={15} /></IconButton></div>
+          : locked || unreachable ? undefined : <Button variant="primary" onClick={beginNew} className="gap-1.5 pl-2"><Plus size={14} />{`New ${tabs.find(value => value.id === tab)?.label.slice(0, -1)}`}</Button>}
       />
 
-      {!creating && <Tabs value={tab} onValueChange={value => switchTab(value as Tab)}>
+      {locked && !unreachable && <div className="shader-legible mb-4 text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{locked}</p></div>}
+      {!creating && unreachable && <div role="status" className="shader-legible text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{unreachable}</p></div>}
+      {!creating && !unreachable && <Tabs value={tab} onValueChange={value => switchTab(value as Tab)}>
         <TabsList aria-label="Capability type" variant="panel" size="default" className="mb-5">
           {tabs.map(item => <TabsTrigger key={item.id} value={item.id} className="border-[var(--color-surface-selected)] data-[state=active]:border-r-transparent">
             {item.icon}<span>{item.label}</span>
@@ -367,7 +382,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
               ]} /></div>
               {place === OTHER_FOLDER && <>
                 <input value={otherFolder} onChange={e => setOtherFolder(e.target.value)} aria-label="Project folder" placeholder="/path/to/project" className={cn(fieldClass, 'min-w-0 flex-1 font-mono sm:max-w-md')} />
-                {getRuntimeHostServices().chooseDirectory && <Button variant="secondary" onClick={() => {
+                {canBrowse && getRuntimeHostServices().chooseDirectory && <Button variant="secondary" onClick={() => {
                   void getRuntimeHostServices().chooseDirectory!().then(path => { if (path) setOtherFolder(path) }).catch(error => setFeedback(error instanceof Error ? error.message : String(error)))
                 }}><FolderOpen size={13} />Browse</Button>}
               </>}
@@ -381,13 +396,13 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder }:
               className={cn(tab === 'commands' && 'font-mono')}
             />
           </DocumentSection></>}
-          {(editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving || loadingItem} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>}
+          {!locked && (editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving || loadingItem} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>}
         </DocumentLayout>
       </DocumentEditor>}
 
-      {!creating && <SkeletonWhen key={tab} loading={!catalogLoaded} delayMs={350} label={`Loading ${tab}`}><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {!creating && !unreachable && <SkeletonWhen key={tab} loading={!catalogLoaded} delayMs={350} label={`Loading ${tab}`}><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(items as Array<McpInfo | CapabilityFileInfo | HookInfo>).map((item, index) => <CapabilityCard key={`${tab}:${(item as CapabilityFileInfo).folder ?? ''}:${item.name}`} tab={tab} item={item} index={index} onClick={() => { void editItem(item) }} />)}
-        {catalogLoaded && items.length === 0 && <EmptyState tab={tab} onCreate={beginNew} />}
+        {catalogLoaded && items.length === 0 && <EmptyState tab={tab} onCreate={locked ? undefined : beginNew} />}
       </div></SkeletonWhen>}
     </motion.main></ContentContainer></div>
   </div>
@@ -422,7 +437,7 @@ const emptyText: Record<Tab, string> = {
 }
 
 /** Nothing of this kind yet. Not a card, so it can't pass for an item of the list. */
-function EmptyState({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
+function EmptyState({ tab, onCreate }: { tab: Tab; onCreate?: () => void }) {
   const kind = capabilityMetadata[tab]
   const Icon = kind.icon
   const tile = 'ui-border-surface absolute rounded-2xl bg-[var(--color-surface-panel)]'
@@ -436,7 +451,7 @@ function EmptyState({ tab, onCreate }: { tab: Tab; onCreate: () => void }) {
       <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">No {tab === 'mcps' ? 'MCPs' : tab} yet</h2>
       <p className="mt-2 min-h-[3lh] text-balance text-ui-sm leading-relaxed text-[var(--color-text-muted)] sm:min-h-[2lh]">{emptyText[tab]}</p>
     </div>
-    <Button variant="secondary" onClick={onCreate} className="ui-border-surface mt-5 gap-1.5 bg-[var(--color-surface-raised)] text-[var(--color-text-primary)]"><Plus size={14} />New {kind.singular}</Button>
+    {onCreate && <Button variant="secondary" onClick={onCreate} className="ui-border-surface mt-5 gap-1.5 bg-[var(--color-surface-raised)] text-[var(--color-text-primary)]"><Plus size={14} />New {kind.singular}</Button>}
   </div>
 }
 

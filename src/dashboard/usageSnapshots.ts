@@ -1,9 +1,10 @@
-import type { UsageSummary as PersonalUsageResponse, UsageComparison as OrganizationUsageResponse } from './usage'
+import type { MachineUsage, UsageSummary as PersonalUsageResponse, UsageComparison as OrganizationUsageResponse } from './usage'
 
 export type ReadyUsageState = {
   status: 'ready'
   personal: PersonalUsageResponse
   organization: OrganizationUsageResponse | null
+  machines?: MachineUsage[]
 }
 
 

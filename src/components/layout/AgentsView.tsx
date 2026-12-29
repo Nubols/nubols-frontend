@@ -1,6 +1,6 @@
 import { EffortSlider } from '../ui/effort-slider'
 import { useModelAccent } from '#nubols/hooks/useModelAccent'
-import { useEffect, useRef, useState, useId } from 'react'
+import { useEffect, useRef, useState, useId, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronDown, ChevronsUpDown, Plus, Save, Wrench, X, RotateCcw } from 'lucide-react'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
@@ -35,6 +35,7 @@ import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { PLACEHOLDER_AGENTS } from '#nubols/lib/placeholders'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { deleteCapability, fetchConfigurationDocument, fetchCapabilities, isCapabilityCatalog, runtimeTransport, type AgentInfo, type CapabilityCatalog, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, saveAgent } from '#nubols/lib/api'
+import type { RuntimeTransport } from '#nubols/runtime/transport'
 import type { ChatMessage } from '#nubols/hooks/useChat'
 import { cn } from '#nubols/lib/utils'
 
@@ -44,8 +45,16 @@ interface Props {
   /** The agents are still loading: the list shows as a skeleton. */
   agentsLoading?: boolean
   mcps: McpInfo[]
-  /** Starts a chat with Configurer, which opens in place of this page. */
-  onSend: (text: string) => void
+  /** The machine whose agents these are; the one in use by default. */
+  owner?: RuntimeTransport
+  /** Beside the title, to choose another machine. */
+  machineMenu?: ReactNode
+  /** Why these agents cannot be changed from here: they are only shown. */
+  locked?: string
+  /** In place of the list, when the machine cannot be reached. */
+  unreachable?: string
+  /** Starts a chat with Configurer, which opens in place of this page. Without it there is no message box. */
+  onSend?: (text: string) => void
   onRefreshAgents: () => Promise<void>
   reasoningEffort: ReasoningEffort
   reasoningEffortOverride: ReasoningEffort | null
@@ -69,7 +78,7 @@ const FALLBACK_TOOL_NAMES = [
 export function AgentsView({
   initialCreating = false,
   agents: savedAgents, agentsLoading = false, mcps,
-  onSend, onRefreshAgents, reasoningEffort,
+  owner = runtimeTransport(), machineMenu, locked, unreachable, onSend, onRefreshAgents, reasoningEffort,
   reasoningEffortOverride, inheritedReasoningEffort, onSwitchReasoningEffort,
   models, model, modelOverride, inheritedModel, onSwitchModel,
 }: Props) {
@@ -85,12 +94,12 @@ export function AgentsView({
   const [feedback, setFeedback] = useState<string | null>(null)
   /** What went wrong on the catalog: opening, saving a card, deleting. */
   const [problem, setProblem] = useState<string | null>(null)
-  const { agents, edit } = useAgentEdits(savedAgents, onRefreshAgents, setProblem)
+  const { agents, edit } = useAgentEdits(savedAgents, onRefreshAgents, setProblem, owner)
   const scrollRef = useRef<HTMLDivElement>(null)
   const catalogScrollTop = useRef(0)
   const reduceMotion = useReducedMotion()
-  const [capabilities, setCapabilities] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(runtimeTransport(), 'capabilities', null, isCapabilityCatalog)
-  useEffect(() => { void fetchCapabilities().then(setCapabilities).catch(() => {}) }, [setCapabilities])
+  const [capabilities, setCapabilities] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(owner, 'capabilities', null, isCapabilityCatalog)
+  useEffect(() => { void fetchCapabilities([], owner).then(setCapabilities).catch(() => {}) }, [owner, setCapabilities])
 
   const hasChanges = editingName !== null && originalDraft !== null
     ? JSON.stringify(draft) !== JSON.stringify(originalDraft)
@@ -139,8 +148,9 @@ export function AgentsView({
     setLoadingFile(true); setDocumentRevision('missing')
     showEditor(); setCreating(true); setEditingName(agent.name)
     setDraft(listed); setOriginalDraft(listed); setFeedback(null)
+    if (locked) return
     try {
-      const doc = await fetchConfigurationDocument('agents', agent.name)
+      const doc = await fetchConfigurationDocument('agents', agent.name, undefined, owner)
       if (request !== editorRequest.current) return
       const source = doc.agent ? { ...doc.agent, name: agent.name,
         ...(agent.name === 'Default' ? { profile: doc.agent } : {}) } : agent
@@ -155,9 +165,9 @@ export function AgentsView({
   const removeAgent = async (name: string) => {
     setProblem(null)
     try {
-      const document = await fetchConfigurationDocument('agents', name)
+      const document = await fetchConfigurationDocument('agents', name, undefined, owner)
       if (!document.exists) throw new Error('its file is in another folder. Delete it there.')
-      await deleteCapability('agents', name, document.revision)
+      await deleteCapability('agents', name, document.revision, undefined, owner)
       if (editingName === name) closeEditor()
       await onRefreshAgents()
     } catch (error) {
@@ -176,7 +186,7 @@ export function AgentsView({
     setSaving(true)
     setFeedback(null)
     try {
-      await saveAgent(name, toMarkdown({ ...draft, name }), documentRevision)
+      await saveAgent(name, toMarkdown({ ...draft, name }), documentRevision, owner)
       await onRefreshAgents()
       setFeedback(`${editingName ? 'Saved changes to' : 'Saved'} ${formatName(name)}.`)
       setDraft(emptyDraft())
@@ -206,21 +216,22 @@ export function AgentsView({
           <div className={creating ? 'document-layout-frame' : undefined}>
           <PageHeader
             title={creating
-              ? <span className="flex min-w-0 items-center gap-1.5 max-sm:text-xl"><span className="truncate">{`${editingName ? 'Edit' : 'Create'} Agent`}</span><HelpHint label={capabilityHelp.agents.question}>{capabilityHelp.agents.text}</HelpHint></span>
+              ? <span className="flex min-w-0 items-center gap-1.5 max-sm:text-xl"><span className="truncate">{locked ? 'Agent' : `${editingName ? 'Edit' : 'Create'} Agent`}</span><HelpHint label={capabilityHelp.agents.question}>{capabilityHelp.agents.text}</HelpHint></span>
               : 'Agents'}
+            aside={creating ? undefined : machineMenu}
             description={creating ? undefined : 'Reusable configurations for focused sessions.'}
             responsive={creating ? false : undefined}
             action={creating ? (
               <div className="document-header-actions flex items-center gap-2">
-                {currentRuntime && editingName && !isBuiltInAgent(editingName) && <AgentDeleteButton name={editingName} onDelete={() => { void removeAgent(editingName) }} className="mr-auto" />}
-                <Button
+                {!locked && currentRuntime && editingName && !isBuiltInAgent(editingName) && <AgentDeleteButton name={editingName} onDelete={() => { void removeAgent(editingName) }} className="mr-auto" />}
+                {!locked && <Button
                   onClick={submit}
                   variant="primary"
                   disabled={saving || loadingFile || (editingName !== null && !hasChanges)}
                   className="gap-1.5"
                 >
                   {saving ? <span className="animate-pulse">Saving...</span> : <><Save size={13} /> <span className="max-sm:hidden">{editingName ? 'Save changes' : 'Save agent'}</span><span className="sm:hidden">Save</span></>}
-                </Button>
+                </Button>}
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <IconButton
@@ -231,10 +242,10 @@ export function AgentsView({
                       <X size={16} />
                     </IconButton>
                   </TooltipTrigger>
-                  <TooltipContent side="bottom">Close & Discard changes</TooltipContent>
+                  <TooltipContent side="bottom">{locked ? 'Close' : 'Close & Discard changes'}</TooltipContent>
                 </Tooltip>
               </div>
-            ) : (
+            ) : locked || unreachable ? undefined : (
               <Button
                 onClick={() => { editorRequest.current++; setLoadingFile(false); setDocumentRevision('missing'); showEditor(); setCreating(true); setEditingName(null); setDraft(emptyDraft()); setOriginalDraft(null); setFeedback(null) }}
                 variant="primary"
@@ -246,8 +257,9 @@ export function AgentsView({
           />
           </div>
 
+          {locked && !unreachable && <div className="shader-legible mb-4 text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{locked}</p></div>}
           {creating ? (
-            <AgentBuilder
+            <div className="contents" inert={Boolean(locked)}><AgentBuilder
               key={editingName ?? 'new-agent'}
               draft={draft}
               mcps={mcps}
@@ -262,13 +274,15 @@ export function AgentsView({
               editingName={editingName}
               currentRuntime={currentRuntime}
               shipped={profile?.instructions}
-            />
+            /></div>
+          ) : unreachable ? (
+            <div role="status" className="shader-legible text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{unreachable}</p></div>
           ) : (
             <>
             {problem && <p role="alert" className="mb-3 rounded-[var(--radius-control)] bg-[var(--color-surface-panel)] px-3 py-2 text-ui-sm text-[var(--color-status-danger)]">{problem}</p>}
             <SkeletonWhen loading={agentsLoading} label="Loading agents">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {(agentsLoading ? PLACEHOLDER_AGENTS : agents).map((agent, index) => <AgentCard key={agent.name} agent={agent} defaults={defaults} models={models} toolNames={availableToolNames} index={index} reduceMotion={Boolean(reduceMotion)}
+              {(agentsLoading ? PLACEHOLDER_AGENTS : agents).map((agent, index) => <AgentCard key={agent.name} agent={agent} defaults={defaults} models={models} toolNames={availableToolNames} index={index} reduceMotion={Boolean(reduceMotion)} readOnly={Boolean(locked)}
                 onOpen={() => { void openAgent(agent) }}
                 onChange={change => { void edit(agent, change) }}
                 onDelete={() => { void removeAgent(agent.name) }} />)}
@@ -286,7 +300,7 @@ export function AgentsView({
         </div>
       </div>
 
-      <div onWheel={event => wheelThrough(event, scrollRef.current)} className="absolute inset-x-0 bottom-0 h-[42%] min-h-[280px] pointer-events-none z-20">
+      {onSend && <div onWheel={event => wheelThrough(event, scrollRef.current)} className="absolute inset-x-0 bottom-0 h-[42%] min-h-[280px] pointer-events-none z-20">
         <div className="h-full pointer-events-none">
           <ChatPanel
             chatName={null}
@@ -315,7 +329,7 @@ export function AgentsView({
             inputPlaceholder="Describe to create a new agent"
           />
         </div>
-      </div>
+      </div>}
       </div>
     </div>
     </TooltipProvider>

@@ -1,7 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { AgentCatalogContext } from '#nubols/hooks/agentCatalog'
 import { SettingsPage } from '#nubols/components/ui/settings-layout'
-import { UsageRequestContext } from '../../dashboard/dashboardRequest'
+import { DashboardMachinesContext, UsageRequestContext } from '../../dashboard/dashboardRequest'
 import type { HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
@@ -11,8 +11,6 @@ import { ChatPanel } from '#nubols/components/layout/ChatPanel'
 import { WorkbenchMenu, type WorkbenchView } from '#nubols/components/workspace/WorkbenchMenu'
 import { ContextMenuHost } from '#nubols/components/workspace/ContextMenuHost'
 import type { FileOpenRequest } from '#nubols/lib/fileLinks'
-import { AgentsView } from '#nubols/components/layout/AgentsView'
-import { ConnectionsView } from '#nubols/components/layout/ConnectionsView'
 import { SearchView } from '#nubols/components/layout/SearchView'
 import { setAddedProviders } from '../ui/model-icon-presentation'
 import { ProviderSettings, type ProviderSettingsProps } from '#nubols/components/workspace/ProviderSettings'
@@ -25,6 +23,7 @@ import { nameComputer } from '../../lib/phoneAccess'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
 import { CONNECT_GROUP } from './MachinesSettings'
+import { MachineAgents, MachineCapabilities } from './MachinePages'
 import { MachineMenu, type SettingsMachine } from './SettingsMachines'
 import { useRemoteControls } from '#nubols/hooks/useMachineSettings'
 import { SettingsTitleContext } from '#nubols/lib/settingsTitle'
@@ -798,6 +797,9 @@ export default function WorkspaceApp({
   const currentMachine: SettingsMachine = listedMachines.find(item => item.id === runtimeDirectory?.id)
     ?? { id: runtimeDirectory?.id ?? 'current', label: runtimeDirectory?.label ?? 'This machine', icon: runtimeDirectory?.icon ?? <Laptop />, transport: activeTransport, environment }
   const settingsMachines = listedMachines.includes(currentMachine) ? listedMachines : [currentMachine, ...listedMachines]
+  // Kept while nothing changed: the dashboard stays mounted behind a chat that is streaming.
+  const directoryId = runtimeDirectory?.id
+  const dashboardMachines = useMemo(() => directoryId ? { machines: listedMachines, current: directoryId } : null, [listedMachines, directoryId])
   const localMachine = settingsMachines.find(item => item.environment === 'local')
   const chosenMachine = settingsMachines.find(item => item.id === settingsMachineId) ?? currentMachine
   const remoteControls = useRemoteControls(settingsOpen ? localMachine?.transport ?? null : null,
@@ -1025,34 +1027,30 @@ export default function WorkspaceApp({
                 aria-hidden={!active}
               >
                 <UsageRequestContext.Provider value={usageRequest}>
+                <DashboardMachinesContext.Provider value={dashboardMachines}>
                   <ExternalViewContent content={item.content} close={closeExternalView}
                     active={active} openChat={handleSelect} newChat={handleNew} />
+                </DashboardMachinesContext.Provider>
                 </UsageRequestContext.Provider>
               </div>
             )
           })}
           {!selectedExternalView && (activeView === 'agents' ? (
-            <AgentsView
-              initialCreating={initialAgentBuilder}
-              agents={agents}
-              agentsLoading={!agentsLoaded}
-              mcps={mcps}
-              onSend={handleConfigurerSend}
-              onRefreshAgents={refreshAgents}
-              reasoningEffort={reasoningEffort}
-              reasoningEffortOverride={reasoningEffortOverride}
-              inheritedReasoningEffort={inheritedEffort(agents, 'configurer')}
-              onSwitchReasoningEffort={handleSwitchReasoningEffort}
-              models={models}
-              model={model}
-              modelOverride={modelOverride}
-              inheritedModel={inheritedModel(agents, 'configurer')}
-              onSwitchModel={handleSwitchModel}
+            <MachineAgents machines={settingsMachines} current={currentMachine}
+              onConfigureProvider={id => { handleConfigureProvider(); setSettingsMachineId(id) }}
+              own={{
+                initialCreating: initialAgentBuilder, agents, agentsLoading: !agentsLoaded, mcps,
+                onSend: handleConfigurerSend, onRefreshAgents: refreshAgents,
+                reasoningEffort, reasoningEffortOverride, inheritedReasoningEffort: inheritedEffort(agents, 'configurer'),
+                onSwitchReasoningEffort: handleSwitchReasoningEffort,
+                models, model, modelOverride, inheritedModel: inheritedModel(agents, 'configurer'), onSwitchModel: handleSwitchModel,
+              }}
             />
           ) : activeView === 'search' ? (
-            <SearchView onSelectChat={handleSelect} onNewChat={handleNew} revision={chats.map(chat => `${chat.name}:${chat.display_name}:${chat.cwd}:${chat.cwd_updated_at_ms}`).join('\n')} />
+            <SearchView machines={settingsMachines} onSelectChat={(name, machine) => machine && machine !== currentMachine.id ? runtimeDirectory?.open(machine, name) : handleSelect(name)} onNewChat={handleNew} revision={chats.map(chat => `${chat.name}:${chat.display_name}:${chat.cwd}:${chat.cwd_updated_at_ms}`).join('\n')} />
           ) : activeView === 'connections' ? (
-            <ConnectionsView mcps={mcps} onRefresh={refreshMcps} chatFolders={chats.map(chat => chat.cwd)} runtimeFolder={runtimeFolder} />
+            <MachineCapabilities machines={settingsMachines} current={currentMachine}
+              own={{ mcps, onRefresh: refreshMcps, chatFolders: chats.map(chat => chat.cwd), runtimeFolder }} />
           ) : (
             <FileLinkContext.Provider value={openFileLink}>
             <WorkspacePathContext.Provider value={resolveFile}>

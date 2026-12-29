@@ -2,13 +2,16 @@ import type { ChatSession } from '../lib/api'
 import type { RuntimeTransport } from '../runtime/transport'
 import type { PersonalDashboardOverview, UsageDataSource, UsageSummary } from './usage'
 
+/** The machine answered, and said why it gives no usage. */
+export class UsageRefused extends Error {}
+
 async function readJson<T>(response: Response): Promise<T> {
   if (response.status === 403) {
     // The machine says why: this device may not see it.
     const refusal = await response.json().catch(() => null) as { error?: unknown } | null
-    throw new Error(typeof refusal?.error === 'string' ? refusal.error : 'This device may not see the usage of this machine.')
+    throw new UsageRefused(typeof refusal?.error === 'string' ? refusal.error : 'This device may not see the usage of this machine.')
   }
-  if (response.status === 404) throw new Error('Update your Nubols runtime to use the personal dashboard.')
+  if (response.status === 404) throw new UsageRefused('Update your Nubols runtime to use the personal dashboard.')
   if (!response.ok) throw new Error(`Could not load usage (HTTP ${response.status}).`)
   return response.json() as Promise<T>
 }
