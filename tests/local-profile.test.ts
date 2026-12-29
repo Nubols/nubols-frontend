@@ -17,13 +17,11 @@ test('fresh profiles need setup; completing or skipping survives reload', () => 
   expect(readLocalProfile(storage).welcomeComplete).toBe(false)
   saveLocalProfile(storage, {
     ...EMPTY_PROFILE,
-    name: ' Jorge ',
     defaultModel: 'my-model',
     workspace: '/home/jorge/project',
     welcomeComplete: true,
   })
   expect(readLocalProfile(storage)).toEqual({
-    name: 'Jorge',
     defaultModel: 'my-model',
     defaultEffort: null,
     workspace: '/home/jorge/project',
@@ -36,7 +34,6 @@ test('malformed preferences cannot suppress setup or become active settings', ()
     'broken JSON',
     'null',
     JSON.stringify({
-      name: 42,
       defaultModel: [],
       workspace: '',
       welcomeComplete: 'true',

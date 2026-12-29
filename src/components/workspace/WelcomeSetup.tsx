@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, Check, ShieldCheck, ShieldX } from 'lucide-react'
 import {
@@ -12,6 +12,7 @@ import { ProviderSettings, type ProviderSettingsProps } from './ProviderSettings
 import type { RuntimeTransport } from '../../runtime/transport'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
 import type { LocalProfile } from '../../lib/localProfile'
+import { fetchPhoneAccess } from '../../lib/phoneAccess'
 import { fieldControlVariants } from '../ui/form-variants'
 import { SUBAGENTS_DESCRIPTION } from './LocalSettings'
 import { Switch } from '../ui/switch'
@@ -41,12 +42,20 @@ export function WelcomeSetup({
   runtimeModel: string
   runtimeEffort: ReasoningEffort
   onRefreshModels: () => void
-  onComplete: (profile: LocalProfile, options: { subagents: boolean }) => void
+  onComplete: (profile: LocalProfile, options: { subagents: boolean; deviceName: string | null }) => void
   /** The runtime's current subagents setting. */
   subagents?: boolean
 }) {
   const [step, setStep] = useState(0)
-  const [name, setName] = useState(profile.name)
+  // Null until typed, or where the runtime has no name to set.
+  const [name, setName] = useState<string | null>(null)
+  const [savedName, setSavedName] = useState('')
+  useEffect(() => {
+    if (environment !== 'local') return
+    let current = true
+    fetchPhoneAccess().then(access => { if (current) setSavedName(access.name ?? '') }).catch(() => { /* an older runtime */ })
+    return () => { current = false }
+  }, [environment])
   const [model, setModel] = useState(profile.defaultModel)
   const [effort, setEffort] = useState(profile.defaultEffort)
   const [useSubagents, setUseSubagents] = useState(subagents)
@@ -65,11 +74,10 @@ export function WelcomeSetup({
     try {
       onComplete({
         ...profile,
-        name: name.trim(),
         defaultModel: model,
         defaultEffort: effort,
         welcomeComplete: true,
-      }, { subagents: useSubagents })
+      }, { subagents: useSubagents, deviceName: name === null || name.trim() === savedName ? null : name.trim() })
     } catch {
       setError('Could not save setup on this device. Please try again.')
     }
@@ -119,7 +127,7 @@ export function WelcomeSetup({
               ? 'Your workspace, your data'
               : step === 2
                 ? 'Connect your AI providers'
-                : `You’re ready${name.trim() ? `, ${name.trim()}` : ''}`}
+                : 'You’re ready'}
         </DialogTitle>
         <DialogDescription className="mt-2">
           {step === 0
@@ -135,16 +143,18 @@ export function WelcomeSetup({
           {step === 0 && environment === 'remote' && <p className="text-sm leading-6">Set up the model providers and defaults for this remote workspace. Your account identity is managed by your host.</p>}
           {step === 0 && environment === 'local' && (
             <label className="block text-sm">
-              Your name{' '}
+              Name this device{' '}
               <span className="text-[var(--color-text-muted)]">(optional)</span>
               <input
-                autoComplete="given-name"
-                maxLength={80}
-                value={name}
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={60}
+                value={name ?? savedName}
                 onChange={(event) => setName(event.target.value)}
                 className={`${fieldControlVariants({ size: 'default' })} mt-2 w-full`}
-                placeholder="Your name"
+                placeholder="Home PC"
               />
+              <span className="mt-2 block leading-6 text-[var(--color-text-muted)]">Your other devices show this name when you connect them.</span>
             </label>
           )}
           {step === 1 && (

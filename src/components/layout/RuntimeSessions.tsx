@@ -88,6 +88,6 @@ export function RuntimeConnect({ label, onConnect }: { label: string; onConnect:
   return <button type="button" onClick={onConnect} aria-label={`Connect to ${label}`}
     className="sidebar-row pl-[calc((var(--control-height-row)-15px)/2)] flex w-full cursor-pointer items-center gap-2 pr-3 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
     <span className="min-w-0 truncate">{label}</span>
-    <span className="ml-auto shrink-0 text-ui-sm text-[var(--color-text-secondary)]">Connect</span>
+    <span className="ml-auto shrink-0 text-ui-sm text-[var(--color-text-secondary)] underline underline-offset-3">Connect</span>
   </button>
 }

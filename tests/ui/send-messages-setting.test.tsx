@@ -4,7 +4,7 @@ import { LocalSettings } from '../../src/components/workspace/LocalSettings'
 
 test('Models settings offer the send-messages switch, off until turned on', () => {
   const markup = renderToStaticMarkup(
-    <LocalSettings section="models" profile={{ name: '', workspace: '', defaultModel: '', defaultEffort: null } as never} models={[]}
+    <LocalSettings section="models" profile={{ workspace: '', defaultModel: '', defaultEffort: null } as never} models={[]}
       runtimeModel="" runtimeEffort="medium" onSave={() => {}} sendMessages={false} onSendMessagesChange={() => {}} />,
   )
   expect(markup).toContain('Send messages between sessions')

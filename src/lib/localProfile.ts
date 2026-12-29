@@ -1,7 +1,6 @@
 import type { ReasoningEffort } from './api'
 
 export interface LocalProfile {
-  name: string
   defaultModel: string
   defaultEffort: ReasoningEffort | null
   workspace: string
@@ -9,7 +8,6 @@ export interface LocalProfile {
 }
 export const PROFILE_KEY = 'nubols.local-profile.v1'
 export const EMPTY_PROFILE: LocalProfile = {
-  name: '',
   defaultModel: '',
   defaultEffort: null,
   workspace: '.',
@@ -23,7 +21,6 @@ export function readLocalProfile(
     const value = JSON.parse(storage.getItem(PROFILE_KEY) ?? 'null')
     if (!value || typeof value !== 'object') return { ...EMPTY_PROFILE }
     return {
-      name: typeof value.name === 'string' ? value.name.slice(0, 80) : '',
       defaultEffort:
         typeof value.defaultEffort === 'string' &&
         ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(
@@ -50,8 +47,5 @@ export function saveLocalProfile(
   storage: Pick<Storage, 'setItem'>,
   profile: LocalProfile,
 ) {
-  storage.setItem(
-    PROFILE_KEY,
-    JSON.stringify({ ...profile, name: profile.name.trim().slice(0, 80) }),
-  )
+  storage.setItem(PROFILE_KEY, JSON.stringify(profile))
 }

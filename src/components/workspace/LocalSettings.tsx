@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
@@ -6,6 +6,7 @@ import { SettingsPage, SettingsRow, SettingsSection } from '../ui/settings-layou
 import { settingsFieldClassName } from '../ui/settings-field'
 import { displayWorkspaceFolder, savedWorkspaceFolder } from '../../lib/workspacePath'
 import type { LocalProfile } from '../../lib/localProfile'
+import { fetchPhoneAccess, nameComputer, type PhoneAccount } from '../../lib/phoneAccess'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
 
 export const SEND_MESSAGES_DESCRIPTION = 'Let a session list other sessions and send one a message, which can reply the same way. The message starts a turn there.'
@@ -31,6 +32,7 @@ export function LocalSettings({
   onSubagentsChange,
   sendMessages,
   onSendMessagesChange,
+  phoneAccount,
 }: {
   section: string
   environment?: 'local' | 'remote'
@@ -50,25 +52,23 @@ export function LocalSettings({
   /** The runtime's send_message setting; null until it is known. */
   sendMessages?: boolean | null
   onSendMessagesChange?: (enabled: boolean) => void
+  phoneAccount?: PhoneAccount
 }) {
   const [draft, setDraft] = useState(profile)
   const [error, setError] = useState('')
   const commit = (next: LocalProfile) => {
     setDraft(next)
     try {
-      onSave({ ...next, name: next.name.trim(), workspace: savedWorkspaceFolder(next.workspace, workspaceRoot) })
+      onSave({ ...next, workspace: savedWorkspaceFolder(next.workspace, workspaceRoot) })
       setError('')
     } catch {
       setError('Could not save this preference on this device.')
     }
   }
-  const textField = (field: 'name' | 'workspace', props: { id: string; placeholder?: string; mono?: boolean; maxLength?: number; autoComplete?: string }) => (
+  const textField = (field: 'workspace', props: { id: string; mono?: boolean }) => (
     <input
       id={props.id}
-      placeholder={props.placeholder}
-      value={field === 'workspace' ? displayWorkspaceFolder(draft.workspace, workspaceRoot) : draft[field]}
-      maxLength={props.maxLength}
-      autoComplete={props.autoComplete}
+      value={displayWorkspaceFolder(draft.workspace, workspaceRoot)}
       spellCheck={false}
       onChange={event => setDraft(value => ({ ...value, [field]: event.target.value }))}
       onBlur={() => { if (draft[field] !== profile[field]) commit(draft) }}
@@ -146,17 +146,49 @@ export function LocalSettings({
             description="Model and starting-folder preferences apply to new chats in this workspace. They are saved in this browser and do not change your account."
           />
         ) : (
-          <SettingsRow label="Your name" htmlFor="settings-name" description="Shown in the app. Saved on this device and never sent to models.">
-            {textField('name', { id: 'settings-name', placeholder: 'Enter your name', maxLength: 80, autoComplete: 'given-name' })}
-          </SettingsRow>
+          <DeviceName account={phoneAccount} />
         )}
         {onWelcome && (
-          <SettingsRow label="Welcome setup" description="Your name, providers and default model, step by step.">
+          <SettingsRow label="Welcome setup" description="Device name, providers and default model, step by step.">
             <Button variant="secondary" size="small" onClick={onWelcome}>Run again</Button>
           </SettingsRow>
         )}
       </SettingsSection>
       {status}
     </SettingsPage>
+  )
+}
+
+/** This computer's name on the owner's other devices. Only where another device can connect. */
+function DeviceName({ account }: { account?: PhoneAccount }) {
+  const [saved, setSaved] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let current = true
+    fetchPhoneAccess().then(access => {
+      if (!current || access.name === undefined) return
+      setSaved(access.name)
+      setName(access.name)
+    }).catch(() => { /* this runtime has no name to set */ })
+    return () => { current = false }
+  }, [])
+  if (saved === null) return null
+  const save = async () => {
+    if (name.trim() === saved) return
+    try {
+      const next = (await nameComputer(name.trim(), account)).name ?? ''
+      setSaved(next)
+      setName(next)
+      setError('')
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not save the name.') }
+  }
+  return (
+    <SettingsRow label="Device name" htmlFor="settings-device-name" description={error || 'What your other devices call this computer.'}>
+      <input id="settings-device-name" placeholder="Home PC" value={name} maxLength={60} autoComplete="off" spellCheck={false}
+        onChange={event => setName(event.target.value)} onBlur={() => void save()}
+        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
+        className={`${settingsFieldClassName} w-full sm:w-64`} />
+    </SettingsRow>
   )
 }

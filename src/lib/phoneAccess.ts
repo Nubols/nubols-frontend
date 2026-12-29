@@ -27,13 +27,15 @@ export interface PhoneAccess {
   account?: boolean
   /** Its address in the owner's network, once ready. */
   host?: string
+  /** What its owner calls this computer; empty for its Tailscale name. */
+  name?: string
 }
 
 /** The Cloud account the host app is signed in to. */
 export interface PhoneAccount {
   signedIn: boolean
-  /** Lists this address in the account; null takes the computer off it. */
-  share: (host: string | null) => Promise<void>
+  /** Lists this address, with the computer's name, in the account; null takes the computer off it. */
+  share: (host: string | null, name: string) => Promise<void>
 }
 
 /** The address the account should list: undefined while that is not known yet. */
@@ -56,7 +58,14 @@ export const fetchPhoneAccess = () => ask<PhoneAccess>()
 /** With `account`, one switch does both: the owner's Cloud account lists it too. */
 export const setPhoneAccess = (on: boolean, account = false) => ask<PhoneAccess>('', 'PUT', { on, ...(on && account ? { account } : {}) })
 export const setPhoneAccount = (account: boolean) => ask<PhoneAccess>('', 'PUT', { account })
+/** Names this computer for the owner's other devices, and in their account when it is listed there. */
+export async function nameComputer(name: string, account?: PhoneAccount): Promise<PhoneAccess> {
+  const access = await ask<PhoneAccess>('', 'PUT', { name })
+  const host = sharedHost(access)
+  if (host && account?.signedIn) await account.share(host, access.name ?? '')
+  return access
+}
 export const createPhoneCode = () => ask<{ link: string; seconds: number }>('/code', 'POST')
 export const answerPhone = (number: string, accept: boolean) => ask<PhoneAccess>('/answer', 'POST', { number, accept })
-export const changePhone = (id: string, change: Partial<Pick<Phone, 'level' | 'sessions'>>) => ask<PhoneAccess>(`/phones/${id}`, 'PUT', change)
+export const changePhone = (id: string, change: Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>) => ask<PhoneAccess>(`/phones/${id}`, 'PUT', change)
 export const removePhone = (id: string) => ask<PhoneAccess>(`/phones/${id}`, 'DELETE')

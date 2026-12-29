@@ -5,6 +5,7 @@ import { ContextSelect } from '#nubols/components/ui/context-select'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { ConfirmPopover } from '#nubols/components/ui/confirm-popover'
 import { SettingsRow, SettingsSection } from '#nubols/components/ui/settings-layout'
+import { settingsFieldClassName } from '../ui/settings-field'
 import { Switch } from '#nubols/components/ui/switch'
 import { openExternalUrl } from '#nubols/lib/externalLink'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
@@ -44,7 +45,7 @@ function PhoneRows({ phone, on, sessions, onChange, onRemove }: {
   phone: Phone
   on: boolean
   sessions: ChatSession[]
-  onChange: (change: Partial<Pick<Phone, 'level' | 'sessions'>>) => void
+  onChange: (change: Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>) => void
   onRemove: () => void
 }) {
   return <>
@@ -52,6 +53,11 @@ function PhoneRows({ phone, on, sessions, onChange, onRemove }: {
       <ConfirmPopover title={`Remove ${phone.name}?`} description="It loses access at once. To use it again, connect it with a new code."
         onConfirm={onRemove}
         trigger={<IconButton label={`Remove ${phone.name}`} variant="ghost"><Trash2 size={15} /></IconButton>} />
+    </SettingsRow>
+    <SettingsRow label="Name">
+      <input key={phone.name} aria-label={`Name of ${phone.name}`} defaultValue={phone.name} maxLength={60} spellCheck={false} className={`${settingsFieldClassName} w-full sm:w-48`}
+        onBlur={event => { const name = event.target.value.trim(); if (!name) event.target.value = phone.name; else if (name !== phone.name) onChange({ name }) }}
+        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
     </SettingsRow>
     <SettingsRow label="Access" description={LEVELS.find(level => level.value === phone.level)?.description}>
       <ContextSelect ariaLabel={`Access of ${phone.name}`} appearance="row" side="bottom" value={phone.level} options={LEVELS} onChange={level => onChange({ level })} />
@@ -121,15 +127,16 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
 
   // The account follows what is true here, also when the address comes up later.
   const host = access ? sharedHost(access) : undefined
+  const name = access?.name ?? ''
   const signedIn = Boolean(account?.signedIn)
   const share = account?.share
   useEffect(() => {
     if (!share || !signedIn || host === undefined || host === shared) return
     let current = true
-    share(host).then(() => { if (current) setShared(host) })
+    share(host, name).then(() => { if (current) setShared(host) })
       .catch(reason => { if (current) setError(`Could not update your Cloud account: ${reason instanceof Error ? reason.message : String(reason)}`) })
     return () => { current = false }
-  }, [share, signedIn, host, shared])
+  }, [share, signedIn, host, name, shared])
 
   const connect = () => run(async () => {
     const code = await createPhoneCode()
@@ -174,7 +181,7 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
         {access?.on && account && access.account !== undefined && (
           <SettingsRow label="Show in Nubols Cloud"
             description={signedIn || access.account
-              ? 'Find this computer on nubols.com from your other devices, without a code. You still accept each device here. Your account keeps only this computer\'s Tailscale address.'
+              ? 'Find this computer on nubols.com from your other devices, without a code. You still accept each device here. Your account keeps only this computer\'s name and Tailscale address.'
               : 'Sign in to Nubols Cloud first, in this list of connections.'}>
             <Switch aria-label="Show in Nubols Cloud" checked={access.account} disabled={!signedIn && !access.account}
               onCheckedChange={on => void run(async () => setAccess(await setPhoneAccount(on)))} />

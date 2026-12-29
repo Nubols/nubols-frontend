@@ -21,6 +21,7 @@ import { WelcomeSetup } from './WelcomeSetup'
 import { ModelCatalogContext, ModelCatalogPendingContext, ProviderConfigurationContext, UnavailableProvidersContext, unavailableProviders } from '#nubols/lib/providerConfigurationContext'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { LocalSettings } from './LocalSettings'
+import { nameComputer } from '../../lib/phoneAccess'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
 import { SettingsShell, type SettingsSection } from '#nubols/components/workspace/SettingsShell'
@@ -976,8 +977,8 @@ export default function WorkspaceApp({
           onSearch={handleShowSearch}
           onSettings={handleShowSettings}
           brandLabel={brandLabel}
-          identityLabel={enableWelcome && environment === 'local' && profile.name ? profile.name : identityLabel}
-          identityInitial={enableWelcome && environment === 'local' && profile.name ? profile.name.charAt(0).toUpperCase() : identityInitial}
+          identityLabel={identityLabel}
+          identityInitial={identityInitial}
           identityMenuItems={accountMenuItems}
           onBrandSelect={onBrandSelect}
           externalNavigation={runtimeNavigation}
@@ -1178,7 +1179,7 @@ export default function WorkspaceApp({
                     runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
                     workspaceRoot={runtimeFolder ?? sessionInfo?.workspace_root} chatFolder={activeChat ? sessionInfo?.cwd : undefined} onSave={updateProfile}
                     subagents={subagents} onSubagentsChange={updateSubagents}
-                    sendMessages={sendMessages} onSendMessagesChange={updateSendMessages}
+                    sendMessages={sendMessages} onSendMessagesChange={updateSendMessages} phoneAccount={phoneAccount}
                     onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined} />
                 )}
               </SettingsShell>
@@ -1197,6 +1198,7 @@ export default function WorkspaceApp({
         onRefreshModels={refreshModels} onComplete={(next, options) => {
           updateProfile(next)
           if (options.subagents !== (subagents ?? false)) updateSubagents(options.subagents)
+          if (options.deviceName !== null) void nameComputer(options.deviceName, phoneAccount).catch(() => { /* Settings, General shows what was kept */ })
           setWelcomeOpen(false)
         }} />}
 
