@@ -123,7 +123,8 @@ export function SettingsShell({
           <nav aria-label="Settings sections" className="pr-1">
             {Object.entries(groups).map(([group, items]) => (
               <div key={group} className="mb-5 last:mb-0">
-                <p className="mb-1 px-3 text-ui-2xs font-medium uppercase tracking-[0.14em] text-[var(--color-text-disabled)]">
+                {/* As a machine's name in the sidebar, starting where the icons below do. */}
+                <p className="flex h-(--control-height-md) select-none items-center pl-[calc((var(--control-height-md)-15px)/2+0.125rem)] text-ui-md font-medium text-[var(--color-text-disabled)]">
                   {group}
                 </p>
                 <div className="space-y-0.5">

@@ -11,7 +11,7 @@ import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, typ
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
-import { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, Plus, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
 import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
@@ -257,8 +257,18 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
     }
     setDragPreview({ name: active.name, to, before, from: active.group, fromBefore, height })
   }
+  // A folder let go slides from under the pointer into its place.
+  const folderHeld = useRef(false)
+  const [, redraw] = useReducer((count: number) => count + 1, 0)
   const handleOver = (active: DragItem | null, over: DragItem | null, lowerHalf = false, pointerY?: number) => {
-    if (!active) { if (dragPreview) rememberRows(); setDragPreview(null); return }
+    if (!active) {
+      if (dragPreview || folderHeld.current) rememberRows()
+      if (folderHeld.current) redraw()
+      folderHeld.current = false
+      setDragPreview(null)
+      return
+    }
+    folderHeld.current = active.type === 'project'
     if (active.type !== 'chat' || !over) return
     const target = over.type === 'chat' ? over.group : over.key
     const heads = chatFamilies(placedGroups.find(group => group.key === target)?.chats ?? [])
@@ -1306,16 +1316,13 @@ function DragGrip({ handle: { attach, attributes, listeners }, label, className 
   )
 }
 
-/** What follows the pointer while dragging. */
-function DragPreview({ item, groups }: { item: DragItem; groups: ProjectGroup[] }) {
-  const group = groups.find(entry => entry.key === (item.type === 'chat' ? item.group : item.key))
-  const chat = item.type === 'chat' ? group?.chats.find(entry => entry.name === item.name) : undefined
-  const label = item.type === 'project'
-    ? group?.label
-    : chat && displayChatTitle(isGeneratedChatName(chat.name) ? (chat.display_name ?? 'New chat') : (chat.display_name ?? chat.name))
+/** What follows the pointer while dragging a session, unseen. */
+function DragPreview({ item, groups }: { item: Extract<DragItem, { type: 'chat' }>; groups: ProjectGroup[] }) {
+  const chat = groups.find(entry => entry.key === item.group)?.chats.find(entry => entry.name === item.name)
+  const label = chat && displayChatTitle(isGeneratedChatName(chat.name) ? (chat.display_name ?? 'New chat') : (chat.display_name ?? chat.name))
   return (
     <div className="flex h-(--control-height-row) cursor-grabbing items-center rounded-xl bg-[var(--color-surface-raised,#1c1c1c)] pr-2.5 font-medium text-ui-md text-white/90 shadow-lg ring-1 ring-white/[0.08]">
-      <span className="sidebar-icon-slot">{item.type === 'project' && <Folder size={ICON_SIZE} className="text-white/45" />}</span>
+      <span className="sidebar-icon-slot" />
       <span className="truncate">{label}</span>
     </div>
   )

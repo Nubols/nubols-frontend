@@ -64,7 +64,7 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
 
 /** A runtime's name above its sessions: a session-sized row in darker text,
  * starting where the 15px icons above and below it do,
- * no hover background; the chevron shows on hover. */
+ * no hover background; the chevron always shows when closed, on hover when open. */
 const STATUS = {
   online: { label: 'Online', tone: 'success' },
   connecting: { label: 'Connecting…', tone: 'neutral' },
@@ -72,7 +72,6 @@ const STATUS = {
 } as const
 
 export function RuntimeHeader({ label, connection, open, onToggle }: { label: string; connection: Connection; open: boolean; onToggle: () => void }) {
-  const chevron = 'shrink-0 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100'
   return <button type="button" onClick={onToggle} aria-expanded={open}
     className="group/runtime sidebar-row pl-[calc((var(--control-height-row)-15px)/2)] flex cursor-pointer items-center gap-1 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
     <span className="truncate">{label}</span>
@@ -83,7 +82,9 @@ export function RuntimeHeader({ label, connection, open, onToggle }: { label: st
       </TooltipTrigger>
       <TooltipContent side="top" sideOffset={2}>{STATUS[connection].label}</TooltipContent>
     </Tooltip>
-    {open ? <ChevronDown size={13} className={chevron} /> : <ChevronRight size={13} className={chevron} />}
+    {open
+      ? <ChevronDown size={13} className="shrink-0 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />
+      : <ChevronRight size={13} className="shrink-0" />}
   </button>
 }
 
