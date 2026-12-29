@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Smartphone, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Smartphone, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContextSelect } from '#nubols/components/ui/context-select'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
@@ -28,7 +28,7 @@ function QrCode({ text }: { text: string }) {
     return { size: rows.length + 8, path: rows.flatMap((row, y) => row.map((dark, x) => dark ? `M${x + 4} ${y + 4}h1v1h-1z` : '')).join('') }
   }, [text])
   return (
-    <svg role="img" aria-label="QR code to connect a phone" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges"
+    <svg role="img" aria-label="QR code to connect a device" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges"
       className="size-52 shrink-0 rounded-[var(--radius-control)] bg-white">
       <path d={path} fill="#000" />
     </svg>
@@ -38,22 +38,46 @@ function QrCode({ text }: { text: string }) {
 const LEVELS: { value: PhoneLevel; label: string; description: string }[] = [
   { value: 'view', label: 'View only', description: 'Reads sessions. It cannot send messages.' },
   { value: 'ask', label: 'Ask first', description: 'Sends messages. Commands and file changes wait for your approval on this computer.' },
-  { value: 'full', label: 'Full access', description: 'Approves and runs anything, as you do here. Only for a phone you keep locked.' },
+  { value: 'full', label: 'Full access', description: 'Approves and runs anything, as you do here. Only for a device you keep locked.' },
 ]
 
-function PhoneRows({ phone, on, sessions, onChange, onRemove }: {
+type Change = Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>
+
+/** An accepted device: its name and last use, and its settings once opened. */
+function Device({ phone, on, sessions, onChange, onRemove }: {
   phone: Phone
   on: boolean
   sessions: ChatSession[]
-  onChange: (change: Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>) => void
+  onChange: (change: Change) => void
   onRemove: () => void
 }) {
-  return <>
-    <SettingsRow label={<><Smartphone size={15} aria-hidden="true" />{phone.name}</>} description={on ? lastUsed(phone.seen) : 'Cannot connect while this is off'}>
+  const [open, setOpen] = useState(false)
+  const Chevron = open ? ChevronDown : ChevronRight
+  return <div>
+    <div className="flex items-center gap-2 py-3.5">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}
+        className="min-w-0 flex-1 cursor-pointer rounded-[var(--radius-control)] text-left focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+        <span className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
+          <Smartphone size={15} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 truncate">{phone.name}</span>
+          <Chevron size={14} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
+        </span>
+        <span className="mt-0.5 block mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
+          {on ? `${lastUsed(phone.seen)} · ${LEVELS.find(level => level.value === phone.level)?.label}` : 'Cannot connect while this is off'}
+        </span>
+      </button>
       <ConfirmPopover title={`Remove ${phone.name}?`} description="It loses access at once. To use it again, connect it with a new code."
         onConfirm={onRemove}
         trigger={<IconButton label={`Remove ${phone.name}`} variant="ghost"><Trash2 size={15} /></IconButton>} />
-    </SettingsRow>
+    </div>
+    {open && <div className="divide-y divide-[var(--color-border-subtle)] border-t border-[var(--color-border-subtle)] pl-6">
+      <DeviceRows phone={phone} sessions={sessions} onChange={onChange} />
+    </div>}
+  </div>
+}
+
+function DeviceRows({ phone, sessions, onChange }: { phone: Phone; sessions: ChatSession[]; onChange: (change: Change) => void }) {
+  return <>
     <SettingsRow label="Name">
       <input key={phone.name} aria-label={`Name of ${phone.name}`} defaultValue={phone.name} maxLength={60} spellCheck={false} className={`${settingsFieldClassName} w-full sm:w-48`}
         onBlur={event => { const name = event.target.value.trim(); if (!name) event.target.value = phone.name; else if (name !== phone.name) onChange({ name }) }}
@@ -76,13 +100,15 @@ function PhoneRows({ phone, on, sessions, onChange, onRemove }: {
   </>
 }
 
-/** Lets the user's own phones use this computer's runtime. Loaded when opened. */
-export function PhoneSettings({ account }: { account?: PhoneAccount }) {
+/** Who may use this computer's runtime: the user's own other devices. Loaded when opened. */
+export function RemoteAccessSettings({ account }: { account?: PhoneAccount }) {
   const [access, setAccess] = useState<PhoneAccess | null>(null)
   const [pairing, setPairing] = useState<{ link: string } | null>(null)
   const [sessions, setSessions] = useState<ChatSession[]>([])
   // What the account lists: null for nothing, undefined while not known.
   const [shared, setShared] = useState<string | null>()
+  // Just accepted: the owner chooses what it can do before anything else.
+  const [accepted, setAccepted] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const run = async (work: () => Promise<void>) => {
@@ -130,6 +156,14 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
   const name = access?.name ?? ''
   const signedIn = Boolean(account?.signedIn)
   const share = account?.share
+  // One switch: while it is on, the account lists this computer. Signing in later, or an earlier version's choice, follows.
+  const unlisted = Boolean(access?.on && access.account === false && signedIn)
+  useEffect(() => {
+    if (!unlisted) return
+    let current = true
+    setPhoneAccount(true).then(next => { if (current) setAccess(next) }).catch(() => { /* asked again when this opens */ })
+    return () => { current = false }
+  }, [unlisted])
   useEffect(() => {
     if (!share || !signedIn || host === undefined || host === shared) return
     let current = true
@@ -145,7 +179,10 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
   })
   const answer = (number: string, accept: boolean) => run(async () => {
     try {
-      setAccess(await answerPhone(number, accept))
+      const before = new Set(access?.phones.map(phone => phone.id))
+      const next = await answerPhone(number, accept)
+      setAccess(next)
+      if (accept) setAccepted(next.phones.find(phone => !before.has(phone.id))?.id ?? null)
     } catch (reason) {
       setAccess(await fetchPhoneAccess())
       throw reason
@@ -158,12 +195,27 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
     return () => clearTimeout(timer)
   }, [pairing])
 
+  const change = (phone: Phone) => (value: Change) => void run(async () => setAccess(await changePhone(phone.id, value)))
+  const choosingFor = access?.phones.find(phone => phone.id === accepted)
+  if (choosingFor) return (
+    <div className="space-y-5">
+      <SettingsSection title={`${choosingFor.name} is connected`} description="Choose what it can do on this computer. You can change this here at any time.">
+        <DeviceRows phone={choosingFor} sessions={sessions} onChange={change(choosingFor)} />
+      </SettingsSection>
+      {error && <p role="alert" className="text-ui-sm text-[var(--color-status-danger)]">{error}</p>}
+      <div className="flex justify-end"><Button variant="primary" size="small" onClick={() => setAccepted(null)}>Done</Button></div>
+    </div>
+  )
+
   return (
     <div className="space-y-8">
       <SettingsSection>
-        <SettingsRow label="Use from your phone"
-          description="Your phone connects straight to this computer through Tailscale, a free private network between your own devices. Nubols Cloud never sees your chats or your phone's key. Nubols keeps running in the background while this is on.">
-          <Switch aria-label="Use from your phone" checked={access?.on ?? false} disabled={!access}
+        <SettingsRow label="Allow remote access"
+          description={<>
+            Your other devices connect straight to this computer through Tailscale, a free private network, and you accept each one here. This computer has to stay awake.
+            {signedIn && <> Your Nubols Cloud account lists its name and address, never your chats.</>}
+          </>}>
+          <Switch aria-label="Allow remote access" checked={access?.on ?? false} disabled={!access}
             onCheckedChange={on => {
               setPairing(null)
               setAccess(value => value && { ...value, on, ready: false, problem: null })
@@ -178,16 +230,6 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
             }} />
         </SettingsRow>
 
-        {access?.on && account && access.account !== undefined && (
-          <SettingsRow label="Show in Nubols Cloud"
-            description={signedIn || access.account
-              ? 'Find this computer on nubols.com from your other devices, without a code. You still accept each device here. Your account keeps only this computer\'s name and Tailscale address.'
-              : 'Sign in to Nubols Cloud first, in this list of connections.'}>
-            <Switch aria-label="Show in Nubols Cloud" checked={access.account} disabled={!signedIn && !access.account}
-              onCheckedChange={on => void run(async () => setAccess(await setPhoneAccount(on)))} />
-          </SettingsRow>
-        )}
-
         {access?.on && !access.ready && (
           <SettingsRow label={access.problem ? 'One more step' : 'Connecting to Tailscale…'} description={access.problem?.message}>
             {access.problem?.url && (
@@ -200,14 +242,14 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
 
         {access?.request && (
           <SettingsRow label={<><Smartphone size={15} aria-hidden="true" />{access.request.name} wants to connect</>}
-            description={<>Accept it only if your phone shows <strong className="font-semibold tabular-nums text-[var(--color-text-primary)]">{access.request.number}</strong>.</>}>
+            description={<>Accept it only if that device shows <strong className="font-semibold tabular-nums text-[var(--color-text-primary)]">{access.request.number}</strong>.</>}>
             <Button variant="ghost" size="small" onClick={() => void answer(access.request!.number, false)}>Refuse</Button>
             <Button variant="primary" size="small" onClick={() => void answer(access.request!.number, true)}>Accept</Button>
           </SettingsRow>
         )}
 
         {access?.ready && !pairing && !access.request && (
-          <SettingsRow label="Connect a phone" description="Shows a code to scan. It works once, for five minutes.">
+          <SettingsRow label="Connect a device" description="Shows a code to scan. It works once, for five minutes.">
             <Button variant="secondary" size="small" onClick={() => void connect()}>Show code</Button>
           </SettingsRow>
         )}
@@ -217,8 +259,9 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
             <QrCode text={pairing.link} />
             <div className="min-w-0 space-y-3 text-ui-sm leading-5 text-[var(--color-text-muted)]">
               <ol className="list-decimal space-y-1.5 pl-4">
-                <li>Install Tailscale on your phone and sign in with the same account as on this computer.</li>
-                <li>Point the phone's camera at the code and open the link.</li>
+                <li>On your phone, install Tailscale and sign in with the same account as on this computer.</li>
+                <li>Open <strong className="font-medium text-[var(--color-text-primary)]">nubols.com/app</strong> and add it to your home screen.</li>
+                <li>Open it from there, choose <strong className="font-medium text-[var(--color-text-primary)]">Connect to an existing device</strong> and scan this code.</li>
                 <li>Check that both screens show the same number, and accept it here.</li>
               </ol>
               <div className="flex gap-2">
@@ -233,10 +276,9 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
       </SettingsSection>
 
       {access && access.phones.length > 0 && (
-        <SettingsSection title="Your phones" description="A phone you do not use for 10 days is removed.">
+        <SettingsSection title="Devices" description="A device you do not use for 10 days is removed.">
           {access.phones.map(phone => (
-            <PhoneRows key={phone.id} phone={phone} on={access.on} sessions={sessions}
-              onChange={change => void run(async () => setAccess(await changePhone(phone.id, change)))}
+            <Device key={phone.id} phone={phone} on={access.on} sessions={sessions} onChange={change(phone)}
               onRemove={() => void run(async () => setAccess(await removePhone(phone.id)))} />
           ))}
         </SettingsSection>

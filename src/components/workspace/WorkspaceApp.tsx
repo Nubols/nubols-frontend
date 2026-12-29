@@ -46,8 +46,8 @@ import { workspaceFileLink } from '#nubols/lib/workspacePath'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
   .then(module => ({ default: module.WorkspaceWorkbench })))
-const PhoneSettings = lazy(() => import('#nubols/components/workspace/PhoneSettings')
-  .then(module => ({ default: module.PhoneSettings })))
+const RemoteAccessSettings = lazy(() => import('#nubols/components/workspace/RemoteAccessSettings')
+  .then(module => ({ default: module.RemoteAccessSettings })))
 const BUILT_IN_SECTIONS = ['general', 'providers', 'models', 'phone', 'workspace', 'appearance']
 const isText = (value: unknown): value is string => typeof value === 'string'
 const EMPTY_NAVIGATION: RuntimeNavigationItem[] = []
@@ -126,7 +126,7 @@ export type RuntimeWorkspaceView = 'sessions' | 'agents' | 'connections' | 'sear
 
 export interface RuntimeSettingsSection extends SettingsSection {
   /** A function gets the phone controls to place, or null where a phone cannot connect. */
-  content: ReactNode | ((built: { phone: ReactNode }) => ReactNode)
+  content: ReactNode
   /** Adds an account menu entry with this label, below Settings, that opens the section. */
   accountMenuLabel?: string
   /** Loads what the section shows, before it is opened. With `onlyMissing`, only what was never loaded. */
@@ -789,14 +789,12 @@ export default function WorkspaceApp({
   }, [activeChat, selectedAgent, preferences])
 
   // A host that places the phone controls itself needs no page for them.
-  const hostPlacesPhone = additionalSettingsSections.some(section => typeof section.content === 'function')
-  const phoneSettings = phoneAccess ? <Suspense fallback={null}><PhoneSettings account={phoneAccount} /></Suspense> : null
   const hostSection = additionalSettingsSections.find(section => section.id === settingsSection && !BUILT_IN_SECTIONS.includes(section.id))
   const settingsSections: SettingsSection[] = [
     { id: 'general', label: 'General', group: 'Runtime', icon: <Settings2 size={15} /> },
     { id: 'providers', label: 'Providers', group: 'Runtime', icon: <PlugZap size={15} /> },
     { id: 'models', label: 'Models', group: 'Runtime', icon: <Bot size={15} /> },
-    ...(phoneAccess && !hostPlacesPhone ? [{ id: 'phone', label: 'Phone', group: 'Runtime', icon: <Smartphone size={15} /> }] : []),
+    ...(phoneAccess ? [{ id: 'remote-access', label: 'Remote access', group: 'Runtime', icon: <Smartphone size={15} /> }] : []),
     { id: 'workspace', label: 'Workspace', group: 'Workspace', icon: <Cpu size={15} /> },
     { id: 'appearance', label: 'Appearance', group: 'Personalize', icon: <Palette size={15} /> },
     ...additionalSettingsSections.filter(section => !BUILT_IN_SECTIONS.includes(section.id)),
@@ -1160,7 +1158,7 @@ export default function WorkspaceApp({
                 onClose={() => setSettingsOpen(false)}
               >
                 {hostSection ? (
-                  typeof hostSection.content === 'function' ? hostSection.content({ phone: phoneSettings }) : hostSection.content
+                  hostSection.content
                 ) : settingsSection === 'providers' ? (
                   <SettingsPage title="Providers" description="Sign-ins and keys stay in this runtime; the app only sees whether each provider is connected.">
                     <ProviderSettings
@@ -1172,8 +1170,8 @@ export default function WorkspaceApp({
                   </SettingsPage>
                 ) : settingsSection === 'appearance' ? (
                   <AppearanceSettings />
-                ) : settingsSection === 'phone' ? (
-                  <SettingsPage title="Phone" description="Use Nubols on this computer from your phone, wherever you are.">{phoneSettings}</SettingsPage>
+                ) : settingsSection === 'remote-access' ? (
+                  <SettingsPage title="Remote access" description="Who can use Nubols on this computer.">{phoneAccess && <Suspense fallback={null}><RemoteAccessSettings account={phoneAccount} /></Suspense>}</SettingsPage>
                 ) : (
                   <LocalSettings key={settingsSection} environment={environment} section={settingsSection} profile={profile} models={models}
                     runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
