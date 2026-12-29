@@ -23,11 +23,11 @@ describe('status and feedback primitives', () => {
 
   test('uses one accessible spinner without a nested ring', () => {
     const spinner = renderToStaticMarkup(<Spinner label="Starting Nubols" />)
-    const state = renderToStaticMarkup(<LoadingState appearance="surface" label="Loading operators" />)
+    const state = renderToStaticMarkup(<LoadingState appearance="surface" label="Loading workspaces" />)
 
     expect(spinner).toContain('role="status"')
     expect(spinner).toContain('h-[19px]')
-    expect(state).toContain('Loading operators')
+    expect(state).toContain('Loading workspaces')
     expect(state).toContain('motion-reduce:animate-none')
   })
 })

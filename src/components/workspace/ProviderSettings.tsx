@@ -915,7 +915,7 @@ export function ProviderSettings({
       }
       if (environment === 'remote' && !payload.callback_supported) {
         await transport.request(`/auth/chatgpt/${encodeURIComponent(payload.flow_id)}`, { method: 'DELETE' })
-        throw new Error('Restart your operator to update Nubols before signing in remotely.')
+        throw new Error('Restart your workspace to update Nubols before signing in remotely.')
       }
       const url = new URL(payload.authorization_url)
       if (url.origin !== 'https://auth.openai.com' || url.pathname !== '/api/accounts/authorize') {

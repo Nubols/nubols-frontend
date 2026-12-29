@@ -1204,7 +1204,7 @@ async function workspaceResponse(response: Response, action: string): Promise<Re
     const message = typeof body.error === 'string'
       ? body.error
       : response.status === 404
-        ? `${action} is unavailable in this workspace runtime (404). Restart the operator after its runtime update.`
+        ? `${action} is unavailable in this workspace runtime (404). Restart the workspace after its runtime update.`
         : `${action} failed (HTTP ${response.status})`
     throw new Error(message)
   }

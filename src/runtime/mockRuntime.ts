@@ -204,7 +204,7 @@ const capabilities: CapabilityCatalog = {
   ],
   rules: [],
   tools: [
-    { name: 'shell', description: 'Run commands in the operator workspace.' },
+    { name: 'shell', description: 'Run commands in the workspace.' },
   ],
 }
 
@@ -576,7 +576,7 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
     if (route === '/agents') return json({
       default: {
         name: 'Default',
-        description: 'General-purpose local operator.',
+        description: 'General-purpose local agent.',
         icon: '',
         model: models.default_model,
         reasoning_effort: 'medium',
