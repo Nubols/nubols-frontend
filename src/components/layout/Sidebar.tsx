@@ -13,7 +13,7 @@ import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
+import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, Plus, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
 import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { cn } from '#nubols/lib/utils'
 import { displayChatTitle, isGeneratedChatName } from '#nubols/lib/chatTitle'
@@ -1003,6 +1003,16 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           </ScrollArea>
         ) : (
           <div className="flex-1" />
+        )}
+
+        {!rail && directory?.add && (
+          <div className="shrink-0 px-2 pb-1">
+            <button type="button" onClick={() => { directory.add!(); if (mobile) setCollapsed(true) }}
+              className="sidebar-row flex w-full cursor-pointer items-center text-left text-ui-md text-[var(--color-text-muted)] select-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+              <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Plus size={15} aria-hidden="true" /></span>
+              Add runtime
+            </button>
+          </div>
         )}
 
         {/* ── Footer ── */}

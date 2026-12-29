@@ -20,6 +20,8 @@ export interface RuntimeDirectory {
   id?: string
   label: string
   manage: () => void
+  /** Offers another runtime, always in sight below the sessions. */
+  add?: () => void
   peers: RuntimePeer[]
   open: (id: string, chat: string) => void
   /** The runtimes' ids in the order the sidebar lists them, current included. */
