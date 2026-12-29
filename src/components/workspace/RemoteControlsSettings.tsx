@@ -269,7 +269,7 @@ export function RemoteControlsSettings({ account, transport }: { account?: Phone
         )}
 
         {access?.ready && !pairing && !access.request && (
-          <SettingsRow label="Add a remote control" description={signedIn ? 'A device logged into your Nubols Cloud account finds this machine by itself. For any other, show a code to scan.' : 'Shows a code to scan. It works once, for five minutes.'}>
+          <SettingsRow label="Add a remote control" description={signedIn ? 'A device logged into your Nubols Cloud account finds this machine by itself. For any other, show a code to scan or copy.' : 'Shows a code to scan or copy. It works once, for five minutes.'}>
             <Button variant="secondary" size="small" onClick={() => void connect()}>Show code</Button>
           </SettingsRow>
         )}
@@ -281,12 +281,12 @@ export function RemoteControlsSettings({ account, transport }: { account?: Phone
               <ol className="list-decimal space-y-1.5 pl-4">
                 <li>On your phone, install Tailscale and sign in with the same account as on this machine.</li>
                 <li>Open <strong className="font-medium text-[var(--color-text-primary)]">nubols.com/app</strong> and add it to your home screen.</li>
-                <li>Open it from there, choose <strong className="font-medium text-[var(--color-text-primary)]">My computer</strong> and scan this code.</li>
+                <li>Open it from there, choose <strong className="font-medium text-[var(--color-text-primary)]">My computer</strong> and scan this code. On a computer, copy it and paste it there.</li>
                 <li>Check that both screens show the same number, and accept it here.</li>
               </ol>
               <div className="flex gap-2">
-                <Button variant="secondary" size="small" onClick={() => void run(async () => { await navigator.clipboard.writeText(pairing.link); setCopied(true) })}>
-                  {copied ? 'Copied' : 'Copy link'}
+                <Button variant="secondary" size="small" onClick={() => void run(async () => { await navigator.clipboard.writeText(pairing.link.replace(/^.*#pair=/, '')); setCopied(true) })}>
+                  {copied ? 'Copied' : 'Copy code'}
                 </Button>
                 <Button variant="ghost" size="small" onClick={() => setPairing(null)}>Cancel</Button>
               </div>
