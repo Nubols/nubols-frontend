@@ -3,7 +3,7 @@ import { sourcePresentation } from '../components/ui/model-icon-presentation'
 import { planWindowLabel } from '../components/workspace/planUsage'
 import type { RuntimeTransport } from '../runtime/transport'
 import { fetchPlanLimits, runtimeTransport, type PlanLimits, type PlanWindow } from '../lib/api'
-import { recall, remember } from '#nubols/lib/remembered'
+import { useRemembered } from '#nubols/hooks/useRemembered'
 import { UsageMeter } from '#nubols/components/ui/usage-meter'
 import { Skeleton } from '../components/ui/skeleton'
 import { placeholderUsage } from '../lib/placeholders'
@@ -16,7 +16,7 @@ import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { Pagination } from '#nubols/components/ui/pagination'
 import { motion, useReducedMotion } from 'framer-motion'
 import { openExternalLink } from '../lib/externalLink'
-import { apiUsage, byUsage, costSourceSummary, currentWindow, missingLimitsNote, planColor, planRows, sharedPlanRows, usedPercentLabel, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type PlanRowWindow, type MachineUsage, type UsageDataSource } from './usage'
+import { apiUsage, byUsage, costSourceSummary, currentWindow, missingLimitsNote, planColor, planRows, usedPercentLabel, usageCost, type UsageSummary as PersonalUsageResponse, type UsageComparison as OrganizationUsageResponse, type UsageTotals, type MachineUsage, type UsageDataSource } from './usage'
 import {
   Button,
   ContentContainer,
@@ -49,6 +49,19 @@ export interface UsageDashboardProps {
   transport?: RuntimeTransport
   /** How each machine of a shared summary is reached and shown. */
   machineOf?: (id: string) => UsageMachine | undefined
+  /** With several machines: the one whose plans show, chosen apart from the rest of the page. */
+  plansOf?: PlansMachine
+}
+
+export interface PlansMachine {
+  id: string
+  label: string
+  transport: RuntimeTransport
+  dataSource: UsageDataSource
+  /** Beside "Plans", to choose another. */
+  menu: ReactNode
+  /** The page itself shows this machine. */
+  shown: boolean
 }
 
 export interface UsageMachine { icon: ReactNode; transport: RuntimeTransport }
@@ -75,39 +88,61 @@ const OpenCodeIcon: IconType = props => (
 
 const isPlanWindows = (value: unknown): value is PlanWindow[] => Array.isArray(value)
 
-interface PlanSource { usage: PersonalUsageResponse; transport: RuntimeTransport }
+function PlansHeading({ id, menu }: { id?: string; menu?: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-x-2">
+    <h2 id={id} className="text-base font-semibold text-[var(--color-text-primary)]">Plans</h2>
+    {menu}
+  </div>
+}
 
-/** One row per subscription: what the machines used of it, and its limits when the provider reports them. */
-function PlansSection({ sources, several }: { sources: readonly PlanSource[]; several: boolean }) {
+function PlansNote({ menu, children }: { menu: ReactNode; children: ReactNode }) {
+  return <section aria-label="Plans"><PlansHeading menu={menu} /><p role="status" className="py-3 text-sm text-[var(--color-text-muted)]">{children}</p></section>
+}
+
+/** The plans of the machine chosen for them. Its usage is asked for unless the page already has it. */
+function MachinePlans({ of, personal, machines }: { of: PlansMachine; personal: PersonalUsageResponse; machines?: MachineUsage[] }) {
+  const { dataSource, transport, menu } = of
+  const { rangeDays } = personal
+  const given = of.shown ? personal : machines?.find(machine => machine.id === of.id)?.usage
+  const key = usageSnapshotKey(dataSource.cacheKey, rangeDays)
+  const [answer, setAnswer] = useState<{ key: string; usage?: PersonalUsageResponse } | null>(null)
+  // Asked again with the page: Refresh brings a new `personal`.
+  const asking = given ? null : personal
+  useEffect(() => {
+    if (!asking) return
+    const controller = new AbortController()
+    const { signal } = controller
+    void dataSource.load(rangeDays, signal).then(
+      next => { if (!signal.aborted) setAnswer({ key, usage: next.personal }) },
+      () => { if (!signal.aborted) setAnswer({ key }) })
+    return () => controller.abort()
+  }, [asking, dataSource, rangeDays, key])
+  const own = answer?.key === key ? answer : null
+  const usage = given ?? own?.usage ?? usageSnapshotCache.get(key)?.personal
+  if (!usage) return <PlansNote menu={menu}>{own ? `Can’t reach ${of.label}.` : 'Loading its plans…'}</PlansNote>
+  return <PlansSection key={of.id} personal={usage} transport={transport} menu={menu} />
+}
+
+/** One row per subscription: what this runtime used of it, and its limits when the provider reports them. */
+function PlansSection({ personal, transport, menu }: { personal: PersonalUsageResponse; transport: RuntimeTransport; menu?: ReactNode }) {
   const headingId = useId()
   // The summary has the limits as last reported; the providers are asked for
   // today's while those show.
-  const [answers, setAnswers] = useState<ReadonlyMap<RuntimeTransport, PlanLimits | 'failed'>>(new Map())
-  const [now] = useState(() => Date.now())
+  const [latest, setLatest] = useRemembered<PlanWindow[] | null, PlanWindow[]>(transport, 'plan-limits', null, isPlanWindows)
+  const [limits, setLimits] = useState<PlanLimits | null | 'failed'>(null)
   useEffect(() => {
     let active = true
-    for (const { transport } of sources) {
-      const answer = (value: PlanLimits | 'failed') => { if (active) setAnswers(all => new Map(all).set(transport, value)) }
-      void fetchPlanLimits(transport).then(next => { remember(transport, 'plan-limits', next.windows); answer(next) }, () => answer('failed'))
-    }
+    void fetchPlanLimits(transport)
+      .then(next => { if (active) { setLatest(next.windows); setLimits(next) } })
+      .catch(() => { if (active) setLimits('failed') })
     return () => { active = false }
-  }, [sources])
-  const each = sources.map(({ usage, transport }) => {
-    const answer = answers.get(transport)
-    return planRows(usage, answer && answer !== 'failed' ? answer.windows : recall(transport, 'plan-limits', isPlanWindows))
-  })
-  const rows = several ? sharedPlanRows(each, now) : each[0] ?? []
-  const asked = sources.map(source => answers.get(source.transport))
-  const known = asked.flatMap(answer => answer && answer !== 'failed' ? [answer] : [])
-  const limits: PlanLimits | null | 'failed' = asked.includes(undefined) ? null : !known.length ? 'failed'
-    : { windows: [], askable: known.some(answer => answer.askable) ? known.flatMap(answer => answer.askable ?? []) : undefined }
-  if (rows.length === 0) return null
+  }, [personal, transport, setLatest])
+  const rows = planRows(personal, latest)
+  if (rows.length === 0) return menu ? <PlansNote menu={menu}>No plans on this machine.</PlansNote> : null
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-base font-semibold text-[var(--color-text-primary)]">Plans</h2>
-      <p className="mt-1 text-xs text-[var(--color-text-muted)]">{several
-        ? 'Used through these machines, added up. Limits are the average of the machines that report them.'
-        : 'Used through this machine. Limits cover everything on the account.'}</p>
+      <PlansHeading id={headingId} menu={menu} />
+      <p className="mt-1 text-xs text-[var(--color-text-muted)]">Used through this machine. Limits cover everything on the account.</p>
       <ul className="mt-3 divide-y divide-[var(--color-border-subtle)]">
         {rows.map(row => {
           const { name, usage, groups } = row
@@ -152,7 +187,7 @@ function PlansSection({ sources, several }: { sources: readonly PlanSource[]; se
   )
 }
 
-function PlanWindowMeter({ plan, window }: { plan: string; window: PlanRowWindow }) {
+function PlanWindowMeter({ plan, window }: { plan: string; window: PlanWindow }) {
   const label = planWindowLabel(window)
   // A weekday is not enough for a reset more than a week away.
   const [now] = useState(() => Date.now())
@@ -165,8 +200,8 @@ function PlanWindowMeter({ plan, window }: { plan: string; window: PlanRowWindow
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
         <dt className="text-[var(--color-text-secondary)]">{label}</dt>
         <dd className="tabular-nums text-[var(--color-text-muted)]">
-          {typeof usedPercent === 'number' && <span className={usedPercent >= 90 ? 'text-[var(--color-status-danger)]' : undefined}>{usedPercentLabel(usedPercent)} used{window.averageOf && ' on average'}</span>}
-          {typeof usedPercent === 'number' && ' · '}{started ? `${window.resetsVary ? 'First resets' : 'Resets'} ${resets}` : 'Not started'}
+          {typeof usedPercent === 'number' && <span className={usedPercent >= 90 ? 'text-[var(--color-status-danger)]' : undefined}>{usedPercentLabel(usedPercent)} used</span>}
+          {typeof usedPercent === 'number' && ' · '}{started ? `Resets ${resets}` : 'Not started'}
         </dd>
       </div>
       {typeof usedPercent === 'number' && <dd className="mt-2">
@@ -223,7 +258,7 @@ function ApiSection({ personal, several }: { personal: PersonalUsageResponse; se
   )
 }
 
-export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDescription = 'Usage across this group.', onClose, machineMenu, transport = runtimeTransport(), machineOf }: UsageDashboardProps) {
+export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDescription = 'Usage across this group.', onClose, machineMenu, transport = runtimeTransport(), machineOf, plansOf }: UsageDashboardProps) {
   const cacheKey = dataSource.cacheKey
   const [rangeDays, setRangeDays] = useState<UsageRange>(30)
   const [metric, setMetric] = useState<UsageMetric>('tokens')
@@ -352,6 +387,7 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
               organization={usage.organization}
               machines={usage.machines}
               machineOf={machineOf}
+              plansOf={plansOf}
               transport={transport}
               comparisonLabel={comparisonLabel}
               comparisonDescription={comparisonDescription}
@@ -372,6 +408,7 @@ function UsageOverview({
   organization,
   machines,
   machineOf,
+  plansOf,
   transport,
   comparisonLabel,
   comparisonDescription,
@@ -384,6 +421,7 @@ function UsageOverview({
   organization: OrganizationUsageResponse | null
   machines?: MachineUsage[]
   machineOf?: (id: string) => UsageMachine | undefined
+  plansOf?: PlansMachine
   transport: RuntimeTransport
   comparisonLabel: string
   comparisonDescription: string
@@ -393,9 +431,6 @@ function UsageOverview({
   onBreakdownModeChange: (mode: BreakdownMode) => void
 }) {
   const planCost = personal.totals.planCostMicrousd ?? 0
-  const planSources = useMemo(() => machines
-    ? machines.flatMap(({ id, usage }) => { const machine = machineOf?.(id); return usage && machine ? [{ usage, transport: machine.transport }] : [] })
-    : [{ usage: personal, transport }], [machines, machineOf, personal, transport])
   const missing = (machines ?? []).filter(machine => !machine.usage).map(machine => machine.label)
   return (
     <TooltipProvider delayDuration={250}>
@@ -448,7 +483,9 @@ function UsageOverview({
       />
 
       {machines && <MachinesSection machines={machines} machineOf={machineOf} />}
-      <PlansSection sources={planSources} several={planSources.length > 1} />
+      {plansOf
+        ? <MachinePlans of={plansOf} personal={personal} machines={machines} />
+        : <PlansSection personal={personal} transport={transport} />}
       <ApiSection personal={personal} several={Boolean(machines)} />
 
       <section>

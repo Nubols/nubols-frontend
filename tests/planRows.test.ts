@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { apiUsage, currentWindow, missingLimitsNote, planRows, sharedPlanRows, usedPercentLabel } from '../src/dashboard/usage'
+import { apiUsage, currentWindow, missingLimitsNote, planRows, usedPercentLabel } from '../src/dashboard/usage'
 import { planWindowLabel } from '../src/components/workspace/planUsage'
 
 const usage = { provider: 'openai-chatgpt', requests: 3, measuredRequests: 3, missingUsageRequests: 0, inputTokens: 1, outputTokens: 1, cachedTokens: 0, totalTokens: 2 }
@@ -54,24 +54,4 @@ test('an unused window has not started, and one past its reset is unused', () =>
   expect(currentWindow({ ...window, usedPercent: 0, resetsAt: 9000 }, 2_000_000)).toEqual({ usedPercent: 0, started: true })
   expect(currentWindow({ ...window, usedPercent: 40 }, 2_000_000)).toEqual({ usedPercent: 40, started: true })
   expect(currentWindow({ ...window, usedPercent: 40 }, 20_000_000)).toEqual({ usedPercent: 0, started: false })
-})
-
-test('the plans of several machines: use added up, limits averaged over those that report them', () => {
-  const now = 1_000_000_000
-  const at = now / 1000
-  const window = (usedPercent: number, resetsAt: number, id = 'five_hour', provider = 'claude-agent') => ({ provider, id, usedPercent, resetsAt, windowMinutes: 300 })
-  const pc = planRows({ subscriptions: [{ ...usage, provider: 'claude-agent', requests: 5, totalTokens: 10 }], planWindows: [window(20, at + 900), window(70, at + 90_000, 'seven_day')] })
-  const cloud = planRows({ subscriptions: [{ ...usage, provider: 'claude-agent', requests: 2, totalTokens: 1 }, usage], planWindows: [window(61, at + 7200)] })
-  const [claude, chatgpt] = sharedPlanRows([pc, cloud], now)
-  expect([claude.name, claude.usage?.requests, claude.usage?.totalTokens]).toEqual(['Claude', 7, 11])
-  const [five, week] = claude.groups[0].windows
-  expect(five).toMatchObject({ usedPercent: 40.5, averageOf: 2, resetsAt: at + 900, resetsVary: true })
-  expect(currentWindow(five, now)).toEqual({ usedPercent: 40.5, started: true })
-  expect(week).toMatchObject({ usedPercent: 70 })
-  expect(week.averageOf).toBeUndefined()
-  expect(chatgpt).toMatchObject({ name: 'ChatGPT', groups: [] })
-  // One that has reset counts as unused; the same account resets once.
-  expect(sharedPlanRows([[pc[0]], planRows({ planWindows: [window(90, at - 5)] })], now)[0].groups[0].windows[0]).toMatchObject({ usedPercent: 10, resetsVary: false })
-  const idle = sharedPlanRows([planRows({ planWindows: [window(90, at - 5)] }), planRows({ planWindows: [window(80, at - 9)] })], now)[0].groups[0].windows[0]
-  expect(currentWindow(idle, now)).toEqual({ usedPercent: 0, started: false })
 })

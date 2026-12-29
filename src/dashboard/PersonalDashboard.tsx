@@ -76,6 +76,7 @@ function MachinesUsage({ dataSource, onClose }: { dataSource: UsageDataSource; o
   const machines = useListedMachines(listed)
   const offline = useOffline(machines.map(machine => machine.id))
   const [chosen, setChosen] = useState<string | null>(null)
+  const [plansChosen, setPlansChosen] = useState<string | null>(null)
   const sources = useMemo(() => machines.map(machine => ({
     id: machine.id, label: machine.label, offline: offline.split('\n').includes(machine.id),
     source: machine.id === current ? dataSource : machine.usage ?? runtimeUsageDataSource(machine.transport, `machine:${machine.id}`),
@@ -84,7 +85,11 @@ function MachinesUsage({ dataSource, onClose }: { dataSource: UsageDataSource; o
   const machineOf = useCallback((id: string) => machines.find(machine => machine.id === id), [machines])
   if (!all) return <UsageDashboard dataSource={dataSource} onClose={onClose} />
   const machine = listed.find(item => item.id === chosen) ?? null
+  const plans = machines.find(item => item.id === plansChosen) ?? machines.find(item => item.id === current) ?? machines[0]
   return <UsageDashboard dataSource={sources.find(item => item.id === machine?.id)?.source ?? all} onClose={onClose}
     transport={machine?.transport} machineOf={machineOf}
+    plansOf={{ id: plans.id, label: plans.label, transport: plans.transport, shown: plans.id === machine?.id,
+      dataSource: sources.find(item => item.id === plans.id)!.source,
+      menu: <MachineMenu of="Plans" machines={listed} value={plans} onChange={setPlansChosen} /> }}
     machineMenu={<MachineMenu of="Usage" machines={listed} value={machine} onChange={setChosen} all={() => setChosen(null)} />} />
 }
