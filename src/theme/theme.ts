@@ -211,13 +211,14 @@ export function useCodeTheme(): CodeThemeId {
   return useSyncExternalStore(subscribeToTheme, getCodeTheme, () => 'nubols' as CodeThemeId)
 }
 
+/** Off until the user turns them on. */
 export function getBorderPreference(): BorderPreference {
-  if (typeof window === 'undefined') return 'on'
+  if (typeof window === 'undefined') return 'off'
   try {
     const stored = window.localStorage.getItem(BORDER_STORAGE_KEY)
-    return isBorderPreference(stored) ? stored : 'on'
+    return isBorderPreference(stored) ? stored : 'off'
   } catch {
-    return 'on'
+    return 'off'
   }
 }
 
@@ -261,7 +262,7 @@ export function useBorderPreference() {
   const preference = useSyncExternalStore(
     subscribeToBorders,
     getBorderPreference,
-    () => 'on' as BorderPreference,
+    () => 'off' as BorderPreference,
   )
   const setEnabled = useCallback((enabled: boolean) => {
     setBorderPreference(enabled ? 'on' : 'off')

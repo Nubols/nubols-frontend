@@ -181,12 +181,13 @@ export function SettingsShell({
         <X size={16} className="max-sm:size-5" />
       </IconButton>
 
-      {/* The app's thin scrollbar, starting below the close button (Radix
-          positions it inline, hence the important offsets). */}
+      {/* The app's thin scrollbar, starting below the close button, which on a
+          phone is in the header above (Radix positions it inline, hence the
+          important offsets). */}
       <ScrollArea
         className="min-h-0 min-w-0 flex-1 bg-[var(--color-surface-panel)] [--color-control-glass-hover:var(--color-surface-control-hover)] [--color-control-glass:var(--color-surface-control)]"
         viewportClassName="overscroll-contain"
-        scrollbarClassName="!top-12 !bottom-2 mr-0.5"
+        scrollbarClassName="!top-0 !bottom-0 mr-0.5 sm:!top-12 sm:!bottom-2"
       >
         <div className="w-full p-4 sm:p-8">
           {children}

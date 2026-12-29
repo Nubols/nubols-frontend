@@ -12,6 +12,8 @@ export interface Phone {
   level: PhoneLevel
   /** The sessions it sees; null for all of them. */
   sessions: string[] | null
+  /** It opens shells here, which run anything whatever the rest says. Missing from runtimes without this choice. */
+  terminal?: boolean
 }
 
 /** Phones that use this computer's runtime over Tailscale. */
@@ -34,6 +36,9 @@ export interface PhoneAccess {
   icon?: string
   color?: string
 }
+
+/** It can run any command here: by approving what it asks an agent for, or in a shell. */
+export const runsAnything = (phone: Pick<Phone, 'level' | 'terminal'>) => phone.level === 'full' || Boolean(phone.terminal)
 
 /** The Cloud account the host app is signed in to. */
 export interface PhoneAccount {
@@ -73,5 +78,5 @@ export async function nameComputer(name: string, account?: PhoneAccount, owner?:
 export const saveComputerLook = ({ icon, color }: { icon?: string; color?: string }, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, '', 'PUT', { icon: icon ?? '', color: color ?? '' })
 export const createPhoneCode = (owner?: RuntimeTransport) => ask<{ link: string; seconds: number }>(owner, '/code', 'POST')
 export const answerPhone = (number: string, accept: boolean, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, '/answer', 'POST', { number, accept })
-export const changePhone = (id: string, change: Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, `/phones/${id}`, 'PUT', change)
+export const changePhone = (id: string, change: Partial<Pick<Phone, 'name' | 'level' | 'sessions' | 'terminal'>>, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, `/phones/${id}`, 'PUT', change)
 export const removePhone = (id: string, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, `/phones/${id}`, 'DELETE')

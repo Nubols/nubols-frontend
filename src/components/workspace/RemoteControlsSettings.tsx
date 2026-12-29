@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, Smartphone, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, CircleAlert, Smartphone, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContextSelect } from '#nubols/components/ui/context-select'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
@@ -10,7 +10,7 @@ import { Switch } from '#nubols/components/ui/switch'
 import { openExternalUrl } from '#nubols/lib/externalLink'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
-import { answerPhone, changePhone, createPhoneCode, fetchPhoneAccess, removePhone, setPhoneAccess, setPhoneAccount, sharedHost, type Phone, type PhoneAccess, type PhoneAccount, type PhoneLevel } from '#nubols/lib/phoneAccess'
+import { answerPhone, changePhone, createPhoneCode, fetchPhoneAccess, removePhone, runsAnything, setPhoneAccess, setPhoneAccount, sharedHost, type Phone, type PhoneAccess, type PhoneAccount, type PhoneLevel } from '#nubols/lib/phoneAccess'
 import { qrCode } from '#nubols/lib/qrCode'
 
 const POLL_MS = 1500
@@ -42,7 +42,12 @@ const LEVELS: { value: PhoneLevel; label: string; description: string }[] = [
   { value: 'full', label: 'Full access', description: 'Approves and runs anything, as you do here. Only for a device you keep locked.' },
 ]
 
-type Change = Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>
+const TERMINAL = [
+  { value: 'off', label: 'Off', description: 'It cannot open a terminal on this machine.' },
+  { value: 'on', label: 'Allowed', description: 'Opens a terminal on this machine and runs commands in it. Nothing asks first, whatever its access and sessions are.' },
+] as const
+
+type Change = Partial<Pick<Phone, 'name' | 'level' | 'sessions' | 'terminal'>>
 
 /** An accepted remote control: its name and last use, and its settings once opened. */
 function Device({ phone, on, sessions, onChange, onRemove }: {
@@ -61,10 +66,11 @@ function Device({ phone, on, sessions, onChange, onRemove }: {
         <span className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
           <Smartphone size={15} aria-hidden="true" className="shrink-0" />
           <span className="min-w-0 truncate">{phone.name}</span>
+          {runsAnything(phone) && <CircleAlert size={15} role="img" aria-label="Can run any command" className="shrink-0 text-[var(--color-status-danger-strong)]" />}
           <Chevron size={14} aria-hidden="true" className="shrink-0 text-[var(--color-text-muted)]" />
         </span>
         <span className="mt-0.5 block mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
-          {on ? `${lastUsed(phone.seen)} · ${LEVELS.find(level => level.value === phone.level)?.label}` : 'Cannot connect while this is off'}
+          {on ? `${lastUsed(phone.seen)} · ${LEVELS.find(level => level.value === phone.level)?.label}${phone.terminal ? ' · Terminal' : ''}` : 'Cannot connect while this is off'}
         </span>
       </button>
       <ConfirmPopover title={`Remove ${phone.name}?`} description="It loses access at once. To use it again, add it again."
@@ -97,6 +103,19 @@ function DeviceRows({ phone, sessions, onChange }: { phone: Phone; sessions: Cha
         <MultiSelect appearance="row" value={phone.sessions} onChange={chosen => onChange({ sessions: chosen })} placeholder="None chosen" empty="No sessions yet."
           options={sessions.map(session => ({ value: session.name, label: session.display_name || session.name }))} />
       </SettingsRow>
+    )}
+    {phone.terminal !== undefined && (
+      <SettingsRow label="Terminal" description={TERMINAL[phone.terminal ? 1 : 0].description}>
+        <ContextSelect ariaLabel={`Terminal of ${phone.name}`} appearance="row" side="bottom" value={phone.terminal ? 'on' : 'off'} options={[...TERMINAL]} onChange={value => onChange({ terminal: value === 'on' })} />
+      </SettingsRow>
+    )}
+    {runsAnything(phone) && (
+      <div className="py-3.5">
+        <p role="note" className="flex items-start gap-2.5 rounded-[var(--radius-control)] bg-[var(--color-status-danger-surface)] px-3.5 py-3 mobile-secondary text-ui-sm leading-5 text-[var(--color-status-danger-strong)]">
+          <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+          <span>Anyone in your Tailscale network who gets into your account on {phone.name} could run any command on this machine.</span>
+        </p>
+      </div>
     )}
   </>
 }

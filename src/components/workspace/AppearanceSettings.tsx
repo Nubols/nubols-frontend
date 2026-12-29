@@ -24,6 +24,9 @@ export function AppearanceSettings() {
         >
           <ThemeModePicker value={preference} onChange={setPreference} />
         </SettingsRow>
+        <SettingsRow label="Surface borders" description="A thin outline around controls and panels.">
+          <Switch aria-label="Surface borders" checked={bordersEnabled} onCheckedChange={setBordersEnabled} />
+        </SettingsRow>
         <div className="space-y-4 py-3.5">
           <div>
             <h3 className="text-ui-md text-[var(--color-text-primary)]">Theme</h3>
@@ -38,9 +41,6 @@ export function AppearanceSettings() {
           </div>
           <CodeThemePicker />
         </div>
-        <SettingsRow label="Surface borders" description="A thin outline around controls and panels.">
-          <Switch aria-label="Surface borders" checked={bordersEnabled} onCheckedChange={setBordersEnabled} />
-        </SettingsRow>
         {zoom && (
           <SettingsRow label="Zoom" description="Makes everything in the app larger or smaller.">
             <div className="w-full sm:w-28">

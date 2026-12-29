@@ -38,8 +38,8 @@ describe('color mode', () => {
     expect(resolveTheme('light')).toBe('light')
   })
 
-  test('defaults to dark mode and enabled borders without a saved preference', () => {
+  test('defaults to dark mode and no borders without a saved preference', () => {
     expect(getThemePreference()).toBe('dark')
-    expect(getBorderPreference()).toBe('on')
+    expect(getBorderPreference()).toBe('off')
   })
 })
