@@ -83,7 +83,13 @@ one, which never changes the machine in use. Each entry says how to reach it
 
 - `providerHostServices`: sign-ins that run on that machine.
 - `general`: more of its General page, such as the Linux environment on Windows.
+- `look` and `onLook`: its icon and color, and how to save them. `MachineIcon` draws
+  one. `useOwnMachine` and `saveOwnLook` keep this computer's in its runtime;
+  `readMachineLook` and `saveMachineLook` keep another machine's on this device.
 - `locked`: why this device cannot change its providers and models.
+
+`runtimeDirectory.device` says what the app itself is. The foot of the sidebar
+names it, whichever machine is in use.
 
 `settingsRequest` opens a page, for a given `machine` when it is not the current
 one.

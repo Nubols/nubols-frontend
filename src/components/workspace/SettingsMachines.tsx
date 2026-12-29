@@ -6,6 +6,7 @@ import { chooseOption } from '../ui/selection'
 import { ConnectionDot } from '#nubols/components/layout/RuntimeSessions'
 import { useListedConnection } from '#nubols/hooks/useConnection'
 import { cn } from '#nubols/lib/utils'
+import type { MachineLook } from '#nubols/lib/machineLook'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 import type { ProviderSettingsProps } from './ProviderSettings'
 
@@ -21,6 +22,9 @@ export interface SettingsMachine {
   /** Where this device keeps its choices for that machine. */
   preferences?: Pick<Storage, 'getItem' | 'setItem'>
   providerHostServices?: ProviderSettingsProps['providerHostServices']
+  /** Its icon, and how to change it from here. */
+  look?: MachineLook
+  onLook?: (look: MachineLook) => Promise<void> | void
   /** Why its providers and models cannot be changed from this device. */
   locked?: string
   /** More rows of its General page. */
@@ -48,7 +52,7 @@ export function MachineMenu({ machines, value, onChange }: { machines: SettingsM
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <button type="button" aria-label={`Settings of ${value.label}. Choose a machine`} aria-haspopup="listbox" aria-expanded={open}
-        className="-my-1 flex h-(--control-height-sm) min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] px-2 text-ui-md font-medium text-[var(--color-status-info)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+        className="-my-2 flex h-(--control-height-sm) min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] px-2 text-ui-md font-medium text-[var(--color-status-info)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
         <span aria-hidden="true" className="shrink-0 [&>svg]:size-[15px]">{value.icon}</span>
         <span className="truncate">{value.label}</span>
         <ChevronDown size={13} aria-hidden="true" className={cn('shrink-0 transition-transform duration-[var(--motion-duration-fast)]', open && 'rotate-180')} />

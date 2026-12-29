@@ -1,6 +1,6 @@
 import {
   BookOpen, Bot, Brain, Briefcase, Bug, Calculator, ChartLine, Cloud, Code2, Compass, Cpu, Database, FileText, FlaskConical, Globe2,
-  GraduationCap, Hammer, Heart, Languages, Lightbulb, Mail, Palette, PenLine, Rocket, Search, Shield, SlidersHorizontal, Sparkles, Star,
+  GraduationCap, Hammer, Heart, Laptop, Languages, Lightbulb, Mail, Monitor, Palette, PenLine, Rocket, Search, Server, Shield, SlidersHorizontal, Sparkles, Star,
   Terminal, type LucideIcon,
 } from 'lucide-react'
 
@@ -11,6 +11,9 @@ export const agentIcons: Record<string, LucideIcon> = {
   science: FlaskConical, calculator: Calculator, chart: ChartLine, briefcase: Briefcase, document: FileText, write: PenLine, mail: Mail,
   languages: Languages, palette: Palette, sparkles: Sparkles, star: Star, heart: Heart, rocket: Rocket,
 }
+
+/** The icons a machine can have: its own kinds, then the agents'. */
+export const machineIcons: Record<string, LucideIcon> = { laptop: Laptop, monitor: Monitor, server: Server, ...agentIcons }
 
 /** The name of the icon an agent shows when its file does not choose a known one. */
 export function agentIconName(agent?: { name: string; icon?: string } | null): string {

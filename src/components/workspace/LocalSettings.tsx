@@ -8,6 +8,9 @@ import { displayWorkspaceFolder, savedWorkspaceFolder } from '../../lib/workspac
 import type { LocalProfile } from '../../lib/localProfile'
 import { fetchPhoneAccess, nameComputer, type PhoneAccount } from '../../lib/phoneAccess'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
+import { rememberOwnMachine, type MachineLook } from '#nubols/lib/machineLook'
+import { MachineIconPicker } from '../ui/agent-icon'
+import type { SettingsMachine } from './SettingsMachines'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 
 export const SEND_MESSAGES_DESCRIPTION = 'Let a session list other sessions and send one a message, which can reply the same way. The message starts a turn there.'
@@ -35,6 +38,7 @@ export function LocalSettings({
   onSendMessagesChange,
   phoneAccount,
   transport,
+  machine,
   children,
 }: {
   section: string
@@ -58,6 +62,8 @@ export function LocalSettings({
   phoneAccount?: PhoneAccount
   /** Its runtime, when that is not the one in use. */
   transport?: RuntimeTransport
+  /** The machine these belong to, whose icon can be chosen. */
+  machine?: SettingsMachine
   /** More of the page. */
   children?: ReactNode
 }) {
@@ -131,6 +137,7 @@ export function LocalSettings({
     <SettingsPage title="General">
       <SettingsSection>
         {environment === 'local' && <MachineName account={phoneAccount} transport={transport} />}
+        {machine?.onLook && <MachineLookRow look={machine.look} fallback={environment === 'local' ? 'laptop' : 'cloud'} onLook={machine.onLook} here={environment !== 'local'} />}
         <SettingsRow
           label="Folder for new chats"
           htmlFor="settings-workspace-folder"
@@ -154,6 +161,18 @@ export function LocalSettings({
   )
 }
 
+/** The icon shown beside a machine's name. */
+function MachineLookRow({ look, fallback, onLook, here }: { look?: MachineLook; fallback: 'laptop' | 'cloud'; onLook: NonNullable<SettingsMachine['onLook']>; /** Kept on this device only. */ here: boolean }) {
+  const [error, setError] = useState('')
+  const save = async (change: MachineLook) => {
+    try { await onLook({ ...look, ...change }); setError('') } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not save the icon.') }
+  }
+  return <SettingsRow label="Machine icon" description={error ? <FormMessage tone="danger" role="alert">{error}</FormMessage>
+    : here ? 'Shown beside its name on this device.' : 'Shown beside its name, also on your other devices.'}>
+    <MachineIconPicker look={look} fallback={fallback} onChange={change => void save(change)} />
+  </SettingsRow>
+}
+
 /** This computer's name on the owner's other devices. Only where another device can connect. */
 function MachineName({ account, transport }: { account?: PhoneAccount; transport?: RuntimeTransport }) {
   const [saved, setSaved] = useState<string | null>(null)
@@ -172,7 +191,9 @@ function MachineName({ account, transport }: { account?: PhoneAccount; transport
   const save = async () => {
     if (name.trim() === saved) return
     try {
-      const next = (await nameComputer(name.trim(), account, transport)).name ?? ''
+      const access = await nameComputer(name.trim(), account, transport)
+      rememberOwnMachine(access)
+      const next = access.name ?? ''
       setSaved(next)
       setName(next)
       setError('')

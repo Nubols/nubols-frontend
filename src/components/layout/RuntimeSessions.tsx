@@ -22,6 +22,8 @@ export interface RuntimeDirectory {
   id?: string
   label: string
   icon?: ReactNode
+  /** What this app is, whichever runtime it uses: the foot of the sidebar names it. */
+  device?: { label: string; icon: ReactNode }
   manage: () => void
   /** Offers another runtime, always in sight at the foot of the sidebar. */
   add?: () => void

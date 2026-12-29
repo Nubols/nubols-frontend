@@ -28,6 +28,7 @@ import { CONNECT_GROUP } from './MachinesSettings'
 import { MachineMenu, type SettingsMachine } from './SettingsMachines'
 import { useRemoteControls } from '#nubols/hooks/useMachineSettings'
 import { SettingsTitleContext } from '#nubols/lib/settingsTitle'
+import { rememberOwnMachine } from '#nubols/lib/machineLook'
 import { inheritedEffort, inheritedModel } from '#nubols/lib/inheritedDefaults'
 import { PROVIDERS_DESCRIPTION } from '#nubols/lib/settingsText'
 import { OtherMachineSettings } from './OtherMachineSettings'
@@ -1214,7 +1215,7 @@ export default function WorkspaceApp({
                         runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
                         workspaceRoot={runtimeFolder ?? sessionInfo?.workspace_root} chatFolder={activeChat ? sessionInfo?.cwd : undefined} onSave={updateProfile}
                         subagents={subagents} onSubagentsChange={updateSubagents}
-                        sendMessages={sendMessages} onSendMessagesChange={updateSendMessages} phoneAccount={phoneAccount}
+                        sendMessages={sendMessages} onSendMessagesChange={updateSendMessages} phoneAccount={phoneAccount} machine={settingsMachine}
                         onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined}>{settingsMachine.general}</LocalSettings>
                     )}
                   </SettingsTitleContext.Provider>
@@ -1235,7 +1236,7 @@ export default function WorkspaceApp({
         onRefreshModels={refreshModels} onComplete={(next, options) => {
           updateProfile(next)
           if (options.subagents !== (subagents ?? false)) updateSubagents(options.subagents)
-          if (options.deviceName !== null) void nameComputer(options.deviceName, phoneAccount).catch(() => { /* Settings, General shows what was kept */ })
+          if (options.deviceName !== null) void nameComputer(options.deviceName, phoneAccount).then(rememberOwnMachine).catch(() => { /* Settings, General shows what was kept */ })
           setWelcomeOpen(false)
           if (options.cloud) onCloudLogin?.()
         }} />}

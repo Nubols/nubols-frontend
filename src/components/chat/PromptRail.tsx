@@ -183,7 +183,10 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
       }}
       className={cn('absolute left-0 flex h-5 min-w-10 cursor-pointer items-center pl-3 text-ui-xs leading-none tabular-nums text-[var(--color-text-muted)] outline-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:text-[var(--color-text-primary)]',
         side === 'above' ? 'bottom-full' : 'top-full')}>
-      +{count}{here === side && <ChevronLeft data-here size={12} className="ml-0.5 shrink-0 text-[var(--color-text-primary)]" />}
+      {/* The arrow's box is as tall as the digits and stands on their line, so it is centered on them in any font. */}
+      <span className="whitespace-nowrap">+{count}{here === side && <span data-here className="relative ml-0.5 inline-block h-[1cap] w-3 text-[var(--color-text-primary)]">
+        <ChevronLeft size={12} className="absolute top-1/2 left-0 -translate-y-1/2" />
+      </span>}</span>
     </button>
   )
   return (

@@ -12,6 +12,8 @@ export { CONNECT_GROUP, MachinesSettings } from '#nubols/components/workspace/Ma
 export type { MachineItem } from '#nubols/components/workspace/MachinesSettings'
 export type { SettingsMachine } from '#nubols/components/workspace/SettingsMachines'
 export { SettingsPage, SettingsRow, SettingsSection as SettingsRows } from '#nubols/components/ui/settings-layout'
+export { MachineIcon } from '#nubols/components/ui/agent-icon'
+export { readMachineLook, saveMachineLook, saveOwnLook, useMachineLooks, useOwnMachine, type MachineLook } from '#nubols/lib/machineLook'
 export { OwnAccessSettings } from '#nubols/components/workspace/OwnAccessSettings'
 export { ConfirmPopover } from '#nubols/components/ui/confirm-popover'
 export { SettingsShell } from '#nubols/components/workspace/SettingsShell'

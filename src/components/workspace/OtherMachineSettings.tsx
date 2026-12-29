@@ -53,7 +53,7 @@ export function OtherMachineSettings({ machine, section, phoneAccount, onConfigu
                 workspaceRoot={folder} onSave={update}
                 subagents={defaults ? defaults.subagents ?? false : null} onSubagentsChange={subagents => void save({ subagents })}
                 sendMessages={defaults ? defaults.send_message ?? false : null} onSendMessagesChange={send_message => void save({ send_message })}
-                phoneAccount={phoneAccount}>
+                phoneAccount={phoneAccount} machine={machine}>
                 {error && <FormMessage tone="danger" role="alert">{error}</FormMessage>}
                 {section === 'general' && machine.general}
               </LocalSettings>}

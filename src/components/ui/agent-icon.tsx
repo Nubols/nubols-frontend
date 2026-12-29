@@ -1,6 +1,7 @@
 import { createElement, useState } from 'react'
 import { cn } from '#nubols/lib/utils'
-import { agentColor, agentColors, agentIconName, agentIcons } from './agent-icons'
+import { agentColor, agentColors, agentIconName, agentIcons, machineIcons } from './agent-icons'
+import type { MachineLook } from '#nubols/lib/machineLook'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 
@@ -8,18 +9,40 @@ export function AgentIcon({ agent, size = 15, className }: { agent?: { name: str
   return createElement(agentIcons[agentIconName(agent)], { size, className, style: { color: agentColor(agent) }, 'aria-hidden': true })
 }
 
+/** A machine's icon: the one chosen for it, or `fallback`. */
+export function MachineIcon({ look, fallback }: { look?: MachineLook; fallback: 'laptop' | 'server' | 'cloud' }) {
+  return createElement(machineIcons[machineIconName(look, fallback)], { size: 15, style: { color: agentColor(look) }, 'aria-hidden': true })
+}
+const machineIconName = (look: MachineLook | undefined, fallback: string) => look?.icon && Object.hasOwn(machineIcons, look.icon) ? look.icon : fallback
+
 const tile = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.07] text-white/60'
+
+type IconChange = { icon: string } | { color: string }
 
 /** An agent's icon in its tile; with onChange, clicking it opens the icons and colors to choose from. */
 export function AgentIconPicker({ agent, onChange, className }: {
   agent: { name: string; icon?: string; color?: string }
-  onChange?: (change: { icon: string } | { color: string }) => void
+  onChange?: (change: IconChange) => void
+  className?: string
+}) {
+  if (!onChange) return <div className={cn(tile, className)}><AgentIcon agent={agent} /></div>
+  return <IconPicker icons={agentIcons} current={agentIconName(agent)} color={agent.color} onChange={onChange} className={className} />
+}
+
+/** The same picker for a machine. */
+export function MachineIconPicker({ look, fallback, onChange }: { look?: MachineLook; fallback: 'laptop' | 'server' | 'cloud'; onChange: (change: IconChange) => void }) {
+  return <IconPicker icons={machineIcons} current={machineIconName(look, fallback)} color={look?.color} onChange={onChange} />
+}
+
+function IconPicker({ icons, current, color, onChange, className }: {
+  icons: typeof agentIcons
+  current: string
+  color?: string
+  onChange: (change: IconChange) => void
   className?: string
 }) {
   const [open, setOpen] = useState(false)
-  if (!onChange) return <div className={cn(tile, className)}><AgentIcon agent={agent} /></div>
-  const current = agentIconName(agent)
-  const tint = agentColor(agent)
+  const tint = agentColor({ color })
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip open={open ? false : undefined}>
@@ -27,7 +50,7 @@ export function AgentIconPicker({ agent, onChange, className }: {
           <PopoverTrigger asChild>
             <button type="button" aria-label="Change icon"
               className={cn(tile, 'outline-none transition-colors hover:bg-white/[0.12] hover:text-white/90 focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-1', open && 'bg-white/[0.12] text-white/90', className)}>
-              <AgentIcon agent={agent} />
+              {createElement(icons[current], { size: 15, style: { color: tint }, 'aria-hidden': true })}
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
@@ -35,11 +58,11 @@ export function AgentIconPicker({ agent, onChange, className }: {
       </Tooltip>
       <PopoverContent side="bottom" align="start">
         <div role="listbox" aria-label="Icon" className="grid grid-cols-6 gap-0.5">
-          {Object.keys(agentIcons).map(name => (
+          {Object.keys(icons).map(name => (
             <button key={name} type="button" role="option" aria-selected={name === current} aria-label={name}
               onClick={() => { if (name !== current) onChange({ icon: name }); setOpen(false) }}
               className={cn('flex size-9 items-center justify-center rounded-lg text-white/60 outline-none transition-colors hover:bg-[var(--color-surface-menu-hover)] hover:text-white/90 focus-visible:bg-[var(--color-surface-menu-hover)]', name === current && 'bg-white/[0.08] text-white/90')}>
-              {createElement(agentIcons[name], { size: 16, style: { color: tint }, 'aria-hidden': true })}
+              {createElement(icons[name], { size: 16, style: { color: tint }, 'aria-hidden': true })}
             </button>
           ))}
         </div>

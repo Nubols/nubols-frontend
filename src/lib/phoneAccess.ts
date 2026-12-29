@@ -30,6 +30,9 @@ export interface PhoneAccess {
   host?: string
   /** What its owner calls this computer; empty for its Tailscale name. */
   name?: string
+  /** The icon and color its owner chose, by name; empty for the usual ones. */
+  icon?: string
+  color?: string
 }
 
 /** The Cloud account the host app is signed in to. */
@@ -67,6 +70,7 @@ export async function nameComputer(name: string, account?: PhoneAccount, owner?:
   if (host && account?.signedIn) await account.share(host, access.name ?? '')
   return access
 }
+export const saveComputerLook = ({ icon, color }: { icon?: string; color?: string }, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, '', 'PUT', { icon: icon ?? '', color: color ?? '' })
 export const createPhoneCode = (owner?: RuntimeTransport) => ask<{ link: string; seconds: number }>(owner, '/code', 'POST')
 export const answerPhone = (number: string, accept: boolean, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, '/answer', 'POST', { number, accept })
 export const changePhone = (id: string, change: Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, `/phones/${id}`, 'PUT', change)

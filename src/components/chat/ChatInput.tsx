@@ -765,7 +765,7 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
                             projectOpen && 'bg-white/[0.06] text-white/90',
                           )}
                         >
-                          <Folder size={15} className="shrink-0 text-white/40" />
+                          <span aria-hidden="true" className="shrink-0 text-white/40 [&>svg]:size-[15px]">{runtime?.icon ?? <Folder />}</span>
                           <span className="hidden truncate sm:inline">{projectLabel(cwd, workspaceRoot)}</span>
                         </button>
                       </PopoverTrigger>
@@ -791,7 +791,7 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
                         ? <ContextSelect value={runtime.options!.find(option => option.active)?.id ?? ''} ariaLabel="Machine" side="bottom" surface="overlay" contentWidth="w-(--radix-popover-trigger-width)"
                             options={runtime.options!.map(option => ({ value: option.id, label: option.label, icon: option.icon ?? <Server size={13} /> }))}
                             onChange={id => { if (!runtime.options!.find(option => option.id === id)?.active) runtime.onSelect?.(id) }} />
-                        : <div aria-label={`Machine: ${runtime.label}`} className="ui-border-control flex h-(--control-height-sm) items-center gap-2 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-xs text-white/60 select-none">
+                        : <div aria-label={`Machine: ${runtime.label}`} className="ui-border-control flex h-(--control-height-sm) items-center gap-2 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-sm text-white/60 select-none">
                             <span aria-hidden="true" className="shrink-0 text-white/40 [&>svg]:size-[15px]">{runtime.icon ?? <Server />}</span><span className="truncate">{runtime.label}</span>
                           </div>)}
                       <div className="flex gap-1.5">

@@ -660,9 +660,9 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
   // With other runtimes listed, the current one's sessions fold under its
   // name. Alone it has no header, so its list always shows.
   const [runtimeOpen, setRuntimeOpen] = useStoredState(`nubols.sidebar.runtime.${directory?.id ?? 'current'}.open`, true)
-  // In the desktop app the footer names the runtime, as the sidebar does.
   const addInWords = mobile && !rail && Boolean(directory?.add) && directory?.peers.length === 0
-  const footerLabel = directory ? directory.label : identityLabel
+  const footerLabel = directory ? directory.device?.label ?? directory.label : identityLabel
+  const footerIcon = <span aria-hidden="true" className="text-white/50 [&>svg]:size-[15px]">{directory?.device?.icon ?? <Monitor />}</span>
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
   const reduceMotion              = useReducedMotion()
   const [entering] = useState(() => !sidebarEntered)
@@ -1069,7 +1069,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
                         ? 'ml-0.5 h-(--control-height-row) w-9 gap-2.5 p-0'
                         : 'h-(--control-height-row) flex-1 justify-start gap-2.5 px-2 py-0',
                   )}>
-                    {directory ? <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                    {directory ? <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center">{footerIcon}</span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                       <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                     </div>}
                     {!rail && (
@@ -1104,7 +1104,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
                     ? cn('ml-0.5 h-(--control-height-row) gap-0', rail ? 'w-9' : 'flex-1')
                     : rail ? 'ml-0.5 h-(--control-height-row) w-9 justify-center gap-2.5' : 'h-(--control-height-row) flex-1 gap-2.5 px-2',
                 )}>
-                  {directory ? <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
+                  {directory ? <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center">{footerIcon}</span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                     <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
                   </div>}
                   {!rail && <span className="min-w-0 flex-1 truncate text-ui-md text-white/65">{footerLabel}</span>}
