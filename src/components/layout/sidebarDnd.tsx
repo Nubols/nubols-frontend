@@ -24,7 +24,8 @@ import { hold, layoutRect } from '#nubols/lib/dragHold'
 
 /**
  * Sidebar drag and drop. With a mouse, sessions and project headers drag
- * directly (a few pixels of movement starts a drag, so clicks still work).
+ * directly. One starts almost at once, and one that ends as soon as that was a
+ * click by a hand that moved a little, so it clicks.
  * Touch screens reorder only in reorder mode, from each row's handle, since
  * holding a row opens its menu there.
  */
@@ -33,6 +34,11 @@ export type DragItem =
   | { type: 'chat'; name: string; group: string }
   | { type: 'project'; key: string }
 
+
+/** Let go within this many pixels, it was a click. */
+const CLICK_SLIP = 6
+/** dnd-kit swallows clicks for 50 ms after a drag. */
+const CLICK_AFTER_MS = 60
 
 interface DndState {
   /** Touch reorder mode: rows drag from their handles only. */
@@ -173,7 +179,7 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
   const justDropped = useRef(false)
   const started = useRef<DragItem | null>(null)
-  const mouse = useSensor(MouseSensor, { activationConstraint: { distance: 6 } })
+  const mouse = useSensor(MouseSensor, { activationConstraint: { distance: 2 } })
   const touch = useSensor(TouchSensor, { activationConstraint: { distance: 4 } })
   const keyboard = useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   const all = useSensors(mouse, touch, keyboard)
@@ -200,10 +206,16 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
     justDropped.current = true
     window.setTimeout(() => { justDropped.current = false }, 0)
   }
+  const furthest = useRef(0)
   const end = (event: DragEndEvent) => {
     const from = started.current
     const to = itemOf(event.over?.data.current)
     finish()
+    if (event.activatorEvent instanceof MouseEvent && furthest.current <= CLICK_SLIP) {
+      const pressed = (event.activatorEvent.target as Element | null)?.closest<HTMLElement>('button, a, [role="button"]')
+      window.setTimeout(() => pressed?.click(), CLICK_AFTER_MS)
+      return
+    }
     if (!from || !to) return
     const fromSort = (event.active.data.current as { sortable?: { containerId: string; index: number } }).sortable
     const toSort = (event.over?.data.current as { sortable?: { containerId: string; index: number } } | undefined)?.sortable
@@ -232,6 +244,7 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
         measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
         onDragStart={event => {
           started.current = itemOf(event.active.data.current) ?? null
+          furthest.current = 0
           const start = event.activatorEvent as PointerEvent | TouchEvent
           const startY = 'touches' in start ? start.touches[0]?.clientY ?? 0 : start.clientY
           // Measured here: dnd-kit has not measured the held item yet. The one grabbed,
@@ -248,7 +261,10 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
         }}
         // On every move, not only when the target changes: where the pointer
         // is within a folder decides where in it the session goes.
-        onDragMove={event => over(event)}
+        onDragMove={event => {
+          furthest.current = Math.max(furthest.current, Math.hypot(event.delta.x, event.delta.y))
+          over(event)
+        }}
         onDragOver={event => {
           over(event)
           const from = started.current
