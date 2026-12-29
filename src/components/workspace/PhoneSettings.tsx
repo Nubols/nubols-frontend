@@ -171,6 +171,16 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
             }} />
         </SettingsRow>
 
+        {access?.on && account && access.account !== undefined && (
+          <SettingsRow label="Show in Nubols Cloud"
+            description={signedIn || access.account
+              ? 'Find this computer on nubols.com from your other devices, without a code. You still accept each device here. Your account keeps only this computer\'s Tailscale address.'
+              : 'Sign in to Nubols Cloud first, in this list of connections.'}>
+            <Switch aria-label="Show in Nubols Cloud" checked={access.account} disabled={!signedIn && !access.account}
+              onCheckedChange={on => void run(async () => setAccess(await setPhoneAccount(on)))} />
+          </SettingsRow>
+        )}
+
         {access?.on && !access.ready && (
           <SettingsRow label={access.problem ? 'One more step' : 'Connecting to Tailscale…'} description={access.problem?.message}>
             {access.problem?.url && (
@@ -192,16 +202,6 @@ export function PhoneSettings({ account }: { account?: PhoneAccount }) {
         {access?.ready && !pairing && !access.request && (
           <SettingsRow label="Connect a phone" description="Shows a code to scan. It works once, for five minutes.">
             <Button variant="secondary" size="small" onClick={() => void connect()}>Show code</Button>
-          </SettingsRow>
-        )}
-
-        {access?.on && account && access.account !== undefined && (
-          <SettingsRow label="Show in Nubols Cloud"
-            description={signedIn || access.account
-              ? 'Find this computer on nubols.com from your other devices, without a code. You still accept each device here. Your account keeps only this computer\'s Tailscale address.'
-              : 'Sign in to Nubols Cloud first, in this list of connections.'}>
-            <Switch aria-label="Show in Nubols Cloud" checked={access.account} disabled={!signedIn && !access.account}
-              onCheckedChange={on => void run(async () => setAccess(await setPhoneAccount(on)))} />
           </SettingsRow>
         )}
 
