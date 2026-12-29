@@ -171,6 +171,8 @@ export interface RuntimeWorkspaceProps {
   initialView?: RuntimeWorkspaceView
   /** Initial session used by deterministic previews and controlled embedders. */
   initialChat?: string | null
+  /** Start a new session in this folder, as after picking one of another machine's. */
+  initialFolder?: string | null
   /** Open the agent configuration surface on first render. */
   initialAgentBuilder?: boolean
   /** Open the delete confirmation for this session on first render. */
@@ -203,6 +205,7 @@ export default function WorkspaceApp({
   externalNavigation = EMPTY_NAVIGATION,
   initialView = 'sessions',
   initialChat = null,
+  initialFolder = null,
   runtimeDirectory,
   phoneAccount,
   onCloudLogin,
@@ -249,7 +252,7 @@ export default function WorkspaceApp({
   // The chat whose settings the composer shows. Until they are known, its
   // controls stay hidden instead of showing the previous chat's.
   const [settingsChat, setSettingsChat]   = useState<string | null>(first ? initialChat : null)
-  const [pendingCwd, setPendingCwd]       = useState(first?.cwd ?? profile.workspace)
+  const [pendingCwd, setPendingCwd]       = useState(first?.cwd ?? initialFolder ?? profile.workspace)
   const [sessionReasoningEffort, setReasoningEffort] = useState<ReasoningEffort>(first?.reasoningEffort ?? profile.defaultEffort ?? 'medium')
   const [reasoningEffortOverride, setReasoningEffortOverride] = useState<ReasoningEffort | null>(first ? first.reasoningEffortOverride : profile.defaultEffort)
   const [sessionModel, setModel]                   = useState(first?.model ?? profile.defaultModel)
@@ -1150,7 +1153,13 @@ export default function WorkspaceApp({
           >
             <WindowDragStrip />
             <DialogPrimitive.Content forceMount asChild aria-modal="true" aria-describedby={undefined} onInteractOutside={keepOpenForWindow}
-              onOpenAutoFocus={() => { settingsOpener.current ??= settingsFocusTarget() }}
+              onOpenAutoFocus={event => {
+                settingsOpener.current ??= settingsFocusTarget()
+                if (!settingsKept) return
+                // Nobody clicked the search field: keep the focus inside, but on nothing.
+                event.preventDefault()
+                ;(event.currentTarget as HTMLElement).focus({ preventScroll: true })
+              }}
               onCloseAutoFocus={event => {
                 event.preventDefault()
                 if (settingsOpener.current?.isConnected) settingsOpener.current.focus()
@@ -1161,7 +1170,7 @@ export default function WorkspaceApp({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.985 }}
               transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="relative w-full max-w-5xl"
+              className="relative w-full max-w-5xl outline-none"
             >
               <DialogPrimitive.Title className="sr-only">Settings</DialogPrimitive.Title>
               <SettingsShell

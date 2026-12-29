@@ -586,10 +586,11 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
 }
 
 /** Another runtime's sessions: the same tree, with that runtime's data and actions. */
-function PeerSessions({ peer, tree, onOpen }: {
+function PeerSessions({ peer, tree, onOpen, onNewInProject }: {
   peer: RuntimeDirectory['peers'][number]
   tree: Pick<SessionTreeProps, 'reordering' | 'touch' | 'onReorderMode' | 'select'>
   onOpen: (chat: string) => void
+  onNewInProject?: (path: string) => void
 }) {
   const data = useChats(peer.transport, peer.id)
   // Open by default, as the current runtime is: a runtime keeps its fold when
@@ -597,7 +598,7 @@ function PeerSessions({ peer, tree, onOpen }: {
   const [open, setOpen] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, true)
   return <RuntimeSection label={peer.label} connection={data.status} unread={data.loading} open={open} onToggle={() => setOpen(value => !value)}>
     <SessionTree {...tree} runtimeId={peer.id} chats={data.chats} chatsLoading={data.loading} activeChat={null}
-      onSelect={onOpen} onDelete={data.remove} onDeleteProject={data.removeMany} onToggleHooks={data.toggleHooks}
+      onSelect={onOpen} onNewInProject={onNewInProject} onDelete={data.remove} onDeleteProject={data.removeMany} onToggleHooks={data.toggleHooks}
       onRename={data.rename} onPin={data.pin} order={data.order} onReorder={data.reorder} onMove={data.move} />
   </RuntimeSection>
 }
@@ -1024,7 +1025,8 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               ? <RuntimeConnect key={runtime.id} label={runtime.peer.label} onConnect={runtime.peer.connect} />
               : runtime.peer
               ? <PeerSessions key={runtime.id} peer={runtime.peer} tree={treeShared}
-                  onOpen={chat => directory!.open(runtime.id, chat)} />
+                  onOpen={chat => directory!.open(runtime.id, chat)}
+                  onNewInProject={directory!.startIn && (path => directory!.startIn!(runtime.id, path))} />
               : <RuntimeSection key={runtime.id} label={directory?.label ?? 'Local'} connection={connection} unread={chatsLoading} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
                   <SessionTree {...treeShared} runtimeId={directory?.id} chats={chats} chatsLoading={chatsLoading}
                     activeChat={activeChat} onSelect={onSelect} onNewInProject={onNewInProject} onDelete={onDelete}

@@ -19,7 +19,7 @@ export function SearchField({ value, onChange, onSubmit, placeholder = 'Search',
   className?: string
 }) {
   return (
-    <label className={cn('mobile-control ui-border-control flex h-(--control-height-sm) [--control-mobile-target:var(--control-height-sm)] shrink-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-2.5 text-[var(--color-text-muted)] focus-within:bg-[var(--color-surface-overlay-field-focus)]', className)}>
+    <label className={cn('mobile-control ui-border-control flex cursor-text h-(--control-height-sm) [--control-mobile-target:var(--control-height-sm)] shrink-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-input)] px-2.5 text-[var(--color-text-muted)] focus-within:bg-[var(--color-surface-overlay-field-focus)]', className)}>
       <Search size={13} aria-hidden="true" className="shrink-0" />
       <input
         type="search"

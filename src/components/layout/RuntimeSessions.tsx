@@ -29,6 +29,8 @@ export interface RuntimeDirectory {
   open: (id: string, chat: string) => void
   /** The runtimes' ids in the order the sidebar lists them, current included. */
   order?: string[]
+  /** Switches to another runtime for a new session in one of its folders. */
+  startIn?: (id: string, folder: string) => void
   /** Switches to another runtime for a new session. */
   select?: (id: string) => void
 }

@@ -81,7 +81,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
     <section data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
       <ContentContainer gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col">
         <PageHeader title="Search" description="Find a conversation. Pick up where you left off." />
-        <div className="ui-border-surface relative z-20 flex h-12 shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
+        <label className="ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
             <Search aria-hidden="true" size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
             <input
               type="text" aria-label="Search conversations" maxLength={128}
@@ -91,7 +91,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '' }: { onSelec
             />
             {busy && <LoaderCircle aria-hidden="true" size={15} className={cn(query ? 'mr-2' : 'mr-[15.5px]', 'shrink-0 animate-spin motion-reduce:animate-none text-[var(--color-text-muted)]')} />}
             {query && <IconButton variant="ghost" size="small" className="mr-[7px] shrink-0 rounded-md" label="Clear search" onClick={() => { setQuery(''); setPage(1) }}><X size={14} /></IconButton>}
-        </div>
+        </label>
         <div className="flex shrink-0 items-center justify-between gap-2 py-4 text-xs text-[var(--color-text-muted)]">
           <span role="status">{busy ? 'Searching…' : query.trim() ? 'Matching conversations' : 'Recent conversations'}</span>
           <span>{data ? `${data.total} ${query.trim() ? 'matching ' : ''}${data.total === 1 ? 'chat' : 'chats'}` : ''}</span>
