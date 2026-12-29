@@ -67,13 +67,15 @@ function ModelName({ name }: { name: string }) {
   )
 }
 
-export function ModelOption({ active, model, provider, title, unavailable, onClick }: {
+export function ModelOption({ active, model, provider, title, unavailable, onConfigure, onClick }: {
   active: boolean
   model: string
   provider?: string
   title: string
   /** Why it cannot be chosen now. */
   unavailable?: string
+  /** Opens where that is fixed, in place of choosing it. */
+  onConfigure?: () => void
   onClick: () => void
 }) {
   return (
@@ -81,8 +83,8 @@ export function ModelOption({ active, model, provider, title, unavailable, onCli
       type="button"
       role="option"
       aria-selected={active}
-      disabled={Boolean(unavailable)}
-      onClick={onClick}
+      disabled={Boolean(unavailable) && !onConfigure}
+      onClick={unavailable ? onConfigure : onClick}
       className={cn(
         'disabled:pointer-events-none mobile-menu-control flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 max-sm:py-1.5 text-left transition-colors duration-100',
         active ? 'bg-white/[0.08]' : 'hover:bg-[var(--color-surface-menu-hover)]',
@@ -91,7 +93,7 @@ export function ModelOption({ active, model, provider, title, unavailable, onCli
       <ModelCompanyIcon model={model} provider={provider} />
       <span className={cn('mobile-menu-label min-w-0 truncate text-ui-sm font-medium', unavailable ? 'text-[var(--color-text-disabled)]' : active ? 'text-white/90' : 'text-white/65')}>
         {title}
-        {unavailable && <span className="block truncate text-ui-xs font-normal text-[var(--color-status-warning)]">{unavailable}</span>}
+        {unavailable && <span className={cn('block truncate text-ui-xs font-normal text-[var(--color-status-warning)]', onConfigure && 'underline underline-offset-2')}>{unavailable}</span>}
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
         <ModelSourceIcon model={model} provider={provider} />

@@ -24,6 +24,7 @@ export function ModelSelectionList({
   onChange,
   onClose,
   whyUnavailable,
+  onConfigure,
 }: {
   models: ModelInfo[]
   defaultModel: string
@@ -33,6 +34,8 @@ export function ModelSelectionList({
   onClose?: () => void
   /** Why a model the catalog does not list cannot be used, when known. */
   whyUnavailable?: (slug: string) => string | undefined
+  /** Opens the providers of the machine these models are on. */
+  onConfigure?: () => void
 }) {
   // The list stays open after a change so effort can be tuned next.
   const choose = (selected: boolean, next: string) =>
@@ -63,6 +66,7 @@ export function ModelSelectionList({
             title={modelName(defaultInfo.display_name?.trim() || defaultModel)}
             active={value === null || value === defaultModel}
             unavailable={whyUnavailable?.(defaultModel)}
+            onConfigure={onConfigure}
             onClick={() => choose(value === null || value === defaultModel, 'default')}
           />
         ) : null}
@@ -74,6 +78,7 @@ export function ModelSelectionList({
             title={modelName(item.display_name || item.slug)}
             active={value === item.slug}
             unavailable={whyUnavailable?.(item.slug)}
+            onConfigure={onConfigure}
             onClick={() => choose(value === item.slug, item.slug)}
           />
         ))}

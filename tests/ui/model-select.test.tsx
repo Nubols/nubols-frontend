@@ -99,3 +99,14 @@ test('an empty catalog reads as loading until the runtime answers, then asks for
   )
   expect(answered).toContain('Configure your provider')
 })
+
+test('a model whose provider is not connected leads to the providers, when there is a way', () => {
+  const render = (onConfigure?: () => void) => renderToStaticMarkup(
+    <TooltipProvider>
+      <ModelSelectionList models={models} defaultModel="" value={null} onChange={() => {}} whyUnavailable={() => 'Codex is not connected'} onConfigure={onConfigure} />
+    </TooltipProvider>,
+  )
+  expect(render()).toContain('disabled=""')
+  expect(render(() => {})).not.toContain('disabled=""')
+  expect(render(() => {})).toMatch(/underline[^>]*>Codex is not connected/)
+})

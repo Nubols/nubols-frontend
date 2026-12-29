@@ -206,6 +206,7 @@ export function RuntimeModelSelector({
               value={usingDefaultModel ? null : modelOverride}
               onChange={onSwitchModel}
               whyUnavailable={whyUnavailable}
+              onConfigure={configureProvider ? () => { setRuntimeOpen(false); configureProvider() } : undefined}
               onClose={() => setRuntimeOpen(false)}
             />
           </div>
