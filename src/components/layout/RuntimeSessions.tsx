@@ -1,6 +1,9 @@
 import { type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronDown, ChevronRight } from 'lucide-react'
+import { StatusDot } from '#nubols/components/ui/badge'
+import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/tooltip'
+import type { Connection } from '#nubols/hooks/useConnection'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 
 /** Runtimes the sidebar lists besides the current one (the desktop app's). */
@@ -25,10 +28,10 @@ export interface RuntimeDirectory {
  * show bare. w-0 min-w-full: a long title
  * must not widen the scroll area, which would cut every row's faded edge.
  */
-export function RuntimeSection({ label, open, onToggle, children }: { label: string | null; open: boolean; onToggle: () => void; children: ReactNode }) {
+export function RuntimeSection({ label, connection, open, onToggle, children }: { label: string | null; connection: Connection; open: boolean; onToggle: () => void; children: ReactNode }) {
   if (label === null) return <>{children}</>
   return <section aria-label={label} className={open ? 'w-0 min-w-full pb-2' : 'w-0 min-w-full'}>
-    <RuntimeHeader label={label} open={open} onToggle={onToggle} />
+    <RuntimeHeader label={label} connection={connection} open={open} onToggle={onToggle} />
     <Collapse open={open}>{children}</Collapse>
   </section>
 }
@@ -50,11 +53,24 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
 /** A runtime's name above its sessions: a session-sized row in darker text,
  * starting where the 15px icons above and below it do,
  * no hover background; the chevron shows on hover. */
-export function RuntimeHeader({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+const STATUS = {
+  online: { label: 'Online', tone: 'success' },
+  connecting: { label: 'Connecting…', tone: 'neutral' },
+  offline: { label: 'Offline', tone: 'danger' },
+} as const
+
+export function RuntimeHeader({ label, connection, open, onToggle }: { label: string; connection: Connection; open: boolean; onToggle: () => void }) {
   const chevron = 'shrink-0 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100'
   return <button type="button" onClick={onToggle} aria-expanded={open}
     className="group/runtime sidebar-row pl-[calc((var(--control-height-row)-15px)/2)] flex cursor-pointer items-center gap-1 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
     <span className="truncate">{label}</span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* The space around the dot is part of what the pointer can hit. */}
+        <span className="flex shrink-0 self-stretch items-center px-1"><StatusDot tone={STATUS[connection].tone} /><span className="sr-only">{STATUS[connection].label}</span></span>
+      </TooltipTrigger>
+      <TooltipContent side="top">{STATUS[connection].label}</TooltipContent>
+    </Tooltip>
     {open ? <ChevronDown size={13} className={chevron} /> : <ChevronRight size={13} className={chevron} />}
   </button>
 }

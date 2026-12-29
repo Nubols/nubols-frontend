@@ -28,11 +28,14 @@ import { forgetFolder, rememberFolders, useKeptFolders } from '#nubols/hooks/use
 import { parseStrings, useStoredState } from '#nubols/hooks/useStoredState'
 import { Button, IconButton, desktopSidebarExpandButtonClassName, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
+import type { Connection } from '#nubols/hooks/useConnection'
 import { type ChatSession } from '#nubols/lib/api'
 import { type RuntimeIdentityMenuItem, type RuntimeNavigationItem } from '#nubols/components/workspace/WorkspaceApp'
 
 interface Props {
   directory?: RuntimeDirectory
+  /** Whether the current runtime answers, shown beside its name. */
+  connection?: Connection
   chats: ChatSession[]
   /** The sessions are still loading: the list shows as a skeleton. */
   chatsLoading?: boolean
@@ -564,7 +567,7 @@ function PeerSessions({ peer, tree, onOpen }: {
   // Open by default, as the current runtime is: a runtime keeps its fold when
   // it becomes current or stops being so.
   const [open, setOpen] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, true)
-  return <RuntimeSection label={peer.label} open={open} onToggle={() => setOpen(value => !value)}>
+  return <RuntimeSection label={peer.label} connection={data.connection} open={open} onToggle={() => setOpen(value => !value)}>
     <SessionTree {...tree} runtimeId={peer.id} chats={data.chats} chatsLoading={data.loading} activeChat={null}
       onSelect={onOpen} onDelete={data.remove} onDeleteProject={data.removeMany} onToggleHooks={data.toggleHooks}
       onRename={data.rename} onPin={data.pin} order={data.order} onReorder={data.reorder} onMove={data.move} />
@@ -580,7 +583,7 @@ let sidebarEntered = false
 const sidebarScroll = new Map<string, number>()
 
 /** Kept as it is while a reply is written: its props only change with the chats or the view. */
-export const Sidebar = memo(function Sidebar({ directory, chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
+export const Sidebar = memo(function Sidebar({ directory, connection = 'online', chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   const [mobile, setMobile] = useState(isMobileSidebar)
   const [collapsed, setCollapsed] = useState(isMobileSidebar)
   // The icon rail is a desktop layout; a phone drawer always shows its full content.
@@ -988,7 +991,7 @@ export const Sidebar = memo(function Sidebar({ directory, chats, chatsLoading = 
             {runtimes.map(runtime => runtime.peer
               ? <PeerSessions key={runtime.id} peer={runtime.peer} tree={treeShared}
                   onOpen={chat => directory!.open(runtime.id, chat)} />
-              : <RuntimeSection key={runtime.id} label={directory ? directory.label : null} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
+              : <RuntimeSection key={runtime.id} label={directory ? directory.label : null} connection={connection} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
                   <SessionTree {...treeShared} runtimeId={directory?.id} chats={chats} chatsLoading={chatsLoading}
                     activeChat={activeChat} onSelect={onSelect} onNewInProject={onNewInProject} onDelete={onDelete}
                     onDeleteProject={onDeleteProject} onToggleHooks={onToggleHooks} onRename={onRename} onPin={onPin}

@@ -952,6 +952,7 @@ export default function WorkspaceApp({
         <AgentCatalogContext.Provider value={agents}>
         <Sidebar
           directory={runtimeDirectory}
+          connection={connection}
           chats={chats}
           chatsLoading={chatsLoading}
           activeChat={activeExternalView === null ? activeChat : null}
