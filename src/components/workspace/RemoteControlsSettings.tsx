@@ -9,6 +9,7 @@ import { FormMessage, Input } from '../ui/form'
 import { Switch } from '#nubols/components/ui/switch'
 import { openExternalUrl } from '#nubols/lib/externalLink'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
+import type { RuntimeTransport } from '#nubols/runtime/transport'
 import { answerPhone, changePhone, createPhoneCode, fetchPhoneAccess, removePhone, setPhoneAccess, setPhoneAccount, sharedHost, type Phone, type PhoneAccess, type PhoneAccount, type PhoneLevel } from '#nubols/lib/phoneAccess'
 import { qrCode } from '#nubols/lib/qrCode'
 
@@ -101,7 +102,7 @@ function DeviceRows({ phone, sessions, onChange }: { phone: Phone; sessions: Cha
 }
 
 /** Settings, Remote controls: the user's other devices that control Nubols on this machine. Loaded when opened. */
-export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) {
+export function RemoteControlsSettings({ account, transport }: { account?: PhoneAccount; /** This computer's runtime. */ transport: RuntimeTransport }) {
   const [access, setAccess] = useState<PhoneAccess | null>(null)
   const [pairing, setPairing] = useState<{ link: string } | null>(null)
   const [sessions, setSessions] = useState<ChatSession[]>([])
@@ -118,22 +119,22 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
 
   useEffect(() => {
     let current = true
-    fetchPhoneAccess().then(next => {
+    fetchPhoneAccess(transport).then(next => {
       if (!current) return
       if (sharedHost(next) === null) setShared(null)
       setAccess(next)
     })
       .catch(reason => { if (current) setError(reason instanceof Error ? reason.message : 'Could not load this page.') })
     return () => { current = false }
-  }, [])
+  }, [transport])
 
   const choosing = Boolean(access?.phones.some(phone => phone.sessions))
   useEffect(() => {
     if (!choosing) return
     const stop = new AbortController()
-    fetchChats(undefined, stop.signal).then(all => setSessions(all.filter(session => session.kind !== 'subagent'))).catch(() => { /* the names stay hidden */ })
+    fetchChats(transport, stop.signal).then(all => setSessions(all.filter(session => session.kind !== 'subagent'))).catch(() => { /* the names stay hidden */ })
     return () => stop.abort()
-  }, [choosing])
+  }, [choosing, transport])
 
   // Only while something is about to change: the address, or a phone pairing.
   const waiting = Boolean(access?.on && (!access.ready || pairing || access.request || access.account))
@@ -141,7 +142,7 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
     if (!waiting) return
     let current = true
     const timer = setInterval(() => {
-      fetchPhoneAccess().then(next => {
+      fetchPhoneAccess(transport).then(next => {
         if (!current) return
         setAccess(next)
         if (!next.ready) setPairing(null)
@@ -149,7 +150,7 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
       }).catch(() => { /* the next try may work */ })
     }, POLL_MS)
     return () => { current = false; clearInterval(timer) }
-  }, [waiting])
+  }, [waiting, transport])
 
   // The account follows what is true here, also when the address comes up later.
   const host = access ? sharedHost(access) : undefined
@@ -161,9 +162,9 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
   useEffect(() => {
     if (!unlisted) return
     let current = true
-    setPhoneAccount(true).then(next => { if (current) setAccess(next) }).catch(() => { /* asked again when this opens */ })
+    setPhoneAccount(true, transport).then(next => { if (current) setAccess(next) }).catch(() => { /* asked again when this opens */ })
     return () => { current = false }
-  }, [unlisted])
+  }, [unlisted, transport])
   useEffect(() => {
     if (!share || !signedIn || host === undefined || host === shared) return
     let current = true
@@ -173,18 +174,18 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
   }, [share, signedIn, host, name, shared])
 
   const connect = () => run(async () => {
-    const code = await createPhoneCode()
+    const code = await createPhoneCode(transport)
     setCopied(false)
     setPairing({ link: code.link })
   })
   const answer = (number: string, accept: boolean) => run(async () => {
     try {
       const before = new Set(access?.phones.map(phone => phone.id))
-      const next = await answerPhone(number, accept)
+      const next = await answerPhone(number, accept, transport)
       setAccess(next)
       if (accept) setAccepted(next.phones.find(phone => !before.has(phone.id))?.id ?? null)
     } catch (reason) {
-      setAccess(await fetchPhoneAccess())
+      setAccess(await fetchPhoneAccess(transport))
       throw reason
     }
   })
@@ -195,7 +196,7 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
     return () => clearTimeout(timer)
   }, [pairing])
 
-  const change = (phone: Phone) => (value: Change) => void run(async () => setAccess(await changePhone(phone.id, value)))
+  const change = (phone: Phone) => (value: Change) => void run(async () => setAccess(await changePhone(phone.id, value, transport)))
   const choosingFor = access?.phones.find(phone => phone.id === accepted)
   if (choosingFor) return (
     <div className="space-y-5">
@@ -221,9 +222,9 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
               setAccess(value => value && { ...value, on, ready: false, problem: null })
               void run(async () => {
                 try {
-                  setAccess(await setPhoneAccess(on, signedIn))
+                  setAccess(await setPhoneAccess(on, signedIn, transport))
                 } catch (reason) {
-                  setAccess(await fetchPhoneAccess()) // what is true, not what was asked
+                  setAccess(await fetchPhoneAccess(transport)) // what is true, not what was asked
                   throw reason
                 }
               })
@@ -279,7 +280,7 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
         <SettingsSection title="Allowed" description="One you do not use for 10 days is removed.">
           {access.phones.map(phone => (
             <Device key={phone.id} phone={phone} on={access.on} sessions={sessions} onChange={change(phone)}
-              onRemove={() => void run(async () => setAccess(await removePhone(phone.id)))} />
+              onRemove={() => void run(async () => setAccess(await removePhone(phone.id, transport)))} />
           ))}
         </SettingsSection>
       )}

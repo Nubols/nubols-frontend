@@ -423,16 +423,16 @@ export type SecurityMode = 'default' | 'sandbox' | 'full'
 export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 export type ReasoningEffortChoice = ReasoningEffort | 'default'
 
-export async function fetchAgents(): Promise<AgentInfo[]> {
-  const data = await successJson(await runtimeRequest('/agents'))
+export async function fetchAgents(owner: RuntimeTransport = transport): Promise<AgentInfo[]> {
+  const data = await successJson(await owner.request('/agents'))
   const agents = Array.isArray(data.agents) ? data.agents as AgentInfo[] : []
   const defaultAgent = data.default as AgentInfo | undefined
   return defaultAgent ? [{ ...defaultAgent, name: 'Default' }, ...agents] : agents
 }
 
 /** The folder the runtime works in, when it reports one (managed workspaces do). */
-export async function fetchWorkspaceRoot(): Promise<string | undefined> {
-  const data = await successJson(await runtimeRequest('/runtime/capabilities')) as
+export async function fetchWorkspaceRoot(owner: RuntimeTransport = transport): Promise<string | undefined> {
+  const data = await successJson(await owner.request('/runtime/capabilities')) as
     { runtime_metadata?: { paths?: { workspace?: unknown } }; workspace_root?: unknown }
   // The host's metadata (Cloud) first; a desktop runtime reports its own folder.
   const root = data.runtime_metadata?.paths?.workspace ?? data.workspace_root
@@ -450,13 +450,13 @@ export interface RuntimeDefaults {
   send_message?: boolean
 }
 
-export async function fetchRuntimeDefaults(): Promise<RuntimeDefaults> {
-  return await successJson(await runtimeRequest('/configuration/defaults')) as RuntimeDefaults
+export async function fetchRuntimeDefaults(owner: RuntimeTransport = transport): Promise<RuntimeDefaults> {
+  return await successJson(await owner.request('/configuration/defaults')) as RuntimeDefaults
 }
 
 /** The runtime's global defaults, shared with the TUI's /config and the Default agent. */
-export async function saveRuntimeDefaults(changes: RuntimeDefaults): Promise<RuntimeDefaults> {
-  const res = await runtimeRequest('/configuration/defaults', {
+export async function saveRuntimeDefaults(changes: RuntimeDefaults, owner: RuntimeTransport = transport): Promise<RuntimeDefaults> {
+  const res = await owner.request('/configuration/defaults', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(changes),
@@ -663,8 +663,8 @@ export async function fetchPlanLimits(): Promise<PlanLimits> {
   }
 }
 
-export async function fetchModels(): Promise<ModelCatalog> {
-  const res = await runtimeRequest('/models')
+export async function fetchModels(owner: RuntimeTransport = transport): Promise<ModelCatalog> {
+  const res = await owner.request('/models')
   if (!res.ok) throw new Error(`Failed to fetch models (${res.status})`)
   return res.json() as Promise<ModelCatalog>
 }
@@ -844,8 +844,9 @@ export function streamTerminal(
   chatName: string,
   terminal: string,
   callbacks: { onEvent: (event: TerminalStreamEvent) => void; onDone: () => void; onError: (error: Error) => void },
+  owner: RuntimeTransport = transport,
 ): () => void {
-  const subscription = transport.stream<TerminalStreamEvent>(
+  const subscription = owner.stream<TerminalStreamEvent>(
     `/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/stream?offset=0`,
     callbacks,
   )
@@ -853,11 +854,11 @@ export function streamTerminal(
 }
 
 /** Types into an interactive terminal (a REPL or shell). */
-export async function sendTerminalInput(chatName: string, terminal: string, data: string): Promise<void> {
+export async function sendTerminalInput(chatName: string, terminal: string, data: string, owner: RuntimeTransport = transport): Promise<void> {
   const bytes = new TextEncoder().encode(data)
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)
-  await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/input`, {
+  await successJson(await owner.request(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/input`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ data: btoa(binary) }),
@@ -865,8 +866,8 @@ export async function sendTerminalInput(chatName: string, terminal: string, data
 }
 
 /** Sizes an interactive terminal to the view showing it. */
-export async function resizeTerminal(chatName: string, terminal: string, rows: number, columns: number): Promise<void> {
-  await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/size`, {
+export async function resizeTerminal(chatName: string, terminal: string, rows: number, columns: number, owner: RuntimeTransport = transport): Promise<void> {
+  await successJson(await owner.request(`/chat/${encodeURIComponent(chatName)}/terminals/${encodeURIComponent(terminal)}/size`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ rows, columns }),

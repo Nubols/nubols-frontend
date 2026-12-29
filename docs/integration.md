@@ -71,9 +71,22 @@ side in the `CONNECT_GROUP` group:
   the chosen machine's details, which the host fills in. Pass it as an
   `additionalSettingsSections` entry with `group: CONNECT_GROUP`, and open it
   from `runtimeDirectory.add`.
-- Remote controls is built in where the runtime can accept other devices. A
-  host without that, such as Nubols Cloud, brings its own section with the id
-  `remote-controls`.
+- Remote controls is built in for a machine whose `environment` is `local`. For
+  any other, such as Nubols Cloud, the host brings the page as `remoteControls`.
+
+Settings has three groups: **App**, **Settings** and **Connect**. General,
+Providers, Models and Remote controls show one machine's settings. List every
+machine, the current one included, in `runtimeDirectory.machines`
+(`SettingsMachine`); with two or more, the page's title gets a menu to choose
+one, which never changes the machine in use. Each entry says how to reach it
+(`transport`), where its preferences are kept, and optionally:
+
+- `providerHostServices`: sign-ins that run on that machine.
+- `general`: more of its General page, such as the Linux environment on Windows.
+- `locked`: why this device cannot change its providers and models.
+
+`settingsRequest` opens a page, for a given `machine` when it is not the current
+one.
 
 Build host pages with `SettingsPage` and `SettingsRow`, so that every title and
 row matches the built-in ones.

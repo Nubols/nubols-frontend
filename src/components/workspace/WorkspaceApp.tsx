@@ -5,7 +5,7 @@ import { UsageRequestContext } from '../../dashboard/dashboardRequest'
 import type { HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
-import { Bot, Cpu, Gauge, Palette, PlugZap, Settings, Settings2, Smartphone } from 'lucide-react'
+import { Bot, Gauge, Laptop, Palette, PlugZap, Settings, Settings2, Smartphone } from 'lucide-react'
 import { Sidebar } from '#nubols/components/layout/Sidebar'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
 import { WorkbenchMenu, type WorkbenchView } from '#nubols/components/workspace/WorkbenchMenu'
@@ -18,13 +18,19 @@ import { setAddedProviders } from '../ui/model-icon-presentation'
 import { ProviderSettings, type ProviderSettingsProps } from '#nubols/components/workspace/ProviderSettings'
 import { AppearanceSettings } from '#nubols/components/workspace/AppearanceSettings'
 import { WelcomeSetup } from './WelcomeSetup'
-import { ModelCatalogContext, ModelCatalogPendingContext, ProviderConfigurationContext, UnavailableProvidersContext, unavailableProviders } from '#nubols/lib/providerConfigurationContext'
+import { ModelCatalogContext, ModelCatalogPendingContext, ProviderConfigurationContext, UnavailableProvidersContext, configuredModels, unavailableProviders } from '#nubols/lib/providerConfigurationContext'
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { LocalSettings } from './LocalSettings'
 import { nameComputer } from '../../lib/phoneAccess'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
 import { CONNECT_GROUP } from './MachinesSettings'
+import { MachineMenu, type SettingsMachine } from './SettingsMachines'
+import { useRemoteControls } from '#nubols/hooks/useMachineSettings'
+import { SettingsTitleContext } from '#nubols/lib/settingsTitle'
+import { inheritedEffort, inheritedModel } from '#nubols/lib/inheritedDefaults'
+import { PROVIDERS_DESCRIPTION } from '#nubols/lib/settingsText'
+import { OtherMachineSettings } from './OtherMachineSettings'
 import { SettingsShell, type SettingsSection } from '#nubols/components/workspace/SettingsShell'
 import { useChats } from '#nubols/hooks/useChats'
 import { WindowDragStrip } from '#nubols/components/ui/window-drag-strip'
@@ -51,10 +57,13 @@ const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workb
   .then(module => ({ default: module.WorkspaceWorkbench })))
 const RemoteControlsSettings = lazy(() => import('#nubols/components/workspace/RemoteControlsSettings')
   .then(module => ({ default: module.RemoteControlsSettings })))
-const BUILT_IN_SECTIONS = ['general', 'providers', 'models', 'workspace', 'appearance']
+const BUILT_IN_SECTIONS = ['general', 'providers', 'models', 'appearance']
+/** Pages with a machine's own settings. */
+const MACHINE_SECTIONS = ['general', 'providers', 'models', 'remote-controls']
 const isText = (value: unknown): value is string => typeof value === 'string'
 const EMPTY_NAVIGATION: RuntimeNavigationItem[] = []
 const NO_SECTIONS: NonNullable<RuntimeWorkspaceProps['additionalSettingsSections']> = []
+const NO_MACHINES: SettingsMachine[] = []
 const NO_MENU_ITEMS: RuntimeIdentityMenuItem[] = []
 
 function settingsFocusTarget(): HTMLElement | null {
@@ -72,18 +81,6 @@ function generateChatName() {
     ? crypto.randomUUID().slice(0, 8)
     : Math.random().toString(16).slice(2, 10)
   return `chat-${Date.now()}-${suffix}`
-}
-
-function inheritedEffort(agents: AgentInfo[], agentName: string | null): ReasoningEffort {
-  const selected = agents.find(agent => agent.name === (agentName ?? 'Default'))
-  const globalDefault = agents.find(agent => agent.name === 'Default')
-  return selected?.reasoning_effort ?? globalDefault?.reasoning_effort ?? 'medium'
-}
-
-function inheritedModel(agents: AgentInfo[], agentName: string | null): string {
-  const selected = agents.find(agent => agent.name === (agentName ?? 'Default'))
-  const globalDefault = agents.find(agent => agent.name === 'Default')
-  return selected?.model ?? globalDefault?.model ?? ''
 }
 
 function inheritedSecurityMode(agents: AgentInfo[], agentName: string | null): SecurityMode {
@@ -152,7 +149,7 @@ export interface RuntimeWorkspaceProps {
   /** Initial settings surface for controlled hosts and previews. */
   initialSettingsSection?: string
   /** Opens Settings at this section. Pass a new object to open it again. */
-  settingsRequest?: { section: string } | null
+  settingsRequest?: { section: string; /** Whose settings; the current machine's otherwise. */ machine?: string } | null
   enableWelcome?: boolean
   transport?: RuntimeTransport
   /** @deprecated Prefer an explicit transport. Kept for standalone embedders. */
@@ -290,20 +287,18 @@ export default function WorkspaceApp({
   // Settings pages load before they are shown: whatever is still missing when
   // the workspace starts, and everything again when Settings opens.
   const settingsSectionsRef = useRef(additionalSettingsSections)
-  useLayoutEffect(() => { settingsSectionsRef.current = additionalSettingsSections })
+  const preloadMachine = useRef(runtimeDirectory?.machines?.find(item => item.id === runtimeDirectory.id)?.preload)
+  useLayoutEffect(() => {
+    settingsSectionsRef.current = additionalSettingsSections
+    preloadMachine.current = runtimeDirectory?.machines?.find(item => item.id === runtimeDirectory.id)?.preload
+  })
   useEffect(() => {
     void preloadProviders(activeTransport, !settingsOpen)
     for (const section of settingsSectionsRef.current) section.preload?.(!settingsOpen)
+    preloadMachine.current?.(!settingsOpen)
   }, [activeTransport, settingsOpen])
-  // Only this computer's own runtime has it; others, and older ones, answer 404.
-  const [phoneAccess, setPhoneAccess] = useState(false)
-  useEffect(() => {
-    if (!settingsOpen || environment !== 'local') return
-    let current = true
-    void activeTransport.request('/phone-access').then(response => { if (current) setPhoneAccess(response.ok) })
-      .catch(() => { /* offline: the page is not offered */ })
-    return () => { current = false }
-  }, [settingsOpen, environment, activeTransport])
+  // Whose settings are shown; the machine in use until another one is chosen.
+  const [settingsMachineId, setSettingsMachineId] = useState<string | null>(settingsRequest?.machine ?? null)
   const [runtimeFolder, setRuntimeFolder] = useRemembered<string | undefined, string>(activeTransport, 'workspace-folder', undefined, isText, true)
   useEffect(() => {
     if (!settingsOpen && runtimeFolder) return
@@ -376,10 +371,7 @@ export default function WorkspaceApp({
       const catalog = await fetchModels()
       setAddedProviders(catalog.providers ?? [])
       setUnavailable(unavailableProviders(catalog))
-      const configured = catalog.providers
-        ? new Set(catalog.providers.filter(provider => provider.configured).map(provider => provider.id))
-        : null
-      setModels(catalog.models.filter(model => !configured || !model.provider || configured.has(model.provider)))
+      setModels(configuredModels(catalog))
       setCatalogDefaultModel(catalog.default_model ?? '')
       setCatalogLoaded(true)
     } catch { /* keep the last known catalog */ }
@@ -410,10 +402,7 @@ export default function WorkspaceApp({
       if (!active) return
       setAddedProviders(catalog.providers ?? [])
       setUnavailable(unavailableProviders(catalog))
-      const configured = catalog.providers
-        ? new Set(catalog.providers.filter(provider => provider.configured).map(provider => provider.id))
-        : null
-      setModels(catalog.models.filter(model => !configured || !model.provider || configured.has(model.provider)))
+      setModels(configuredModels(catalog))
       setCatalogDefaultModel(catalog.default_model ?? '')
       setCatalogLoaded(true)
     }).catch(() => {})
@@ -718,12 +707,14 @@ export default function WorkspaceApp({
   const handleShowSettings = useCallback(() => {
     settingsOpener.current = settingsFocusTarget()
     setSettingsSection('general')
+    setSettingsMachineId(null)
     setSettingsOpen(true)
   }, [])
   const openSettingsSection = useCallback((section: string) => {
     settingsOpener.current = settingsFocusTarget()
     setWelcomeOpen(false)
     setSettingsSection(section)
+    setSettingsMachineId(null)
     setSettingsOpen(true)
   }, [])
   const handleConfigureProvider = useCallback(() => openSettingsSection('providers'), [openSettingsSection])
@@ -733,6 +724,7 @@ export default function WorkspaceApp({
     if (settingsRequest) {
       setWelcomeOpen(false)
       setSettingsSection(settingsRequest.section)
+      setSettingsMachineId(settingsRequest.machine ?? null)
       setSettingsOpen(true)
     }
   }
@@ -800,17 +792,34 @@ export default function WorkspaceApp({
       .catch(() => { /* the settings page keeps the choice; the runtime keeps its default */ })
   }, [activeChat, selectedAgent, preferences])
 
-  // A host that places the phone controls itself needs no page for them.
+  // Settings of any machine: the one in use, or another chosen beside the page's title.
+  const listedMachines = runtimeDirectory?.machines ?? NO_MACHINES
+  const currentMachine: SettingsMachine = listedMachines.find(item => item.id === runtimeDirectory?.id)
+    ?? { id: runtimeDirectory?.id ?? 'current', label: runtimeDirectory?.label ?? 'This machine', icon: runtimeDirectory?.icon ?? <Laptop />, transport: activeTransport, environment }
+  const settingsMachines = listedMachines.includes(currentMachine) ? listedMachines : [currentMachine, ...listedMachines]
+  const localMachine = settingsMachines.find(item => item.environment === 'local')
+  const chosenMachine = settingsMachines.find(item => item.id === settingsMachineId) ?? currentMachine
+  const remoteControls = useRemoteControls(settingsOpen ? localMachine?.transport ?? null : null,
+    settingsSection === 'remote-controls' && chosenMachine === localMachine)
+  const hasRemoteControls = (item: SettingsMachine) => Boolean(item.remoteControls) || (item === localMachine && remoteControls.available)
+  const pageMachines = settingsSection === 'remote-controls' ? settingsMachines.filter(hasRemoteControls) : settingsMachines
+  const settingsMachine = pageMachines.includes(chosenMachine) ? chosenMachine : pageMachines[0] ?? currentMachine
+  const showSettingsSection = (section: string) => {
+    // The page that waits is this computer's.
+    if (section === 'remote-controls' && remoteControls.waiting && localMachine) setSettingsMachineId(localMachine.id)
+    setSettingsSection(section)
+  }
   const hostSections = additionalSettingsSections.filter(section => !BUILT_IN_SECTIONS.includes(section.id))
   const hostSection = hostSections.find(section => section.id === settingsSection)
   const settingsSections: SettingsSection[] = [
-    { id: 'general', label: 'General', group: 'This machine', icon: <Settings2 size={15} /> },
-    { id: 'providers', label: 'Providers', group: 'This machine', icon: <PlugZap size={15} /> },
-    { id: 'models', label: 'Models', group: 'This machine', icon: <Bot size={15} /> },
+    { id: 'appearance', label: 'Appearance', group: 'App', icon: <Palette size={15} /> },
+    { id: 'general', label: 'General', group: 'Settings', icon: <Settings2 size={15} />, keywords: 'machine name folder workspace welcome setup linux environment wsl' },
+    { id: 'providers', label: 'Providers', group: 'Settings', icon: <PlugZap size={15} /> },
+    { id: 'models', label: 'Models', group: 'Settings', icon: <Bot size={15} />, keywords: 'default effort subagents messages' },
     ...hostSections.filter(section => section.group === CONNECT_GROUP),
-    ...(phoneAccess ? [{ id: 'remote-controls', label: 'Remote controls', group: CONNECT_GROUP, icon: <Smartphone size={15} /> }] : []),
-    { id: 'workspace', label: 'Workspace', group: 'Workspace', icon: <Cpu size={15} /> },
-    { id: 'appearance', label: 'Appearance', group: 'Personalize', icon: <Palette size={15} /> },
+    ...(!hostSections.some(section => section.id === 'remote-controls') && settingsMachines.some(hasRemoteControls)
+      ? [{ id: 'remote-controls', label: 'Remote controls', group: CONNECT_GROUP, icon: <Smartphone size={15} />, keywords: 'phone devices tailscale',
+          notice: remoteControls.waiting ? 'A device is waiting' : undefined }] : []),
     ...hostSections.filter(section => section.group !== CONNECT_GROUP),
   ]
 
@@ -1176,31 +1185,39 @@ export default function WorkspaceApp({
               <SettingsShell
                 sections={settingsSections}
                 activeSection={settingsSection}
-                onSectionChange={setSettingsSection}
+                onSectionChange={showSettingsSection}
                 onClose={() => changeSettingsOpen(false)}
               >
-                {hostSection ? (
-                  hostSection.content
-                ) : settingsSection === 'providers' ? (
-                  <SettingsPage title="Providers" description="Sign-ins and keys stay on this machine; the app only sees whether each provider is connected.">
-                    <ProviderSettings
-                      transport={activeTransport}
-                      environment={environment}
-                      providerHostServices={providerHostServices}
-                      onProviderConnected={refreshModels}
-                    />
-                  </SettingsPage>
-                ) : settingsSection === 'appearance' ? (
-                  <AppearanceSettings />
-                ) : settingsSection === 'remote-controls' && phoneAccess ? (
-                  <SettingsPage title="Remote controls" description="The devices that can control Nubols on this machine."><Suspense fallback={null}><RemoteControlsSettings account={phoneAccount} /></Suspense></SettingsPage>
-                ) : (
-                  <LocalSettings key={settingsSection} environment={environment} section={settingsSection} profile={profile} models={models}
-                    runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
-                    workspaceRoot={runtimeFolder ?? sessionInfo?.workspace_root} chatFolder={activeChat ? sessionInfo?.cwd : undefined} onSave={updateProfile}
-                    subagents={subagents} onSubagentsChange={updateSubagents}
-                    sendMessages={sendMessages} onSendMessagesChange={updateSendMessages} phoneAccount={phoneAccount}
-                    onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined} />
+                {hostSection ? hostSection.content : settingsSection === 'appearance' ? <AppearanceSettings /> : (
+                  <SettingsTitleContext.Provider value={MACHINE_SECTIONS.includes(settingsSection) && pageMachines.length > 1
+                    ? <MachineMenu machines={pageMachines} value={settingsMachine} onChange={setSettingsMachineId} /> : null}>
+                    {settingsSection === 'remote-controls' ? settingsMachine.remoteControls ?? (
+                      hasRemoteControls(settingsMachine) && <SettingsPage title="Remote controls" description="The devices that can control Nubols on this computer.">
+                        <Suspense fallback={null}><RemoteControlsSettings account={phoneAccount} transport={settingsMachine.transport} /></Suspense>
+                      </SettingsPage>
+                    ) : settingsMachine.locked && settingsSection !== 'general' ? (
+                      <SettingsPage title={settingsSections.find(section => section.id === settingsSection)?.label ?? ''} description={settingsMachine.locked}>{null}</SettingsPage>
+                    ) : settingsMachine !== currentMachine ? (
+                      <OtherMachineSettings key={settingsMachine.id} machine={settingsMachine} section={settingsSection} phoneAccount={phoneAccount}
+                        onConfigureProvider={() => setSettingsSection('providers')} />
+                    ) : settingsSection === 'providers' ? (
+                      <SettingsPage title="Providers" description={PROVIDERS_DESCRIPTION}>
+                        <ProviderSettings
+                          transport={activeTransport}
+                          environment={environment}
+                          providerHostServices={providerHostServices}
+                          onProviderConnected={refreshModels}
+                        />
+                      </SettingsPage>
+                    ) : (
+                      <LocalSettings key={settingsSection} environment={environment} section={settingsSection} profile={profile} models={models}
+                        runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
+                        workspaceRoot={runtimeFolder ?? sessionInfo?.workspace_root} chatFolder={activeChat ? sessionInfo?.cwd : undefined} onSave={updateProfile}
+                        subagents={subagents} onSubagentsChange={updateSubagents}
+                        sendMessages={sendMessages} onSendMessagesChange={updateSendMessages} phoneAccount={phoneAccount}
+                        onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined}>{settingsMachine.general}</LocalSettings>
+                    )}
+                  </SettingsTitleContext.Provider>
                 )}
               </SettingsShell>
             </motion.div>

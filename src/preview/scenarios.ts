@@ -15,7 +15,6 @@ export const workspacePreviewScenarios: WorkspacePreviewScenario[] = [
   { value: 'providers', label: 'Settings · Providers', settingsSection: 'providers' },
   { value: 'models', label: 'Settings · Models', settingsSection: 'models' },
   { value: 'general', label: 'Settings · General', settingsSection: 'general' },
-  { value: 'workspace-settings', label: 'Settings · Workspace', settingsSection: 'workspace' },
   { value: 'files', label: 'Workspace tools · Files', workbenchView: 'files' },
   { value: 'review', label: 'Workspace tools · Review', workbenchView: 'review' },
   { value: 'system-prompt', label: 'Workspace tools · System prompt', workbenchView: 'system-prompt' },

@@ -12,6 +12,12 @@ export const ModelCatalogPendingContext = createContext(false)
 /** Providers whose models cannot be used now, by ID, each with why. */
 export const UnavailableProvidersContext = createContext<{ reasons: ReadonlyMap<string, string>; refresh: () => void }>({ reasons: new Map(), refresh: () => {} })
 
+/** The catalog's models that can be chosen: those of the providers set up there. */
+export function configuredModels({ providers, models }: Pick<ModelCatalog, 'providers' | 'models'>): ModelInfo[] {
+  const configured = providers && new Set(providers.filter(provider => provider.configured).map(provider => provider.id))
+  return models.filter(model => !configured || !model.provider || configured.has(model.provider))
+}
+
 /** Why a catalog's providers offer no models: a local server that is off, or no account. */
 export function unavailableProviders({ providers = [], models }: Pick<ModelCatalog, 'providers' | 'models'>): Map<string, string> {
   const listed = new Set(models.map(model => model.provider))

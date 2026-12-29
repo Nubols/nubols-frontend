@@ -1,4 +1,5 @@
-import { resizeTerminal, sendTerminalInput, streamTerminal } from '#nubols/lib/api'
+import { resizeTerminal, runtimeTransport, sendTerminalInput, streamTerminal } from '#nubols/lib/api'
+import type { RuntimeTransport } from '#nubols/runtime/transport'
 
 /**
  * A terminal the agent started (a background command, a REPL), to show in the
@@ -39,7 +40,7 @@ export function connectAgentTerminal(chat: string, name: string, events: {
   onOutput: (data: Uint8Array) => void
   onExit?: (exitCode: number) => void
   onError?: (error: Error) => void
-}): AgentTerminalConnection {
+}, /** Its runtime, when that is not the one in use. */ owner: RuntimeTransport = runtimeTransport()): AgentTerminalConnection {
   let interactive = false
   let closed = false
   let size: { rows: number; columns: number } | null = null
@@ -50,7 +51,7 @@ export function connectAgentTerminal(chat: string, name: string, events: {
       if (event.type === 'terminal_start') {
         interactive = event.interactive
         events.onStart?.({ interactive })
-        if (interactive && size) void resizeTerminal(chat, name, size.rows, size.columns).catch(() => {})
+        if (interactive && size) void resizeTerminal(chat, name, size.rows, size.columns, owner).catch(() => {})
       } else if (event.type === 'terminal_output') {
         events.onOutput(decodeBase64(event.data))
       } else if (event.type === 'terminal_exit') {
@@ -60,16 +61,16 @@ export function connectAgentTerminal(chat: string, name: string, events: {
     },
     onDone: () => {},
     onError: error => { if (!closed) events.onError?.(error) },
-  })
+  }, owner)
   return {
     write: data => {
       if (closed || !interactive) return
-      input = input.then(() => sendTerminalInput(chat, name, data))
+      input = input.then(() => sendTerminalInput(chat, name, data, owner))
         .catch(error => { if (!closed) events.onError?.(error instanceof Error ? error : new Error(String(error))) })
     },
     resize: (rows, columns) => {
       size = { rows, columns }
-      if (!closed && interactive) void resizeTerminal(chat, name, rows, columns).catch(() => {})
+      if (!closed && interactive) void resizeTerminal(chat, name, rows, columns, owner).catch(() => {})
     },
     close: () => { closed = true; stop() },
   }

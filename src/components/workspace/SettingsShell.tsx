@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import { cn } from '#nubols/lib/utils'
@@ -6,12 +6,17 @@ import { Button, IconButton } from '#nubols/components/ui/button'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import { SearchField } from '#nubols/components/ui/search-field'
 import { TooltipProvider } from '#nubols/components/ui/tooltip'
+import { floatingSurfaceVariants } from '../ui/floating-variants'
 
 export interface SettingsSection {
   id: string
   label: string
   group: string
   icon: ReactNode
+  /** Other words that find it. */
+  keywords?: string
+  /** Something waits there: said beside it. */
+  notice?: string
 }
 
 export interface SettingsShellProps {
@@ -63,7 +68,7 @@ export function SettingsShell({
   const normalizedQuery = query.trim().toLowerCase()
   const groups = useMemo(() => {
     const visible = normalizedQuery
-      ? sections.filter(section => section.label.toLowerCase().includes(normalizedQuery))
+      ? sections.filter(section => `${section.label} ${section.keywords ?? ''}`.toLowerCase().includes(normalizedQuery))
       : sections
     return visible.reduce<Record<string, SettingsSection[]>>((result, section) => {
       ;(result[section.group] ??= []).push(section)
@@ -71,9 +76,13 @@ export function SettingsShell({
     }, {})
   }, [normalizedQuery, sections])
 
+  const noticed = sections.find(section => section.notice && Object.values(groups).flat().includes(section))
+  const shell = useRef<HTMLElement>(null)
+
   return (
     <TooltipProvider delayDuration={250}>
       <section
+      ref={shell}
       aria-label={title}
       className="settings-shell ui-border-surface relative flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[var(--radius-large)] bg-[var(--color-surface-overlay)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)] sm:h-[min(720px,calc(100vh-2rem))] sm:flex-row"
     >
@@ -105,6 +114,7 @@ export function SettingsShell({
               )}
             >
               {section.label}
+              {section.notice && <NoticeDot text={section.notice} />}
               {activeSection === section.id && <motion.span
                 layoutId="settings-mobile-tab-underline"
                 aria-hidden="true"
@@ -133,6 +143,7 @@ export function SettingsShell({
                       key={section.id}
                       variant="ghost"
                       aria-current={activeSection === section.id ? 'page' : undefined}
+                      data-settings-section={section.id}
                       onClick={() => onSectionChange(section.id)}
                       className={cn(
                         // Its own icon column and label: no `control` padding or baseline.
@@ -146,6 +157,7 @@ export function SettingsShell({
                         {section.icon}
                       </span>
                       <span className="truncate pr-2">{section.label}</span>
+                      {section.notice && <NoticeDot text={section.notice} className="ml-auto mr-3" />}
                     </Button>
                   ))}
                 </div>
@@ -157,6 +169,8 @@ export function SettingsShell({
           </nav>
         </ScrollArea>
       </aside>
+
+      {noticed?.notice && <Notice key={noticed.id} shell={shell} section={noticed.id} text={noticed.notice} layout={normalizedQuery} />}
 
       <IconButton
         onClick={onClose}
@@ -181,4 +195,35 @@ export function SettingsShell({
       </section>
     </TooltipProvider>
   )
+}
+
+function NoticeDot({ text, className }: { text: string; className?: string }) {
+  return <span className={cn('flex shrink-0 items-center', className)}>
+    <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--color-status-info)]" /><span className="sr-only">{text}</span>
+  </span>
+}
+
+/**
+ * A notice, open beside its page in the sidebar for as long as it holds. Only
+ * drawn: a real tooltip that stays open would take Escape from Settings.
+ */
+function Notice({ shell, section, text, layout }: { shell: RefObject<HTMLElement | null>; section: string; text: string; layout: string }) {
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
+  useEffect(() => {
+    const frame = shell.current
+    const item = frame?.querySelector<HTMLElement>(`[data-settings-section="${CSS.escape(section)}"]`)
+    if (!frame || !item) return
+    const update = () => {
+      const outer = frame.getBoundingClientRect(), inner = item.getBoundingClientRect()
+      setPlace(inner.width ? { left: inner.right - outer.left + 10, top: inner.top - outer.top + inner.height / 2 } : null)
+    }
+    // Once Settings has finished opening: until then it is drawn smaller.
+    const timer = window.setTimeout(update, 300)
+    const observer = new ResizeObserver(update)
+    observer.observe(frame)
+    frame.addEventListener('scroll', update, true)
+    return () => { window.clearTimeout(timer); observer.disconnect(); frame.removeEventListener('scroll', update, true) }
+  }, [shell, section, layout])
+  return place && <div role="status" style={place}
+    className={cn(floatingSurfaceVariants({ kind: 'tooltip' }), 'pointer-events-none absolute -translate-y-1/2 whitespace-nowrap text-[var(--color-text-primary)]')}>{text}</div>
 }

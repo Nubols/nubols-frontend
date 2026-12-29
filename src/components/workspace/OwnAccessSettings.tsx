@@ -28,7 +28,7 @@ export function OwnAccessSettings({ machine, icon, label, access, removal, onRem
   const [error, setError] = useState('')
   const remove = `Remove ${label.toLowerCase()}`
   return (
-    <SettingsPage title="Remote controls" description={`The devices that can control Nubols on ${machine}.`}>
+    <SettingsPage title="Remote controls" description={`The devices that can control ${machine}.`}>
       <SettingsSection>
         <SettingsRow label={<>{icon}{label}</>} description={access}>
           <ConfirmPopover title={`${remove}?`} description={removal} confirmLabel="Remove"

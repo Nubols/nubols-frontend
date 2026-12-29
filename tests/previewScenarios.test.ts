@@ -13,7 +13,6 @@ test('settings previews keep the requested settings section', () => {
   for (const section of ['appearance', 'providers', 'models', 'general']) {
     expect(workspacePreviewScenario(section).settingsSection).toBe(section)
   }
-  expect(workspacePreviewScenario('workspace-settings').settingsSection).toBe('workspace')
   expect(workspacePreviewScenario('settings').settingsSection).toBeUndefined()
 })
 

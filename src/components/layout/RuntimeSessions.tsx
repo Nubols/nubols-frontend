@@ -26,6 +26,8 @@ export interface RuntimeDirectory {
   /** Offers another runtime, always in sight at the foot of the sidebar. */
   add?: () => void
   peers: RuntimePeer[]
+  /** Every machine whose settings can be seen here, the current one included. */
+  machines?: import('../workspace/SettingsMachines').SettingsMachine[]
   open: (id: string, chat: string) => void
   /** The runtimes' ids in the order the sidebar lists them, current included. */
   order?: string[]

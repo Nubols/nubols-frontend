@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
@@ -8,13 +8,14 @@ import { displayWorkspaceFolder, savedWorkspaceFolder } from '../../lib/workspac
 import type { LocalProfile } from '../../lib/localProfile'
 import { fetchPhoneAccess, nameComputer, type PhoneAccount } from '../../lib/phoneAccess'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
+import type { RuntimeTransport } from '#nubols/runtime/transport'
 
 export const SEND_MESSAGES_DESCRIPTION = 'Let a session list other sessions and send one a message, which can reply the same way. The message starts a turn there.'
 
 export const SUBAGENTS_DESCRIPTION = 'Let the agent delegate work to subagents that run in parallel. Each one uses its own tokens, so turn this on for large tasks only.'
 
 /**
- * General, Models and Workspace settings. Every change applies at once:
+ * The General and Models settings of a machine. Every change applies at once:
  * choices immediately, text fields when you leave them or press Enter.
  */
 export function LocalSettings({
@@ -33,6 +34,8 @@ export function LocalSettings({
   sendMessages,
   onSendMessagesChange,
   phoneAccount,
+  transport,
+  children,
 }: {
   section: string
   environment?: 'local' | 'remote'
@@ -53,6 +56,10 @@ export function LocalSettings({
   sendMessages?: boolean | null
   onSendMessagesChange?: (enabled: boolean) => void
   phoneAccount?: PhoneAccount
+  /** Its runtime, when that is not the one in use. */
+  transport?: RuntimeTransport
+  /** More of the page. */
+  children?: ReactNode
 }) {
   const [draft, setDraft] = useState(profile)
   const [error, setError] = useState('')
@@ -114,43 +121,27 @@ export function LocalSettings({
           )}
         </SettingsSection>
         {status}
+        {children}
       </SettingsPage>
     )
   }
 
-  if (section === 'workspace') {
-    const currentFolder = chatFolder && displayWorkspaceFolder(chatFolder, workspaceRoot)
-    return (
-      <SettingsPage title="Workspace">
-        <SettingsSection>
-          <SettingsRow
-            label="Folder for new chats"
-            htmlFor="settings-workspace-folder"
-            description={<>
-              A folder on the machine running Nubols.
-              {!workspaceRoot && ' “.” is the folder it started in.'}
-              {currentFolder && <> This chat uses <code className="break-all">{currentFolder}</code>.</>}
-            </>}
-          >
-            {folderField}
-          </SettingsRow>
-        </SettingsSection>
-        {status}
-      </SettingsPage>
-    )
-  }
-
+  const currentFolder = chatFolder && displayWorkspaceFolder(chatFolder, workspaceRoot)
   return (
     <SettingsPage title="General">
       <SettingsSection>
-        {environment === 'remote' ? (
-          <SettingsRow
-            label="Preferences"
-            description="Model and starting-folder preferences apply to new chats in this workspace. They are saved in this browser and do not change your account."
-          />
-        ) : (
-          <MachineName account={phoneAccount} />
-        )}
+        {environment === 'local' && <MachineName account={phoneAccount} transport={transport} />}
+        <SettingsRow
+          label="Folder for new chats"
+          htmlFor="settings-workspace-folder"
+          description={<>
+            {environment === 'local' ? 'Where new chats start.' : 'Where new chats start on that machine. Kept on this device.'}
+            {!workspaceRoot && ' “.” is the folder Nubols started in.'}
+            {currentFolder && <> This chat uses <code className="break-all">{currentFolder}</code>.</>}
+          </>}
+        >
+          {folderField}
+        </SettingsRow>
         {onWelcome && (
           <SettingsRow label="Welcome setup" description="Machine name, providers and default model, step by step.">
             <Button variant="secondary" size="small" onClick={onWelcome}>Run again</Button>
@@ -158,29 +149,30 @@ export function LocalSettings({
         )}
       </SettingsSection>
       {status}
+      {children}
     </SettingsPage>
   )
 }
 
 /** This computer's name on the owner's other devices. Only where another device can connect. */
-function MachineName({ account }: { account?: PhoneAccount }) {
+function MachineName({ account, transport }: { account?: PhoneAccount; transport?: RuntimeTransport }) {
   const [saved, setSaved] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   useEffect(() => {
     let current = true
-    fetchPhoneAccess().then(access => {
+    fetchPhoneAccess(transport).then(access => {
       if (!current || access.name === undefined) return
       setSaved(access.name)
       setName(access.name)
     }).catch(() => { /* this runtime has no name to set */ })
     return () => { current = false }
-  }, [])
+  }, [transport])
   if (saved === null) return null
   const save = async () => {
     if (name.trim() === saved) return
     try {
-      const next = (await nameComputer(name.trim(), account)).name ?? ''
+      const next = (await nameComputer(name.trim(), account, transport)).name ?? ''
       setSaved(next)
       setName(next)
       setError('')

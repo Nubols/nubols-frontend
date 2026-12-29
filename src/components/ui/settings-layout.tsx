@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { cn } from '#nubols/lib/utils'
+import { SettingsTitleContext } from '#nubols/lib/settingsTitle'
 
 /*
  * The building blocks of every settings page: a plain title, sections, and
@@ -12,9 +13,13 @@ export function SettingsPage({ title, description, children }: {
   description?: ReactNode
   children: ReactNode
 }) {
+  const beside = useContext(SettingsTitleContext)
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <h2 className="text-ui-xl font-semibold text-[var(--color-text-primary)]">{title}</h2>
+      <div className="flex min-w-0 items-center gap-2 pr-8">
+        <h2 className="shrink-0 text-ui-xl font-semibold text-[var(--color-text-primary)]">{title}</h2>
+        {beside}
+      </div>
       {description && <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">{description}</p>}
       <div className="mt-3 space-y-8">{children}</div>
     </div>

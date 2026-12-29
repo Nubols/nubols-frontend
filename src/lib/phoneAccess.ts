@@ -1,3 +1,4 @@
+import type { RuntimeTransport } from '#nubols/runtime/transport'
 import { runtimeTransport } from './api'
 
 /** view: reads. ask: writes, and actions wait for this computer. full: as at this computer. */
@@ -44,8 +45,9 @@ export function sharedHost(access: PhoneAccess): string | null | undefined {
   return access.host || undefined
 }
 
-async function ask<T>(path = '', method = 'GET', body?: unknown): Promise<T> {
-  const response = await runtimeTransport().request(`/phone-access${path}`, {
+/** `owner`: this computer's runtime, when another machine is the one in use. */
+async function ask<T>(owner = runtimeTransport(), path = '', method = 'GET', body?: unknown): Promise<T> {
+  const response = await owner.request(`/phone-access${path}`, {
     method,
     ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
   })
@@ -54,18 +56,18 @@ async function ask<T>(path = '', method = 'GET', body?: unknown): Promise<T> {
   return answer
 }
 
-export const fetchPhoneAccess = () => ask<PhoneAccess>()
+export const fetchPhoneAccess = (owner?: RuntimeTransport) => ask<PhoneAccess>(owner)
 /** With `account`, one switch does both: the owner's Cloud account lists it too. */
-export const setPhoneAccess = (on: boolean, account = false) => ask<PhoneAccess>('', 'PUT', { on, ...(on && account ? { account } : {}) })
-export const setPhoneAccount = (account: boolean) => ask<PhoneAccess>('', 'PUT', { account })
+export const setPhoneAccess = (on: boolean, account = false, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, '', 'PUT', { on, ...(on && account ? { account } : {}) })
+export const setPhoneAccount = (account: boolean, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, '', 'PUT', { account })
 /** Names this computer for the owner's other devices, and in their account when it is listed there. */
-export async function nameComputer(name: string, account?: PhoneAccount): Promise<PhoneAccess> {
-  const access = await ask<PhoneAccess>('', 'PUT', { name })
+export async function nameComputer(name: string, account?: PhoneAccount, owner?: RuntimeTransport): Promise<PhoneAccess> {
+  const access = await ask<PhoneAccess>(owner, '', 'PUT', { name })
   const host = sharedHost(access)
   if (host && account?.signedIn) await account.share(host, access.name ?? '')
   return access
 }
-export const createPhoneCode = () => ask<{ link: string; seconds: number }>('/code', 'POST')
-export const answerPhone = (number: string, accept: boolean) => ask<PhoneAccess>('/answer', 'POST', { number, accept })
-export const changePhone = (id: string, change: Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>) => ask<PhoneAccess>(`/phones/${id}`, 'PUT', change)
-export const removePhone = (id: string) => ask<PhoneAccess>(`/phones/${id}`, 'DELETE')
+export const createPhoneCode = (owner?: RuntimeTransport) => ask<{ link: string; seconds: number }>(owner, '/code', 'POST')
+export const answerPhone = (number: string, accept: boolean, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, '/answer', 'POST', { number, accept })
+export const changePhone = (id: string, change: Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, `/phones/${id}`, 'PUT', change)
+export const removePhone = (id: string, owner?: RuntimeTransport) => ask<PhoneAccess>(owner, `/phones/${id}`, 'DELETE')
