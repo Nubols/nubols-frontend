@@ -626,6 +626,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
   // name. Alone it has no header, so its list always shows.
   const [runtimeOpen, setRuntimeOpen] = useStoredState(`nubols.sidebar.runtime.${directory?.id ?? 'current'}.open`, true)
   // In the desktop app the footer names the runtime, as the sidebar does.
+  const addInWords = mobile && !rail && Boolean(directory?.add) && directory?.peers.length === 0
   const footerLabel = directory ? directory.label : identityLabel
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
   const reduceMotion              = useReducedMotion()
@@ -1005,9 +1006,10 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           <div className="flex-1" />
         )}
 
-        {!rail && directory?.add && (
+        {/* On a phone with a single runtime, in words: it is how the rest is found. Otherwise the footer has a +. */}
+        {addInWords && (
           <div className="shrink-0 px-2 pb-1">
-            <button type="button" onClick={() => { directory.add!(); if (mobile) setCollapsed(true) }}
+            <button type="button" onClick={() => { directory?.add?.(); if (mobile) setCollapsed(true) }}
               className="sidebar-row ml-0.5 !px-0 flex w-[calc(100%-0.125rem)] cursor-pointer items-center text-left text-ui-md text-[var(--color-text-muted)] select-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
               <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Plus size={15} aria-hidden="true" /></span>
               Add runtime
@@ -1018,7 +1020,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
         {/* ── Footer ── */}
         <div
           // Phones with rounded corners and a home indicator: keep the footer above them.
-          className="px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex-shrink-0"
+          className="flex shrink-0 items-center px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
           style={{ borderTop: '1px solid var(--color-border-default)' }}
         >
           {footerIdentityMenuItems.length > 0 ? <Popover open={identityMenuOpen} onOpenChange={setIdentityMenuOpen}>
@@ -1029,10 +1031,10 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
                     'min-w-0 items-center border-0 text-left',
                     directory
                       // Like the nav buttons: a fixed icon column, so the icon stays put.
-                      ? cn('ml-0.5 h-(--control-height-row) justify-start gap-0 p-0', rail ? 'w-9' : 'w-[calc(100%-0.125rem)]')
+                      ? cn('ml-0.5 h-(--control-height-row) justify-start gap-0 p-0', rail ? 'w-9' : 'flex-1')
                       : rail
                         ? 'ml-0.5 h-(--control-height-row) w-9 gap-2.5 p-0'
-                        : 'h-(--control-height-row) w-full justify-start gap-2.5 px-2 py-0',
+                        : 'h-(--control-height-row) flex-1 justify-start gap-2.5 px-2 py-0',
                   )}>
                     {directory ? <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                       <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
@@ -1066,8 +1068,8 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
                 <div className={cn(
                   'flex min-w-0 items-center rounded-xl transition-colors duration-150',
                   directory
-                    ? cn('ml-0.5 h-(--control-height-row) gap-0', rail ? 'w-9' : 'w-[calc(100%-0.125rem)]')
-                    : rail ? 'ml-0.5 h-(--control-height-row) w-9 justify-center gap-2.5' : 'h-(--control-height-row) w-full gap-2.5 px-2',
+                    ? cn('ml-0.5 h-(--control-height-row) gap-0', rail ? 'w-9' : 'flex-1')
+                    : rail ? 'ml-0.5 h-(--control-height-row) w-9 justify-center gap-2.5' : 'h-(--control-height-row) flex-1 gap-2.5 px-2',
                 )}>
                   {directory ? <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Monitor size={15} className="text-white/50" /></span> : <div className="flex h-6 w-6 min-w-[24px] flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500/70 to-indigo-600/70">
                     <span className="text-ui-2xs font-semibold text-white leading-none">{identityInitial.slice(0, 1).toUpperCase()}</span>
@@ -1076,6 +1078,17 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
                 </div>
               </TooltipTrigger>
               {rail && <TooltipContent side="right">{footerLabel}</TooltipContent>}
+            </Tooltip>
+          )}
+          {!rail && !addInWords && directory?.add && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" aria-label="Add runtime" onClick={() => { directory.add!(); if (mobile) setCollapsed(true) }}
+                  className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center border-0 p-0 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]">
+                  <Plus aria-hidden="true" className="!size-[15px] shrink-0" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">Add runtime</TooltipContent>
             </Tooltip>
           )}
         </div>
