@@ -43,7 +43,13 @@ export interface NoticeBlock {
   event?: string
 }
 
-export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock | CompactionBlock | NoticeBlock
+/** After an error only the user can fix: the way to the provider's settings. */
+export interface ProviderSetupBlock {
+  type: 'provider_setup'
+  provider: string
+}
+
+export type ContentBlock = TextBlock | ThinkingBlock | ToolCallBlock | CompactionBlock | NoticeBlock | ProviderSetupBlock
 
 function noticeBlock(message: Message): NoticeBlock {
   if (message.event === 'message' || message.source?.startsWith('message:')) {
@@ -125,6 +131,7 @@ export function chatMessagesFromHistory(msgs: import("#nubols/lib/api").Message[
       // Why a run stopped (a provider's quota error, a budget): shown as the
       // run's reply, like the live error.
       blocks.push({ type: 'text', content: `**Error:** ${m.content ?? ''}` })
+      if (m.provider_setup) blocks.push({ type: 'provider_setup', provider: m.provider_setup })
     } else if (m.role === 'event') {
       if (m.event === 'compaction') {
         blocks.push({ type: 'compaction', content: m.content || 'Text compacted' })
@@ -376,8 +383,10 @@ function appendToLastOfType<T extends ContentBlock>(
 
 function applyContentEvent(blocks: ContentBlock[], event: SSEEvent): ContentBlock[] {
   switch (event.type) {
-    case 'text':
-      return appendToLastOfType<TextBlock>(blocks, 'text', event.content, () => ({ type: 'text', content: event.content }))
+    case 'text': {
+      const shown = appendToLastOfType<TextBlock>(blocks, 'text', event.content, () => ({ type: 'text', content: event.content }))
+      return event.provider_setup ? [...shown, { type: 'provider_setup', provider: event.provider_setup }] : shown
+    }
     case 'thinking':
       return appendToLastOfType<ThinkingBlock>(blocks, 'thinking', event.content, () => ({ type: 'thinking', content: event.content }))
     case 'tool_call':

@@ -21,6 +21,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
 import { CHUNK_SPREAD_MS, continueFadeTimeline, createFadeTimeline, rehypeWordFade, startWordFade, WORD_FADE_MS, type FadeTimeline } from '#nubols/lib/streamReveal'
 import ReactMarkdown from 'react-markdown'
+import { Button } from '#nubols/components/ui/button'
+import { ProviderConfigurationContext } from '#nubols/lib/providerConfigurationContext'
 import { settledMarkdown } from '#nubols/lib/settledMarkdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -31,7 +33,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { CodeBlock as SharedCodeBlock, CopyButton } from '#nubols/components/ui/code-block'
 import { tableMarkdown } from '#nubols/lib/tableMarkdown'
 import { UserMessageContent, UserMessageEditor } from './UserMessageContent'
-import { Split, Pencil } from 'lucide-react'
+import { Split, Pencil, PlugZap } from 'lucide-react'
 import { openExternalLink } from '#nubols/lib/externalLink'
 
 interface MessageBubbleProps {
@@ -464,7 +466,14 @@ function Block({ block, streaming = false, replayUntil }: { block: ContentBlock;
     case 'tool_call': return <ToolCallCard toolCall={block} />
     case 'compaction': return <CompactionDivider />
     case 'notice': return <NoticeRow notice={block} />
+    case 'provider_setup': return <ProviderSetup />
   }
+}
+
+/** The runtime names what is wrong; where to fix it is this app's Settings. */
+function ProviderSetup() {
+  const configure = useContext(ProviderConfigurationContext)
+  return configure && <Button variant="secondary" size="small" onClick={configure}><PlugZap size={14} />Open provider settings</Button>
 }
 
 /**

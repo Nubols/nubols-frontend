@@ -138,6 +138,8 @@ export interface Message {
   source?: string
   sender_title?: string
   event?: string
+  /** A run_error: the provider the user has to sign in to, or set up, before trying again. */
+  provider_setup?: string
   /** Automatic notices (event "terminal" or "subagent"): what finished and whether it went well. */
   terminal?: string
   subagent?: string
@@ -156,7 +158,8 @@ export interface Message {
 export type SSEEvent =
   | { type: 'user_accepted'; message_index: number; created_at_ms: number; request_id: string }
   | { type: 'error'; message: string }
-  | { type: 'text';        content: string }
+  /** `provider_setup`: the text is an error, and the user has to set up this provider first. */
+  | { type: 'text';        content: string; provider_setup?: string }
   | { type: 'thinking';    content: string }
   | { type: 'tool_call';   id?: string; item_id?: string; name: string; args: Record<string, unknown>; display?: ToolDisplay; created_at_ms?: number }
   | { type: 'tool_result'; id?: string; item_id?: string; name: string; result: Record<string, unknown>; display?: ToolDisplay }

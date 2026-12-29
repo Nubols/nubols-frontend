@@ -11,7 +11,7 @@ import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, typ
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
-import { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, Plus, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
 import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
@@ -27,6 +27,7 @@ import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { forgetFolder, rememberFolders, useKeptFolders } from '#nubols/hooks/useKeptFolders'
 import { parseStrings, useStoredState } from '#nubols/hooks/useStoredState'
 import { Button, IconButton, desktopSidebarExpandButtonClassName, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
+import { openContextMenu } from '#nubols/lib/contextMenu'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import type { Connection } from '#nubols/hooks/useConnection'
 import { type ChatSession } from '#nubols/lib/api'
@@ -177,6 +178,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
   const closedProjects = useMemo(() => new Set(closedList), [closedList])
   const setClosedProjects = useCallback((update: (current: Set<string>) => Set<string>) => setClosedList(list => [...update(new Set(list))]), [setClosedList])
   const [confirmProject, setConfirmProject] = useState<string | null>(null)
+  const folderPress = useLongPress()
   const keptFolders = useKeptFolders(runtimeId)
   const groupedChats = useMemo(
     () => chatsLoading ? projectGroups(PLACEHOLDER_CHATS, order) : projectGroups(chats, order, keptFolders),
@@ -334,6 +336,16 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
     void onReorder(next).catch(() => setDropped(null))
   }
 
+  const newInFolder = (group: ProjectGroup) => select(() => onNewInProject?.(group.key === '__workspace__' ? '.' : group.path))
+  /** A folder's actions, for touch and the right button; with a mouse they also show on hover. */
+  const folderMenu = (group: ProjectGroup): HoverMenuItem[] => [
+    ...(onNewInProject ? [{ label: 'New session here', icon: <SquarePen size={14} />, onSelect: () => newInFolder(group) }] : []),
+    ...(touch && onReorder ? [{ label: 'Reorder', icon: <ArrowUpDown size={14} />, onSelect: onReorderMode }] : []),
+    group.chats.length === 0
+      ? { label: 'Remove empty folder', icon: <FolderMinus size={14} />, onSelect: () => forgetFolder(group.key, runtimeId) }
+      : { label: 'Delete sessions', icon: <Trash2 size={14} />, tone: 'danger', separated: true, onSelect: () => setConfirmProject(group.key) },
+  ]
+
   return <div ref={treeRef}>
       <SkeletonWhen loading={chatsLoading} label="Loading sessions">
       <SidebarDnd
@@ -442,7 +454,13 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                 targetGroup === group.key && 'bg-white/[0.06]',
               )}
               ref={projectHandle && !reordering ? projectHandle.attach : undefined}
-              {...(projectHandle && !reordering ? projectHandle.listeners : {})}>
+              {...(projectHandle && !reordering ? projectHandle.listeners : {})}
+              {...folderPress.row(touch && !reordering && !chatsLoading, at => openContextMenu({ ...at, preventDefault: () => {} }, folderMenu(group)))}
+              onContextMenu={event => {
+                if (reordering || chatsLoading) return
+                if (folderPress.held()) event.preventDefault()
+                else openContextMenu(event, folderMenu(group))
+              }}>
                 <RowSideTooltip label={group.path}>
                     <Button
                       variant="ghost"
@@ -477,7 +495,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                         size="compact"
                         onClick={event => {
                           event.stopPropagation()
-                          select(() => onNewInProject?.(group.key === '__workspace__' ? '.' : group.path))
+                          newInFolder(group)
                         }}
                         className="h-5 w-5 p-0 text-white/35"
                       >
@@ -1306,6 +1324,47 @@ function DragPreview({ item, groups }: { item: DragItem; groups: ProjectGroup[] 
 /** A touch held this long without moving opens the row's menu. */
 const LONG_PRESS_MS = 450
 
+/** Holding a row on a touch screen. The touch that opened its menu does not also click the row. */
+function useLongPress() {
+  const press = useRef<{ timer: number; x: number; y: number; held: boolean } | null>(null)
+  const cancel = () => { if (press.current) window.clearTimeout(press.current.timer) }
+  useEffect(() => cancel, [])
+  return {
+    /** The row's handlers; `onHold` gets where the finger is. */
+    row: (enabled: boolean, onHold: (at: { clientX: number; clientY: number }) => void) => ({
+      onPointerDown: (event: ReactPointerEvent) => {
+        cancel()
+        press.current = null
+        if (!enabled || event.pointerType === 'mouse') return
+        const started: { timer: number; x: number; y: number; held: boolean } = press.current = {
+          x: event.clientX, y: event.clientY, held: false,
+          timer: window.setTimeout(() => {
+            started.held = true
+            onHold({ clientX: started.x, clientY: started.y })
+            navigator.vibrate?.(8)
+          }, LONG_PRESS_MS),
+        }
+      },
+      onPointerMove: (event: ReactPointerEvent) => {
+        const start = press.current
+        if (start && !start.held && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) cancel()
+      },
+      onPointerUp: cancel,
+      onPointerCancel: cancel,
+      // Lifting the finger would focus the row, which closes the menu.
+      onMouseDownCapture: (event: ReactMouseEvent) => { if (press.current?.held) event.preventDefault() },
+      onClickCapture: (event: ReactMouseEvent) => {
+        if (!press.current?.held) return
+        press.current = null
+        event.preventDefault()
+        event.stopPropagation()
+      },
+    }),
+    /** Android also reports a held touch as a right click. */
+    held: () => press.current?.held === true,
+  }
+}
+
 function SessionItem({
   chat, treeGuides = [], active, initialConfirmOpen, onSelect, onDelete, onToggleHooks, onRename, onPin,
   reordering = false, handle = null, touch = false, moveTargets = [], onMove, onReorderMode,
@@ -1330,11 +1389,7 @@ function SessionItem({
   onReorderMode?: () => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const press = useRef<{ timer: number; x: number; y: number; opened: boolean } | null>(null)
-  const cancelPress = () => {
-    if (press.current) window.clearTimeout(press.current.timer)
-  }
-  useEffect(() => cancelPress, [])
+  const press = useLongPress()
   const [confirmOpen, setConfirmOpen] = useState(initialConfirmOpen)
   const [renaming, setRenaming] = useState(false)
   const agentName = chat.agent?.toLowerCase() === 'default' ? '' : (chat.agent ?? '')
@@ -1386,7 +1441,6 @@ function SessionItem({
       // is its keyboard and screen-reader control (it stops its own click).
       onClick={() => {
         if (renaming || reordering) return
-        if (press.current?.opened) { press.current = null; return }
         onSelect()
       }}
       onContextMenu={event => {
@@ -1395,28 +1449,7 @@ function SessionItem({
         setConfirmOpen(false)
         setMenuOpen(true)
       }}
-      onPointerDown={event => {
-        if (!touch || renaming || reordering || event.pointerType === 'mouse') return
-        cancelPress()
-        press.current = {
-          x: event.clientX,
-          y: event.clientY,
-          opened: false,
-          timer: window.setTimeout(() => {
-            if (!press.current) return
-            press.current.opened = true
-            setConfirmOpen(false)
-            setMenuOpen(true)
-            navigator.vibrate?.(8)
-          }, LONG_PRESS_MS),
-        }
-      }}
-      onPointerMove={event => {
-        const start = press.current
-        if (start && !start.opened && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) cancelPress()
-      }}
-      onPointerUp={cancelPress}
-      onPointerCancel={cancelPress}
+      {...press.row(touch && !renaming && !reordering, () => { setConfirmOpen(false); setMenuOpen(true) })}
       className={cn(
         // Titles aren't selectable text: selecting one by holding or dragging got in the way.
         'sidebar-row session-row pl-0 hit-gap group flex items-center rounded-xl select-none transition-colors duration-150 hover:duration-0 [--gap:2px] [-webkit-touch-callout:none]',
@@ -1466,8 +1499,6 @@ function SessionItem({
               disabled={reordering}
               onClick={event => {
                 event.stopPropagation()
-                // The touch that opened the menu doesn't also select the session.
-                if (press.current?.opened) { press.current = null; return }
                 onSelect()
               }}
               className="flex min-w-0 flex-1 items-center self-stretch rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-status-info)]"
