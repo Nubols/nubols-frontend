@@ -49,7 +49,7 @@ export function MachinesSettings({ machines, selected, onSelect, disabled, notic
   return (
     <SettingsPage title="Machines" description="Where Nubols runs. Each session stays on the machine it was started on.">
       <fieldset disabled={disabled} className="grid min-w-0 gap-4 pt-1 disabled:opacity-60 sm:grid-cols-[38%_1fr] sm:gap-3">
-        <nav aria-label="Machines" className="space-y-1 overflow-y-auto sm:max-h-96">
+        <nav aria-label="Machines" className="-m-1 space-y-1 overflow-y-auto p-1 sm:max-h-96">
           {machines.map(row)}
           {row({ id: 'add', label: 'Add machine', icon: <Plus /> })}
           {notice}
