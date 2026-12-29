@@ -339,12 +339,13 @@ function UsageOverview({
   return (
     <TooltipProvider delayDuration={250}>
       <div className="space-y-10">
-      <section className="grid gap-10 pt-5 lg:h-[360px] lg:grid-cols-[minmax(260px,0.72fr)_minmax(0,1.28fr)]">
+      <section className="grid gap-10 pt-5 lg:h-[400px] lg:grid-cols-[minmax(260px,0.72fr)_minmax(0,1.28fr)]">
         <div className="flex max-h-[430px] min-h-0 flex-col overflow-hidden lg:h-full lg:max-h-none">
-          <p className="text-ui-2xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-subtle)]">
+          {/* As tall as the chart's title and switch, so both titles are on one line. */}
+          <h2 className="flex h-[var(--control-height-sm)] shrink-0 items-center text-sm font-semibold text-[var(--color-text-secondary)]">
             {metric === 'tokens' ? 'Processed tokens' : planCost > 0 && personal.totals.estimatedCostMicrousd === 0 ? 'API value' : 'Estimated model cost'}
-          </p>
-          <p className="mt-2 text-[clamp(2rem,3.4vw,3rem)] font-medium leading-none tracking-[-0.05em] text-[var(--color-text-primary)]">
+          </h2>
+          <p className="mt-3 text-[clamp(2rem,3.4vw,3rem)] font-medium leading-none tracking-[-0.05em] text-[var(--color-text-primary)]">
             {metric === 'cost'
               ? `${formatCurrencyMicrousd(usageCost(personal.totals))}*`
               : formatCompactNumber(personal.totals.totalTokens)}
@@ -554,14 +555,14 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
     ? [visible[0], visible[Math.floor((visible.length - 1) / 2)], visible.at(-1)!]
     : []
   const axisMarks = [
-    { y: chartTop, value: maximum, translate: 'translateY(0)' },
-    { y: (chartTop + chartBottom) / 2, value: maximum / 2, translate: 'translateY(-50%)' },
-    { y: chartBottom, value: 0, translate: 'translateY(-100%)' },
+    { y: chartTop, value: maximum },
+    { y: (chartTop + chartBottom) / 2, value: maximum / 2 },
+    { y: chartBottom, value: 0 },
   ]
 
   return (
     <div className="flex min-w-0 flex-col lg:h-full">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex h-[var(--control-height-sm)] shrink-0 items-center justify-between gap-4">
         <h2 className="text-sm font-semibold text-[var(--color-text-secondary)]">
           {metric === 'cost' ? 'Daily cost' : 'Daily tokens'}
         </h2>
@@ -572,7 +573,7 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
           </TabsList>
         </Tabs>
       </div>
-      <div className="relative mt-6 h-64 min-w-0 lg:h-auto lg:min-h-0 lg:flex-1">
+      <div className="relative mt-3 h-64 min-w-0 lg:h-auto lg:min-h-0 lg:flex-1">
         {timeline.length === 0 ? (
           <div className="flex h-full w-full items-center justify-center text-xs text-[var(--color-text-subtle)]">
             Usage will appear after the first model turn.
@@ -582,7 +583,7 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
             {/* As wide as the widest label, ending just before the chart; labels align at that edge. */}
             <div data-skeleton-skip="" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-max text-ui-2xs tabular-nums text-[var(--color-text-subtle)]"
               style={{ minWidth: `calc(${(chartLeft / chartWidth) * 100}% - 8px)` }}>
-              {axisMarks.map(({ y, value, translate }) => (
+              {axisMarks.map(({ y, value }) => (
                 <span
                   key={y}
                   className="relative block h-0 text-right leading-4"
@@ -590,7 +591,7 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
                     top: `${(y / chartHeight) * 100}%`,
                   }}
                 >
-                  <span className="inline-block" style={{ transform: translate }}>{formatChartAxisValue(value, metric)}</span>
+                  <span className="inline-block -translate-y-1/2">{formatChartAxisValue(value, metric)}</span>
                 </span>
               ))}
             </div>
@@ -663,7 +664,8 @@ function DailyActivity({ timeline, modelTimeline, models, rangeDays, metric, onM
           </>
         )}
       </div>
-      <div className="mt-2 grid grid-cols-3 text-ui-2xs uppercase tracking-[0.12em] text-[var(--color-text-subtle)]">
+      {/* From where the lines start, not the numbers beside them. */}
+      <div className="mt-2 grid grid-cols-3 text-ui-2xs uppercase tracking-[0.12em] text-[var(--color-text-subtle)]" style={{ paddingLeft: `${(chartLeft / chartWidth) * 100}%` }}>
         {labelDates.map((day, index) => (
           <span key={day.date} className={index === 1 ? 'text-center' : index === 2 ? 'text-right' : ''}>
             {formatChartDate(day.date)}

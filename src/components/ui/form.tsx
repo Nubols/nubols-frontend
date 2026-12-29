@@ -19,10 +19,12 @@ export interface FieldProps extends Omit<HTMLAttributes<HTMLDivElement>, 'childr
   description?: ReactNode
   error?: ReactNode
   required?: boolean
+  /** `plain`: on Settings pages, whose titles are not in capitals. */
+  labels?: 'caps' | 'plain'
 }
 
 export const Field = forwardRef<HTMLDivElement, FieldProps>(function Field(
-  { className, label, children, controlId, description, error, required = false, ...props },
+  { className, label, children, controlId, description, error, required = false, labels = 'caps', ...props },
   ref,
 ) {
   const generatedId = useId()
@@ -34,7 +36,7 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(function Field(
   return (
     <FieldContext.Provider value={{ controlId: id, describedBy, invalid: Boolean(error) }}>
       <div ref={ref} className={cn('block', className)} {...props}>
-        <label htmlFor={id} className="mb-1.5 block text-ui-2xs font-semibold uppercase tracking-widest text-white/35">
+        <label htmlFor={id} className={cn('mb-1.5 block', labels === 'plain' ? 'text-ui-sm text-[var(--color-text-muted)]' : 'text-ui-2xs font-semibold uppercase tracking-widest text-white/35')}>
           {label}
           {required && <span aria-hidden="true" className="ml-1 text-[var(--color-status-danger)]">*</span>}
         </label>

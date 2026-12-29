@@ -9,6 +9,8 @@ import type { RuntimeTransport } from '#nubols/runtime/transport'
 export interface RuntimePeer {
   id: string
   label: string
+  /** As in Settings, Machines. */
+  icon?: ReactNode
   transport: RuntimeTransport
   /** This device may not use it yet: the sidebar offers this instead of its sessions. */
   connect?: () => void
@@ -19,6 +21,7 @@ export interface RuntimeDirectory {
   /** The current runtime. */
   id?: string
   label: string
+  icon?: ReactNode
   manage: () => void
   /** Offers another runtime, always in sight at the foot of the sidebar. */
   add?: () => void
@@ -33,13 +36,10 @@ export interface RuntimeDirectory {
 /**
  * One runtime's sessions under its name: the current runtime and every other
  * one use this, so they fold the same way, with the folders' slide. Space
- * follows only an open one. Without a
- * label (a host with no runtime list, like the hosted web app) the sessions
- * show bare. w-0 min-w-full: a long title
+ * follows only an open one. w-0 min-w-full: a long title
  * must not widen the scroll area, which would cut every row's faded edge.
  */
-export function RuntimeSection({ label, connection, unread, open, onToggle, children }: { label: string | null; connection: Connection; /** Its sessions were never read. */ unread: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
-  if (label === null) return <>{children}</>
+export function RuntimeSection({ label, connection, unread, open, onToggle, children }: { label: string; connection: Connection; /** Its sessions were never read. */ unread: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
   return <section aria-label={label} className={open ? 'w-0 min-w-full pb-2' : 'w-0 min-w-full'}>
     <RuntimeHeader label={label} connection={connection} open={open} onToggle={onToggle} />
     <Collapse open={open}>{unread && connection === 'offline'

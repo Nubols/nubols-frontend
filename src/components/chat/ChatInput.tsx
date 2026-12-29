@@ -178,7 +178,8 @@ async function pickProjectDirectory(): Promise<string | null> {
 
 export interface ComposerRuntime {
   label: string
-  options?: { id: string; label: string; active: boolean }[]
+  icon?: ReactNode
+  options?: { id: string; label: string; icon?: ReactNode; active: boolean }[]
   onSelect?: (id: string) => void
 }
 
@@ -788,10 +789,10 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
                       </div>
                       {runtime && (runtime.onSelect && (runtime.options?.length ?? 0) > 1
                         ? <ContextSelect value={runtime.options!.find(option => option.active)?.id ?? ''} ariaLabel="Machine" side="bottom" surface="overlay" contentWidth="w-(--radix-popover-trigger-width)"
-                            options={runtime.options!.map(option => ({ value: option.id, label: option.label, icon: <Server size={13} /> }))}
+                            options={runtime.options!.map(option => ({ value: option.id, label: option.label, icon: option.icon ?? <Server size={13} /> }))}
                             onChange={id => { if (!runtime.options!.find(option => option.id === id)?.active) runtime.onSelect?.(id) }} />
                         : <div aria-label={`Machine: ${runtime.label}`} className="ui-border-control flex h-(--control-height-sm) items-center gap-2 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-xs text-white/60 select-none">
-                            <Server size={13} className="shrink-0 text-white/40" /><span className="truncate">{runtime.label}</span>
+                            <span aria-hidden="true" className="shrink-0 text-white/40 [&>svg]:size-[15px]">{runtime.icon ?? <Server />}</span><span className="truncate">{runtime.label}</span>
                           </div>)}
                       <div className="flex gap-1.5">
                         <input

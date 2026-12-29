@@ -3,7 +3,7 @@ import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { SettingsPage, SettingsRow, SettingsSection } from '../ui/settings-layout'
-import { settingsFieldClassName } from '../ui/settings-field'
+import { FormMessage, Input } from '../ui/form'
 import { displayWorkspaceFolder, savedWorkspaceFolder } from '../../lib/workspacePath'
 import type { LocalProfile } from '../../lib/localProfile'
 import { fetchPhoneAccess, nameComputer, type PhoneAccount } from '../../lib/phoneAccess'
@@ -56,28 +56,31 @@ export function LocalSettings({
 }) {
   const [draft, setDraft] = useState(profile)
   const [error, setError] = useState('')
-  const commit = (next: LocalProfile) => {
+  const commit = (changed: LocalProfile) => {
+    // An emptied folder is the machine's own one again, and shows it.
+    const next = { ...changed, workspace: savedWorkspaceFolder(changed.workspace, workspaceRoot) }
     setDraft(next)
     try {
-      onSave({ ...next, workspace: savedWorkspaceFolder(next.workspace, workspaceRoot) })
+      onSave(next)
       setError('')
     } catch {
       setError('Could not save this preference on this device.')
     }
   }
-  const textField = (field: 'workspace', props: { id: string; mono?: boolean }) => (
-    <input
-      id={props.id}
+  const folderField = (
+    <Input
+      id="settings-workspace-folder"
+      placeholder={workspaceRoot ?? '/home/you/projects'}
       value={displayWorkspaceFolder(draft.workspace, workspaceRoot)}
       spellCheck={false}
-      onChange={event => setDraft(value => ({ ...value, [field]: event.target.value }))}
-      onBlur={() => { if (draft[field] !== profile[field]) commit(draft) }}
+      onChange={event => setDraft(value => ({ ...value, workspace: event.target.value }))}
+      onBlur={() => { if (draft.workspace !== profile.workspace) commit(draft) }}
       onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
-      className={`${settingsFieldClassName} w-full sm:w-64 ${props.mono ? 'font-mono' : ''}`}
+      className="font-mono sm:w-64"
     />
   )
 
-  const status = error && <p role="alert" className="text-ui-sm text-[var(--color-status-danger)]">{error}</p>
+  const status = error && <FormMessage tone="danger" role="alert">{error}</FormMessage>
 
   if (section === 'models') {
     return (
@@ -129,7 +132,7 @@ export function LocalSettings({
               {currentFolder && <> This chat uses <code className="break-all">{currentFolder}</code>.</>}
             </>}
           >
-            {textField('workspace', { id: 'settings-workspace-folder', mono: true })}
+            {folderField}
           </SettingsRow>
         </SettingsSection>
         {status}
@@ -184,11 +187,11 @@ function MachineName({ account }: { account?: PhoneAccount }) {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not save the name.') }
   }
   return (
-    <SettingsRow label="Machine name" htmlFor="settings-machine-name" description={error || 'What your other devices call this machine.'}>
-      <input id="settings-machine-name" placeholder="Home PC" value={name} maxLength={60} autoComplete="off" spellCheck={false}
+    <SettingsRow label="Machine name" htmlFor="settings-machine-name" description={error ? <FormMessage tone="danger" role="alert">{error}</FormMessage> : 'What your other devices call this machine.'}>
+      <Input id="settings-machine-name" placeholder="Home PC" value={name} maxLength={60} autoComplete="off" spellCheck={false}
         onChange={event => setName(event.target.value)} onBlur={() => void save()}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
-        className={`${settingsFieldClassName} w-full sm:w-64`} />
+        className="sm:w-64" />
     </SettingsRow>
   )
 }

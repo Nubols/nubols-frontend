@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { ChevronLeft } from 'lucide-react'
 import type { ChatMessage } from '#nubols/hooks/useChat'
 import { loadOutline, onOutlines, outlineOf } from '#nubols/lib/chatOutline'
 import { promptOutline, type PromptEntry } from '#nubols/lib/promptOutline'
@@ -9,9 +10,8 @@ import { DETACH_BOTTOM_EVENT } from './ScrollToBottomButton'
 /** Tick widths by distance from the hovered one, or from an edge with more ticks past it. */
 const WIDTHS = [24, 17, 12]
 const REST = 8
-/** A tick's height, and the room before the first one (h-2.5, py-1). */
+/** A tick's height (h-2.5). The list is a whole number of them tall and scrolls by whole ones, so both numbers sit as far from it. */
 const TICK = 10
-const PAD = 4
 /** How often the prompts on screen are looked up while the chat scrolls. */
 const MEASURE_MS = 100
 
@@ -59,8 +59,8 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
   const [visible, setVisible] = useState('')
   /** A prompt whose part of the chat is on its way. */
   const targetRef = useRef<number | null>(null)
-  /** The ticks have been at the prompts on screen. */
-  const placedRef = useRef(false)
+  /** The prompts on screen the ticks last went to, and how many there were in all. */
+  const placedRef = useRef<{ visible: string; count: number } | null>(null)
   const [hidden, setHidden] = useState({ above: 0, below: 0 })
 
   const row = useCallback((entry: PromptEntry) => {
@@ -99,7 +99,7 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
   const countHidden = useCallback(() => {
     const ticks = ticksRef.current
     if (!ticks) return
-    const middle = PAD + TICK / 2
+    const middle = TICK / 2
     const above = Math.max(0, Math.ceil((ticks.scrollTop - middle) / TICK))
     const below = Math.max(0, entries.length - 1 - Math.floor((ticks.scrollTop + ticks.clientHeight - middle) / TICK))
     setHidden(last => last.above === above && last.below === below ? last : { above, below })
@@ -113,26 +113,27 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
     return () => observer.disconnect()
   }, [shows, countHidden])
 
-  // The ticks follow the chat, unless the mouse is on them. A chat opens at
-  // its end, and so do they until the prompts on screen are known.
-  const pointing = hovered !== null
+  // The ticks follow the chat, unless they are in use. Scrolled elsewhere, they
+  // stay there until the chat shows other prompts. A chat opens at its end, and
+  // so do they until the prompts on screen are known.
   useLayoutEffect(() => {
     const ticks = ticksRef.current
-    if (!ticks || pointing) return
+    if (!ticks || railRef.current?.matches(':hover, :has(:focus-visible)')) return
     if (!visible) {
       if (!placedRef.current) ticks.scrollTop = ticks.scrollHeight
       return
     }
-    placedRef.current = true
+    if (placedRef.current?.visible === visible && placedRef.current.count === entries.length) return
+    placedRef.current = { visible, count: entries.length }
     const lit = new Set(visible.split('\n'))
     const first = entries.findIndex(entry => lit.has(entry.key))
     if (first < 0) return
     const last = entries.findLastIndex(entry => lit.has(entry.key))
     const room = WIDTHS.length * TICK
-    const top = PAD + first * TICK - room, bottom = PAD + (last + 1) * TICK + room
+    const top = first * TICK - room, bottom = (last + 1) * TICK + room
     if (top < ticks.scrollTop) ticks.scrollTop = top
     else if (bottom > ticks.scrollTop + ticks.clientHeight) ticks.scrollTop = bottom - ticks.clientHeight
-  }, [entries, visible, pointing])
+  }, [entries, visible])
 
   const goTo = useCallback((entry: PromptEntry, smooth: boolean) => {
     const viewport = viewportRef.current
@@ -170,8 +171,11 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
     hidden.above > 0 && index >= hidden.above && index - hidden.above,
     hidden.below > 0 && index < entries.length - hidden.below && entries.length - 1 - hidden.below - index,
   ].map(distance => typeof distance === 'number' ? WIDTHS[distance] ?? REST : REST))
+  // The prompts on screen are past an edge: its number says so.
+  const lit = entries.flatMap((entry, index) => onScreen.has(entry.key) ? [index] : [])
+  const here = lit.length === 0 ? null : lit[lit.length - 1] < hidden.above ? 'above' : lit[0] >= entries.length - hidden.below ? 'below' : null
   const more = (count: number, side: 'above' | 'below') => count > 0 && (
-    <button type="button" aria-label={`${count} ${side === 'above' ? 'earlier' : 'later'} prompts`}
+    <button type="button" aria-label={`${count} ${side === 'above' ? 'earlier' : 'later'} prompts${here === side ? ', where the chat is' : ''}`}
       onMouseEnter={() => setHovered(null)}
       onClick={() => {
         const ticks = ticksRef.current
@@ -179,14 +183,14 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
       }}
       className={cn('absolute left-0 flex h-5 min-w-10 cursor-pointer items-center pl-3 text-ui-xs leading-none tabular-nums text-[var(--color-text-muted)] outline-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:text-[var(--color-text-primary)]',
         side === 'above' ? 'bottom-full' : 'top-full')}>
-      +{count}
+      +{count}{here === side && <ChevronLeft data-here size={12} className="ml-0.5 shrink-0 text-[var(--color-text-primary)]" />}
     </button>
   )
   return (
     <nav ref={railRef} aria-label="Prompts in this session" onMouseLeave={() => setHovered(null)}
-      className="absolute left-0 top-1/2 z-20 hidden max-h-[60%] -translate-y-1/2 @min-[51rem]:flex">
+      className="absolute left-0 top-1/2 z-20 hidden max-h-[round(down,60%,10px)] -translate-y-1/2 @min-[51rem]:flex">
       {more(hidden.above, 'above')}
-      <div ref={ticksRef} onScroll={countHidden} className="scrollbar-none flex flex-col overflow-y-auto py-1">
+      <div ref={ticksRef} onScroll={countHidden} className="scrollbar-none flex snap-y snap-mandatory flex-col overflow-y-auto">
         {entries.map((entry, index) => (
           <button key={entry.key} type="button" data-prompt-tick aria-label={`Go to: ${entry.prompt.slice(0, 80)}`}
             aria-current={onScreen.has(entry.key) || undefined}
@@ -194,7 +198,7 @@ export function PromptRail({ chatName, synced, latest, messages, older, viewport
             onFocus={event => { if (event.currentTarget.matches(':focus-visible')) show(index, event.currentTarget) }}
             onBlur={() => setHovered(null)}
             onClick={() => choose(entry)}
-            className="flex h-2.5 w-10 shrink-0 cursor-pointer items-center pl-3 outline-none">
+            className="flex h-2.5 w-10 shrink-0 snap-start cursor-pointer items-center pl-3 outline-none">
             <span style={{ width: width(index) }} className={cn(
               'h-0.5 rounded-full transition-[width,background-color] duration-150 ease-out motion-reduce:transition-none',
               hovered?.index === index ? 'bg-[var(--color-text-primary)]' : onScreen.has(entry.key) ? 'bg-(--color-text-primary)/55' : 'bg-(--color-text-primary)/20',

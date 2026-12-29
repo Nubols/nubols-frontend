@@ -6,7 +6,7 @@ import { createMockRuntimePreview, isMockRuntimePreviewMode } from '../runtime/m
 import { createLocalRuntimeTransport, type RuntimeTransport } from '../runtime/transport'
 import type { RuntimeDirectory } from '../components/layout/RuntimeSessions'
 import { workspacePreviewScenario } from './scenarios'
-import { Building2, LayoutDashboard, LogOut, Terminal } from 'lucide-react'
+import { Building2, Cloud, Laptop, LayoutDashboard, LogOut, Terminal } from 'lucide-react'
 import { PersonalDashboard } from '../dashboard/PersonalDashboard'
 import { previewUsage } from './previewUsage'
 import type { RuntimeIdentityMenuItem } from '../components/workspace/WorkspaceApp'
@@ -36,9 +36,10 @@ function peerTransport(): RuntimeTransport {
 const runtimeDirectory: RuntimeDirectory | undefined = params.get('runtimes') ? {
   id: 'cloud',
   label: 'Nubols Cloud',
+  icon: <Cloud />,
   manage: () => {},
   select: () => {},
-  peers: [{ id: 'local', label: 'Local', transport: peerTransport() }],
+  peers: [{ id: 'local', label: 'Local', icon: <Laptop />, transport: peerTransport() }],
   order: ['local', 'cloud'],
   open: () => {},
 } : undefined

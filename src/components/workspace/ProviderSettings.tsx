@@ -1,12 +1,11 @@
-import { settingsFieldClassName } from '../ui/settings-field'
+import { FormMessage, Input } from '../ui/form'
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { ExternalLink, Eye, EyeOff, LogOut, Plus } from 'lucide-react'
-import { Button } from '#nubols/components/ui/button'
+import { Button, IconButton, LinkButton } from '#nubols/components/ui/button'
 import { Skeleton } from '#nubols/components/ui/skeleton'
 import { Surface } from '#nubols/components/ui/surface'
 import { ModelSourceIcon } from '#nubols/components/ui/model-icon'
 import { ContextSelect } from '../ui/context-select'
-import { fieldControlVariants } from '../ui/form-variants'
 import { cn } from '#nubols/lib/utils'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { recall } from '#nubols/lib/remembered'
@@ -79,7 +78,7 @@ function ProviderFrame({ appearance, children }: { appearance: 'settings' | 'set
   if (appearance === 'setup') {
     return <Surface data-provider-row bordered variant="settings" density="compact" radius="surface" className="!bg-[var(--color-surface-field)] p-4">{children}</Surface>
   }
-  return <div data-provider-row className="py-4">{children}</div>
+  return <div data-provider-row className="py-3.5">{children}</div>
 }
 
 /**
@@ -105,7 +104,7 @@ function ReauthConfirm({ message, confirmLabel, keepLabel = 'Keep current', onKe
       }}
       className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-3"
     >
-      <p className="text-ui-xs leading-5 text-[var(--color-text-muted)]">{message}</p>
+      <p className="text-ui-sm leading-5 text-[var(--color-text-muted)]">{message}</p>
       <div className="flex items-center gap-2">
         <Button size="small" variant="secondary" autoFocus onClick={onKeep}>
           {keepLabel}
@@ -200,11 +199,11 @@ function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl,
     <ProviderFrame appearance={appearance}>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
+          <p className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
             {icon}
             {title}
           </p>
-          <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
+          <p className="mt-0.5 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
             {action && setupState === 'done' ? `${title} is ${action === 'install' ? 'installed' : 'connected'}.`
               : action && error ? 'Setup stopped. Review the output below or retry.'
               : action === 'install' ? `Installing ${title} with its official installer…`
@@ -232,7 +231,7 @@ function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl,
       </div>
       {action && Setup && <Surface bordered variant="settings" density="compact" className="mt-3 overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-3 py-2">
-          <p role="status" className="text-xs text-[var(--color-text-secondary)]">
+          <p role="status" className="text-ui-sm text-[var(--color-text-secondary)]">
             {setupState === 'done' ? `${title} ${action === 'install' ? 'installed' : 'connected'}`
               : setupState === 'checking' ? 'Checking connection…'
               : action === 'install' ? `Installing ${title}` : `Connecting ${title}`}
@@ -246,7 +245,7 @@ function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl,
         </div>
         <Setup key={`${action}-${attempt}`} action={action} onExit={finishSetup} />
       </Surface>}
-      {error && <p role="alert" className="mt-2 text-xs text-[var(--color-status-danger)]">{error}</p>}
+      {error && <FormMessage tone="danger" role="alert" className="mt-2">{error}</FormMessage>}
     </ProviderFrame>
   )
 }
@@ -379,11 +378,11 @@ function ApiKeyProviderCard({
     <ProviderFrame appearance={appearance}>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
+          <p className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
             {icon}
             {title}
           </p>
-          <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
+          <p className="mt-0.5 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
             {description(setError)}
             {fromEnvironment ? <> Using <code>{environmentVariable}</code> from the environment.</> : null}
           </p>
@@ -427,7 +426,7 @@ function ApiKeyProviderCard({
             void save()
           }}
         >
-          <input
+          <Input
             type={showKey ? 'text' : 'password'}
             value={key}
             onChange={event => setKey(event.target.value)}
@@ -435,19 +434,11 @@ function ApiKeyProviderCard({
             aria-label={keyLabel}
             spellCheck={false}
             autoComplete="off"
-            className={cn(appearance === 'setup' ? fieldControlVariants({ size: 'default' }) : settingsFieldClassName, 'h-(--control-height-sm) min-w-24 flex-1 font-mono text-ui-xs')}
+            className="min-w-24 flex-1 font-mono"
           />
-          <button
-            type="button"
-            onClick={() => setShowKey(show => !show)}
-            aria-label={showKey ? 'Hide API key' : 'Show API key'}
-            className={cn(
-              'flex size-(--control-height-sm) shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--color-surface-field)] text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-field-focus)] hover:text-[var(--color-text-primary)]',
-              key && 'text-[var(--color-text-primary)]',
-            )}
-          >
+          <IconButton label={showKey ? 'Hide API key' : 'Show API key'} variant="ghost" onClick={() => setShowKey(show => !show)}>
             {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
-          </button>
+          </IconButton>
           {connected && (
             <Button size="small" type="button" variant="secondary" className="shrink-0" onClick={closeForm}>
               Cancel
@@ -465,7 +456,7 @@ function ApiKeyProviderCard({
         </form>
       )}
       {error && (
-        <p className="mt-2 text-ui-2xs leading-4 text-[var(--color-status-danger)]">{error}</p>
+        <FormMessage tone="danger" role="alert" className="mt-2">{error}</FormMessage>
       )}
     </ProviderFrame>
   )
@@ -527,11 +518,11 @@ function OllamaCard({ transport, cliEnvironment, appearance, onAvailableChange, 
     <ProviderFrame appearance={appearance}>
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
+          <p className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
             <ModelSourceIcon model="ollama" provider="ollama" />
             Ollama
           </p>
-          <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
+          <p className="mt-0.5 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
             {detail ?? (status === 'failed'
               ? 'Could not check Ollama. Check the connection to try again.'
               : <>Run local models for free. Start it with <code>ollama serve</code> in {cliEnvironment}.</>)}
@@ -627,7 +618,7 @@ function ProviderForm({ transport, types, provider, environment, onCancel, onSav
     }
   }
 
-  const label = 'mb-1 block text-ui-xs text-[var(--color-text-muted)]'
+  const label = 'mb-1.5 block text-ui-sm text-[var(--color-text-muted)]'
   return (
     <form
       className="mt-3 border-t border-[var(--color-border-subtle)] pt-3"
@@ -649,8 +640,8 @@ function ProviderForm({ transport, types, provider, environment, onCancel, onSav
         )}
         <label className={cn('min-w-0', provider && 'sm:col-span-2')}>
           <span className={label}>Name</span>
-          <input value={values.name} onChange={event => change('name', event.target.value)} placeholder={type.title}
-            maxLength={60} spellCheck={false} autoComplete="off" className={fieldControlVariants({ size: 'default' })} />
+          <Input value={values.name} onChange={event => change('name', event.target.value)} placeholder={type.title}
+            maxLength={60} spellCheck={false} autoComplete="off" />
         </label>
         {fields.map(field => field.kind === 'choice' ? (
           <div key={field.id} className="min-w-0">
@@ -661,7 +652,7 @@ function ProviderForm({ transport, types, provider, environment, onCancel, onSav
         ) : (
           <label key={field.id} className="min-w-0">
             <span className={label}>{field.label}{!field.required && ' (optional)'}</span>
-            <input
+            <Input
               type={field.kind === 'key' ? 'password' : 'text'}
               inputMode={field.kind === 'number' ? 'numeric' : undefined}
               value={values[field.id]}
@@ -669,23 +660,22 @@ function ProviderForm({ transport, types, provider, environment, onCancel, onSav
               placeholder={field.kind === 'key' && provider?.has_key ? 'Saved. Leave empty to keep it.' : field.placeholder}
               spellCheck={false}
               autoComplete="off"
-              className={fieldControlVariants({ size: 'default' })}
             />
           </label>
         ))}
       </div>
       {type.id === 'custom' && environment === 'remote' && (
-        <p className="mt-2 text-ui-xs leading-5 text-[var(--color-text-muted)]">
+        <p className="mt-2 text-ui-sm leading-5 text-[var(--color-text-muted)]">
           Nubols runs on another computer here, so localhost is that computer, not yours.
         </p>
       )}
       {type.id === 'custom' && sendsKeyUnencrypted(values.url ?? '', values.api_key || (provider?.has_key ? 'saved' : '')) && (
-        <p className="mt-2 text-ui-xs leading-5 text-[var(--color-status-warning)]">
+        <p className="mt-2 text-ui-sm leading-5 text-[var(--color-status-warning)]">
           This address is not encrypted: others on the network could read the key. Use https if the server has it.
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:flex-1">
-        <p role="status" className={cn('min-w-0 flex-1 basis-48 break-words text-ui-xs leading-5 max-sm:basis-full',
+        <p role="status" className={cn('min-w-0 flex-1 basis-48 break-words text-ui-sm leading-5 max-sm:basis-full',
           result && (result.ok ? 'text-[var(--color-status-success)]' : 'text-[var(--color-status-danger)]'))}>
           {result?.text}
         </p>
@@ -754,8 +744,8 @@ function AddedProviderRows({ transport, environment, appearance, onChanged, onCo
     }
   }
   const row = 'flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4'
-  const title = 'flex min-w-0 items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]'
-  const detail = 'mt-1 mobile-secondary break-words text-ui-sm leading-5 text-[var(--color-text-muted)]'
+  const title = 'flex min-w-0 items-center gap-2 text-ui-md text-[var(--color-text-primary)]'
+  const detail = 'mt-0.5 mobile-secondary break-words text-ui-sm leading-5 text-[var(--color-text-muted)]'
   return <>
     {known.providers.map(provider => (
       <ProviderFrame key={provider.id} appearance={appearance}>
@@ -800,7 +790,7 @@ function AddedProviderRows({ transport, environment, appearance, onChanged, onCo
       {editing === '' && (
         <ProviderForm transport={transport} types={known.types} environment={environment} onCancel={() => setEditing(null)} onSaved={saved} />
       )}
-      {error && <p role="alert" className="mt-2 text-ui-2xs leading-4 text-[var(--color-status-danger)]">{error}</p>}
+      {error && <FormMessage tone="danger" role="alert" className="mt-2">{error}</FormMessage>}
     </ProviderFrame>
   </>
 }
@@ -1008,11 +998,11 @@ export function ProviderSettings({
       <ProviderFrame appearance={appearance}>
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 text-ui-md font-medium text-[var(--color-text-primary)]">
+            <p className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
               <ModelSourceIcon model="codex" provider="codex" />
               Codex
             </p>
-            <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
+            <p className="mt-0.5 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">
               Use your ChatGPT plan to run OpenAI models in Nubols.
             </p>
           </div>
@@ -1037,7 +1027,7 @@ export function ProviderSettings({
         </div>
         {chatGptFlow && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-3">
-            <p role="status" className="text-ui-xs leading-5 text-[var(--color-text-muted)]">
+            <p role="status" className="text-ui-sm leading-5 text-[var(--color-text-muted)]">
               {environment === 'remote'
                 ? 'Open the sign-in link on your computer. If it ends at a localhost connection error, copy that full URL and paste it below.'
                 : 'Finish signing in in a browser on the same machine as Nubols.'}
@@ -1046,26 +1036,25 @@ export function ProviderSettings({
               <Button size="small" variant="secondary" onClick={() => { void cancelChatGptLogin() }}>
                 Cancel
               </Button>
-              <a
+              <LinkButton size="small" variant="secondary"
                 href={chatGptFlow.authorizationUrl}
                 onClick={event => openExternalLink(event, setChatGptError)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex h-(--control-height-sm) items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--color-control-glass)] px-3 text-ui-xs font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-control-glass-hover)]"
               >
                 Open sign-in
                 <ExternalLink size={12} />
-              </a>
+              </LinkButton>
             </div>
           </div>
         )}
         {chatGptFlow && environment === 'remote' && (
           <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void submitCallback() }}>
-            <label className="min-w-0 flex-1 text-ui-xs text-[var(--color-text-muted)]">
+            <label className="min-w-0 flex-1 text-ui-sm text-[var(--color-text-muted)]">
               Callback URL
-              <input aria-label="ChatGPT callback URL" type="password" autoComplete="off" spellCheck={false}
+              <Input aria-label="ChatGPT callback URL" type="password" autoComplete="off" spellCheck={false}
                 maxLength={8192} value={callbackUrl} onChange={event => setCallbackUrl(event.target.value)}
-                placeholder="http://127.0.0.1:…/auth/callback?…" className={cn(settingsFieldClassName, 'mt-1 w-full')} />
+                placeholder="http://127.0.0.1:…/auth/callback?…" className="mt-1.5" />
             </label>
             <Button size="small" type="submit" variant="secondary" disabled={submittingCallback || !callbackUrl.trim()}>
               {submittingCallback ? 'Verifying…' : 'Complete sign-in'}
@@ -1073,7 +1062,7 @@ export function ProviderSettings({
           </form>
         )}
         {chatGptError && (
-          <p className="mt-2 text-ui-2xs leading-4 text-[var(--color-status-danger)]">{chatGptError}</p>
+          <FormMessage tone="danger" role="alert" className="mt-2">{chatGptError}</FormMessage>
         )}
       </ProviderFrame>
 

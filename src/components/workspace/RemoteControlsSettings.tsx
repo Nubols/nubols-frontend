@@ -5,7 +5,7 @@ import { ContextSelect } from '#nubols/components/ui/context-select'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { ConfirmPopover } from '#nubols/components/ui/confirm-popover'
 import { SettingsRow, SettingsSection } from '#nubols/components/ui/settings-layout'
-import { settingsFieldClassName } from '../ui/settings-field'
+import { FormMessage, Input } from '../ui/form'
 import { Switch } from '#nubols/components/ui/switch'
 import { openExternalUrl } from '#nubols/lib/externalLink'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
@@ -79,7 +79,7 @@ function Device({ phone, on, sessions, onChange, onRemove }: {
 function DeviceRows({ phone, sessions, onChange }: { phone: Phone; sessions: ChatSession[]; onChange: (change: Change) => void }) {
   return <>
     <SettingsRow label="Name">
-      <input key={phone.name} aria-label={`Name of ${phone.name}`} defaultValue={phone.name} maxLength={60} spellCheck={false} className={`${settingsFieldClassName} w-full sm:w-48`}
+      <Input key={phone.name} aria-label={`Name of ${phone.name}`} defaultValue={phone.name} maxLength={60} spellCheck={false} className="sm:w-52"
         onBlur={event => { const name = event.target.value.trim(); if (!name) event.target.value = phone.name; else if (name !== phone.name) onChange({ name }) }}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
     </SettingsRow>
@@ -202,7 +202,7 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
       <SettingsSection title={`${choosingFor.name} can control this machine`} description="Choose what it can do. You can change this here at any time.">
         <DeviceRows phone={choosingFor} sessions={sessions} onChange={change(choosingFor)} />
       </SettingsSection>
-      {error && <p role="alert" className="text-ui-sm text-[var(--color-status-danger)]">{error}</p>}
+      {error && <FormMessage tone="danger" role="alert">{error}</FormMessage>}
       <div className="flex justify-end"><Button variant="primary" size="small" onClick={() => setAccepted(null)}>Done</Button></div>
     </div>
   )
@@ -283,7 +283,7 @@ export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) 
           ))}
         </SettingsSection>
       )}
-      {error && <p role="alert" className="text-ui-sm text-[var(--color-status-danger)]">{error}</p>}
+      {error && <FormMessage tone="danger" role="alert">{error}</FormMessage>}
     </div>
   )
 }

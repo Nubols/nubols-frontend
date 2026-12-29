@@ -10,7 +10,7 @@ export type { ProviderSettingsProps } from '#nubols/components/workspace/Provide
 export { AppearanceSettings } from '#nubols/components/workspace/AppearanceSettings'
 export { CONNECT_GROUP, MachinesSettings } from '#nubols/components/workspace/MachinesSettings'
 export type { MachineItem } from '#nubols/components/workspace/MachinesSettings'
-export { SettingsPage, SettingsRow } from '#nubols/components/ui/settings-layout'
+export { SettingsPage, SettingsRow, SettingsSection as SettingsRows } from '#nubols/components/ui/settings-layout'
 export { ConfirmPopover } from '#nubols/components/ui/confirm-popover'
 export { SettingsShell } from '#nubols/components/workspace/SettingsShell'
 export type { SettingsSection, SettingsShellProps } from '#nubols/components/workspace/SettingsShell'

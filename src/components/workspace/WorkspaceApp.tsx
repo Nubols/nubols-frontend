@@ -931,9 +931,10 @@ export default function WorkspaceApp({
   }, [])
   const composerRuntime = useMemo(() => runtimeDirectory && {
     label: runtimeDirectory.label,
+    icon: runtimeDirectory.icon,
     options: [
-      { id: runtimeDirectory.id ?? 'current', label: runtimeDirectory.label, active: true },
-      ...runtimeDirectory.peers.map(peer => ({ id: peer.id, label: peer.label, active: false })),
+      { id: runtimeDirectory.id ?? 'current', label: runtimeDirectory.label, icon: runtimeDirectory.icon, active: true },
+      ...runtimeDirectory.peers.map(peer => ({ id: peer.id, label: peer.label, icon: peer.icon, active: false })),
     ],
     // Once a session exists it stays on its runtime.
     onSelect: !activeChat ? runtimeDirectory.select : undefined,
