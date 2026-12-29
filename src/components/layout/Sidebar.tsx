@@ -7,6 +7,7 @@ import { formatName } from './formatName'
 import { RunSpinner } from '../ui/run-spinner'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { chatFamilies, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
+import { hold, layoutRect } from '#nubols/lib/dragHold'
 import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, type DropResult } from '#nubols/components/layout/sidebarDnd'
 import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
@@ -233,6 +234,8 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
       const body = node.firstElementChild as HTMLElement | null
       if (before === undefined || !body) continue
       for (const slide of body.getAnimations()) slide.cancel()
+      // It is where the pointer is, not on its way to a place.
+      if (node.hasAttribute('data-following')) continue
       const by = before - body.getBoundingClientRect().top
       if (Math.abs(by) < 1) continue
       const slide = body.animate([{ transform: `translateY(${by}px)` }, { transform: 'translateY(0)' }], { duration: 200, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' })
@@ -251,32 +254,32 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
     if (!dragPreview) {
       const folder = treeRef.current?.querySelector(`[data-sortable-key="${CSS.escape(projectDragId(active.group))}"]`)
       const shown = [...folder?.querySelectorAll<HTMLElement>('[data-sortable-key]') ?? []]
-        .map(node => ({ name: node.dataset.sortableKey!, top: node.getBoundingClientRect().top }))
-        .sort((a, b) => a.top - b.top)
-      fromBefore = shown[shown.findIndex(item => item.name === active.name) + 1]?.name ?? null
+        .filter(node => !node.firstElementChild?.hasAttribute('inert')).map(node => node.dataset.sortableKey!)
+      const from = shown.indexOf(active.name), slot = hold.current?.slot ?? from
+      fromBefore = arrayMove(shown, from, slot)[slot + 1] ?? null
     }
     setDragPreview({ name: active.name, to, before, from: active.group, fromBefore, height })
   }
-  // A folder let go slides from under the pointer into its place.
-  const folderHeld = useRef(false)
+  // What is let go slides from under the pointer into its place.
+  const isHeld = useRef(false)
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   const handleOver = (active: DragItem | null, over: DragItem | null, lowerHalf = false, pointerY?: number) => {
     if (!active) {
-      if (dragPreview || folderHeld.current) rememberRows()
-      if (folderHeld.current) redraw()
-      folderHeld.current = false
+      if (isHeld.current) { rememberRows(); redraw() }
+      isHeld.current = false
       setDragPreview(null)
       return
     }
-    folderHeld.current = active.type === 'project'
+    isHeld.current = true
     if (active.type !== 'chat' || !over) return
     const target = over.type === 'chat' ? over.group : over.key
     const heads = chatFamilies(placedGroups.find(group => group.key === target)?.chats ?? [])
       .map(family => family[0].name).filter(name => name !== active.name)
     const folder = treeRef.current?.querySelector(`[data-sortable-key="${CSS.escape(projectDragId(target))}"]`)
     const header = folder?.querySelector('[aria-expanded]')?.getBoundingClientRect()
-    const rows = folder?.querySelectorAll('.session-row')
-    const lastBottom = rows?.length ? rows[rows.length - 1].getBoundingClientRect().bottom : header?.bottom
+    // In the layout: the held session itself is under the pointer.
+    const rows = folder?.querySelectorAll<HTMLElement>('.session-row')
+    const lastBottom = rows?.length ? layoutRect(rows[rows.length - 1]).bottom : header?.bottom
     const placed = dragPreview?.name === active.name ? dragPreview : null
     const showsIn = placed ? placed.to : active.group
     // Past a folder's last session (or in the space after the folder): last in it.
@@ -1624,6 +1627,9 @@ function RenameField({ initial, onDone, onCancel }: {
       maxLength={120}
       aria-label="Chat title"
       onChange={event => setValue(event.target.value)}
+      // Dragging in it selects text: the row around it must not start to move.
+      onMouseDown={event => event.stopPropagation()}
+      onTouchStart={event => event.stopPropagation()}
       onClick={event => event.stopPropagation()}
       onKeyDown={event => {
         event.stopPropagation()
