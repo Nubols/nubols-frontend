@@ -137,6 +137,8 @@ export interface RuntimeWorkspaceProps {
   runtimeDirectory?: import('../layout/RuntimeSessions').RuntimeDirectory
   /** The host's Cloud sign-in, so the phone controls can list this computer there. */
   phoneAccount?: import('../../lib/phoneAccess').PhoneAccount
+  /** Signs this app in to Nubols Cloud; the welcome setup offers it while it is not. */
+  onCloudLogin?: () => void
   providerHostServices?: ProviderSettingsProps['providerHostServices']
   /** Runtime storage location; does not change authentication or permissions. */
   environment?: 'local' | 'remote'
@@ -200,6 +202,7 @@ export default function WorkspaceApp({
   initialChat = null,
   runtimeDirectory,
   phoneAccount,
+  onCloudLogin,
   initialAgentBuilder = false,
   initialDeleteChat = null,
   initialWorkbenchView = null,
@@ -1192,12 +1195,13 @@ export default function WorkspaceApp({
 
       {welcomeOpen && <WelcomeSetup environment={environment} providerHostServices={providerHostServices} profile={profile} transport={activeTransport} models={models}
         runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
-        subagents={subagents ?? false}
+        subagents={subagents ?? false} offerCloud={Boolean(onCloudLogin)}
         onRefreshModels={refreshModels} onComplete={(next, options) => {
           updateProfile(next)
           if (options.subagents !== (subagents ?? false)) updateSubagents(options.subagents)
           if (options.deviceName !== null) void nameComputer(options.deviceName, phoneAccount).catch(() => { /* Settings, General shows what was kept */ })
           setWelcomeOpen(false)
+          if (options.cloud) onCloudLogin?.()
         }} />}
 
     </div>

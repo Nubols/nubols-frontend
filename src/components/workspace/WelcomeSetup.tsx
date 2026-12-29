@@ -33,6 +33,7 @@ export function WelcomeSetup({
   runtimeModel,
   runtimeEffort,
   subagents = false,
+  offerCloud = false,
 }: {
   profile: LocalProfile
   environment?: 'local' | 'remote'
@@ -42,9 +43,11 @@ export function WelcomeSetup({
   runtimeModel: string
   runtimeEffort: ReasoningEffort
   onRefreshModels: () => void
-  onComplete: (profile: LocalProfile, options: { subagents: boolean; deviceName: string | null }) => void
+  onComplete: (profile: LocalProfile, options: { subagents: boolean; deviceName: string | null; cloud: boolean }) => void
   /** The runtime's current subagents setting. */
   subagents?: boolean
+  /** Offers to log into Nubols Cloud once this ends. */
+  offerCloud?: boolean
 }) {
   const [step, setStep] = useState(0)
   // Null until typed, or where the runtime has no name to set.
@@ -58,6 +61,7 @@ export function WelcomeSetup({
   }, [environment])
   const [model, setModel] = useState(profile.defaultModel)
   const [effort, setEffort] = useState(profile.defaultEffort)
+  const [cloud, setCloud] = useState(false)
   const [useSubagents, setUseSubagents] = useState(subagents)
   const reducedMotion = useReducedMotion()
   const fade = useEdgeFade<HTMLDivElement>('y')
@@ -77,7 +81,7 @@ export function WelcomeSetup({
         defaultModel: model,
         defaultEffort: effort,
         welcomeComplete: true,
-      }, { subagents: useSubagents, deviceName: name === null || name.trim() === savedName ? null : name.trim() })
+      }, { subagents: useSubagents, deviceName: name === null || name.trim() === savedName ? null : name.trim(), cloud })
     } catch {
       setError('Could not save setup on this device. Please try again.')
     }
@@ -155,6 +159,15 @@ export function WelcomeSetup({
                 placeholder="Home PC"
               />
               <span className="mt-2 block leading-6 text-[var(--color-text-muted)]">Your other devices show this name when you connect them.</span>
+            </label>
+          )}
+          {step === 0 && environment === 'local' && offerCloud && (
+            <label className="mt-6 flex items-start justify-between gap-4">
+              <span className="space-y-1">
+                <span className="block text-sm text-[var(--color-text-primary)]">Log into Nubols Cloud</span>
+                <span className="block text-sm leading-6 text-[var(--color-text-muted)]">Have an account? Use your cloud workspace from here too. You log in when this setup ends, or later in Settings, Runtimes.</span>
+              </span>
+              <Switch aria-label="Log into Nubols Cloud" checked={cloud} onCheckedChange={setCloud} className="mt-0.5" />
             </label>
           )}
           {step === 1 && (

@@ -1008,7 +1008,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
         {!rail && directory?.add && (
           <div className="shrink-0 px-2 pb-1">
             <button type="button" onClick={() => { directory.add!(); if (mobile) setCollapsed(true) }}
-              className="sidebar-row flex w-full cursor-pointer items-center text-left text-ui-md text-[var(--color-text-muted)] select-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+              className="sidebar-row ml-0.5 !px-0 flex w-[calc(100%-0.125rem)] cursor-pointer items-center text-left text-ui-md text-[var(--color-text-muted)] select-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
               <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Plus size={15} aria-hidden="true" /></span>
               Add runtime
             </button>
