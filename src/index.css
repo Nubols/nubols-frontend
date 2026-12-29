@@ -1964,6 +1964,48 @@ html[data-software-renderer] .modal-backdrop {
 }
 
 
+/* Settings fills a phone's screen, a step larger than the app around it: one
+   size for names and rows, one for what explains them and for buttons. */
+@media (width < 640px) {
+  .settings-shell {
+    --font-mobile-body: 1.0625rem;
+    --font-mobile-secondary: 0.9375rem;
+    --font-mobile-caption: 0.8125rem;
+    --font-mobile-heading: 1.25rem;
+    --text-ui-2xs: var(--font-mobile-caption);
+    --text-ui-xs: var(--font-mobile-caption);
+    --text-ui-sm: var(--font-mobile-secondary);
+    --text-ui-md: var(--font-mobile-body);
+    --text-ui-lg: var(--font-mobile-body);
+    --text-ui-xl: var(--font-mobile-heading);
+  }
+  .settings-shell .mobile-control:not(.control-square) { font-size: var(--font-mobile-secondary); }
+  /* Rows of a list, as tall as any other button. */
+  .settings-shell .control.mobile-list-control {
+    --py: calc((var(--control-mobile-target) - 1lh) / 2 - var(--control-border, 0px));
+    font-size: var(--font-mobile-body);
+    line-height: 1.5;
+  }
+  /* A small control sits on its title's line, with the explanation below both.
+     A field, a list to choose from or several buttons get a line of their own. */
+  .settings-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 1rem;
+  }
+  .settings-row-text { display: contents; }
+  .settings-row-description { grid-column: 1 / -1; grid-row: 2; }
+  .settings-row-control { grid-column: 2; grid-row: 1; max-width: 65vw; }
+  .settings-row:has(> .settings-row-control :is(input:not([type='checkbox']), .w-full, [aria-haspopup='listbox'], button + button:not([role]))) > .settings-row-control {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    max-width: none;
+    margin-top: 0.5rem;
+  }
+}
+
+
 /* Compact contextual menus share a scale distinct from 16px form fields. */
 @media (width < 640px) {
   :root {

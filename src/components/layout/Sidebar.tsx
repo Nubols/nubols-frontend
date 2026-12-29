@@ -663,7 +663,6 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
   // With other runtimes listed, the current one's sessions fold under its
   // name. Alone it has no header, so its list always shows.
   const [runtimeOpen, setRuntimeOpen] = useStoredState(`nubols.sidebar.runtime.${directory?.id ?? 'current'}.open`, true)
-  const addInWords = mobile && !rail && Boolean(directory?.add) && directory?.peers.length === 0
   const footerLabel = directory ? directory.device?.label ?? directory.label : identityLabel
   const footerIcon = <span aria-hidden="true" className="text-white/50 [&>svg]:size-[15px]">{directory?.device?.icon ?? <Monitor />}</span>
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false)
@@ -1042,17 +1041,6 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           <div className="flex-1" />
         )}
 
-        {/* On a phone with a single runtime, in words: it is how the rest is found. Otherwise the footer has a +. */}
-        {addInWords && (
-          <div className="shrink-0 px-2 pb-1">
-            <button type="button" onClick={() => { directory?.add?.(); if (mobile) setCollapsed(true) }}
-              className="sidebar-row ml-0.5 !px-0 flex w-[calc(100%-0.125rem)] cursor-pointer items-center text-left text-ui-md text-[var(--color-text-muted)] select-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
-              <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Plus size={15} aria-hidden="true" /></span>
-              Add machine
-            </button>
-          </div>
-        )}
-
         {/* ── Footer ── */}
         <div
           // Phones with rounded corners and a home indicator: keep the footer above them.
@@ -1116,7 +1104,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               {rail && <TooltipContent side="right">{footerLabel}</TooltipContent>}
             </Tooltip>
           )}
-          {!rail && !addInWords && directory?.add && (
+          {!rail && directory?.add && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="ghost" aria-label="Add machine" onClick={() => { directory.add!(); if (mobile) setCollapsed(true) }}

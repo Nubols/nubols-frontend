@@ -63,7 +63,7 @@ function ProviderActionSkeleton() {
 
 function ConnectedBadge() {
   return (
-    <span className="flex h-(--control-height-sm) items-center gap-1.5 pr-1 mobile-secondary text-ui-sm text-[var(--color-status-success)]">
+    <span className="flex h-(--control-height-sm) items-center gap-1.5 pr-1 max-sm:mr-auto mobile-secondary text-ui-sm text-[var(--color-status-success)]">
       <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--color-status-success)]" />
       Connected
     </span>
@@ -197,7 +197,7 @@ function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl,
   const step = !Setup ? null : state === 'missing' && allowInstall ? 'install' as const : state === 'signed_out' ? 'login' as const : null
   return (
     <ProviderFrame appearance={appearance}>
-      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="flex flex-col items-stretch gap-3 max-sm:[&>button]:self-end sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
             {icon}
@@ -219,7 +219,7 @@ function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl,
           </p>
         </div>
         {state === 'checking' && !action ? <ProviderActionSkeleton /> : (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>button]:flex-1">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:justify-end">
             {state === 'connected' && <ConnectedBadge />}
             {!action && (
               <Button size="small" variant="secondary" onClick={() => { if (step) start(step); else void check() }}>
@@ -376,7 +376,7 @@ function ApiKeyProviderCard({
   const fromEnvironment = connected && !stored && environmentVariable
   return (
     <ProviderFrame appearance={appearance}>
-      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="flex flex-col items-stretch gap-3 max-sm:[&>button]:self-end sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
             {icon}
@@ -388,7 +388,7 @@ function ApiKeyProviderCard({
           </p>
         </div>
         {status === 'checking' ? <ProviderActionSkeleton /> : connected ? (
-          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap max-sm:[&>button]:flex-1">
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap max-sm:justify-end">
             <ConnectedBadge />
             {/* A saved key is changed by disconnecting and connecting again; a key
                 from the environment cannot be removed here, only overridden. */}
@@ -516,7 +516,7 @@ function OllamaCard({ transport, cliEnvironment, appearance, onAvailableChange, 
       : null
   return (
     <ProviderFrame appearance={appearance}>
-      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="flex flex-col items-stretch gap-3 max-sm:[&>button]:self-end sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
             <ModelSourceIcon model="ollama" provider="ollama" />
@@ -529,7 +529,7 @@ function OllamaCard({ transport, cliEnvironment, appearance, onAvailableChange, 
           </p>
         </div>
         {status === 'checking' ? <ProviderActionSkeleton /> : (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>button]:flex-1">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:justify-end">
             {available && <ConnectedBadge />}
             <Button size="small" variant="secondary" onClick={() => { void recheck() }}>
               Check connection
@@ -674,7 +674,7 @@ function ProviderForm({ transport, types, provider, environment, onCancel, onSav
           This address is not encrypted: others on the network could read the key. Use https if the server has it.
         </p>
       )}
-      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:flex-1">
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         <p role="status" className={cn('min-w-0 flex-1 basis-48 break-words text-ui-sm leading-5 max-sm:basis-full',
           result && (result.ok ? 'text-[var(--color-status-success)]' : 'text-[var(--color-status-danger)]'))}>
           {result?.text}
@@ -743,7 +743,7 @@ function AddedProviderRows({ transport, environment, appearance, onChanged, onCo
       setError(reason instanceof Error ? reason.message : `Could not remove ${provider.name}.`)
     }
   }
-  const row = 'flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4'
+  const row = 'flex flex-col items-stretch gap-3 max-sm:[&>button]:self-end sm:flex-row sm:items-center sm:justify-between sm:gap-4'
   const title = 'flex min-w-0 items-center gap-2 text-ui-md text-[var(--color-text-primary)]'
   const detail = 'mt-0.5 mobile-secondary break-words text-ui-sm leading-5 text-[var(--color-text-muted)]'
   return <>
@@ -761,7 +761,7 @@ function AddedProviderRows({ transport, environment, appearance, onChanged, onCo
             </p>
           </div>
           {editing !== provider.id && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:[&>button]:flex-1">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:justify-end">
               <Button size="small" variant="secondary" onClick={() => { setRemoving(null); setEditing(provider.id) }}>Edit</Button>
               <Button size="small" variant="secondary" onClick={() => { setEditing(null); setRemoving(provider.id) }}>Remove</Button>
             </div>
@@ -996,7 +996,7 @@ export function ProviderSettings({
     <TooltipProvider delayDuration={250}><div className={appearance === 'setup' ? 'space-y-3' : 'divide-y divide-[var(--color-border-subtle)]'}>
       {/* Codex */}
       <ProviderFrame appearance={appearance}>
-        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex flex-col items-stretch gap-3 max-sm:[&>button]:self-end sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">
               <ModelSourceIcon model="codex" provider="codex" />
@@ -1007,7 +1007,7 @@ export function ProviderSettings({
             </p>
           </div>
           {chatGptState === 'checking' ? <ProviderActionSkeleton /> : chatGptState === 'connected' ? (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap max-sm:[&>button]:flex-1">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap max-sm:justify-end">
               <ConnectedBadge />
               <Button size="small" variant="secondary" onClick={() => { void disconnectChatGpt() }}>
                 <LogOut size={13} />

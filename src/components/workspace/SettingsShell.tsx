@@ -176,9 +176,9 @@ export function SettingsShell({
         onClick={onClose}
         label="Close settings"
         variant="ghost"
-        className="absolute right-2 top-2 z-10 flex h-[var(--control-height-field)] w-[var(--control-height-field)] cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+        className="absolute right-2 top-2 max-sm:top-1.5 z-10 flex h-[var(--control-height-field)] w-[var(--control-height-field)] cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
       >
-        <X size={16} />
+        <X size={16} className="max-sm:size-5" />
       </IconButton>
 
       {/* The app's thin scrollbar, starting below the close button (Radix
