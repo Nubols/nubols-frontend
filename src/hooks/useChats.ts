@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
+import { keepUnchanged } from '#nubols/lib/keepUnchanged'
 import type { SidebarOrder } from '#nubols/lib/projectGroups'
 import {
   fetchChats,
@@ -52,7 +53,7 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
       const list = await fetchChats(owner, AbortSignal.timeout(GIVE_UP_MS))
       setChats(previous => {
         const previousByName = new Map(previous.map(chat => [chat.name, chat]))
-        return list
+        return keepUnchanged(previous, list
           .filter(chat => !deletedChats.current.has(chat.name))
           .map(chat => {
             const current = previousByName.get(chat.name)
@@ -64,7 +65,7 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
             return fetchedHasFallbackTitle && currentHasPreferredTitle
               ? { ...chat, display_name: current.display_name }
               : chat
-          })
+          }))
       })
       setFailed(false)
     } catch {
@@ -136,10 +137,8 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
       connected()
       if (event.type === 'run_snapshot') {
         const runs = new Map(event.runs.map(run => [run.chat, run]))
-        setChats(prev => prev.map(chat => ({
-          ...chat,
-          run: runs.get(chat.name) ?? null,
-        })))
+        setChats(prev => keepUnchanged(prev, prev.map(chat => chat.run || runs.has(chat.name)
+          ? { ...chat, run: runs.get(chat.name) ?? null } : chat)))
         return
       }
 

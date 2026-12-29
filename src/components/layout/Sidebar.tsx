@@ -24,6 +24,7 @@ import {
 } from '#nubols/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { ConfirmMessage } from '#nubols/components/ui/confirm-popover'
+import { useStable } from '#nubols/hooks/useStable'
 import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { forgetFolder, rememberFolders, useKeptFolders } from '#nubols/hooks/useKeptFolders'
 import { parseStrings, useStoredState } from '#nubols/hooks/useStoredState'
@@ -171,7 +172,9 @@ const ICON_SIZE = 15
  * dragging to reorder or move, and every row action. The sidebar shows one
  * per runtime, the current one and every other, so they behave the same.
  */
-function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order = { chats: [], projects: [] }, onReorder, onMove, initialDeleteChat = null, reordering, touch, onReorderMode, select }: SessionTreeProps) {
+const NO_ORDER: SidebarOrder = { chats: [], projects: [] }
+
+const SessionTree = memo(function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order = NO_ORDER, onReorder, onMove, initialDeleteChat = null, reordering, touch, onReorderMode, select }: SessionTreeProps) {
   const treeRef = useRef<HTMLDivElement>(null)
   const reduceMotion = useReducedMotion()
   // Folded folders are remembered in this browser, per runtime.
@@ -369,6 +372,8 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
     void onReorder(next).catch(() => setDropped(null))
   }
 
+  // The rows are drawn again only when what they show changes (SessionItem).
+  const openChat = useStable((name: string) => select(() => onSelect(name)))
   const newInFolder = (group: ProjectGroup) => select(() => onNewInProject?.(group.key === '__workspace__' ? '.' : group.path))
   /** A folder's actions, for touch and the right button; with a mouse they also show on hover. */
   const folderMenu = (group: ProjectGroup): HoverMenuItem[] => [
@@ -449,13 +454,13 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                         reordering={reordering}
                         handle={index === 0 ? handle : null}
                         touch={touch}
-                        onSelect={() => select(() => onSelect(chat.name))}
-                        onDelete={() => onDelete(chat.name)}
-                        onToggleHooks={() => onToggleHooks(chat.name, !chat.hooks_paused)}
-                        onRename={onRename && (title => onRename(chat.name, title))}
-                        onPin={onPin && (pinned => onPin(chat.name, pinned))}
-                        moveTargets={index === 0 && onMove ? moveTargets : []}
-                        onMove={onMove && (path => onMove(chat.name, path))}
+                        onSelect={openChat}
+                        onDelete={onDelete}
+                        onToggleHooks={onToggleHooks}
+                        onRename={onRename}
+                        onPin={onPin}
+                        moveTargets={index === 0 && onMove ? moveTargets : NO_TARGETS}
+                        onMove={onMove}
                         onReorderMode={touch && onReorder && !chatsLoading ? onReorderMode : undefined}
                       />
                     </EnterOnce>
@@ -606,7 +611,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
       </SidebarDnd>
       </SkeletonWhen>
   </div>
-}
+})
 
 /** Another runtime's sessions: the same tree, with that runtime's data and actions. */
 function PeerSessions({ peer, tree, onOpen, onNewInProject }: {
@@ -616,12 +621,13 @@ function PeerSessions({ peer, tree, onOpen, onNewInProject }: {
   onNewInProject?: (path: string) => void
 }) {
   const data = useChats(peer.transport, peer.id)
+  const openChat = useStable(onOpen), newInProject = useStable(onNewInProject)
   // Open by default, as the current runtime is: a runtime keeps its fold when
   // it becomes current or stops being so.
   const [open, setOpen] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, true)
   return <RuntimeSection label={peer.label} connection={data.status} unread={data.loading} open={open} onToggle={() => setOpen(value => !value)}>
     <SessionTree {...tree} runtimeId={peer.id} chats={data.chats} chatsLoading={data.loading} activeChat={null}
-      onSelect={onOpen} onNewInProject={onNewInProject} onDelete={data.remove} onDeleteProject={data.removeMany} onToggleHooks={data.toggleHooks}
+      onSelect={openChat} onNewInProject={newInProject} onDelete={data.remove} onDeleteProject={data.removeMany} onToggleHooks={data.toggleHooks}
       onRename={data.rename} onPin={data.pin} order={data.order} onReorder={data.reorder} onMove={data.move} />
   </RuntimeSection>
 }
@@ -717,11 +723,16 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
     setCollapsed(next)
   }
 
-  const selectFromSidebar = (action: () => void) => {
+  const selectFromSidebar = useStable((action: () => void) => {
     action()
     if (mobile) setCollapsed(true)
+  })
+  const treeShared = { reordering, touch, onReorderMode: useCallback(() => setReordering(true), []), select: selectFromSidebar }
+  // The list of sessions, the largest part here, is drawn again only when it changes.
+  const tree = {
+    onSelect: useStable(onSelect), onNewInProject: useStable(onNewInProject), onDelete: useStable(onDelete), onDeleteProject: useStable(onDeleteProject),
+    onToggleHooks: useStable(onToggleHooks), onRename: useStable(onRename), onPin: useStable(onPin), onReorder: useStable(onReorder), onMove: useStable(onMove),
   }
-  const treeShared = { reordering, touch, onReorderMode: () => setReordering(true), select: selectFromSidebar }
   // The current runtime and the others, in the host's fixed order: switching
   // runtime does not move them.
   const runtimes = useMemo(() => {
@@ -1050,10 +1061,8 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
                   onOpen={chat => directory!.open(runtime.id, chat)}
                   onNewInProject={directory!.startIn && (path => directory!.startIn!(runtime.id, path))} />
               : <RuntimeSection key={runtime.id} label={directory?.label ?? 'Local'} connection={connection} unread={chatsLoading} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
-                  <SessionTree {...treeShared} runtimeId={directory?.id} chats={chats} chatsLoading={chatsLoading}
-                    activeChat={activeChat} onSelect={onSelect} onNewInProject={onNewInProject} onDelete={onDelete}
-                    onDeleteProject={onDeleteProject} onToggleHooks={onToggleHooks} onRename={onRename} onPin={onPin}
-                    order={order} onReorder={onReorder} onMove={onMove} initialDeleteChat={initialDeleteChat} />
+                  <SessionTree {...treeShared} {...tree} runtimeId={directory?.id} chats={chats} chatsLoading={chatsLoading}
+                    activeChat={activeChat} order={order} initialDeleteChat={initialDeleteChat} />
                 </RuntimeSection>)}
             <div aria-hidden="true" className="h-2" />
           </ScrollArea>
@@ -1388,29 +1397,44 @@ function useLongPress() {
   }
 }
 
-function SessionItem({
-  chat, treeGuides = [], active, initialConfirmOpen, onSelect, onDelete, onToggleHooks, onRename, onPin,
-  reordering = false, handle = null, touch = false, moveTargets = [], onMove, onReorderMode,
-}: {
+const NO_TARGETS: ProjectGroup[] = []
+const sameTarget = (a: ProjectGroup, b: ProjectGroup) => a === b || (a.key === b.key && a.label === b.label && a.path === b.path)
+
+/** Whether a row would look and work the same: the lists it gets are made anew each time. */
+function sameRow(previous: SessionItemProps, next: SessionItemProps) {
+  return (Object.keys({ ...previous, ...next }) as (keyof SessionItemProps)[]).every(key => {
+    if (key === 'treeGuides') return previous.treeGuides.join() === next.treeGuides.join()
+    if (key === 'moveTargets') return previous.moveTargets.length === next.moveTargets.length && previous.moveTargets.every((target, index) => sameTarget(target, next.moveTargets[index]))
+    return Object.is(previous[key], next[key])
+  })
+}
+
+interface SessionItemProps {
   chat: ChatSession
-  treeGuides?: boolean[]
+  treeGuides: boolean[]
   active: boolean
   initialConfirmOpen: boolean
-  onSelect: () => void
-  onDelete: () => Promise<void>
-  onToggleHooks: () => Promise<void>
-  onRename?: (title: string) => Promise<void>
-  onPin?: (pinned: boolean) => Promise<void>
+  onSelect: (name: string) => void
+  onDelete: (name: string) => Promise<void>
+  onToggleHooks: (name: string, paused: boolean) => Promise<void>
+  onRename?: (name: string, title: string) => Promise<void>
+  onPin?: (name: string, pinned: boolean) => Promise<void>
   /** Touch reorder mode: the row shows its drag handle instead of its menu. */
   reordering?: boolean
   handle?: DragHandle | null
   /** A touch screen: holding the row opens its menu. */
   touch?: boolean
   /** Projects this session can move to. */
-  moveTargets?: ProjectGroup[]
-  onMove?: (path: string) => Promise<void>
+  moveTargets: ProjectGroup[]
+  onMove?: (name: string, path: string) => Promise<void>
   onReorderMode?: () => void
-}) {
+}
+
+const SessionItem = memo(function SessionItem({
+  chat, treeGuides, active, initialConfirmOpen, onSelect: select, onDelete, onToggleHooks, onRename, onPin,
+  reordering = false, handle = null, touch = false, moveTargets, onMove, onReorderMode,
+}: SessionItemProps) {
+  const onSelect = () => select(chat.name)
   const [menuOpen, setMenuOpen] = useState(false)
   const press = useLongPress()
   const [confirmOpen, setConfirmOpen] = useState(initialConfirmOpen)
@@ -1428,7 +1452,7 @@ function SessionItem({
     ...(onPin && (chat.depth ?? 0) === 0 ? [{
       label: pinned ? 'Unpin' : 'Pin',
       icon: pinned ? <PinOff size={14} /> : <Pin size={14} />,
-      onSelect: () => { void onPin(!pinned).catch(() => {}) },
+      onSelect: () => { void onPin(chat.name, !pinned).catch(() => {}) },
     }] : []),
     ...(onRename ? [{
       label: 'Rename',
@@ -1441,7 +1465,7 @@ function SessionItem({
       submenu: moveTargets.map(target => ({
         label: target.label,
         icon: <Folder size={14} />,
-        onSelect: () => { void onMove(target.key === '__workspace__' ? '.' : target.path).catch(() => {}) },
+        onSelect: () => { void onMove(chat.name, target.key === '__workspace__' ? '.' : target.path).catch(() => {}) },
       })),
     }] : []),
     ...(onReorderMode && (chat.depth ?? 0) === 0 ? [{
@@ -1489,7 +1513,7 @@ function SessionItem({
           : chat.unread && !active
           ? <span role="img" aria-label="Unread" className="unread-dot" />
           : chat.has_hooks
-            ? <HookIndicator chat={chat} onToggleHooks={onToggleHooks} />
+            ? <HookIndicator chat={chat} onToggleHooks={() => onToggleHooks(chat.name, !chat.hooks_paused)} />
             : agentName
               ? <Tooltip>
                   <TooltipTrigger asChild>
@@ -1509,7 +1533,7 @@ function SessionItem({
           ? <RenameField
               initial={displayChatTitle(displayName)}
               onDone={async title => {
-                if (title && title !== displayChatTitle(displayName)) await onRename(title)
+                if (title && title !== displayChatTitle(displayName)) await onRename(chat.name, title)
                 setRenaming(false)
               }}
               onCancel={() => setRenaming(false)}
@@ -1586,7 +1610,7 @@ function SessionItem({
                   onCancel={() => setConfirmOpen(false)}
                   onConfirm={() => {
                     setConfirmOpen(false)
-                    void onDelete().catch(() => setConfirmOpen(true))
+                    void onDelete(chat.name).catch(() => setConfirmOpen(true))
                   }}
                 >
                   Removes the chat history and its agent config link.
@@ -1601,7 +1625,7 @@ function SessionItem({
       )}
     </div>
   )
-}
+}, sameRow)
 
 /** Edits a chat's title in place: Enter or leaving the field saves, Escape cancels. */
 function RenameField({ initial, onDone, onCancel }: {

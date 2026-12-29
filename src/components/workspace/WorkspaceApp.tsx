@@ -1,4 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { keepUnchanged } from '#nubols/lib/keepUnchanged'
 import { AgentCatalogContext } from '#nubols/hooks/agentCatalog'
 import { SettingsPage } from '#nubols/components/ui/settings-layout'
 import { DashboardMachinesContext, UsageRequestContext } from '../../dashboard/dashboardRequest'
@@ -368,7 +369,7 @@ export default function WorkspaceApp({
     try {
       const next = await fetchAgents()
       remember(activeTransport, AGENTS_KEY, next)
-      setAgents(next)
+      setAgents(previous => keepUnchanged(previous, next))
       // A chat whose agent was deleted goes on with Default.
       setSelectedAgent(current => next.some(agent => agent.name === current) ? current : null)
     } catch { /* keep the last known catalog */ }
@@ -411,7 +412,7 @@ export default function WorkspaceApp({
 
   useEffect(() => {
     let active = true
-    void fetchAgents().then(next => { remember(activeTransport, AGENTS_KEY, next); if (active) setAgents(next) }).catch(() => {}).finally(() => { if (active) setAgentsLoaded(true) })
+    void fetchAgents().then(next => { remember(activeTransport, AGENTS_KEY, next); if (active) setAgents(previous => keepUnchanged(previous, next)) }).catch(() => {}).finally(() => { if (active) setAgentsLoaded(true) })
     void fetchMcps().then(next => { if (active) setMcps(next) }).catch(() => {})
     void fetchRuntimeDefaults().then(defaults => {
       remember(activeTransport, DEFAULTS_KEY, defaults)
@@ -808,7 +809,7 @@ export default function WorkspaceApp({
     void saveRuntimeDefaults(changes)
       .then(() => fetchAgents())
       .then(nextAgents => {
-        setAgents(nextAgents)
+        setAgents(previous => keepUnchanged(previous, nextAgents))
         if (!activeChat) {
           setModelOverride(null)
           setModel(inheritedModel(nextAgents, selectedAgent))
