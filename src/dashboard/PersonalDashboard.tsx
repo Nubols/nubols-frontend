@@ -81,7 +81,7 @@ function MachinesUsage({ dataSource, onClose }: { dataSource: UsageDataSource; o
     source: machine.id === current ? dataSource : machine.usage ?? runtimeUsageDataSource(machine.transport, `machine:${machine.id}`),
   })), [machines, offline, current, dataSource])
   const all = useMemo(() => sources.length > 1 ? allMachinesDataSource(sources) : null, [sources])
-  const machineOf = useCallback((id: string) => listed.find(machine => machine.id === id), [listed])
+  const machineOf = useCallback((id: string) => machines.find(machine => machine.id === id), [machines])
   if (!all) return <UsageDashboard dataSource={dataSource} onClose={onClose} />
   const machine = listed.find(item => item.id === chosen) ?? null
   return <UsageDashboard dataSource={sources.find(item => item.id === machine?.id)?.source ?? all} onClose={onClose}

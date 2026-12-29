@@ -33,7 +33,14 @@ export interface PlanRow {
   provider: string
   usage?: SubscriptionUsage
   /** The plan's limits, shortest window first; one group unless it has several sets. */
-  groups: { name: string; windows: PlanWindow[] }[]
+  groups: { name: string; windows: PlanRowWindow[] }[]
+}
+
+export interface PlanRowWindow extends PlanWindow {
+  /** Of several machines: how many of them reported it, when more than one. */
+  averageOf?: number
+  /** They reset at different times; `resetsAt` is the first. */
+  resetsVary?: boolean
 }
 
 /** One row per plan: what this runtime used of it, and the limits its provider reported. */
@@ -60,6 +67,43 @@ export function planRows(summary: Pick<UsageSummary, 'subscriptions' | 'planWind
   }
   // Plans with limits first: those are what one looks for here.
   return [...rows.values()].sort((a, b) => Number(b.groups.length > 0) - Number(a.groups.length > 0))
+}
+
+/**
+ * The plans of several machines as one list: what was used of each added up,
+ * and its limits averaged over the machines that reported them.
+ */
+export function sharedPlanRows(machines: readonly PlanRow[][], nowMs: number): PlanRow[] {
+  const names = [...new Set(machines.flat().map(row => row.name))]
+  return names.map((name): PlanRow => {
+    const rows = machines.flatMap(plans => plans.filter(row => row.name === name))
+    const used = rows.flatMap(row => row.usage ?? [])
+    const sum = (key: Exclude<keyof SubscriptionUsage, 'provider'>) => used.reduce((total, usage) => total + (usage[key] ?? 0), 0)
+    const groups = [...new Set(rows.flatMap(row => row.groups.map(group => group.name)))].map(group => {
+      const windows = rows.flatMap(row => row.groups.find(entry => entry.name === group)?.windows ?? [])
+      return { name: group, windows: [...new Set(windows.map(window => window.id))].map(id => averageWindow(windows.filter(window => window.id === id), nowMs)) }
+    })
+    return {
+      name, provider: rows[0].provider, groups,
+      usage: used.length ? {
+        provider: used[0].provider, requests: sum('requests'), measuredRequests: sum('measuredRequests'), missingUsageRequests: sum('missingUsageRequests'),
+        inputTokens: sum('inputTokens'), outputTokens: sum('outputTokens'), cachedTokens: sum('cachedTokens'), totalTokens: sum('totalTokens'),
+        estimatedApiCost: sum('estimatedApiCost'), pricedRequests: sum('pricedRequests'),
+      } : undefined,
+    }
+  }).sort((a, b) => Number(b.groups.length > 0) - Number(a.groups.length > 0))
+}
+
+function averageWindow(windows: readonly PlanWindow[], nowMs: number): PlanRowWindow {
+  if (windows.length === 1) return windows[0]
+  const now = windows.map(window => ({ window, ...currentWindow(window, nowMs) }))
+  const measured = now.flatMap(item => item.usedPercent ?? [])
+  const started = now.filter(item => item.started).map(item => item.window).sort((a, b) => a.resetsAt - b.resetsAt)
+  const usedPercent = measured.length ? measured.reduce((total, percent) => total + percent, 0) / measured.length : undefined
+  // Without `reportedAt`, one that started is never taken for an unused one.
+  return started.length
+    ? { ...started[0], usedPercent, reportedAt: undefined, averageOf: measured.length > 1 ? measured.length : undefined, resetsVary: started.at(-1)!.resetsAt - started[0].resetsAt > 300 }
+    : { ...windows[0], usedPercent, resetsAt: 0, averageOf: measured.length > 1 ? measured.length : undefined }
 }
 
 /** The bar color of a plan's models: the one of their logo. */

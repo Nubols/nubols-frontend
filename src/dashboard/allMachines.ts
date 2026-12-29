@@ -28,7 +28,7 @@ function addCompleteness(items: readonly UsageCompleteness[]): UsageCompleteness
     .map(key => [key, items.reduce((total, item) => total + (item[key] ?? 0), 0)])) as unknown as UsageCompleteness
 }
 
-/** Several machines' usage added up. Plan limits are left out: two machines may share one account. */
+/** Several machines' usage added up. Plan limits are left out: they are averaged, not added (sharedPlanRows). */
 export function addUsage(parts: readonly { id: string; label: string; usage: UsageSummary }[]): UsageSummary {
   const all = parts.map(part => part.usage)
   const zones = new Set(all.map(usage => usage.timezone))
@@ -43,7 +43,7 @@ export function addUsage(parts: readonly { id: string; label: string; usage: Usa
     timeline: addBy<UsageDaySummary>(all.flatMap(usage => usage.timeline), day => day.date).sort(byDate),
     modelTimeline: addBy<UsageModelDaySummary>(all.flatMap(usage => usage.modelTimeline ?? []), day => `${day.date}\n${day.provider}\n${day.model}`).sort(byDate),
     completeness: addCompleteness(all.flatMap(usage => usage.completeness ?? [])),
-    // Only tells plans from API keys here; each machine lists its own plans.
+    // Only tells plans from API keys here; sharedPlanRows lists them.
     subscriptions: all.flatMap(usage => usage.subscriptions ?? []),
   }
 }

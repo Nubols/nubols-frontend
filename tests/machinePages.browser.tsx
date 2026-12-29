@@ -25,6 +25,7 @@ function machine(name: string, tokens: number): RuntimeTransport {
     calls.push(`${name} ${init?.method ?? 'GET'} ${path}`)
     if (!tokens) throw new Error('Failed to fetch')
     if (path.startsWith('/usage?')) return new Response(JSON.stringify(usage(Number(path.split('=')[1]), tokens)))
+    if (path.startsWith('/usage/limits')) return new Response(JSON.stringify({ askable: ['claude-agent'], windows: [{ provider: 'claude-agent', id: 'five_hour', usedPercent: tokens === 200 ? 20 : 60, windowMinutes: 300, resetsAt: Math.round(Date.now() / 1000) + 7200 }] }))
     return mock.request(path, init)
   } }
 }
@@ -105,9 +106,12 @@ async function run() {
   await waitFor(() => text().includes('By machine'), 'usage of all of them')
   assert(menu('Usage')?.textContent?.includes('All machines') && text().includes('1,200'), 'added up')
   assert(text().includes('Old laptop isn’t included in these totals.'), 'and says what is missing')
-  assert([...main().querySelectorAll('h2')].filter(item => item.textContent?.startsWith('Plans')).every(item => /Home PC|Nubols Cloud/.test(item.textContent ?? '')), 'plans of each machine apart')
+  await waitFor(() => text().includes('40% used on average'), 'the limits of all of them, averaged')
+  assert([...main().querySelectorAll('h2')].filter(item => item.textContent === 'Plans').length === 1 && text().includes('average of the machines that report them'), 'in one list that says so')
+  ;(window as { shoot?: boolean }).shoot = true; await pause(location.search.includes('shot') ? 3000 : 0)
   await choose('Usage', 'Home PC')
   await waitFor(() => !text().includes('By machine') && text().includes('200'), 'one machine')
+  await waitFor(() => text().includes('20% used') && !text().includes('average'), 'its own limits')
   assert(!calls.includes('SWITCHED'), 'the machine in use never changed')
   document.getElementById('results')!.textContent = 'PASS: agents, capabilities, search and usage of any machine'
 }

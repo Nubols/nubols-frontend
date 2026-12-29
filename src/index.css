@@ -1964,20 +1964,13 @@ html[data-software-renderer] .modal-backdrop {
 }
 
 
-/* Settings fills a phone's screen, a step larger than the app around it: one
-   size for names and rows, one for what explains them and for buttons. */
+/* Settings on a phone: the app's own text sizes, with controls between the
+   compact ones of Agents and Capabilities and a full touch target. */
 @media (width < 640px) {
   .settings-shell {
-    --font-mobile-body: 1.0625rem;
-    --font-mobile-secondary: 0.9375rem;
-    --font-mobile-caption: 0.8125rem;
-    --font-mobile-heading: 1.25rem;
-    --text-ui-2xs: var(--font-mobile-caption);
-    --text-ui-xs: var(--font-mobile-caption);
-    --text-ui-sm: var(--font-mobile-secondary);
-    --text-ui-md: var(--font-mobile-body);
-    --text-ui-lg: var(--font-mobile-body);
-    --text-ui-xl: var(--font-mobile-heading);
+    --control-mobile-target: 2.375rem;
+    --control-height-field: var(--control-mobile-target);
+    --control-height-lg: 2.5rem;
   }
   .settings-shell .mobile-control:not(.control-square) { font-size: var(--font-mobile-secondary); }
   /* Rows of a list, as tall as any other button. */

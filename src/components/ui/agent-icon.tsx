@@ -31,7 +31,7 @@ export function AgentIconPicker({ agent, onChange, className }: {
 
 /** The same picker for a machine. */
 export function MachineIconPicker({ look, fallback, onChange }: { look?: MachineLook; fallback: 'laptop' | 'server' | 'cloud'; onChange: (change: IconChange) => void }) {
-  return <IconPicker icons={machineIcons} current={machineIconName(look, fallback)} color={look?.color} onChange={onChange} className="max-sm:size-11 max-sm:[&>svg]:size-5" />
+  return <IconPicker icons={machineIcons} current={machineIconName(look, fallback)} color={look?.color} onChange={onChange} className="max-sm:size-(--control-height-field) max-sm:[&>svg]:size-[18px]" />
 }
 
 function IconPicker({ icons, current, color, onChange, className }: {
