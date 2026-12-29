@@ -32,7 +32,7 @@ export const TooltipContent = forwardRef<
       <TooltipPrimitive.Content
         ref={ref}
         sideOffset={sideOffset}
-        className={cn(floatingSurfaceVariants({ kind: 'tooltip' }), className)}
+        className={cn(floatingSurfaceVariants({ kind: 'tooltip' }), 'in-data-dragging:hidden', className)}
         {...props}
       />
     </TooltipPrimitive.Portal>

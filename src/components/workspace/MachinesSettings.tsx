@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '#nubols/components/ui/button'
 import { SettingsPage } from '#nubols/components/ui/settings-layout'
+import { ConnectionDot } from '#nubols/components/layout/RuntimeSessions'
+import { useListedConnection } from '#nubols/hooks/useConnection'
 import { cn } from '#nubols/lib/utils'
 
 /** The settings group of Machines and Remote controls, in every app. */
@@ -13,6 +15,13 @@ export interface MachineItem {
   icon: ReactNode
   /** Said beside its name: "Current", "Not connected". */
   note?: string
+  /** Its id in the sidebar, whose dot it shows too; null while not connected: a red one. */
+  runtime?: string | null
+}
+
+function MachineDot({ runtime }: { runtime: string | null }) {
+  const connection = useListedConnection(runtime)
+  return runtime === null ? <ConnectionDot connection="offline" label="Not connected" /> : <ConnectionDot connection={connection} />
 }
 
 /**
@@ -33,7 +42,7 @@ export function MachinesSettings({ machines, selected, onSelect, disabled, notic
   const row = (item: MachineItem) => (
     <Button key={item.id} variant="ghost" aria-pressed={selected === item.id} onClick={() => onSelect(item.id)}
       className={cn('w-full justify-start gap-2 [&_svg]:size-[15px]', selected === item.id && 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]')}>
-      {item.icon}<span className="truncate">{item.label}</span>
+      {item.icon}<span className="flex min-w-0 items-center gap-1"><span className="truncate">{item.label}</span>{item.runtime !== undefined && <MachineDot runtime={item.runtime} />}</span>
       {item.note && <span className="ml-auto shrink-0 text-ui-xs text-[var(--color-text-muted)]">{item.note}</span>}
     </Button>
   )

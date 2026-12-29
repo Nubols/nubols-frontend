@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode, useMemo } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, useMemo } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -194,6 +194,12 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
   const keyboard = useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   const all = useSensors(mouse, touch, keyboard)
   const mouseOnly = useSensors(mouse)
+  // No tooltips while something is held (tooltip.tsx).
+  useEffect(() => {
+    if (!active) return
+    document.documentElement.toggleAttribute('data-dragging', true)
+    return () => { document.documentElement.toggleAttribute('data-dragging', false) }
+  }, [active])
   const finish = () => {
     setActive(null)
     setTargetGroup(null)
@@ -237,8 +243,9 @@ export function SidebarDnd({ enabled, reordering, onDrop, onTargetGroup, onOver,
           started.current = itemOf(event.active.data.current) ?? null
           const start = event.activatorEvent as PointerEvent | TouchEvent
           const startY = 'touches' in start ? start.touches[0]?.clientY ?? 0 : start.clientY
-          // Measured here: dnd-kit has not measured the held item yet.
-          const node = document.querySelector(`[data-sortable-key="${window.CSS.escape(String(event.active.id))}"]`)
+          // Measured here: dnd-kit has not measured the held item yet. The one grabbed,
+          // not the first with its key: every machine can have a folder of that name.
+          const node = (start.target as Element | null)?.closest(`[data-sortable-key="${window.CSS.escape(String(event.active.id))}"]`)
           const rect = node && layoutRect(node as HTMLElement)
           // From the keyboard there is no pointer to follow.
           grab = rect && startY !== undefined ? { offset: startY - rect.top, height: rect.height, startY, list: node!.parentElement } : null

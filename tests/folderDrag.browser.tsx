@@ -5,9 +5,10 @@ import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Sidebar } from '../src/components/layout/Sidebar'
 import { RuntimeHeader } from '../src/components/layout/RuntimeSessions'
+import { MachinesSettings } from '../src/components/workspace/MachinesSettings'
 import { TooltipProvider } from '../src/components/ui/tooltip'
 import type { ChatSession } from '../src/lib/api'
-import type { SidebarOrder } from '../src/lib/projectGroups'
+import { projectDragId, type SidebarOrder } from '../src/lib/projectGroups'
 import '../src/index.css'
 
 const noop = () => {}
@@ -19,10 +20,12 @@ let saves = 0
 function Page() {
   const [order, setOrder] = useState<SidebarOrder>()
   return <TooltipProvider><div className="flex h-[900px] w-full bg-[var(--color-surface-page)]">
+    {/* Another machine with folders of the same names, above: a drag must measure its own. */}
+    <div className="absolute left-[560px] top-0 w-20">{['game', 'nubols', 'project-c', 'src'].map(name => <div key={name} data-sortable-key={projectDragId(`/p/${name}`)} className="h-1.5" />)}</div>
     <Sidebar chats={chats} activeChat="n2" activeView="sessions" onSelect={noop} onNew={noop} onNewInProject={noop} onDelete={nothing} onDeleteProject={nothing} onToggleHooks={nothing} onRename={nothing} onPin={nothing}
       order={order} onReorder={async next => { saves++; setOrder(next) }}
       onAgents={noop} onConnections={noop} onSearch={noop} onSettings={noop} brandLabel="Nubols" identityLabel="Test" identityInitial="T" externalNavigation={[]} overShader={false} />
-    <div className="w-60 p-4">{[true, false].map(open => <RuntimeHeader key={String(open)} label={open ? 'Opened' : 'Closed'} connection="online" open={open} onToggle={noop} />)}</div>
+    <div className="w-80 p-4"><MachinesSettings selected="a" onSelect={noop} machines={[{ id: 'a', label: 'Never read', icon: null, runtime: 'x' }, { id: 'b', label: 'Gone', icon: null, runtime: null }]}>{null}</MachinesSettings>{[true, false].map(open => <RuntimeHeader key={String(open)} label={open ? 'Opened' : 'Closed'} connection="online" open={open} onToggle={noop} />)}</div>
   </div></TooltipProvider>
 }
 createRoot(document.getElementById('root')!).render(<Page />)
@@ -55,6 +58,7 @@ async function run() {
     await move(grabbed + by)
     assert(Math.abs(top(held) - box.top - by) < 1.5, `held ${by}px down: ${top(held) - box.top}`)
   }
+  assert(document.documentElement.hasAttribute('data-dragging'), 'tooltips are off while held')
   assert(Math.abs(header(held).getBoundingClientRect().left - box.left) < 1, 'it does not move sideways')
   await pause(300)
   assert(Math.abs(top(next) - others[1]) < 1, 'nothing moves before its edge reaches the middle of the next')
@@ -93,6 +97,9 @@ async function run() {
   assert(top(held) - rest > 2, 'it slides back rather than jumping')
   await pause(400)
   assert(Math.abs(top(held) - rest) < 1 && saves === 1, 'back in its place')
+  assert(!document.documentElement.hasAttribute('data-dragging'), 'and back after')
+  const dots = [...document.querySelectorAll('nav[aria-label=Machines] .sr-only')].map(item => item.textContent).join()
+  assert(dots === 'Connecting…,Not connected', `a dot for each machine, none for Add: ${dots}`)
   const arrow = (name: string) => getComputedStyle([...document.querySelectorAll('button')].find(item => item.textContent!.startsWith(name))!.querySelector('svg.lucide')!).opacity
   assert(arrow('Closed') === '1' && arrow('Opened') === '0', `arrows: ${arrow('Closed')} closed, ${arrow('Opened')} open`)
   document.getElementById('results')!.textContent = 'PASS: a dragged folder stays under the pointer, others make room, and it slides into place'

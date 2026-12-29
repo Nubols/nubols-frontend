@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { onAppResume } from '#nubols/runtime/appResume'
 import { RuntimeSilentError } from '#nubols/runtime/transport'
 
@@ -11,6 +11,13 @@ const OFFLINE_AFTER_MS = 4000
 // Each runtime's last known state, by runtime id: a runtime switch remounts
 // the workspace, and what was known a moment ago still holds.
 const known = new Map<string, Connection>()
+const watchers = new Set<() => void>()
+const watch = (changed: () => void) => { watchers.add(changed); return () => { watchers.delete(changed) } }
+
+/** The state of a runtime the sidebar lists, as its dot there shows it, without another connection. */
+export function useListedConnection(runtime: string | null | undefined): Connection {
+  return useSyncExternalStore(watch, () => (runtime ? known.get(runtime) : undefined) ?? 'connecting')
+}
 
 /**
  * Whether the runtime can be reached, from the status stream that is always
@@ -44,6 +51,10 @@ export function useConnection(cacheKey?: string) {
     if (error instanceof RuntimeSilentError) setConnection('offline')
   }, [])
   const status: Connection = connection === 'online' && !reached ? 'connecting' : connection
-  useEffect(() => { if (cacheKey !== undefined && (reached || status === 'offline')) known.set(cacheKey, status) }, [cacheKey, reached, status])
+  useEffect(() => {
+    if (cacheKey === undefined || !(reached || status === 'offline') || known.get(cacheKey) === status) return
+    known.set(cacheKey, status)
+    for (const changed of watchers) changed()
+  }, [cacheKey, reached, status])
   return useMemo(() => ({ connection, status, connected, disconnected }), [connection, status, connected, disconnected])
 }

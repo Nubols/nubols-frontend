@@ -602,6 +602,12 @@ function PeerSessions({ peer, tree, onOpen }: {
   </RuntimeSection>
 }
 
+/** While the sidebar is only icons, its dots elsewhere (Settings, Machines) stay true. */
+function PeerStatus({ peer }: { peer: RuntimeDirectory['peers'][number] }) {
+  useChats(peer.transport, peer.id)
+  return null
+}
+
 // The sidebar slides in once, when the app opens; a runtime switch remounts
 // it, and it must stay put.
 let sidebarEntered = false
@@ -999,6 +1005,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
         </div>
 
         {/* ── Sessions list (expanded only) ── */}
+        {rail && directory?.peers.map(peer => !peer.connect && <PeerStatus key={peer.id} peer={peer} />)}
         {!rail ? (
           // The bottom spacing scrolls with the list (the end spacer below): on the
           // clipping box it would cut rows off above the footer's line.

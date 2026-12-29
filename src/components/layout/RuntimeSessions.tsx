@@ -71,17 +71,22 @@ const STATUS = {
   offline: { label: 'Offline', tone: 'danger' },
 } as const
 
+/** Green while a machine can be reached, red while not; hovering says it. */
+export function ConnectionDot({ connection, label = STATUS[connection].label }: { connection: Connection; label?: string }) {
+  return <Tooltip>
+    <TooltipTrigger asChild>
+      {/* A little more than the dot for the pointer to hit; as tall as the row, the tooltip would open far from it. */}
+      <span className="flex shrink-0 items-center p-1"><StatusDot tone={STATUS[connection].tone} className="opacity-55" /><span className="sr-only">{label}</span></span>
+    </TooltipTrigger>
+    <TooltipContent side="top" sideOffset={2}>{label}</TooltipContent>
+  </Tooltip>
+}
+
 export function RuntimeHeader({ label, connection, open, onToggle }: { label: string; connection: Connection; open: boolean; onToggle: () => void }) {
   return <button type="button" onClick={onToggle} aria-expanded={open}
     className="group/runtime sidebar-row pl-[calc((var(--control-height-row)-15px)/2)] flex cursor-pointer items-center gap-1 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
     <span className="truncate">{label}</span>
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {/* A little more than the dot for the pointer to hit; as tall as the row, the tooltip would open far from it. */}
-        <span className="flex shrink-0 items-center p-1"><StatusDot tone={STATUS[connection].tone} className="opacity-55" /><span className="sr-only">{STATUS[connection].label}</span></span>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={2}>{STATUS[connection].label}</TooltipContent>
-    </Tooltip>
+    <ConnectionDot connection={connection} />
     {open
       ? <ChevronDown size={13} className="shrink-0 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />
       : <ChevronRight size={13} className="shrink-0" />}
