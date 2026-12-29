@@ -473,7 +473,7 @@ function Block({ block, streaming = false, replayUntil }: { block: ContentBlock;
 /** The runtime names what is wrong; where to fix it is this app's Settings. */
 function ProviderSetup() {
   const configure = useContext(ProviderConfigurationContext)
-  return configure && <Button variant="secondary" size="small" onClick={configure}><PlugZap size={14} />Open provider settings</Button>
+  return configure && <Button variant="primary" size="small" onClick={configure}><PlugZap size={14} />Open provider settings</Button>
 }
 
 /**

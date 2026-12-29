@@ -384,7 +384,9 @@ function appendToLastOfType<T extends ContentBlock>(
 function applyContentEvent(blocks: ContentBlock[], event: SSEEvent): ContentBlock[] {
   switch (event.type) {
     case 'text': {
-      const shown = appendToLastOfType<TextBlock>(blocks, 'text', event.content, () => ({ type: 'text', content: event.content }))
+      // Why a run failed, labelled for terminals: written as it is once saved.
+      const text = /^\[error\] [^]*\n$/.test(event.content) ? event.content.replace('[error]', '\n\n**Error:**') : event.content
+      const shown = appendToLastOfType<TextBlock>(blocks, 'text', text, () => ({ type: 'text', content: text }))
       return event.provider_setup ? [...shown, { type: 'provider_setup', provider: event.provider_setup }] : shown
     }
     case 'thinking':
