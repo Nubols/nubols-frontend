@@ -13,7 +13,7 @@ export const workspacePreviewScenarios: WorkspacePreviewScenario[] = [
   { value: 'session', label: 'Chat and composer' },
   { value: 'appearance', label: 'Settings · Appearance', settingsSection: 'appearance' },
   { value: 'providers', label: 'Settings · Providers', settingsSection: 'providers' },
-  { value: 'models', label: 'Settings · Models', settingsSection: 'models' },
+  { value: 'models', label: 'Settings · Sessions', settingsSection: 'models' },
   { value: 'general', label: 'Settings · General', settingsSection: 'general' },
   { value: 'files', label: 'Workspace tools · Files', workbenchView: 'files' },
   { value: 'review', label: 'Workspace tools · Review', workbenchView: 'review' },

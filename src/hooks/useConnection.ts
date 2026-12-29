@@ -24,6 +24,11 @@ export function useOffline(runtimes: readonly string[]): string {
   return useSyncExternalStore(watch, () => runtimes.filter(id => known.get(id) === 'offline').join('\n'))
 }
 
+/** And which are known to be on. */
+export function useOnline(runtimes: readonly string[]): string {
+  return useSyncExternalStore(watch, () => runtimes.filter(id => known.get(id) === 'online').join('\n'))
+}
+
 /**
  * Whether the runtime can be reached, from the status stream that is always
  * open: the runtime answers it at once with a snapshot, and it reconnects by

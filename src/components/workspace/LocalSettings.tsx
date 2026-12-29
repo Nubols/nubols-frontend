@@ -97,7 +97,7 @@ export function LocalSettings({
 
   if (section === 'models') {
     return (
-      <SettingsPage title="Models">
+      <SettingsPage title="Sessions">
         <SettingsSection>
           <SettingsRow label="Default model" description="New chats start with this model and effort, those of the Default agent. Existing chats keep theirs.">
             <div className="w-full sm:w-64">

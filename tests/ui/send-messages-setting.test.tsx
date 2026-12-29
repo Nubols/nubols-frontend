@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LocalSettings } from '../../src/components/workspace/LocalSettings'
 
-test('Models settings offer the send-messages switch, off until turned on', () => {
+test('Sessions settings offer the send-messages switch, off until turned on', () => {
   const markup = renderToStaticMarkup(
     <LocalSettings section="models" profile={{ workspace: '', defaultModel: '', defaultEffort: null } as never} models={[]}
       runtimeModel="" runtimeEffort="medium" onSave={() => {}} sendMessages={false} onSendMessagesChange={() => {}} />,

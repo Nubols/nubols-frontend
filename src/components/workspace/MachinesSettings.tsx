@@ -13,7 +13,7 @@ export interface MachineItem {
   id: string
   label: string
   icon: ReactNode
-  /** Said beside its name: "Current", "Not connected". */
+  /** Said beside its name: "This machine", "Not connected". */
   note?: string
   /** Its id in the sidebar, whose dot it shows too; null while not connected: a red one. */
   runtime?: string | null

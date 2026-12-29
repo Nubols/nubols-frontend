@@ -7,6 +7,7 @@ import type { RuntimeTransport } from '../src/runtime/transport'
 import '../src/index.css'
 
 const calls: string[] = []
+let slow = false
 const phones = { on: true, ready: true, account: false, host: 'pc.test:7443', phones: [], problem: null, name: 'Home PC',
   request: { name: 'Chrome', number: '41 42' } as object | null }
 /** A machine that notes what it is asked. Only a computer has remote controls. */
@@ -14,6 +15,7 @@ function machine(name: string, computer: boolean): RuntimeTransport {
   const mock = createMockRuntimeTransport()
   return { ...mock, request: async (path, init) => {
     calls.push(`${name} ${init?.method ?? 'GET'} ${path}`)
+    if (slow && !init?.method) await new Promise(resolve => setTimeout(resolve, 1500))
     if (path.startsWith('/phone-access')) return new Response(JSON.stringify(computer ? phones : {}), { status: computer ? 200 : 404 })
     return mock.request(path, init)
   } }
@@ -21,10 +23,10 @@ function machine(name: string, computer: boolean): RuntimeTransport {
 const local = machine('local', true), cloud = machine('cloud', false)
 const machines = [
   { id: 'local', label: 'Local', icon: null, transport: local, environment: 'local' as const, general: <p>Linux environment</p> },
-  { id: 'cloud', label: 'Nubols Cloud', icon: null, transport: cloud, environment: 'remote' as const, remoteControls: <SettingsPage title="Remote controls"><p>Cloud devices</p></SettingsPage> },
+  { id: 'cloud', label: 'Nubols Cloud', icon: null, transport: cloud, environment: 'remote' as const, general: <p>Cloud rows</p>, remoteControls: <SettingsPage title="Remote controls"><p>Cloud devices</p></SettingsPage> },
 ]
 createRoot(document.getElementById('root')!).render(<WorkspaceApp transport={cloud} environment="remote" initialSettingsSection="general" enableWelcome={false}
-  runtimeDirectory={{ id: 'cloud', label: 'Nubols Cloud', icon: null, manage: () => {}, peers: [], machines, open: () => calls.push('SWITCHED'), select: () => calls.push('SWITCHED') }} />)
+  runtimeDirectory={{ id: 'cloud', label: 'Nubols Cloud', icon: null, manage: () => {}, peers: [{ id: 'local', label: 'Local', icon: null, transport: local }], machines, open: () => calls.push('SWITCHED'), select: () => calls.push('SWITCHED') }} />)
 
 const pause = () => new Promise(resolve => setTimeout(resolve, 100))
 const assert = (value: unknown, label: string) => { if (!value) throw new Error(label) }
@@ -50,7 +52,16 @@ async function run() {
   assert(!text().includes('Linux environment'), "another machine's own rows stay out")
   await waitFor(() => [...document.querySelectorAll('[role="status"]')].some(item => item.textContent === 'A device is waiting'), 'says a device is waiting on the computer')
 
+  assert(text().includes('Cloud rows'), 'its own rows are on General')
+  section('models')!.click(); await pause()
+  assert(!text().includes('Cloud rows'), 'and on no other page')
+
+  await waitFor(() => calls.some(call => call === 'local GET /models'), 'the other machine loads before it is chosen')
+  await pause(); slow = true
   await choose('Local')
+  assert(document.querySelector('.settings-shell [role="switch"]:not(:disabled)') && !text().includes('Configure your provider') && !document.querySelector('.settings-shell [aria-busy]'), 'and shows at once: ' + text().slice(0, 300))
+  slow = false
+  section('general')!.click()
   await waitFor(() => text().includes('Linux environment'), "shows the chosen machine's rows")
   section('models')!.click()
   await waitFor(() => document.querySelector('.settings-shell [role="switch"]'), 'its models')

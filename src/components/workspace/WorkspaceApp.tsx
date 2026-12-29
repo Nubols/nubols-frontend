@@ -5,7 +5,7 @@ import { DashboardMachinesContext, UsageRequestContext } from '../../dashboard/d
 import type { HoverMenuItem } from '#nubols/components/ui/hover-menu'
 import { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
-import { Bot, Gauge, Laptop, Palette, PlugZap, Settings, Settings2, Smartphone } from 'lucide-react'
+import { Gauge, Laptop, MessageSquare, Palette, PlugZap, Settings, Settings2, Smartphone } from 'lucide-react'
 import { Sidebar } from '#nubols/components/layout/Sidebar'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
 import { WorkbenchMenu, type WorkbenchView } from '#nubols/components/workspace/WorkbenchMenu'
@@ -25,7 +25,7 @@ import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCat
 import { CONNECT_GROUP } from './MachinesSettings'
 import { MachineAgents, MachineCapabilities } from './MachinePages'
 import { MachineMenu, type SettingsMachine } from './SettingsMachines'
-import { useRemoteControls } from '#nubols/hooks/useMachineSettings'
+import { usePreloadedMachines, useRemoteControls } from '#nubols/hooks/useMachineSettings'
 import { SettingsTitleContext } from '#nubols/lib/settingsTitle'
 import { rememberOwnMachine } from '#nubols/lib/machineLook'
 import { inheritedEffort, inheritedModel } from '#nubols/lib/inheritedDefaults'
@@ -297,6 +297,7 @@ export default function WorkspaceApp({
     for (const section of settingsSectionsRef.current) section.preload?.(!settingsOpen)
     preloadMachine.current?.(!settingsOpen)
   }, [activeTransport, settingsOpen])
+  usePreloadedMachines(runtimeDirectory?.machines ?? NO_MACHINES, runtimeDirectory?.id, settingsOpen)
   // Whose settings are shown; the machine in use until another one is chosen.
   const [settingsMachineId, setSettingsMachineId] = useState<string | null>(settingsRequest?.machine ?? null)
   const [runtimeFolder, setRuntimeFolder] = useRemembered<string | undefined, string>(activeTransport, 'workspace-folder', undefined, isText, true)
@@ -818,7 +819,7 @@ export default function WorkspaceApp({
     { id: 'appearance', label: 'Appearance', group: 'App', icon: <Palette size={15} /> },
     { id: 'general', label: 'General', group: 'Settings', icon: <Settings2 size={15} />, keywords: 'machine name folder workspace welcome setup linux environment wsl' },
     { id: 'providers', label: 'Providers', group: 'Settings', icon: <PlugZap size={15} /> },
-    { id: 'models', label: 'Models', group: 'Settings', icon: <Bot size={15} />, keywords: 'default effort subagents messages' },
+    { id: 'models', label: 'Sessions', group: 'Settings', icon: <MessageSquare size={15} />, keywords: 'default model models effort subagents messages chats' },
     ...hostSections.filter(section => section.group === CONNECT_GROUP),
     ...(!hostSections.some(section => section.id === 'remote-controls') && settingsMachines.some(hasRemoteControls)
       ? [{ id: 'remote-controls', label: 'Remote controls', group: CONNECT_GROUP, icon: <Smartphone size={15} />, keywords: 'phone devices tailscale',
@@ -1214,7 +1215,7 @@ export default function WorkspaceApp({
                         workspaceRoot={runtimeFolder ?? sessionInfo?.workspace_root} chatFolder={activeChat ? sessionInfo?.cwd : undefined} onSave={updateProfile}
                         subagents={subagents} onSubagentsChange={updateSubagents}
                         sendMessages={sendMessages} onSendMessagesChange={updateSendMessages} phoneAccount={phoneAccount} machine={settingsMachine}
-                        onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined}>{settingsMachine.general}</LocalSettings>
+                        onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined}>{settingsSection === 'general' && settingsMachine.general}</LocalSettings>
                     )}
                   </SettingsTitleContext.Provider>
                 )}

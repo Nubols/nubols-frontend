@@ -1,5 +1,5 @@
 /**
- * The Subagents switch on Settings → Models: off by default, and the choice
+ * The Subagents switch on Settings → Sessions: off by default, and the choice
  * is the runtime's, so it stays after a reload. Driven through the UI only.
  * Runs against a real runtime: `NUBOLS_BIN=… bun run test:e2e`.
  */
@@ -31,10 +31,10 @@ suite('the Subagents setting', () => {
   }
   const byText = (selector: string, text: string) =>
     `[...document.querySelectorAll(${JSON.stringify(selector)})].find(element => element.textContent?.trim() === ${JSON.stringify(text)} && element.getBoundingClientRect().width > 0)`
-  const openModelsSettings = async () => {
+  const openSessionsSettings = async () => {
     await clickWhere('the account menu', `document.querySelector('button[aria-haspopup="dialog"] .bg-gradient-to-br')?.closest('button')`)
     await clickWhere('Settings in the menu', byText('[role="menuitem"]', 'Settings'))
-    await clickWhere('the Models section', byText('.settings-sidebar button', 'Models'))
+    await clickWhere('the Sessions section', byText('.settings-sidebar button', 'Sessions'))
   }
   const switchState = () => waitFor('the Subagents switch', () => page.evaluate<string | null>(
     `(() => { const s = document.querySelector('button[role="switch"][aria-label="Subagents"]'); return s && !s.disabled ? s.getAttribute('data-state') : null })()`))
@@ -42,14 +42,14 @@ suite('the Subagents setting', () => {
   test('is off by default and keeps the choice after a reload', async () => {
     await page.goto('/')
     await sleep(3000)
-    await openModelsSettings()
+    await openSessionsSettings()
     expect(await switchState()).toBe('unchecked')
     await clickWhere('the Subagents switch', `document.querySelector('button[role="switch"][aria-label="Subagents"]')`)
     await waitFor('the switch turns on', async () => (await switchState()) === 'checked' || null)
 
     await page.goto('/')
     await sleep(3000)
-    await openModelsSettings()
+    await openSessionsSettings()
     expect(await switchState()).toBe('checked')
   }, 120_000)
 })
