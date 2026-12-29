@@ -148,6 +148,8 @@ export interface RuntimeWorkspaceProps {
   additionalSettingsSections?: RuntimeSettingsSection[]
   /** Initial settings surface for controlled hosts and previews. */
   initialSettingsSection?: string
+  /** Something the host says over the pages, under the phone's sidebar, tools and Settings. It places itself. */
+  notification?: ReactNode
   /** Opens Settings at this section. Pass a new object to open it again. */
   settingsRequest?: { section: string; /** Whose settings; the current machine's otherwise. */ machine?: string } | null
   enableWelcome?: boolean
@@ -189,6 +191,7 @@ export default function WorkspaceApp({
   profileStorage,
   additionalSettingsSections = NO_SECTIONS,
   initialSettingsSection,
+  notification,
   settingsRequest = null,
   transport,
   runtimeBaseUrl,
@@ -1012,6 +1015,8 @@ export default function WorkspaceApp({
           overShader={sidebarOverShader}
         />
         </AgentCatalogContext.Provider>
+
+        {notification && <div className="relative z-[15]">{notification}</div>}
 
         <LayoutGroup id="workspace-chat-input">
           {/* Content scrolls through the transparent caption; only scrollbar

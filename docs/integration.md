@@ -102,6 +102,9 @@ names it, whichever machine is in use.
 `settingsRequest` opens a page, for a given `machine` when it is not the current
 one.
 
+`notification` is drawn over the pages, and under the phone's sidebar, tools and
+Settings. It places itself on the screen.
+
 Build host pages with `SettingsPage` and `SettingsRow`, so that every title and
 row matches the built-in ones.
 
