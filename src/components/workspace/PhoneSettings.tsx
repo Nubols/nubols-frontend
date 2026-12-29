@@ -8,7 +8,7 @@ import { SettingsRow, SettingsSection } from '#nubols/components/ui/settings-lay
 import { Switch } from '#nubols/components/ui/switch'
 import { openExternalUrl } from '#nubols/lib/externalLink'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
-import { answerPhone, changePhone, createPhoneCode, fetchPhoneAccess, removePhone, setPhoneAccess, type Phone, type PhoneAccess, type PhoneLevel } from '#nubols/lib/phoneAccess'
+import { answerPhone, changePhone, createPhoneCode, fetchPhoneAccess, removePhone, setPhoneAccess, setPhoneAccount, sharedHost, type Phone, type PhoneAccess, type PhoneAccount, type PhoneLevel } from '#nubols/lib/phoneAccess'
 import { qrCode } from '#nubols/lib/qrCode'
 
 const POLL_MS = 1500
@@ -71,10 +71,12 @@ function PhoneRows({ phone, on, sessions, onChange, onRemove }: {
 }
 
 /** Lets the user's own phones use this computer's runtime. Loaded when opened. */
-export function PhoneSettings() {
+export function PhoneSettings({ account }: { account?: PhoneAccount }) {
   const [access, setAccess] = useState<PhoneAccess | null>(null)
   const [pairing, setPairing] = useState<{ link: string } | null>(null)
   const [sessions, setSessions] = useState<ChatSession[]>([])
+  // What the account lists: null for nothing, undefined while not known.
+  const [shared, setShared] = useState<string | null>()
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const run = async (work: () => Promise<void>) => {
@@ -84,7 +86,11 @@ export function PhoneSettings() {
 
   useEffect(() => {
     let current = true
-    fetchPhoneAccess().then(next => { if (current) setAccess(next) })
+    fetchPhoneAccess().then(next => {
+      if (!current) return
+      if (sharedHost(next) === null) setShared(null)
+      setAccess(next)
+    })
       .catch(reason => { if (current) setError(reason instanceof Error ? reason.message : 'Could not load this page.') })
     return () => { current = false }
   }, [])
@@ -98,7 +104,7 @@ export function PhoneSettings() {
   }, [choosing])
 
   // Only while something is about to change: the address, or a phone pairing.
-  const waiting = Boolean(access?.on && (!access.ready || pairing || access.request))
+  const waiting = Boolean(access?.on && (!access.ready || pairing || access.request || access.account))
   useEffect(() => {
     if (!waiting) return
     let current = true
@@ -112,6 +118,18 @@ export function PhoneSettings() {
     }, POLL_MS)
     return () => { current = false; clearInterval(timer) }
   }, [waiting])
+
+  // The account follows what is true here, also when the address comes up later.
+  const host = access ? sharedHost(access) : undefined
+  const signedIn = Boolean(account?.signedIn)
+  const share = account?.share
+  useEffect(() => {
+    if (!share || !signedIn || host === undefined || host === shared) return
+    let current = true
+    share(host).then(() => { if (current) setShared(host) })
+      .catch(reason => { if (current) setError(`Could not update your Cloud account: ${reason instanceof Error ? reason.message : String(reason)}`) })
+    return () => { current = false }
+  }, [share, signedIn, host, shared])
 
   const connect = () => run(async () => {
     const code = await createPhoneCode()
@@ -174,6 +192,16 @@ export function PhoneSettings() {
         {access?.ready && !pairing && !access.request && (
           <SettingsRow label="Connect a phone" description="Shows a code to scan. It works once, for five minutes.">
             <Button variant="secondary" size="small" onClick={() => void connect()}>Show code</Button>
+          </SettingsRow>
+        )}
+
+        {access?.on && account && access.account !== undefined && (
+          <SettingsRow label="Show in Nubols Cloud"
+            description={signedIn || access.account
+              ? 'Find this computer on nubols.com from your other devices, without a code. You still accept each device here. Your account keeps only this computer\'s Tailscale address.'
+              : 'Sign in to Nubols Cloud first, in this list of connections.'}>
+            <Switch aria-label="Show in Nubols Cloud" checked={access.account} disabled={!signedIn && !access.account}
+              onCheckedChange={on => void run(async () => setAccess(await setPhoneAccount(on)))} />
           </SettingsRow>
         )}
 

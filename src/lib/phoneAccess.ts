@@ -23,6 +23,23 @@ export interface PhoneAccess {
   phones: Phone[]
   /** A phone that used the code and waits for an answer here. */
   request: { name: string; number: string } | null
+  /** The owner's Cloud account lists this computer; a device there asks without a code. */
+  account?: boolean
+  /** Its address in the owner's network, once ready. */
+  host?: string
+}
+
+/** The Cloud account the host app is signed in to. */
+export interface PhoneAccount {
+  signedIn: boolean
+  /** Lists this address in the account; null takes the computer off it. */
+  share: (host: string | null) => Promise<void>
+}
+
+/** The address the account should list: undefined while that is not known yet. */
+export function sharedHost(access: PhoneAccess): string | null | undefined {
+  if (!access.on || !access.account) return null
+  return access.host || undefined
 }
 
 async function ask<T>(path = '', method = 'GET', body?: unknown): Promise<T> {
@@ -37,6 +54,7 @@ async function ask<T>(path = '', method = 'GET', body?: unknown): Promise<T> {
 
 export const fetchPhoneAccess = () => ask<PhoneAccess>()
 export const setPhoneAccess = (on: boolean) => ask<PhoneAccess>('', 'PUT', { on })
+export const setPhoneAccount = (account: boolean) => ask<PhoneAccess>('', 'PUT', { account })
 export const createPhoneCode = () => ask<{ link: string; seconds: number }>('/code', 'POST')
 export const answerPhone = (number: string, accept: boolean) => ask<PhoneAccess>('/answer', 'POST', { number, accept })
 export const changePhone = (id: string, change: Partial<Pick<Phone, 'level' | 'sessions'>>) => ask<PhoneAccess>(`/phones/${id}`, 'PUT', change)

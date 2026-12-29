@@ -1,4 +1,4 @@
-import { RuntimeSection, type RuntimeDirectory } from './RuntimeSessions'
+import { RuntimeConnect, RuntimeSection, type RuntimeDirectory } from './RuntimeSessions'
 import { useChats } from '#nubols/hooks/useChats'
 import { OverflowText } from '../ui/overflow-text'
 import { AgentIcon } from '../ui/agent-icon'
@@ -988,7 +988,9 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               )}
             </div>
 
-            {runtimes.map(runtime => runtime.peer
+            {runtimes.map(runtime => runtime.peer?.connect
+              ? <RuntimeConnect key={runtime.id} label={runtime.peer.label} onConnect={runtime.peer.connect} />
+              : runtime.peer
               ? <PeerSessions key={runtime.id} peer={runtime.peer} tree={treeShared}
                   onOpen={chat => directory!.open(runtime.id, chat)} />
               : <RuntimeSection key={runtime.id} label={directory ? directory.label : null} connection={connection} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>

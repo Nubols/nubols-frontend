@@ -6,13 +6,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/t
 import type { Connection } from '#nubols/hooks/useConnection'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 
+export interface RuntimePeer {
+  id: string
+  label: string
+  transport: RuntimeTransport
+  /** This device may not use it yet: the sidebar offers this instead of its sessions. */
+  connect?: () => void
+}
+
 /** Runtimes the sidebar lists besides the current one (the desktop app's). */
 export interface RuntimeDirectory {
   /** The current runtime. */
   id?: string
   label: string
   manage: () => void
-  peers: { id: string; label: string; transport: RuntimeTransport }[]
+  peers: RuntimePeer[]
   open: (id: string, chat: string) => void
   /** The runtimes' ids in the order the sidebar lists them, current included. */
   order?: string[]
@@ -72,5 +80,14 @@ export function RuntimeHeader({ label, connection, open, onToggle }: { label: st
       <TooltipContent side="top">{STATUS[connection].label}</TooltipContent>
     </Tooltip>
     {open ? <ChevronDown size={13} className={chevron} /> : <ChevronRight size={13} className={chevron} />}
+  </button>
+}
+
+/** A runtime this device has still to connect to: its name, and the way in. */
+export function RuntimeConnect({ label, onConnect }: { label: string; onConnect: () => void }) {
+  return <button type="button" onClick={onConnect} aria-label={`Connect to ${label}`}
+    className="sidebar-row pl-[calc((var(--control-height-row)-15px)/2)] flex w-full cursor-pointer items-center gap-2 pr-3 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+    <span className="min-w-0 truncate">{label}</span>
+    <span className="ml-auto shrink-0 text-ui-sm text-[var(--color-text-secondary)]">Connect</span>
   </button>
 }

@@ -134,6 +134,8 @@ export interface RuntimeSettingsSection extends SettingsSection {
 
 export interface RuntimeWorkspaceProps {
   runtimeDirectory?: import('../layout/RuntimeSessions').RuntimeDirectory
+  /** The host's Cloud sign-in, so the phone controls can list this computer there. */
+  phoneAccount?: import('../../lib/phoneAccess').PhoneAccount
   providerHostServices?: ProviderSettingsProps['providerHostServices']
   /** Runtime storage location; does not change authentication or permissions. */
   environment?: 'local' | 'remote'
@@ -196,6 +198,7 @@ export default function WorkspaceApp({
   initialView = 'sessions',
   initialChat = null,
   runtimeDirectory,
+  phoneAccount,
   initialAgentBuilder = false,
   initialDeleteChat = null,
   initialWorkbenchView = null,
@@ -786,7 +789,7 @@ export default function WorkspaceApp({
 
   // A host that places the phone controls itself needs no page for them.
   const hostPlacesPhone = additionalSettingsSections.some(section => typeof section.content === 'function')
-  const phoneSettings = phoneAccess ? <Suspense fallback={null}><PhoneSettings /></Suspense> : null
+  const phoneSettings = phoneAccess ? <Suspense fallback={null}><PhoneSettings account={phoneAccount} /></Suspense> : null
   const hostSection = additionalSettingsSections.find(section => section.id === settingsSection && !BUILT_IN_SECTIONS.includes(section.id))
   const settingsSections: SettingsSection[] = [
     { id: 'general', label: 'General', group: 'Runtime', icon: <Settings2 size={15} /> },
