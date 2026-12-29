@@ -11,6 +11,7 @@ export { AppearanceSettings } from '#nubols/components/workspace/AppearanceSetti
 export { CONNECT_GROUP, MachinesSettings } from '#nubols/components/workspace/MachinesSettings'
 export type { MachineItem } from '#nubols/components/workspace/MachinesSettings'
 export { SettingsPage, SettingsRow, SettingsSection as SettingsRows } from '#nubols/components/ui/settings-layout'
+export { OwnAccessSettings } from '#nubols/components/workspace/OwnAccessSettings'
 export { ConfirmPopover } from '#nubols/components/ui/confirm-popover'
 export { SettingsShell } from '#nubols/components/workspace/SettingsShell'
 export type { SettingsSection, SettingsShellProps } from '#nubols/components/workspace/SettingsShell'

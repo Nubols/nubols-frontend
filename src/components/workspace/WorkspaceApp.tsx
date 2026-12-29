@@ -279,6 +279,9 @@ export default function WorkspaceApp({
     () => new Set(),
   )
   const [settingsOpen, setSettingsOpen] = useState(Boolean(initialSettingsSection))
+  // Open from the start, as after switching machine in Settings: it is simply there still.
+  const [settingsKept, setSettingsKept] = useState(Boolean(settingsRequest))
+  const changeSettingsOpen = (open: boolean) => { setSettingsKept(false); setSettingsOpen(open) }
   const settingsOpener = useRef<HTMLElement | null>(null)
   const [settingsSection, setSettingsSection] = useState(initialSettingsSection ?? 'providers')
   // Settings pages load before they are shown: whatever is still missing when
@@ -1133,14 +1136,14 @@ export default function WorkspaceApp({
 
       <ContextMenuHost workspaceRoot={chatWorkspaceRoot} chatFolder={chatFolder} onShowFile={showFile} />
 
-      <DialogPrimitive.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
+      <DialogPrimitive.Root open={settingsOpen} onOpenChange={changeSettingsOpen}>
       <DialogPrimitive.Portal forceMount>
       <AnimatePresence>
         {settingsOpen && (
           <DialogPrimitive.Overlay forceMount asChild>
           <motion.div
             className={`fixed inset-0 z-[80] flex items-center justify-center p-0 sm:p-5 ${MODAL_BACKDROP}`}
-            initial={reduceMotion ? false : { opacity: 0 }}
+            initial={reduceMotion || settingsKept ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
@@ -1154,7 +1157,7 @@ export default function WorkspaceApp({
               }}
             >
             <motion.div
-              initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }}
+              initial={reduceMotion || settingsKept ? false : { opacity: 0, y: 10, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.985 }}
               transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
@@ -1165,7 +1168,7 @@ export default function WorkspaceApp({
                 sections={settingsSections}
                 activeSection={settingsSection}
                 onSectionChange={setSettingsSection}
-                onClose={() => setSettingsOpen(false)}
+                onClose={() => changeSettingsOpen(false)}
               >
                 {hostSection ? (
                   hostSection.content
