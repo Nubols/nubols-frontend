@@ -2044,8 +2044,11 @@ html[data-software-renderer] .modal-backdrop {
 .session-enter {
   animation: session-enter 200ms ease-out backwards;
 }
+/* A list that was still loading, all at once and in place. */
+@keyframes list-enter { from { opacity: 0; } }
+.list-enter { animation: list-enter 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .session-enter { animation: none; }
+  .session-enter, .list-enter { animation: none; }
 }
 
 /* Registered so the fade widths can ease in and out instead of snapping. */

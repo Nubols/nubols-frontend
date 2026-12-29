@@ -244,7 +244,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
             },
           }}
         >
-          <AnimatePresence>
+          <AnimatePresence initial={initialEntrance}>
             {showEmptyState && (
               <motion.div
                 className="absolute inset-x-0 bottom-full z-0 flex justify-center px-6 pb-6"

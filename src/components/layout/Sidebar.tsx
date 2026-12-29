@@ -186,9 +186,29 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
     [chats, chatsLoading, order, keptFolders])
   // Folders already listed when the tree mounts (a runtime switch remounts it
   // with its kept list) appear in place; only folders that arrive later fade in.
-  const [presentAtMount] = useState(() => new Set(chatsLoading ? [] : groupedChats.map(group => group.key)))
-  // Sessions too: those listed at mount show in place; new ones fade in.
-  const [rowsAtMount] = useState(() => new Set(chatsLoading ? [] : chats.map(chat => chat.name)))
+  // Sessions too. A list still loading then fades in whole once it arrives,
+  // and only what comes after that enters on its own.
+  const present = () => chatsLoading ? null : { groups: new Set(groupedChats.map(group => group.key)), rows: new Set(chats.map(chat => chat.name)) }
+  const [arrives] = useState(chatsLoading)
+  const [first, setFirst] = useState(present)
+  if (!first && !chatsLoading) setFirst(present())
+  // While it loads it takes the room it had last time, so what is below it stays.
+  const heightKey = `nubols.sidebar.height.${runtimeId ?? 'current'}`
+  const [lastHeight] = useState(() => { try { return Number(localStorage.getItem(heightKey)) || 0 } catch { return 0 } })
+  useEffect(() => {
+    const tree = treeRef.current
+    if (chatsLoading || !tree || typeof ResizeObserver === 'undefined') return
+    let timer = 0
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (!tree.offsetHeight) return
+        try { localStorage.setItem(heightKey, String(tree.offsetHeight)) } catch { /* only a loading aid */ }
+      }, 300)
+    })
+    observer.observe(tree)
+    return () => { window.clearTimeout(timer); observer.disconnect() }
+  }, [chatsLoading, heightKey])
   // Remember every folder shown, so one stays after its last session leaves.
   useEffect(() => { if (!chatsLoading) rememberFolders(groupedChats, runtimeId) }, [chatsLoading, groupedChats, runtimeId])
   const [targetGroup, setTargetGroup] = useState<string | null>(null)
@@ -359,8 +379,8 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
       : { label: 'Delete sessions', icon: <Trash2 size={14} />, tone: 'danger', separated: true, onSelect: () => setConfirmProject(group.key) },
   ]
 
-  return <div ref={treeRef}>
-      <SkeletonWhen loading={chatsLoading} label="Loading sessions">
+  return <div ref={treeRef} style={chatsLoading && lastHeight ? { height: lastHeight, overflow: 'hidden' } : undefined}>
+      <SkeletonWhen loading={chatsLoading} delayMs={400} label="Loading sessions">
       <SidebarDnd
         enabled={!chatsLoading && Boolean(onReorder)}
         reordering={reordering}
@@ -370,7 +390,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
         renderOverlay={item => <DragPreview item={item} groups={groupedChats} />}
       >
       <SortableList id="projects" items={shownGroups.map(group => projectDragId(group.key))}>
-      <div className="w-0 min-w-full space-y-1">
+      <div className={cn('w-0 min-w-full space-y-1', arrives && !chatsLoading && 'list-enter')}>
         {shownGroups.map((group, groupIndex) => {
           const closed = closedProjects.has(group.key)
           const families = chatFamilies(group.chats)
@@ -415,7 +435,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
                       key={chat.name}
                       // A held session moving between folders is the same
                       // session, so it shows at once.
-                      skip={held || rowsAtMount.has(chat.name)}
+                      skip={held || !first || first.rows.has(chat.name)}
                       delay={familyIndex * 20}
                       // Subagent connectors reach into the gap so their lines stay continuous.
                       // Padding, not margin, so the row's gap hit area stays inside the clip.
@@ -457,7 +477,7 @@ function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onN
             >
               {projectHandle => (
             <motion.section
-              initial={reduceMotion || presentAtMount.has(group.key) ? false : { opacity: 0, y: -5 }}
+              initial={reduceMotion || !first || first.groups.has(group.key) ? false : { opacity: 0, y: -5 }}
               animate={{ opacity: 1, y: 0 }}
               transition={reduceMotion ? { duration: 0 } : { duration: 0.22, delay: groupIndex * 0.025 }}
             >

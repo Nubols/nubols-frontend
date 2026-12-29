@@ -35,7 +35,7 @@ export interface SettingsMachine {
   remoteControls?: ReactNode
   /** Its usage, when that is not kept by its own runtime. */
   usage?: UsageDataSource
-  /** Loads what its Remote controls page shows, before it is opened. */
+  /** Loads what its pages show, before they are opened. */
   preload?: (onlyMissing: boolean) => void
 }
 

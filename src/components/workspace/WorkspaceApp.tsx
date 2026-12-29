@@ -22,6 +22,8 @@ import { LocalSettings } from './LocalSettings'
 import { nameComputer } from '../../lib/phoneAccess'
 import { RemoteControlsSettings } from './RemoteControlsSettings'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
+import { AGENTS_KEY, DEFAULTS_KEY, isAgentList, isDefaults, isModelCatalog, MODELS_KEY } from '#nubols/lib/machineSettings'
+import { recall, remember } from '#nubols/lib/remembered'
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
 import { CONNECT_GROUP } from './MachinesSettings'
 import { MachineAgents, MachineCapabilities } from './MachinePages'
@@ -151,6 +153,8 @@ export interface RuntimeWorkspaceProps {
   notification?: ReactNode
   /** Opens Settings at this section. Pass a new object to open it again. */
   settingsRequest?: { section: string; /** Whose settings; the current machine's otherwise. */ machine?: string } | null
+  /** What Settings shows now, as a request that opens it there again; null while closed. */
+  onSettingsShown?: (at: { section: string; machine?: string } | null) => void
   enableWelcome?: boolean
   transport?: RuntimeTransport
   /** @deprecated Prefer an explicit transport. Kept for standalone embedders. */
@@ -183,6 +187,10 @@ export interface RuntimeWorkspaceProps {
   onWorkspaceToolsChange?: (controls: { open: boolean; toggle: () => void } | null) => void
 }
 
+// The message box rises once, when the app opens; a change of machine makes
+// this workspace anew, and it must stay put.
+let workspaceEntered = false
+
 export default function WorkspaceApp({
   providerHostServices,
   enableWelcome = false,
@@ -192,6 +200,7 @@ export default function WorkspaceApp({
   initialSettingsSection,
   notification,
   settingsRequest = null,
+  onSettingsShown,
   transport,
   runtimeBaseUrl,
   catalogRevision = 0,
@@ -256,20 +265,26 @@ export default function WorkspaceApp({
   const [reasoningEffortOverride, setReasoningEffortOverride] = useState<ReasoningEffort | null>(first ? first.reasoningEffortOverride : profile.defaultEffort)
   const [sessionModel, setModel]                   = useState(first?.model ?? profile.defaultModel)
   const [modelOverride, setModelOverride]   = useState<string | null>(first ? first.modelOverride : profile.defaultModel || null)
+  // What this machine answered before: going back to it starts there.
+  const [known] = useState(() => ({
+    catalog: recall(activeTransport, MODELS_KEY, isModelCatalog),
+    agents: recall(activeTransport, AGENTS_KEY, isAgentList),
+    defaults: recall(activeTransport, DEFAULTS_KEY, isDefaults),
+  }))
   // Until the runtime answers, show the models and default this host saw last.
   const [cachedCatalog] = useState(() => readModelCatalogCache(preferences))
-  const [models, setModels]                 = useState<ModelInfo[]>(cachedCatalog.models)
-  const [catalogDefaultModel, setCatalogDefaultModel] = useState(cachedCatalog.defaultModel)
-  const [catalogLoaded, setCatalogLoaded]   = useState(false)
-  const [savedAgents, setAgents]          = useState<AgentInfo[]>([])
+  const [models, setModels]                 = useState<ModelInfo[]>(() => known.catalog ? configuredModels(known.catalog) : cachedCatalog.models)
+  const [catalogDefaultModel, setCatalogDefaultModel] = useState(known.catalog?.default_model ?? cachedCatalog.defaultModel)
+  const [catalogLoaded, setCatalogLoaded]   = useState(Boolean(known.catalog))
+  const [savedAgents, setAgents]          = useState<AgentInfo[]>(known.agents ?? [])
   // A Default agent without a model of its own runs with the catalog's.
   const agents = useMemo(() => savedAgents.map(agent => agent.name === 'Default' && !agent.model
     ? { ...agent, model: catalogDefaultModel || undefined } : agent), [savedAgents, catalogDefaultModel])
-  const [agentsLoaded, setAgentsLoaded]   = useState(false)
+  const [agentsLoaded, setAgentsLoaded]   = useState(Boolean(known.agents))
   // The runtime's subagents setting (off by default); null until loaded.
-  const [subagents, setSubagents] = useState<boolean | null>(null)
+  const [subagents, setSubagents] = useState<boolean | null>(known.defaults ? known.defaults.subagents ?? false : null)
   // The runtime's send_message setting (off by default); null until loaded.
-  const [sendMessages, setSendMessages] = useState<boolean | null>(null)
+  const [sendMessages, setSendMessages] = useState<boolean | null>(known.defaults ? known.defaults.send_message ?? false : null)
   const [mcps, setMcps]                   = useState<McpInfo[]>([])
   const [activeView, setActiveView]       = useState<RuntimeWorkspaceView>(initialView)
   const [activeExternalView, setActiveExternalView] = useState<string | null>(null)
@@ -310,7 +325,7 @@ export default function WorkspaceApp({
       .catch(() => { /* older or offline runtimes: the setting shows what is known */ })
     return () => { current = false }
   }, [settingsOpen, runtimeFolder, activeTransport, setRuntimeFolder])
-  const [workspaceEntered, setWorkspaceEntered] = useState(false)
+  const [entered, setEntered] = useState(workspaceEntered)
   const newChatRef = useRef<string | null>(null)
   const reviewSelectionRequestIdRef = useRef(0)
   const activeChatRef = useRef(activeChat)
@@ -352,11 +367,12 @@ export default function WorkspaceApp({
   const refreshAgents = useCallback(async () => {
     try {
       const next = await fetchAgents()
+      remember(activeTransport, AGENTS_KEY, next)
       setAgents(next)
       // A chat whose agent was deleted goes on with Default.
       setSelectedAgent(current => next.some(agent => agent.name === current) ? current : null)
     } catch { /* keep the last known catalog */ }
-  }, [])
+  }, [activeTransport])
 
   // A reply may have created, changed or deleted agents.
   useEffect(() => {
@@ -368,17 +384,18 @@ export default function WorkspaceApp({
     try { setMcps(await fetchMcps()) } catch { /* keep the last known catalog */ }
   }, [])
 
-  const [unavailable, setUnavailable] = useState<ReadonlyMap<string, string>>(() => new Map())
+  const [unavailable, setUnavailable] = useState<ReadonlyMap<string, string>>(() => known.catalog ? unavailableProviders(known.catalog) : new Map())
   const refreshModels = useCallback(async () => {
     try {
       const catalog = await fetchModels()
+      remember(activeTransport, MODELS_KEY, catalog)
       setAddedProviders(catalog.providers ?? [])
       setUnavailable(unavailableProviders(catalog))
       setModels(configuredModels(catalog))
       setCatalogDefaultModel(catalog.default_model ?? '')
       setCatalogLoaded(true)
     } catch { /* keep the last known catalog */ }
-  }, [])
+  }, [activeTransport])
 
   const availability = useMemo(() => ({ reasons: unavailable, refresh: () => { void refreshModels() } }), [unavailable, refreshModels])
 
@@ -394,14 +411,16 @@ export default function WorkspaceApp({
 
   useEffect(() => {
     let active = true
-    void fetchAgents().then(next => { if (active) setAgents(next) }).catch(() => {}).finally(() => { if (active) setAgentsLoaded(true) })
+    void fetchAgents().then(next => { remember(activeTransport, AGENTS_KEY, next); if (active) setAgents(next) }).catch(() => {}).finally(() => { if (active) setAgentsLoaded(true) })
     void fetchMcps().then(next => { if (active) setMcps(next) }).catch(() => {})
     void fetchRuntimeDefaults().then(defaults => {
+      remember(activeTransport, DEFAULTS_KEY, defaults)
       if (!active) return
       setSubagents(defaults.subagents ?? false)
       setSendMessages(defaults.send_message ?? false)
     }).catch(() => {})
     void fetchModels().then(catalog => {
+      remember(activeTransport, MODELS_KEY, catalog)
       if (!active) return
       setAddedProviders(catalog.providers ?? [])
       setUnavailable(unavailableProviders(catalog))
@@ -410,7 +429,7 @@ export default function WorkspaceApp({
       setCatalogLoaded(true)
     }).catch(() => {})
     return () => { active = false }
-  }, [catalogRevision])
+  }, [catalogRevision, activeTransport])
 
   const reasoningEffort = !activeChat && reasoningEffortOverride === null
     ? inheritedEffort(agents, selectedAgent) : sessionReasoningEffort
@@ -755,6 +774,11 @@ export default function WorkspaceApp({
     return [...builtIn, ...hostItems.map((item, index) => index === 0 ? { ...item, separated: true } : item)]
   }, [openUsage, handleConfigureProvider, handleShowSettings, openSettingsSection, additionalSettingsSections, identityMenuItems])
 
+  useEffect(() => {
+    if (subagents === null || sendMessages === null) return
+    remember(activeTransport, DEFAULTS_KEY, { ...recall(activeTransport, DEFAULTS_KEY, isDefaults), subagents, send_message: sendMessages })
+  }, [activeTransport, subagents, sendMessages])
+
   const updateSubagents = useCallback((enabled: boolean) => {
     const previous = subagents
     setSubagents(enabled)
@@ -810,6 +834,10 @@ export default function WorkspaceApp({
   const hasRemoteControls = (item: SettingsMachine) => Boolean(item.remoteControls) || (item === localMachine && remoteControls.available)
   const pageMachines = settingsSection === 'remote-controls' ? settingsMachines.filter(hasRemoteControls) : settingsMachines
   const settingsMachine = pageMachines.includes(chosenMachine) ? chosenMachine : pageMachines[0] ?? currentMachine
+  const settingsPageMachine = MACHINE_SECTIONS.includes(settingsSection) ? settingsMachine?.id : undefined
+  useEffect(() => {
+    onSettingsShown?.(settingsOpen ? { section: settingsSection, machine: settingsPageMachine } : null)
+  }, [onSettingsShown, settingsOpen, settingsSection, settingsPageMachine])
   const showSettingsSection = (section: string) => {
     // The page that waits is this computer's.
     if (section === 'remote-controls' && remoteControls.waiting && localMachine) setSettingsMachineId(localMachine.id)
@@ -955,7 +983,7 @@ export default function WorkspaceApp({
     icon: runtimeDirectory.icon,
     options: [
       { id: runtimeDirectory.id ?? 'current', label: runtimeDirectory.label, icon: runtimeDirectory.icon, active: true },
-      ...runtimeDirectory.peers.map(peer => ({ id: peer.id, label: peer.label, icon: peer.icon, active: false })),
+      ...runtimeDirectory.peers.filter(peer => !peer.pending).map(peer => ({ id: peer.id, label: peer.label, icon: peer.icon, active: false })),
     ],
     // Once a session exists it stays on its runtime.
     onSelect: !activeChat ? runtimeDirectory.select : undefined,
@@ -1102,8 +1130,8 @@ export default function WorkspaceApp({
               modelOverride={modelOverride}
               inheritedModel={inheritedModel(agents, selectedAgent)}
               onSwitchModel={handleSwitchModel}
-              initialEntrance={!workspaceEntered}
-              onEntranceComplete={() => setWorkspaceEntered(true)}
+              initialEntrance={!entered}
+              onEntranceComplete={() => { workspaceEntered = true; setEntered(true) }}
               onOpenReviewChange={openReviewChange}
             />
             </WorkspacePathContext.Provider>

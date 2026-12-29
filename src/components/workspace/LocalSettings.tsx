@@ -6,7 +6,7 @@ import { SettingsPage, SettingsRow, SettingsSection } from '../ui/settings-layou
 import { FormMessage, Input } from '../ui/form'
 import { displayWorkspaceFolder, savedWorkspaceFolder } from '../../lib/workspacePath'
 import type { LocalProfile } from '../../lib/localProfile'
-import { fetchPhoneAccess, nameComputer, type PhoneAccount } from '../../lib/phoneAccess'
+import { fetchPhoneAccess, lastPhoneAccess, nameComputer, type PhoneAccount } from '../../lib/phoneAccess'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
 import { rememberOwnMachine, type MachineLook } from '#nubols/lib/machineLook'
 import { MachineIconPicker } from '../ui/agent-icon'
@@ -117,12 +117,12 @@ export function LocalSettings({
           </SettingsRow>
           {onSubagentsChange && (
             <SettingsRow label="Subagents" description={SUBAGENTS_DESCRIPTION}>
-              <Switch aria-label="Subagents" checked={subagents ?? false} disabled={subagents == null} onCheckedChange={onSubagentsChange} />
+              {subagents != null && <Switch aria-label="Subagents" checked={subagents} onCheckedChange={onSubagentsChange} />}
             </SettingsRow>
           )}
           {onSendMessagesChange && (
             <SettingsRow label="Send messages between sessions" description={SEND_MESSAGES_DESCRIPTION}>
-              <Switch aria-label="Send messages between sessions" checked={sendMessages ?? false} disabled={sendMessages == null} onCheckedChange={onSendMessagesChange} />
+              {sendMessages != null && <Switch aria-label="Send messages between sessions" checked={sendMessages} onCheckedChange={onSendMessagesChange} />}
             </SettingsRow>
           )}
         </SettingsSection>
@@ -175,21 +175,26 @@ function MachineLookRow({ look, fallback, onLook, here }: { look?: MachineLook; 
 
 /** This computer's name on the owner's other devices. Only where another device can connect. */
 function MachineName({ account, transport }: { account?: PhoneAccount; transport?: RuntimeTransport }) {
-  const [saved, setSaved] = useState<string | null>(null)
-  const [name, setName] = useState('')
+  // As last known, or its space until the machine answers; an older one has no name to set.
+  const [first] = useState(() => lastPhoneAccess(transport)?.name)
+  const [saved, setSaved] = useState<string | null>(first ?? null)
+  const [name, setName] = useState(first ?? '')
+  const [none, setNone] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
     let current = true
     fetchPhoneAccess(transport).then(access => {
-      if (!current || access.name === undefined) return
+      if (!current) return
+      if (access.name === undefined) { setNone(true); return }
       setSaved(access.name)
-      setName(access.name)
-    }).catch(() => { /* this runtime has no name to set */ })
+      // Not what is being typed.
+      setName(typed => typed === (first ?? '') ? access.name! : typed)
+    }).catch(() => { if (current && first === undefined) setNone(true) })
     return () => { current = false }
-  }, [transport])
-  if (saved === null) return null
+  }, [transport, first])
+  if (none) return null
   const save = async () => {
-    if (name.trim() === saved) return
+    if (saved === null || name.trim() === saved) return
     try {
       const access = await nameComputer(name.trim(), account, transport)
       rememberOwnMachine(access)
@@ -201,7 +206,7 @@ function MachineName({ account, transport }: { account?: PhoneAccount; transport
   }
   return (
     <SettingsRow label="Machine name" htmlFor="settings-machine-name" description={error ? <FormMessage tone="danger" role="alert">{error}</FormMessage> : 'What your other devices call this machine.'}>
-      <Input id="settings-machine-name" placeholder="Home PC" value={name} maxLength={60} autoComplete="off" spellCheck={false}
+      <Input id="settings-machine-name" placeholder={saved === null ? undefined : 'Home PC'} disabled={saved === null} value={name} maxLength={60} autoComplete="off" spellCheck={false}
         onChange={event => setName(event.target.value)} onBlur={() => void save()}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
         className="sm:w-64" />

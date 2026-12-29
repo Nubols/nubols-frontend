@@ -57,7 +57,7 @@ export function sharedHost(access: PhoneAccess): string | null | undefined {
 const ACCESS_KEY = 'phone-access'
 const isAccess = (value: unknown): value is PhoneAccess => typeof value === 'object' && value !== null && 'on' in value && 'phones' in value
 /** The last answer of this runtime, for a page to start from while it asks again. */
-export const lastPhoneAccess = (owner: RuntimeTransport) => recall(owner, ACCESS_KEY, isAccess) ?? null
+export const lastPhoneAccess = (owner = runtimeTransport()) => recall(owner, ACCESS_KEY, isAccess) ?? null
 
 /** `owner`: this computer's runtime, when another machine is the one in use. */
 async function ask<T>(owner = runtimeTransport(), path = '', method = 'GET', body?: unknown): Promise<T> {

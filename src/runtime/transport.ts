@@ -1,3 +1,4 @@
+import { shareRemembered } from '#nubols/lib/remembered'
 import { onAppResume } from './appResume'
 export interface RuntimeStreamCallbacks<T> {
   onEvent: (event: T) => void
@@ -271,9 +272,11 @@ export function createDeferredRuntimeTransport(ready: Promise<RuntimeTransport>)
     )
     return { cancel: () => { cancelled = true; subscription?.cancel() } }
   }
-  return {
+  const deferred: RuntimeTransport = {
     request: async (path, init) => (await waitFor(init?.signal)).request(path, init),
     stream: (path, options) => subscribe(transport => transport.stream(path, options), options.onError),
     reconnectingStream: (path, options) => subscribe(transport => transport.reconnectingStream(path, options), options.onError),
   }
+  ready.then(transport => shareRemembered(deferred, transport), () => { /* each request says it */ })
+  return deferred
 }

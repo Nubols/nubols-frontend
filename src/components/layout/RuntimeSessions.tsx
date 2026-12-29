@@ -14,6 +14,8 @@ export interface RuntimePeer {
   transport: RuntimeTransport
   /** This device may not use it yet: the sidebar offers this instead of its sessions. */
   connect?: () => void
+  /** Still being reached, from the last time the app was open: listed, but not to choose yet. */
+  pending?: boolean
 }
 
 /** Runtimes the sidebar lists besides the current one (the desktop app's). */
