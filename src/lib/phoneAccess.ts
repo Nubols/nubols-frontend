@@ -1,5 +1,6 @@
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 import { runtimeTransport } from './api'
+import { recall, remember } from './remembered'
 
 /** view: reads. ask: writes, and actions wait for this computer. full: as at this computer. */
 export type PhoneLevel = 'view' | 'ask' | 'full'
@@ -53,6 +54,11 @@ export function sharedHost(access: PhoneAccess): string | null | undefined {
   return access.host || undefined
 }
 
+const ACCESS_KEY = 'phone-access'
+const isAccess = (value: unknown): value is PhoneAccess => typeof value === 'object' && value !== null && 'on' in value && 'phones' in value
+/** The last answer of this runtime, for a page to start from while it asks again. */
+export const lastPhoneAccess = (owner: RuntimeTransport) => recall(owner, ACCESS_KEY, isAccess) ?? null
+
 /** `owner`: this computer's runtime, when another machine is the one in use. */
 async function ask<T>(owner = runtimeTransport(), path = '', method = 'GET', body?: unknown): Promise<T> {
   const response = await owner.request(`/phone-access${path}`, {
@@ -61,6 +67,7 @@ async function ask<T>(owner = runtimeTransport(), path = '', method = 'GET', bod
   })
   const answer = await response.json().catch(() => null) as (T & { error?: string }) | null
   if (!response.ok || !answer) throw new Error(answer?.error ?? `The runtime answered ${response.status}.`)
+  if (isAccess(answer)) remember(owner, ACCESS_KEY, answer)
   return answer
 }
 

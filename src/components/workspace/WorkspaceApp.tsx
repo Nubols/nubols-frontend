@@ -20,6 +20,7 @@ import { ModelCatalogContext, ModelCatalogPendingContext, ProviderConfigurationC
 import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { LocalSettings } from './LocalSettings'
 import { nameComputer } from '../../lib/phoneAccess'
+import { RemoteControlsSettings } from './RemoteControlsSettings'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
 import { CONNECT_GROUP } from './MachinesSettings'
@@ -55,8 +56,6 @@ import { workspaceFileLink } from '#nubols/lib/workspacePath'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
   .then(module => ({ default: module.WorkspaceWorkbench })))
-const RemoteControlsSettings = lazy(() => import('#nubols/components/workspace/RemoteControlsSettings')
-  .then(module => ({ default: module.RemoteControlsSettings })))
 const BUILT_IN_SECTIONS = ['general', 'providers', 'models', 'appearance']
 /** Pages with a machine's own settings. */
 const MACHINE_SECTIONS = ['general', 'providers', 'models', 'remote-controls']
@@ -1198,7 +1197,7 @@ export default function WorkspaceApp({
                     ? <MachineMenu machines={pageMachines} value={settingsMachine} onChange={setSettingsMachineId} /> : null}>
                     {settingsSection === 'remote-controls' ? settingsMachine.remoteControls ?? (
                       hasRemoteControls(settingsMachine) && <SettingsPage title="Remote controls" description="The devices that can control Nubols on this computer.">
-                        <Suspense fallback={null}><RemoteControlsSettings account={phoneAccount} transport={settingsMachine.transport} /></Suspense>
+                        <RemoteControlsSettings account={phoneAccount} transport={settingsMachine.transport} />
                       </SettingsPage>
                     ) : settingsMachine.locked && settingsSection !== 'general' ? (
                       <SettingsPage title={settingsSections.find(section => section.id === settingsSection)?.label ?? ''} description={settingsMachine.locked}>{null}</SettingsPage>

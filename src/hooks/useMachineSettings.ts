@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchAgents, fetchChats, fetchMcps, fetchModels, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, type AgentInfo, type McpInfo, type ModelCatalog, type RuntimeDefaults } from '#nubols/lib/api'
-import { fetchPhoneAccess } from '#nubols/lib/phoneAccess'
+import { fetchPhoneAccess, lastPhoneAccess } from '#nubols/lib/phoneAccess'
 import { configuredModels, unavailableProviders } from '#nubols/lib/providerConfigurationContext'
 import { AGENTS_KEY, DEFAULTS_KEY, FOLDER_KEY, isAgentList, isDefaults, isFolder, isModelCatalog, MODELS_KEY, preloadMachineSettings } from '#nubols/lib/machineSettings'
 import { preloadProviders } from '#nubols/lib/providerStatus'
@@ -33,7 +33,7 @@ export function useRemoteControls(transport: RuntimeTransport | null, paused: bo
     return () => { live = false; window.clearTimeout(timer) }
   }, [transport, paused])
   const known = state !== null && state.of === transport
-  return { available: known, waiting: known && state.waiting && !paused }
+  return { available: known || Boolean(transport && lastPhoneAccess(transport)), waiting: known && state.waiting && !paused }
 }
 
 /** What Agents and Capabilities show of a machine that is not the one in use. */

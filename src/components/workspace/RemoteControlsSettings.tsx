@@ -10,7 +10,7 @@ import { Switch } from '#nubols/components/ui/switch'
 import { openExternalUrl } from '#nubols/lib/externalLink'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
-import { answerPhone, changePhone, createPhoneCode, fetchPhoneAccess, removePhone, runsAnything, setPhoneAccess, setPhoneAccount, sharedHost, type Phone, type PhoneAccess, type PhoneAccount, type PhoneLevel } from '#nubols/lib/phoneAccess'
+import { answerPhone, changePhone, createPhoneCode, fetchPhoneAccess, lastPhoneAccess, removePhone, runsAnything, setPhoneAccess, setPhoneAccount, sharedHost, type Phone, type PhoneAccount, type PhoneLevel } from '#nubols/lib/phoneAccess'
 import { qrCode } from '#nubols/lib/qrCode'
 
 const POLL_MS = 1500
@@ -120,9 +120,11 @@ function DeviceRows({ phone, sessions, onChange }: { phone: Phone; sessions: Cha
   </>
 }
 
-/** Settings, Remote controls: the user's other devices that control Nubols on this machine. Loaded when opened. */
+/** Settings, Remote controls: the user's other devices that control Nubols on this machine. */
 export function RemoteControlsSettings({ account, transport }: { account?: PhoneAccount; /** This computer's runtime. */ transport: RuntimeTransport }) {
-  const [access, setAccess] = useState<PhoneAccess | null>(null)
+  const [access, setAccess] = useState(() => lastPhoneAccess(transport))
+  // The account only follows an answer from now, not the last one known.
+  const [asked, setAsked] = useState(false)
   const [pairing, setPairing] = useState<{ link: string } | null>(null)
   const [sessions, setSessions] = useState<ChatSession[]>([])
   // What the account lists: null for nothing, undefined while not known.
@@ -142,6 +144,7 @@ export function RemoteControlsSettings({ account, transport }: { account?: Phone
       if (!current) return
       if (sharedHost(next) === null) setShared(null)
       setAccess(next)
+      setAsked(true)
     })
       .catch(reason => { if (current) setError(reason instanceof Error ? reason.message : 'Could not load this page.') })
     return () => { current = false }
@@ -172,12 +175,12 @@ export function RemoteControlsSettings({ account, transport }: { account?: Phone
   }, [waiting, transport])
 
   // The account follows what is true here, also when the address comes up later.
-  const host = access ? sharedHost(access) : undefined
+  const host = access && asked ? sharedHost(access) : undefined
   const name = access?.name ?? ''
   const signedIn = Boolean(account?.signedIn)
   const share = account?.share
   // One switch: while it is on, the account lists this computer. Signing in later, or an earlier version's choice, follows.
-  const unlisted = Boolean(access?.on && access.account === false && signedIn)
+  const unlisted = Boolean(asked && access?.on && access.account === false && signedIn)
   useEffect(() => {
     if (!unlisted) return
     let current = true
@@ -235,7 +238,8 @@ export function RemoteControlsSettings({ account, transport }: { account?: Phone
             Use Nubols on this machine from your phone or another computer. They connect straight to it through Tailscale, a free private network, and you accept each one here. This machine has to stay awake.
             {signedIn && <> Your Nubols Cloud account lists its name and address, never your chats.</>}
           </>}>
-          <Switch aria-label="Allow remote control" checked={access?.on ?? false} disabled={!access}
+          {/* Not drawn off and then flipped: only once it is known. */}
+          {access && <Switch aria-label="Allow remote control" checked={access.on}
             onCheckedChange={on => {
               setPairing(null)
               setAccess(value => value && { ...value, on, ready: false, problem: null })
@@ -247,7 +251,7 @@ export function RemoteControlsSettings({ account, transport }: { account?: Phone
                   throw reason
                 }
               })
-            }} />
+            }} />}
         </SettingsRow>
 
         {access?.on && !access.ready && (
