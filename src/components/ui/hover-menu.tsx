@@ -23,6 +23,8 @@ export interface HoverMenuItem {
   detail?: ReactNode
   /** Draws a divider above this item. */
   separated?: boolean
+  /** Names the group that starts at this item. */
+  heading?: string
 }
 
 /** A cursor that rests this long on another item inside the safe polygon switches to it. */
@@ -170,8 +172,9 @@ export function HoverMenu({ items, onDone, className, flyoutAlign = 'top', onDri
         const flyout = Boolean(item.submenu?.length || item.panel)
         const expanded = open === index
         return (
-          <div key={item.label} className="relative">
+          <div key={`${index} ${item.label}`} className="relative">
             {item.separated && <div role="separator" className="mx-1 my-1 h-px bg-[var(--color-border-subtle)]" />}
+            {item.heading && <p className="px-2 pt-1 pb-1.5 text-ui-xs text-[var(--color-text-disabled)] select-none">{item.heading}</p>}
             {/* With no flyout open, hovering opens one; once open, the safe polygon decides. */}
             <div
               data-menu-row={index}
