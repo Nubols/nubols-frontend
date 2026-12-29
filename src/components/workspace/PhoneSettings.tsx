@@ -4,7 +4,7 @@ import { Button, IconButton } from '#nubols/components/ui/button'
 import { ContextSelect } from '#nubols/components/ui/context-select'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { ConfirmPopover } from '#nubols/components/ui/confirm-popover'
-import { SettingsPage, SettingsRow, SettingsSection } from '#nubols/components/ui/settings-layout'
+import { SettingsRow, SettingsSection } from '#nubols/components/ui/settings-layout'
 import { Switch } from '#nubols/components/ui/switch'
 import { openExternalUrl } from '#nubols/lib/externalLink'
 import { fetchChats, type ChatSession } from '#nubols/lib/api'
@@ -60,11 +60,13 @@ function PhoneRows({ phone, on, sessions, onChange, onRemove }: {
       <ContextSelect ariaLabel={`Sessions of ${phone.name}`} appearance="row" side="bottom" value={phone.sessions ? 'chosen' : 'all'}
         options={[{ value: 'all', label: 'All sessions' }, { value: 'chosen', label: 'Chosen sessions' }]}
         onChange={value => onChange({ sessions: value === 'all' ? null : [] })} />
-      {phone.sessions && (
+    </SettingsRow>
+    {phone.sessions && (
+      <SettingsRow label="Chosen sessions">
         <MultiSelect appearance="row" value={phone.sessions} onChange={chosen => onChange({ sessions: chosen })} placeholder="None chosen" empty="No sessions yet."
           options={sessions.map(session => ({ value: session.name, label: session.display_name || session.name }))} />
-      )}
-    </SettingsRow>
+      </SettingsRow>
+    )}
   </>
 }
 
@@ -132,7 +134,7 @@ export function PhoneSettings() {
   }, [pairing])
 
   return (
-    <SettingsPage title="Phone" description="Use Nubols on this computer from your phone, wherever you are.">
+    <div className="space-y-8">
       <SettingsSection>
         <SettingsRow label="Use from your phone"
           description="Your phone connects straight to this computer through Tailscale, a free private network between your own devices. Nubols Cloud never sees your chats or your phone's key. Nubols keeps running in the background while this is on.">
@@ -205,6 +207,6 @@ export function PhoneSettings() {
         </SettingsSection>
       )}
       {error && <p role="alert" className="text-ui-sm text-[var(--color-status-danger)]">{error}</p>}
-    </SettingsPage>
+    </div>
   )
 }
