@@ -230,7 +230,7 @@ function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl,
         )}
       </div>
       {action && Setup && <Surface bordered variant="settings" density="compact" className="mt-3 overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-3 py-2">
+        <div className={cn('flex items-center justify-between gap-3 px-3 py-2', setupState !== 'done' && 'border-b border-[var(--color-border-subtle)]')}>
           <p role="status" className="text-ui-sm text-[var(--color-text-secondary)]">
             {setupState === 'done' ? `${title} ${action === 'install' ? 'installed' : 'connected'}`
               : setupState === 'checking' ? 'Checking connection…'
@@ -243,7 +243,7 @@ function CliProviderCard({ transport, route, title, icon, loginCommand, helpUrl,
             </Button>
           </div>
         </div>
-        <Setup key={`${action}-${attempt}`} action={action} onExit={finishSetup} />
+        {setupState !== 'done' && <Setup key={`${action}-${attempt}`} action={action} onExit={finishSetup} />}
       </Surface>}
       {error && <FormMessage tone="danger" role="alert" className="mt-2">{error}</FormMessage>}
     </ProviderFrame>
