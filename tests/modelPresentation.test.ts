@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { modelTone, tidyModelName } from '../src/dashboard/modelPresentation'
+import { modelTone } from '../src/dashboard/modelPresentation'
+import { filterModels, modelName, tidyModelName } from '../src/components/ui/runtime-metadata-utils'
 
 describe('tidyModelName', () => {
   test('turns model IDs into readable names', () => {
@@ -12,6 +13,22 @@ describe('tidyModelName', () => {
     expect(tidyModelName('o4-mini')).toBe('o4-mini')
     expect(tidyModelName('')).toBe('Model not recorded')
     expect(tidyModelName('unknown')).toBe('Model not recorded')
+  })
+})
+
+describe('modelName', () => {
+  test('cleans IDs and OpenAI’s dashed names', () => {
+    expect(modelName('claude-haiku-5-5')).toBe('Claude Haiku 5.5')
+    expect(modelName('GPT-6.3-Astra')).toBe('GPT-6.3 Astra')
+    expect(modelName('codex/gpt-6.2-sol')).toBe('GPT-6.2 Sol')
+    expect(modelName('GPT-6.1 Terra')).toBe('GPT-6.1 Terra')
+    expect(modelName('')).toBe('Default model')
+  })
+  test('leaves other IDs and dated ones alone', () => {
+    for (const id of ['qwen3:8b', 'my_model.gguf', 'gpt-oss-120b', 'gpt-5-2025-08-07', 'o4-mini']) expect(modelName(id)).toBe(id)
+  })
+  test('is found by the name it shows', () => {
+    expect(filterModels([{ slug: 'claude-haiku-5-5' }], 'haiku 5.5')).toHaveLength(1)
   })
 })
 

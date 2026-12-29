@@ -27,7 +27,7 @@ import { DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, Document
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
 import { capabilityMetadata } from '../ui/capability-metadata'
 import { ModelIdentity, ModelOption } from '../ui/runtime-metadata'
-import { effortLabel, filterModels, MODEL_SEARCH_THRESHOLD, modelDisplayName, modelForSlug, shortModelName } from '../ui/runtime-metadata-utils'
+import { effortLabel, filterModels, MODEL_SEARCH_THRESHOLD, modelDisplayName, modelForSlug, modelName } from '../ui/runtime-metadata-utils'
 import { ModelSearchEmpty, ModelSearchField } from '../ui/model-select'
 import { Checkbox } from '../ui/form'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
@@ -574,7 +574,7 @@ function AgentRuntimeSelect({ model, effort, defaultModel, isDefaultAgent, model
                 active={model === option.slug}
                 model={option.slug}
                 provider={option.provider}
-                title={shortModelName(option.display_name || option.slug)}
+                title={modelName(option.display_name || option.slug)}
                 onClick={() => chooseOption({ selected: model === option.slug, select: () => onModelChange(option.slug), close: () => setOpen(false), keepOpen: true })}
               />
             ))}

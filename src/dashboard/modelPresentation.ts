@@ -1,35 +1,8 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { companyPresentation } from '../components/ui/model-icon-presentation'
+import { modelName, tidyModelName } from '../components/ui/runtime-metadata-utils'
 import { iconAccent } from '#nubols/lib/iconAccent'
 import { ModelCatalogContext } from '#nubols/lib/providerConfigurationContext'
-
-const UPPER = new Set(['gpt', 'glm', 'gpt-oss'])
-
-/**
- * A readable name for a model ID with no catalog entry: claude-opus-5-5 is
- * "Claude Opus 5.5", gpt-5.2-codex is "GPT-5.2 Codex", kimi-k2.6 is
- * "Kimi K2.6". A trailing date stamp is dropped. Pure, for tests.
- */
-export function tidyModelName(id: string): string {
-  const slug = id.trim().slice(id.trim().lastIndexOf('/') + 1)
-  // Requests saved without a model name, such as Claude Code's own default.
-  if (!slug || slug === 'unknown') return 'Model not recorded'
-  if (/^o\d/i.test(slug)) return slug
-  const parts = slug.split('-').filter(part => !/^\d{8}$/.test(part))
-  const words: string[] = []
-  for (const part of parts) {
-    const previous = words.at(-1)
-    if (previous && /^\d+$/.test(part) && /\d$/.test(previous) && !previous.includes('.')) {
-      words[words.length - 1] = `${previous}.${part}`
-    } else if (UPPER.has(part.toLowerCase())) {
-      words.push(part.toUpperCase())
-    } else {
-      words.push(/^\d/.test(part) ? part : part[0].toUpperCase() + part.slice(1))
-    }
-  }
-  // GPT's version stays attached: GPT-5.2, not GPT 5.2.
-  return words.join(' ').replace(/^GPT (\d)/, 'GPT-$1')
-}
 
 /** Names models the way the model picker does, falling back to a tidied ID. */
 export function useModelName(): (model: string) => string {
@@ -37,7 +10,8 @@ export function useModelName(): (model: string) => string {
   return useMemo(() => (model: string) => {
     const id = model.trim()
     const entry = catalog.find(item => item.slug === id || item.slug.endsWith(`/${id}`) || id.endsWith(`/${item.slug}`))
-    return entry?.display_name?.trim() || tidyModelName(id)
+    const name = entry?.display_name?.trim()
+    return name ? modelName(name) : tidyModelName(id)
   }, [catalog])
 }
 

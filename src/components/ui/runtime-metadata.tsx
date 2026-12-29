@@ -5,7 +5,7 @@ import { capabilityMetadata, type CapabilityKind } from './capability-metadata'
 import { ModelCompanyIcon, ModelSourceIcon } from './model-icon'
 import { cn } from '#nubols/lib/utils'
 import type { SecurityMode } from '#nubols/lib/api'
-import { effortLabel, shortModelName } from './runtime-metadata-utils'
+import { effortLabel, modelName } from './runtime-metadata-utils'
 
 export function ModelIdentity({
   model,
@@ -16,7 +16,7 @@ export function ModelIdentity({
   className,
 }: {
   model: string
-  /** The catalog name; without it the trimmed model ID is shown. */
+  /** The catalog name; without it one made from the model ID is shown. */
   name?: string
   provider?: string
   effort?: string
@@ -26,7 +26,7 @@ export function ModelIdentity({
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1.5', unavailable && 'text-[var(--color-status-warning)]', className)}>
       {unavailable ? <TriangleAlert size={13} className="shrink-0" /> : <ModelCompanyIcon model={model} provider={provider} />}
-      <ModelName name={name?.trim() || shortModelName(model)} />
+      <ModelName name={modelName(name?.trim() || model)} />
       {effort && (
         <>
           <span className="shrink-0 text-[var(--color-text-muted)]">{effortLabel(effort)}</span>

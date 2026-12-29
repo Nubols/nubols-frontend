@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { SearchField } from './search-field'
 import type { ModelInfo } from '../../lib/api'
 import { ModelOption } from './runtime-metadata'
-import { filterModels, MODEL_SEARCH_THRESHOLD, shortModelName } from './runtime-metadata-utils'
+import { filterModels, MODEL_SEARCH_THRESHOLD, modelName } from './runtime-metadata-utils'
 import { chooseOption } from './selection'
 
 export function ModelSearchField({ value, onChange, onSubmit }: {
@@ -60,7 +60,7 @@ export function ModelSelectionList({
           <ModelOption
             model={defaultModel}
             provider={defaultInfo.provider}
-            title={defaultInfo.display_name?.trim() || shortModelName(defaultModel)}
+            title={modelName(defaultInfo.display_name?.trim() || defaultModel)}
             active={value === null || value === defaultModel}
             unavailable={whyUnavailable?.(defaultModel)}
             onClick={() => choose(value === null || value === defaultModel, 'default')}
@@ -71,7 +71,7 @@ export function ModelSelectionList({
             key={`${item.provider}:${item.slug}`}
             model={item.slug}
             provider={item.provider}
-            title={shortModelName(item.display_name || item.slug)}
+            title={modelName(item.display_name || item.slug)}
             active={value === item.slug}
             unavailable={whyUnavailable?.(item.slug)}
             onClick={() => choose(value === item.slug, item.slug)}
