@@ -61,6 +61,23 @@ The composer and sidebar footer then keep clear of rounded screen corners and th
 
 The host supplies native integration and account access. Keep those details out of shared components.
 
+## Machines and remote controls
+
+Every app says **machine** for a runtime the user can open, and **remote
+control** for a device that may use one. Each has one page in Settings, side by
+side in the `CONNECT_GROUP` group:
+
+- `MachinesSettings` lays out the Machines page: the list, **Add machine**, and
+  the chosen machine's details, which the host fills in. Pass it as an
+  `additionalSettingsSections` entry with `group: CONNECT_GROUP`, and open it
+  from `runtimeDirectory.add`.
+- Remote controls is built in where the runtime can accept other devices. A
+  host without that, such as Nubols Cloud, brings its own section with the id
+  `remote-controls`.
+
+Build host pages with `SettingsPage` and `SettingsRow`, so that every title and
+row matches the built-in ones.
+
 ## Usage views
 
 `PersonalDashboard` accepts a `UsageDataSource` from its host. Import both from `@nebula/runtime-ui/dashboard`. Local usage stays local; the UI does not synchronize accounts across devices.

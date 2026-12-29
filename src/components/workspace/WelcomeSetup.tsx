@@ -147,7 +147,7 @@ export function WelcomeSetup({
           {step === 0 && environment === 'remote' && <p className="text-sm leading-6">Set up the model providers and defaults for this remote workspace. Your account identity is managed by your host.</p>}
           {step === 0 && environment === 'local' && (
             <label className="block text-sm">
-              Name this device{' '}
+              Name this machine{' '}
               <span className="text-[var(--color-text-muted)]">(optional)</span>
               <input
                 autoComplete="off"
@@ -158,14 +158,14 @@ export function WelcomeSetup({
                 className={`${fieldControlVariants({ size: 'default' })} mt-2 w-full`}
                 placeholder="Home PC"
               />
-              <span className="mt-2 block leading-6 text-[var(--color-text-muted)]">Your other devices show this name when you connect them.</span>
+              <span className="mt-2 block leading-6 text-[var(--color-text-muted)]">Your other devices show this name for it.</span>
             </label>
           )}
           {step === 0 && environment === 'local' && offerCloud && (
             <label className="mt-6 flex items-start justify-between gap-4">
               <span className="space-y-1">
                 <span className="block text-sm text-[var(--color-text-primary)]">Log into Nubols Cloud</span>
-                <span className="block text-sm leading-6 text-[var(--color-text-muted)]">Have an account? Use your cloud workspace from here too. You log in when this setup ends, or later in Settings, Runtimes.</span>
+                <span className="block text-sm leading-6 text-[var(--color-text-muted)]">Have an account? Use your cloud workspace from here too. You log in when this setup ends, or later in Settings, Machines.</span>
               </span>
               <Switch aria-label="Log into Nubols Cloud" checked={cloud} onCheckedChange={setCloud} className="mt-0.5" />
             </label>

@@ -54,6 +54,12 @@ export function SettingsShell({
     update()
     return () => { observer.disconnect(); nav.removeEventListener('scroll', update) }
   }, [sections])
+  // Opened at a later page, a phone's tabs start out of sight of it.
+  useEffect(() => {
+    const nav = mobileNav.current
+    const tab = nav?.querySelector<HTMLElement>('[aria-current=page]')
+    if (nav && tab) nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2
+  }, [activeSection])
   const normalizedQuery = query.trim().toLowerCase()
   const groups = useMemo(() => {
     const visible = normalizedQuery

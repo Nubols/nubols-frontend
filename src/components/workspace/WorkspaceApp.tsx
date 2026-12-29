@@ -24,6 +24,7 @@ import { LocalSettings } from './LocalSettings'
 import { nameComputer } from '../../lib/phoneAccess'
 import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
+import { CONNECT_GROUP } from './MachinesSettings'
 import { SettingsShell, type SettingsSection } from '#nubols/components/workspace/SettingsShell'
 import { useChats } from '#nubols/hooks/useChats'
 import { WindowDragStrip } from '#nubols/components/ui/window-drag-strip'
@@ -48,9 +49,9 @@ import { workspaceFileLink } from '#nubols/lib/workspacePath'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
   .then(module => ({ default: module.WorkspaceWorkbench })))
-const RemoteAccessSettings = lazy(() => import('#nubols/components/workspace/RemoteAccessSettings')
-  .then(module => ({ default: module.RemoteAccessSettings })))
-const BUILT_IN_SECTIONS = ['general', 'providers', 'models', 'phone', 'workspace', 'appearance']
+const RemoteControlsSettings = lazy(() => import('#nubols/components/workspace/RemoteControlsSettings')
+  .then(module => ({ default: module.RemoteControlsSettings })))
+const BUILT_IN_SECTIONS = ['general', 'providers', 'models', 'workspace', 'appearance']
 const isText = (value: unknown): value is string => typeof value === 'string'
 const EMPTY_NAVIGATION: RuntimeNavigationItem[] = []
 const NO_SECTIONS: NonNullable<RuntimeWorkspaceProps['additionalSettingsSections']> = []
@@ -794,15 +795,17 @@ export default function WorkspaceApp({
   }, [activeChat, selectedAgent, preferences])
 
   // A host that places the phone controls itself needs no page for them.
-  const hostSection = additionalSettingsSections.find(section => section.id === settingsSection && !BUILT_IN_SECTIONS.includes(section.id))
+  const hostSections = additionalSettingsSections.filter(section => !BUILT_IN_SECTIONS.includes(section.id))
+  const hostSection = hostSections.find(section => section.id === settingsSection)
   const settingsSections: SettingsSection[] = [
-    { id: 'general', label: 'General', group: 'Runtime', icon: <Settings2 size={15} /> },
-    { id: 'providers', label: 'Providers', group: 'Runtime', icon: <PlugZap size={15} /> },
-    { id: 'models', label: 'Models', group: 'Runtime', icon: <Bot size={15} /> },
-    ...(phoneAccess ? [{ id: 'remote-access', label: 'Remote access', group: 'Runtime', icon: <Smartphone size={15} /> }] : []),
+    { id: 'general', label: 'General', group: 'This machine', icon: <Settings2 size={15} /> },
+    { id: 'providers', label: 'Providers', group: 'This machine', icon: <PlugZap size={15} /> },
+    { id: 'models', label: 'Models', group: 'This machine', icon: <Bot size={15} /> },
+    ...hostSections.filter(section => section.group === CONNECT_GROUP),
+    ...(phoneAccess ? [{ id: 'remote-controls', label: 'Remote controls', group: CONNECT_GROUP, icon: <Smartphone size={15} /> }] : []),
     { id: 'workspace', label: 'Workspace', group: 'Workspace', icon: <Cpu size={15} /> },
     { id: 'appearance', label: 'Appearance', group: 'Personalize', icon: <Palette size={15} /> },
-    ...additionalSettingsSections.filter(section => !BUILT_IN_SECTIONS.includes(section.id)),
+    ...hostSections.filter(section => section.group !== CONNECT_GROUP),
   ]
 
   // ── Send ──────────────────────────────────────────────────────────────────────
@@ -1166,7 +1169,7 @@ export default function WorkspaceApp({
                 {hostSection ? (
                   hostSection.content
                 ) : settingsSection === 'providers' ? (
-                  <SettingsPage title="Providers" description="Sign-ins and keys stay in this runtime; the app only sees whether each provider is connected.">
+                  <SettingsPage title="Providers" description="Sign-ins and keys stay on this machine; the app only sees whether each provider is connected.">
                     <ProviderSettings
                       transport={activeTransport}
                       environment={environment}
@@ -1176,8 +1179,8 @@ export default function WorkspaceApp({
                   </SettingsPage>
                 ) : settingsSection === 'appearance' ? (
                   <AppearanceSettings />
-                ) : settingsSection === 'remote-access' ? (
-                  <SettingsPage title="Remote access" description="Who can use Nubols on this computer.">{phoneAccess && <Suspense fallback={null}><RemoteAccessSettings account={phoneAccount} /></Suspense>}</SettingsPage>
+                ) : settingsSection === 'remote-controls' && phoneAccess ? (
+                  <SettingsPage title="Remote controls" description="The devices that can control Nubols on this machine."><Suspense fallback={null}><RemoteControlsSettings account={phoneAccount} /></Suspense></SettingsPage>
                 ) : (
                   <LocalSettings key={settingsSection} environment={environment} section={settingsSection} profile={profile} models={models}
                     runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}

@@ -1012,7 +1012,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
             <button type="button" onClick={() => { directory?.add?.(); if (mobile) setCollapsed(true) }}
               className="sidebar-row ml-0.5 !px-0 flex w-[calc(100%-0.125rem)] cursor-pointer items-center text-left text-ui-md text-[var(--color-text-muted)] select-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
               <span className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center"><Plus size={15} aria-hidden="true" /></span>
-              Add runtime
+              Add machine
             </button>
           </div>
         )}
@@ -1083,12 +1083,12 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           {!rail && !addInWords && directory?.add && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" aria-label="Add runtime" onClick={() => { directory.add!(); if (mobile) setCollapsed(true) }}
+                <Button variant="ghost" aria-label="Add machine" onClick={() => { directory.add!(); if (mobile) setCollapsed(true) }}
                   className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center border-0 p-0 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]">
                   <Plus aria-hidden="true" className="!size-[15px] shrink-0" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="top">Add runtime</TooltipContent>
+              <TooltipContent side="top">Add machine</TooltipContent>
             </Tooltip>
           )}
         </div>

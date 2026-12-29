@@ -146,10 +146,10 @@ export function LocalSettings({
             description="Model and starting-folder preferences apply to new chats in this workspace. They are saved in this browser and do not change your account."
           />
         ) : (
-          <DeviceName account={phoneAccount} />
+          <MachineName account={phoneAccount} />
         )}
         {onWelcome && (
-          <SettingsRow label="Welcome setup" description="Device name, providers and default model, step by step.">
+          <SettingsRow label="Welcome setup" description="Machine name, providers and default model, step by step.">
             <Button variant="secondary" size="small" onClick={onWelcome}>Run again</Button>
           </SettingsRow>
         )}
@@ -160,7 +160,7 @@ export function LocalSettings({
 }
 
 /** This computer's name on the owner's other devices. Only where another device can connect. */
-function DeviceName({ account }: { account?: PhoneAccount }) {
+function MachineName({ account }: { account?: PhoneAccount }) {
   const [saved, setSaved] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -184,8 +184,8 @@ function DeviceName({ account }: { account?: PhoneAccount }) {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not save the name.') }
   }
   return (
-    <SettingsRow label="Device name" htmlFor="settings-device-name" description={error || 'What your other devices call this computer.'}>
-      <input id="settings-device-name" placeholder="Home PC" value={name} maxLength={60} autoComplete="off" spellCheck={false}
+    <SettingsRow label="Machine name" htmlFor="settings-machine-name" description={error || 'What your other devices call this machine.'}>
+      <input id="settings-machine-name" placeholder="Home PC" value={name} maxLength={60} autoComplete="off" spellCheck={false}
         onChange={event => setName(event.target.value)} onBlur={() => void save()}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
         className={`${settingsFieldClassName} w-full sm:w-64`} />

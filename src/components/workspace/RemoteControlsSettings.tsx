@@ -28,7 +28,7 @@ function QrCode({ text }: { text: string }) {
     return { size: rows.length + 8, path: rows.flatMap((row, y) => row.map((dark, x) => dark ? `M${x + 4} ${y + 4}h1v1h-1z` : '')).join('') }
   }, [text])
   return (
-    <svg role="img" aria-label="QR code to connect a device" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges"
+    <svg role="img" aria-label="QR code to add a remote control" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges"
       className="size-52 shrink-0 rounded-[var(--radius-control)] bg-white">
       <path d={path} fill="#000" />
     </svg>
@@ -37,13 +37,13 @@ function QrCode({ text }: { text: string }) {
 
 const LEVELS: { value: PhoneLevel; label: string; description: string }[] = [
   { value: 'view', label: 'View only', description: 'Reads sessions. It cannot send messages.' },
-  { value: 'ask', label: 'Ask first', description: 'Sends messages. Commands and file changes wait for your approval on this computer.' },
+  { value: 'ask', label: 'Ask first', description: 'Sends messages. Commands and file changes wait for your approval on this machine.' },
   { value: 'full', label: 'Full access', description: 'Approves and runs anything, as you do here. Only for a device you keep locked.' },
 ]
 
 type Change = Partial<Pick<Phone, 'name' | 'level' | 'sessions'>>
 
-/** An accepted device: its name and last use, and its settings once opened. */
+/** An accepted remote control: its name and last use, and its settings once opened. */
 function Device({ phone, on, sessions, onChange, onRemove }: {
   phone: Phone
   on: boolean
@@ -66,8 +66,8 @@ function Device({ phone, on, sessions, onChange, onRemove }: {
           {on ? `${lastUsed(phone.seen)} · ${LEVELS.find(level => level.value === phone.level)?.label}` : 'Cannot connect while this is off'}
         </span>
       </button>
-      <ConfirmPopover title={`Remove ${phone.name}?`} description="It loses access at once. To use it again, connect it with a new code."
-        onConfirm={onRemove}
+      <ConfirmPopover title={`Remove ${phone.name}?`} description="It loses access at once. To use it again, add it again."
+        confirmLabel="Remove" onConfirm={onRemove}
         trigger={<IconButton label={`Remove ${phone.name}`} variant="ghost"><Trash2 size={15} /></IconButton>} />
     </div>
     {open && <div className="divide-y divide-[var(--color-border-subtle)] border-t border-[var(--color-border-subtle)] pl-6">
@@ -100,8 +100,8 @@ function DeviceRows({ phone, sessions, onChange }: { phone: Phone; sessions: Cha
   </>
 }
 
-/** Who may use this computer's runtime: the user's own other devices. Loaded when opened. */
-export function RemoteAccessSettings({ account }: { account?: PhoneAccount }) {
+/** Settings, Remote controls: the user's other devices that control Nubols on this machine. Loaded when opened. */
+export function RemoteControlsSettings({ account }: { account?: PhoneAccount }) {
   const [access, setAccess] = useState<PhoneAccess | null>(null)
   const [pairing, setPairing] = useState<{ link: string } | null>(null)
   const [sessions, setSessions] = useState<ChatSession[]>([])
@@ -199,7 +199,7 @@ export function RemoteAccessSettings({ account }: { account?: PhoneAccount }) {
   const choosingFor = access?.phones.find(phone => phone.id === accepted)
   if (choosingFor) return (
     <div className="space-y-5">
-      <SettingsSection title={`${choosingFor.name} is connected`} description="Choose what it can do on this computer. You can change this here at any time.">
+      <SettingsSection title={`${choosingFor.name} can control this machine`} description="Choose what it can do. You can change this here at any time.">
         <DeviceRows phone={choosingFor} sessions={sessions} onChange={change(choosingFor)} />
       </SettingsSection>
       {error && <p role="alert" className="text-ui-sm text-[var(--color-status-danger)]">{error}</p>}
@@ -210,12 +210,12 @@ export function RemoteAccessSettings({ account }: { account?: PhoneAccount }) {
   return (
     <div className="space-y-8">
       <SettingsSection>
-        <SettingsRow label="Allow remote access"
+        <SettingsRow label="Allow remote control"
           description={<>
-            Your other devices connect straight to this computer through Tailscale, a free private network, and you accept each one here. This computer has to stay awake.
+            Use Nubols on this machine from your phone or another computer. They connect straight to it through Tailscale, a free private network, and you accept each one here. This machine has to stay awake.
             {signedIn && <> Your Nubols Cloud account lists its name and address, never your chats.</>}
           </>}>
-          <Switch aria-label="Allow remote access" checked={access?.on ?? false} disabled={!access}
+          <Switch aria-label="Allow remote control" checked={access?.on ?? false} disabled={!access}
             onCheckedChange={on => {
               setPairing(null)
               setAccess(value => value && { ...value, on, ready: false, problem: null })
@@ -241,7 +241,7 @@ export function RemoteAccessSettings({ account }: { account?: PhoneAccount }) {
         )}
 
         {access?.request && (
-          <SettingsRow label={<><Smartphone size={15} aria-hidden="true" />{access.request.name} wants to connect</>}
+          <SettingsRow label={<><Smartphone size={15} aria-hidden="true" />{access.request.name} wants to control this machine</>}
             description={<>Accept it only if that device shows <strong className="font-semibold tabular-nums text-[var(--color-text-primary)]">{access.request.number}</strong>.</>}>
             <Button variant="ghost" size="small" onClick={() => void answer(access.request!.number, false)}>Refuse</Button>
             <Button variant="primary" size="small" onClick={() => void answer(access.request!.number, true)}>Accept</Button>
@@ -249,7 +249,7 @@ export function RemoteAccessSettings({ account }: { account?: PhoneAccount }) {
         )}
 
         {access?.ready && !pairing && !access.request && (
-          <SettingsRow label="Connect a device" description="Shows a code to scan. It works once, for five minutes.">
+          <SettingsRow label="Add a remote control" description={signedIn ? 'A device logged into your Nubols Cloud account finds this machine by itself. For any other, show a code to scan.' : 'Shows a code to scan. It works once, for five minutes.'}>
             <Button variant="secondary" size="small" onClick={() => void connect()}>Show code</Button>
           </SettingsRow>
         )}
@@ -259,9 +259,9 @@ export function RemoteAccessSettings({ account }: { account?: PhoneAccount }) {
             <QrCode text={pairing.link} />
             <div className="min-w-0 space-y-3 text-ui-sm leading-5 text-[var(--color-text-muted)]">
               <ol className="list-decimal space-y-1.5 pl-4">
-                <li>On your phone, install Tailscale and sign in with the same account as on this computer.</li>
+                <li>On your phone, install Tailscale and sign in with the same account as on this machine.</li>
                 <li>Open <strong className="font-medium text-[var(--color-text-primary)]">nubols.com/app</strong> and add it to your home screen.</li>
-                <li>Open it from there, choose <strong className="font-medium text-[var(--color-text-primary)]">Connect to an existing device</strong> and scan this code.</li>
+                <li>Open it from there, choose <strong className="font-medium text-[var(--color-text-primary)]">My computer</strong> and scan this code.</li>
                 <li>Check that both screens show the same number, and accept it here.</li>
               </ol>
               <div className="flex gap-2">
@@ -276,7 +276,7 @@ export function RemoteAccessSettings({ account }: { account?: PhoneAccount }) {
       </SettingsSection>
 
       {access && access.phones.length > 0 && (
-        <SettingsSection title="Devices" description="A device you do not use for 10 days is removed.">
+        <SettingsSection title="Allowed" description="One you do not use for 10 days is removed.">
           {access.phones.map(phone => (
             <Device key={phone.id} phone={phone} on={access.on} sessions={sessions} onChange={change(phone)}
               onRemove={() => void run(async () => setAccess(await removePhone(phone.id)))} />

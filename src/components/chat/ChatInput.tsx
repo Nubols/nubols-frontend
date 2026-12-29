@@ -787,10 +787,10 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
                         <p className="mobile-menu-description mt-1 text-ui-xs leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
                       </div>
                       {runtime && (runtime.onSelect && (runtime.options?.length ?? 0) > 1
-                        ? <ContextSelect value={runtime.options!.find(option => option.active)?.id ?? ''} ariaLabel="Runtime" side="bottom" surface="overlay" contentWidth="w-(--radix-popover-trigger-width)"
+                        ? <ContextSelect value={runtime.options!.find(option => option.active)?.id ?? ''} ariaLabel="Machine" side="bottom" surface="overlay" contentWidth="w-(--radix-popover-trigger-width)"
                             options={runtime.options!.map(option => ({ value: option.id, label: option.label, icon: <Server size={13} /> }))}
                             onChange={id => { if (!runtime.options!.find(option => option.id === id)?.active) runtime.onSelect?.(id) }} />
-                        : <div aria-label={`Runtime: ${runtime.label}`} className="ui-border-control flex h-(--control-height-sm) items-center gap-2 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-xs text-white/60 select-none">
+                        : <div aria-label={`Machine: ${runtime.label}`} className="ui-border-control flex h-(--control-height-sm) items-center gap-2 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-xs text-white/60 select-none">
                             <Server size={13} className="shrink-0 text-white/40" /><span className="truncate">{runtime.label}</span>
                           </div>)}
                       <div className="flex gap-1.5">
