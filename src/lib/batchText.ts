@@ -1,16 +1,41 @@
+import { REPLAY_WINDOW_MS } from './streamReveal'
+
 interface StreamEvent { type: string; content?: unknown }
 
-/** How long streamed text is gathered before it is shown. Its words fade in one after another over that time. */
+/** How often streamed text is shown. Its words fade in one after another over that time. */
 export const TEXT_BATCH_MS = 50
+/** A pause this long between two pieces means the text comes in bursts. */
+const BURST_PAUSE_MS = 100
+/** A burst is spread over the longest pause seen in this time, */
+const PAUSE_MEMORY_MS = 1500
+/** but never over more than this, which is as far as the text can trail the model. */
+export const MAX_SPREAD_MS = 600
+/** More text than this at once is not a model writing: it shows without waiting. */
+export const MAX_PACED_CHARACTERS = 1500
 
 /**
- * Joins the text (or thinking) that arrives within TEXT_BATCH_MS into one
- * event, so a fast model does not make the app render for every few letters.
+ * Shows streamed text (or thinking) at an even pace.
+ *
+ * What arrives within TEXT_BATCH_MS is joined into one event, so a fast model
+ * does not make the app render for every few letters. Some models send a few
+ * lines at once and then nothing for half a second; those lines are let out
+ * bit by bit over the pause that is likely to follow, so lines, list marks and
+ * table rows appear one after another too, not just their words. Text that
+ * already arrives steadily is not held back.
+ *
  * The first text, and any other event, goes through at once and in order.
+ * `replay`: the stream opens with text written before, shown at once.
  */
-export function batchText<T extends StreamEvent>(onEvent: (event: T) => void) {
+export function batchText<T extends StreamEvent>(onEvent: (event: T) => void, { replay = false } = {}) {
   let waiting: T | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
+  const steadyUntil = replay ? performance.now() + REPLAY_WINDOW_MS : 0
+  let lastArrival: number | null = null
+  let lastTick = 0
+  /** When the waiting text should have been let out. */
+  let due = 0
+  let pauses: { at: number; length: number }[] = []
+
   const flush = () => {
     if (timer !== null) clearTimeout(timer)
     timer = null
@@ -18,26 +43,58 @@ export function batchText<T extends StreamEvent>(onEvent: (event: T) => void) {
     waiting = null
     if (event) onEvent(event)
   }
+  const arrived = (now: number) => {
+    const pause = lastArrival === null ? 0 : now - lastArrival
+    lastArrival = now
+    if (pause < BURST_PAUSE_MS || now < steadyUntil) return
+    pauses = [...pauses.filter(({ at }) => now - at < PAUSE_MEMORY_MS), { at: now, length: pause }]
+    due = now + Math.min(MAX_SPREAD_MS, Math.max(...pauses.map(({ length }) => length)))
+  }
+  /** Lets out the share of the waiting text that this moment is due. */
+  const release = (now: number) => {
+    const event = waiting!
+    const text = event.content as string
+    const left = due - lastTick
+    const share = left > 0 && text.length <= MAX_PACED_CHARACTERS ? (now - lastTick) / left : 1
+    lastTick = now
+    const cut = share >= 1 ? text.length : wordEnd(text, Math.ceil(text.length * share))
+    waiting = cut < text.length ? { ...event, content: text.slice(cut) } : null
+    onEvent(cut < text.length ? { ...event, content: text.slice(0, cut) } : event)
+  }
   const tick = () => {
     timer = null
     if (!waiting) return
-    flush()
     timer = setTimeout(tick, TEXT_BATCH_MS)
+    release(performance.now())
   }
   const push = (event: T) => {
     if ((event.type !== 'text' && event.type !== 'thinking') || typeof event.content !== 'string') {
       flush()
+      lastArrival = null
       onEvent(event)
       return
     }
+    const now = performance.now()
+    arrived(now)
     if (waiting?.type === event.type) {
       waiting = { ...waiting, content: `${waiting.content as string}${event.content}` }
       return
     }
     if (waiting) flush()
-    if (timer !== null) { waiting = event; return }
-    onEvent(event)
+    waiting = event
+    if (timer !== null) return
+    // Nothing was shown for a while: this piece starts now, as if a tick had just passed.
+    lastTick = now - TEXT_BATCH_MS
     timer = setTimeout(tick, TEXT_BATCH_MS)
+    release(now)
   }
   return { push, flush }
+}
+
+/** The end of the word at `index`, so text is not cut inside one. */
+function wordEnd(text: string, index: number): number {
+  const rest = text.slice(index).search(/\s/)
+  if (rest >= 0 && rest <= 40) return index + rest
+  // No spaces nearby, as in Chinese: only keep a character's two halves together.
+  return /[\uD800-\uDBFF]/.test(text[index - 1] ?? '') ? index + 1 : index
 }

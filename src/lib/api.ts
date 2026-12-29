@@ -1122,7 +1122,7 @@ export function reconnectStream(
   onDone: () => void,
   onNotFound: () => void,
 ): () => void {
-  const live = batchText(onEvent)
+  const live = batchText(onEvent, { replay: true })
   const subscription = transport.stream<SSEEvent>(
     `/chat/${encodeURIComponent(chatName)}/stream`,
     {
@@ -1141,7 +1141,7 @@ export function streamHookEvents(
   onEvent: (event: HookSSEEvent) => void,
   onError: (err: Error) => void,
 ): () => void {
-  const live = batchText(onEvent)
+  const live = batchText(onEvent, { replay: true })
   const subscription = transport.stream<HookSSEEvent>(
     `/chat/${encodeURIComponent(chatName)}/events`,
     { onEvent: live.push, onError: error => { live.flush(); onError(error) } },
