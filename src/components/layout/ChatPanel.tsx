@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { MessageList, type OlderMessages } from '#nubols/components/chat/MessageList'
 import { Skeleton } from '#nubols/components/ui/skeleton'
@@ -133,7 +134,8 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
       setComposerHeight(currentHeight => currentHeight === nextHeight ? currentHeight : nextHeight)
     }
     measure()
-    const observer = new ResizeObserver(measure)
+    // Before the frame is drawn: otherwise the box moves first and covers the text until the next one.
+    const observer = new ResizeObserver(() => flushSync(measure))
     observer.observe(composer)
     return () => observer.disconnect()
   }, [])

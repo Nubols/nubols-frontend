@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useLayoutEffect, useState, type RefObject } from 'react'
 
 /** How long an iPhone may still move things after the keyboard starts to open or close. */
 const SETTLES_MS = 900
@@ -10,7 +10,7 @@ const SETTLES_MS = 900
  */
 export function useKeyboardHeight(active: boolean, screenRef: RefObject<HTMLElement | null>): number {
   const [height, setHeight] = useState(0)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const viewport = window.visualViewport
     if (!active || !viewport) return
     let frame = 0, until = 0
@@ -34,6 +34,7 @@ export function useKeyboardHeight(active: boolean, screenRef: RefObject<HTMLElem
     document.addEventListener('focusin', changed)
     return () => {
       cancelAnimationFrame(frame)
+      setHeight(0) // the next time starts from what is there then
       viewport.removeEventListener('resize', changed)
       viewport.removeEventListener('scroll', changed)
       document.removeEventListener('focusin', changed)
