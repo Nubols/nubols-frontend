@@ -16,7 +16,8 @@ const Tab = ({ icon, label }: { icon: ReactNode; label: string }) => <>
 /** The sidebar's pages, menu, settings, search and new session on a phone: at the bottom, in reach of the thumb. */
 export function PhoneSidebarBar({ pages, machine, menu, onMenuDone, onSettings, onSearch, onNew }: {
   pages: { id: string; label: string; icon: ReactNode; active: boolean; onSelect: () => void }[]
-  machine: { label: string; icon: ReactNode }
+  /** The name of the device this app runs on. */
+  machine: string
   menu: HoverMenuItem[]
   onMenuDone: () => void
   onSettings: () => void
@@ -39,7 +40,9 @@ export function PhoneSidebarBar({ pages, machine, menu, onMenuDone, onSettings, 
           <PopoverContent side="top" align="end" sideOffset={8} className="w-56 p-1.5"
             // Settings, opened from here, may already hold the focus.
             onCloseAutoFocus={event => { if (document.activeElement?.closest('[aria-modal="true"]')) event.preventDefault() }}>
-            <p className="flex items-center gap-2 px-2.5 py-2 text-ui-sm text-[var(--color-text-muted)] [&_svg]:size-3.5 [&_svg]:shrink-0">{machine.icon}<span className="truncate">{machine.label}</span></p>
+            <div className="mb-1 border-b border-[var(--color-border-subtle)] px-2 py-2">
+              <p className="truncate text-ui-sm font-medium text-[var(--color-text-primary)]">{machine}</p>
+            </div>
             <HoverMenu items={menu} onDone={() => { setMenuOpen(false); onMenuDone() }} />
           </PopoverContent>
         </Popover>

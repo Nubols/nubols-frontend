@@ -1003,7 +1003,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
             { id: 'connections', label: 'Capabilities', icon: <Blocks />, active: activeView === 'connections', onSelect: () => selectFromSidebar(onConnections) },
             ...externalNavigation.map(item => ({ id: item.id, label: item.label, icon: item.icon, active: item.active ?? false, onSelect: () => selectFromSidebar(item.onSelect) })),
           ]}
-          machine={{ label: footerLabel, icon: directory?.device?.icon ?? <Monitor /> }}
+          machine={footerLabel}
           menu={[
             ...footerIdentityMenuItems.filter(item => item.label !== 'Settings'),
             ...directory?.add ? [{ label: 'Add machine', icon: <Plus size={14} />, onSelect: directory.add }] : [],
