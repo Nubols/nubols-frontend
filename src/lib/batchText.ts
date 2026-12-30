@@ -1,6 +1,9 @@
 import { REPLAY_WINDOW_MS } from './streamReveal'
 
-interface StreamEvent { type: string; content?: unknown }
+interface StreamEvent { type: string; content?: unknown; status?: unknown }
+
+/** Events that end a reply whose text may still be on its way to the screen. */
+const ENDS = new Set(['hook_end', 'background_end', 'live_run_end'])
 
 /** How often streamed text is shown. Its words fade in one after another over that time. */
 export const TEXT_BATCH_MS = 50
@@ -23,7 +26,9 @@ export const MAX_PACED_CHARACTERS = 1500
  * table rows appear one after another too, not just their words. Text that
  * already arrives steadily is not held back.
  *
- * The first text, and any other event, goes through at once and in order.
+ * The first text, and any other event, goes through at once and in order. Only
+ * the end of a reply waits for the text before it: showing the rest at once
+ * would make the chat jump by a few lines just as the reply ends.
  * `replay`: the stream opens with text written before, shown at once.
  */
 export function batchText<T extends StreamEvent>(onEvent: (event: T) => void, { replay = false } = {}) {
@@ -35,6 +40,9 @@ export function batchText<T extends StreamEvent>(onEvent: (event: T) => void, { 
   /** When the waiting text should have been let out. */
   let due = 0
   let pauses: { at: number; length: number }[] = []
+  /** The end of the reply, and what came after it, waiting for its text. */
+  const held: T[] = []
+  let onFinished: (() => void) | null = null
 
   const flush = () => {
     if (timer !== null) clearTimeout(timer)
@@ -42,6 +50,15 @@ export function batchText<T extends StreamEvent>(onEvent: (event: T) => void, { 
     const event = waiting
     waiting = null
     if (event) onEvent(event)
+    for (const next of held.splice(0)) onEvent(next)
+  }
+  /** All the text is shown: now its end, and what followed. */
+  const drained = () => {
+    for (const next of held.splice(0)) push(next)
+    if (waiting) return
+    const finished = onFinished
+    onFinished = null
+    finished?.()
   }
   const arrived = (now: number) => {
     const pause = lastArrival === null ? 0 : now - lastArrival
@@ -66,8 +83,13 @@ export function batchText<T extends StreamEvent>(onEvent: (event: T) => void, { 
     if (!waiting) return
     timer = setTimeout(tick, TEXT_BATCH_MS)
     release(performance.now())
+    if (!waiting) drained()
   }
   const push = (event: T) => {
+    if (waiting && (held.length > 0 || (ENDS.has(event.type) && event.status !== 'cancelled'))) {
+      held.push(event)
+      return
+    }
     if ((event.type !== 'text' && event.type !== 'thinking') || typeof event.content !== 'string') {
       flush()
       lastArrival = null
@@ -88,7 +110,17 @@ export function batchText<T extends StreamEvent>(onEvent: (event: T) => void, { 
     timer = setTimeout(tick, TEXT_BATCH_MS)
     release(now)
   }
-  return { push, flush }
+  /** The stream is over: calls `done` once all its text is shown. */
+  const finish = (done: () => void) => {
+    if (waiting) onFinished = done
+    else done()
+  }
+  /** Shows what is left at once; the end that was waiting for it no longer comes. */
+  const stop = () => {
+    onFinished = null
+    flush()
+  }
+  return { push, flush, finish, stop }
 }
 
 /** The end of the word at `index`, so text is not cut inside one. */

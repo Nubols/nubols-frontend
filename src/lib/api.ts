@@ -1106,10 +1106,10 @@ export function streamMessage(
       body: JSON.stringify(body),
     },
     onEvent: live.push,
-    onDone: () => { live.flush(); onDone() },
-    onError: error => { live.flush(); onError(error) },
+    onDone: () => live.finish(onDone),
+    onError: error => { live.stop(); onError(error) },
   })
-  return () => { live.flush(); subscription.cancel() }
+  return () => { live.stop(); subscription.cancel() }
 }
 
 // Reconnect to a turn that is still streaming on the server.
@@ -1129,11 +1129,11 @@ export function reconnectStream(
       completeStatuses: [204, 404],
       onCompleteStatus: onNotFound,
       onEvent: live.push,
-      onDone: () => { live.flush(); onDone() },
-      onError: () => { live.flush(); onNotFound() },
+      onDone: () => live.finish(onDone),
+      onError: () => { live.stop(); onNotFound() },
     },
   )
-  return () => { live.flush(); subscription.cancel() }
+  return () => { live.stop(); subscription.cancel() }
 }
 
 export function streamHookEvents(
@@ -1144,9 +1144,9 @@ export function streamHookEvents(
   const live = batchText(onEvent, { replay: true })
   const subscription = transport.stream<HookSSEEvent>(
     `/chat/${encodeURIComponent(chatName)}/events`,
-    { onEvent: live.push, onError: error => { live.flush(); onError(error) } },
+    { onEvent: live.push, onError: error => { live.stop(); onError(error) } },
   )
-  return () => { live.flush(); subscription.cancel() }
+  return () => { live.stop(); subscription.cancel() }
 }
 
 // Streams status for every active run so activity indicators can update in

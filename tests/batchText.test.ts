@@ -57,3 +57,43 @@ test('steady text is not held back, and a huge burst or a replay shows at once',
   expect(results[1].shown).toHaveLength(2)
   expect(results[2].shown).toHaveLength(2)
 })
+
+test('the end of a reply waits for its last text; stopping does not', async () => {
+  const order: string[] = []
+  const make = () => batchText<{ type: string; content?: string; status?: string }>(event => order.push(event.type === 'text' ? 'text' : event.type))
+  // A burst is still being let out when the stream closes.
+  const burst = async (batch: ReturnType<typeof make>) => { batch.push(text('One ')); await Bun.sleep(300); batch.push(text(words(40))) }
+  const ended = make()
+  await burst(ended)
+  ended.finish(() => order.push('done'))
+  expect(order.at(-1)).toBe('text')
+  await Bun.sleep(400)
+  expect(order.filter(step => step === 'text').length).toBeGreaterThan(4)
+  expect(order.at(-1)).toBe('done')
+  // Nothing left to show: it ends at once.
+  ended.finish(() => order.push('done again'))
+  expect(order.at(-1)).toBe('done again')
+
+  // A run's end sent as an event keeps its place before what follows it.
+  order.length = 0
+  const run = make()
+  await burst(run)
+  run.push({ type: 'live_run_end' })
+  run.push({ type: 'user_message' })
+  expect(order.at(-1)).toBe('text')
+  await Bun.sleep(400)
+  expect(order.slice(-2)).toEqual(['live_run_end', 'user_message'])
+
+  // Stopped: what arrived shows at once.
+  order.length = 0
+  const cancelled = make()
+  await burst(cancelled)
+  cancelled.push({ type: 'live_run_end', status: 'cancelled' })
+  expect(order.at(-1)).toBe('live_run_end')
+  const left = make()
+  await burst(left)
+  left.finish(() => order.push('done'))
+  left.stop()
+  await Bun.sleep(400)
+  expect(order).not.toContain('done')
+})

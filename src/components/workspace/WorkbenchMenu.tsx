@@ -89,8 +89,8 @@ export function WorkbenchMenu({
   }, [])
   const placed = useRef(false)
   useLayoutEffect(() => {
-    // Elsewhere its width shows or hides it.
-    if (!drawer && panelRef.current) panelRef.current.style.transform = panelRef.current.style.visibility = panelRef.current.style.transition = ''
+    // Elsewhere its width shows or hides it, with the transition SidePanel gives it: leave that one.
+    if (!drawer && panelRef.current) panelRef.current.style.transform = panelRef.current.style.visibility = ''
     // A swipe has already put it there.
     if (drawer && !(placed.current && opened.current === open)) place(open ? window.innerWidth : 0, !reduceMotion && placed.current)
     opened.current = open
