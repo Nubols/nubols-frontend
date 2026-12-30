@@ -20,7 +20,6 @@ import { apiUsage, byUsage, costSourceSummary, currentWindow, missingLimitsNote,
 import {
   Button,
   ContentContainer,
-  IconButton,
   ModelCompanyIcon,
   ModelSourceIcon,
   PageHeader,
@@ -30,7 +29,8 @@ import {
   TabsTrigger,
   TooltipProvider,
 } from './components'
-import { CircleAlert, RefreshCw, X } from 'lucide-react'
+import { PageClose } from '#nubols/components/ui/page-close'
+import { CircleAlert, RefreshCw } from 'lucide-react'
 import { BsAnthropic, BsOpenai } from 'react-icons/bs'
 import { SiX } from 'react-icons/si'
 import { FcGoogle } from 'react-icons/fc'
@@ -348,11 +348,7 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
                 />
                 Refresh
               </Button>
-              {onClose && (
-                <IconButton label="Back to Dashboard" variant="primary" onClick={onClose}>
-                  <X size={16} />
-                </IconButton>
-              )}
+              {onClose && <PageClose label="Back to Dashboard" onClick={onClose} />}
             </div>
           )}
         />

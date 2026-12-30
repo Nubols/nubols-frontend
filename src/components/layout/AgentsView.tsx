@@ -2,12 +2,13 @@ import { EffortSlider } from '../ui/effort-slider'
 import { useModelAccent } from '#nubols/hooks/useModelAccent'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useId, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ChevronDown, ChevronsUpDown, Plus, Save, Wrench, X, RotateCcw } from 'lucide-react'
+import { ChevronDown, ChevronsUpDown, Plus, Save, Wrench, RotateCcw } from 'lucide-react'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { chooseOption } from '../ui/selection'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
-import { Button, IconButton } from '#nubols/components/ui/button'
+import { Button } from '#nubols/components/ui/button'
+import { PageClose } from '#nubols/components/ui/page-close'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
@@ -242,13 +243,7 @@ export function AgentsView({
                 </Button>}
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <IconButton
-                      onClick={closeEditor}
-                      label="Close agent builder"
-                      variant="primary"
-                    >
-                      <X size={16} />
-                    </IconButton>
+                    <PageClose onClick={closeEditor} label="Close agent builder" />
                   </TooltipTrigger>
                   <TooltipContent side="bottom">{locked ? 'Close' : 'Close & Discard changes'}</TooltipContent>
                 </Tooltip>
@@ -267,7 +262,8 @@ export function AgentsView({
 
           {locked && !unreachable && <div className="shader-legible mb-4 text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{locked}</p></div>}
           {creating ? (
-            <div className="contents" inert={Boolean(locked)}><AgentBuilder
+            <AgentBuilder
+              readOnly={Boolean(locked)}
               key={editingName ?? 'new-agent'}
               draft={draft}
               mcps={mcps}
@@ -282,7 +278,7 @@ export function AgentsView({
               editingName={editingName}
               currentRuntime={currentRuntime}
               shipped={profile?.instructions}
-            /></div>
+            />
           ) : unreachable ? (
             <div role="status" className="shader-legible text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{unreachable}</p></div>
           ) : (
@@ -343,8 +339,10 @@ export function AgentsView({
 }
 
 function AgentBuilder({
-  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, currentRuntime, shipped, onUpdate,
+  draft, mcps, capabilities, models, defaultModel, inheritedReasoningEffort, feedback, editingName, toolNames, ordinaryTools, currentRuntime, shipped, readOnly, onUpdate,
 }: {
+  /** It can be read here, not changed. */
+  readOnly: boolean
   draft: AgentDraft
   mcps: McpInfo[]
   capabilities: CapabilityCatalog | null
@@ -472,8 +470,8 @@ function AgentBuilder({
 
   return (
     <DocumentEditor>
-      <DocumentLayout aside={settings}>
-        <DocumentIdentity
+      <DocumentLayout aside={<div className="contents" inert={readOnly}>{settings}</div>}>
+        <DocumentIdentity inert={readOnly}
           icon={currentRuntime && <AgentIconPicker agent={draft} onChange={change => 'icon' in change ? onUpdate('icon', change.icon) : onUpdate('color', change.color)} className="size-10 [&>svg]:size-[18px]" />}
           name={editingName ? formatName(editingName) : draft.name}
           description={draft.description}
@@ -484,13 +482,13 @@ function AgentBuilder({
         />
         <DocumentSection title="Instructions" className="flex flex-1 flex-col"
           description={shipped !== undefined ? <><HelpHint label="About the date variable" term={<code>{'{{date}}'}</code>}>Changes once a day. The first message of a chat after that misses the provider’s cache, so the whole conversation is read again at full price. Without it, the agent can still check the date with a command.</HelpHint> and <code>{'{{model}}'}</code> become today’s date and the current model.</> : undefined}
-          action={editingName === 'Default' && shipped !== undefined && (!draft.baseInstructions || draft.prompt.trim()) && (
+          action={!readOnly && editingName === 'Default' && shipped !== undefined && (!draft.baseInstructions || draft.prompt.trim()) && (
             <Button variant="ghost" size="compact" className="shrink-0 gap-1.5 text-ui-xs" onClick={() => setInstructions({ prompt: '', baseInstructions: true })}>
               <RotateCcw size={13} /> Reset to original
             </Button>
           )}>
-          {shipped !== undefined && <BaseInstructions checked={draft.baseInstructions} text={shipped} onChange={checked => setInstructions(withBaseInstructions(draft, checked, shipped))} />}
-          <DocumentBody value={draft.prompt} onChange={event => onUpdate('prompt', event.target.value)} placeholder="What should this agent always know, and how should it behave? Add its role, knowledge, rules and limits." />
+          {shipped !== undefined && <BaseInstructions readOnly={readOnly} checked={draft.baseInstructions} text={shipped} onChange={checked => setInstructions(withBaseInstructions(draft, checked, shipped))} />}
+          <DocumentBody readOnly={readOnly} value={draft.prompt} onChange={event => onUpdate('prompt', event.target.value)} placeholder="What should this agent always know, and how should it behave? Add its role, knowledge, rules and limits." />
         </DocumentSection>
         {feedback && <p className="mt-5 text-ui-sm text-[var(--color-status-danger)]">{feedback}</p>}
       </DocumentLayout>
@@ -499,7 +497,7 @@ function AgentBuilder({
 }
 
 /** Whether the agent's text is added to Nubols' own instructions, which can be read here, or takes their place. */
-function BaseInstructions({ checked, text, onChange }: { checked: boolean; text: string; onChange: (checked: boolean) => void }) {
+function BaseInstructions({ readOnly, checked, text, onChange }: { readOnly: boolean; checked: boolean; text: string; onChange: (checked: boolean) => void }) {
   const [shown, setShown] = useState(false)
   const fade = useEdgeFade<HTMLDivElement>('y')
   const id = useId()
@@ -514,7 +512,7 @@ function BaseInstructions({ checked, text, onChange }: { checked: boolean; text:
               className="cursor-pointer rounded-sm text-[var(--color-text-secondary)] underline decoration-[var(--color-border-focus)] underline-offset-[3px] outline-none transition-colors hover:text-[var(--color-text-primary)] focus-visible:ring-1 focus-visible:ring-[var(--focus-ring-color)]">{shown ? 'Hide them' : 'Read them'}</button>}
           </p>
         </div>
-        <Switch id={id} checked={checked} onCheckedChange={onChange} />
+        <Switch id={id} disabled={readOnly} checked={checked} onCheckedChange={onChange} />
       </div>
       {checked && shown && (
         <ScrollArea type="auto" className="mt-3" viewportRef={fade} viewportClassName="edge-fade-y max-h-72">

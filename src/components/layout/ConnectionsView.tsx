@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { CheckCircle2, Folder, FolderOpen, Globe2, MessagesSquare, Plus, Save, Terminal, Trash2, X } from 'lucide-react'
+import { CheckCircle2, Folder, FolderOpen, Globe2, MessagesSquare, Plus, Save, Terminal, Trash2 } from 'lucide-react'
 import { ContextSelect } from '#nubols/components/ui/context-select'
-import { Button, IconButton } from '#nubols/components/ui/button'
+import { Button } from '#nubols/components/ui/button'
+import { PageClose } from '#nubols/components/ui/page-close'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
@@ -310,7 +311,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
         description={creating ? undefined : 'Build the tools, knowledge, automation, and rules available to your agents.'}
         responsive={creating ? false : undefined}
         action={creating
-          ? <div className="flex items-center gap-2">{!locked && <Button variant="primary" disabled={saving || loadingItem || !hasChanges} onClick={submit}><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button>}<IconButton label="Close capability editor" variant="primary" onClick={closeEditor}><X size={15} /></IconButton></div>
+          ? <div className="flex items-center gap-2">{!locked && <Button variant="primary" disabled={saving || loadingItem || !hasChanges} onClick={submit}><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button>}<PageClose label="Close capability editor" onClick={closeEditor} /></div>
           : locked || unreachable ? undefined : <Button variant="primary" onClick={beginNew} className="gap-1.5 pl-2"><Plus size={14} />{`New ${tabs.find(value => value.id === tab)?.label.slice(0, -1)}`}</Button>}
       />
 
