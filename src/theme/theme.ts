@@ -30,8 +30,8 @@ export const THEMES: Record<ResolvedTheme, readonly ThemeOption[]> = {
     { id: 'plum', label: 'Plum', page: '#150e16' },
   ],
   light: [
-    { id: 'nubols', label: 'Nubols', page: '#f5f5f5' },
-    { id: 'white', label: 'White', page: '#ffffff' },
+    { id: 'nubols', label: 'Nubols', page: '#ffffff' },
+    { id: 'soft', label: 'Nubols Soft', page: '#f5f5f5' },
     { id: 'paper', label: 'Paper', page: '#f8f3ea' },
     { id: 'mist', label: 'Mist', page: '#ecf1f8' },
     { id: 'sage', label: 'Sage', page: '#ebf4ec' },
@@ -149,7 +149,10 @@ export function applyTheme(preference: ThemePreference = getThemePreference()): 
     const palette = getPalette(resolved)
     if (palette === THEMES[resolved][0].id) delete document.documentElement.dataset.palette
     else document.documentElement.dataset.palette = palette
-    setBrowserChromeColor(THEMES[resolved].find(theme => theme.id === palette)!.page)
+    const { page } = THEMES[resolved].find(theme => theme.id === palette)!
+    setBrowserChromeColor(page)
+    // A theme's page colour can change with an update.
+    if (![null, page].includes(stored(PAGE_STORAGE_KEYS[resolved]))) store(PAGE_STORAGE_KEYS[resolved], page)
   }
   return resolved
 }

@@ -61,7 +61,8 @@ export function ScrollToBottomButton({ viewportRef, working, more = false }: {
           }}
           className={cn(
             'ui-border-floating pointer-events-auto flex size-(--control-height-md) items-center justify-center rounded-full',
-            'bg-[var(--color-surface-overlay)] text-[var(--color-text-secondary)] shadow-[var(--shadow-surface)] backdrop-blur-[var(--blur-overlay)]',
+            // On light themes, whose menus can be as white as the page, it is the composer's colour.
+            'bg-[var(--color-surface-overlay)] [[data-theme=light]_&]:bg-[var(--color-surface-panel)] text-[var(--color-text-secondary)] shadow-[var(--shadow-surface)] backdrop-blur-[var(--blur-overlay)]',
             'outline-none transition-colors duration-[260ms] hover:text-[var(--color-text-primary)] focus-visible:[outline:var(--focus-ring-width)_solid_var(--focus-ring-color-strong)] focus-visible:outline-offset-2',
           )}
         >
