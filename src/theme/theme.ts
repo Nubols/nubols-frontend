@@ -35,6 +35,13 @@ export const THEMES: Record<ResolvedTheme, readonly ThemeOption[]> = {
     { id: 'paper', label: 'Paper', page: '#f8f3ea' },
     { id: 'mist', label: 'Mist', page: '#ecf1f8' },
     { id: 'sage', label: 'Sage', page: '#ebf4ec' },
+    { id: 'snow', label: 'Snow', page: '#ffffff' },
+    { id: 'linen', label: 'Linen', page: '#ffffff' },
+    { id: 'sky', label: 'Sky', page: '#ffffff' },
+    { id: 'mint', label: 'Mint', page: '#ffffff' },
+    { id: 'lavender', label: 'Lavender', page: '#ffffff' },
+    { id: 'rose', label: 'Rose', page: '#ffffff' },
+    { id: 'silver', label: 'Silver', page: '#e9ecf0' },
   ],
 }
 
