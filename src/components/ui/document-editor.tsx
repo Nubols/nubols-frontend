@@ -1,4 +1,7 @@
-import { forwardRef, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { useContext, forwardRef, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { createPortal } from 'react-dom'
+import { DocumentAsideContext } from '#nubols/hooks/documentAside'
+import { SidePanel } from './side-panel'
 import { cn } from '#nubols/lib/utils'
 import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { ScrollArea } from './scroll-area'
@@ -156,15 +159,27 @@ export const DocumentInlineInput = forwardRef<HTMLInputElement, InputHTMLAttribu
  * Two columns when the editor is wide enough: the document (identity and body) on the left,
  * its settings in a panel on the right. Narrow screens stack them.
  */
+/** The settings of what a page edits, in a panel at its right, as a chat's tools. */
+export function DocumentAside({ onSlot }: { onSlot: (slot: HTMLElement | null) => void }) {
+  return (
+    <SidePanel id="document-settings" label="Settings" open enter>
+      <ScrollArea className="h-full" viewportClassName="overscroll-contain [&>div]:!block" scrollbarClassName="!top-[var(--desktop-titlebar-height,0px)]">
+        <aside ref={onSlot} aria-label="Settings" className="document-aside px-4 pb-8 pt-[calc(var(--desktop-titlebar-height,0px)+1.5rem)]" />
+      </ScrollArea>
+    </SidePanel>
+  )
+}
+
 export function DocumentLayout({ className, aside, children, ...props }: HTMLAttributes<HTMLDivElement> & { aside?: ReactNode }) {
+  const slot = useContext(DocumentAsideContext)
   if (!aside) return <div className={cn('flex min-h-[calc(100dvh-12rem)] min-w-0 flex-col', className)} {...props}>{children}</div>
   // Sized by the editor's own width, not the window: hosts add sidebars and
   // Windows display scaling shrinks the CSS viewport. See .document-layout.
   return (
     <div className="document-layout-frame">
-      <div className={cn('document-layout', className)} {...props}>
+      <div data-aside={slot ? 'panel' : undefined} className={cn('document-layout', className)} {...props}>
         <div className="flex min-w-0 flex-col">{children}</div>
-        <aside aria-label="Settings" className="min-w-0">{aside}</aside>
+        {slot ? createPortal(aside, slot) : <aside aria-label="Settings" className="min-w-0">{aside}</aside>}
       </div>
     </div>
   )

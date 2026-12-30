@@ -1617,6 +1617,14 @@ html[data-theme='light'] .document-panel { border-top-color: rgb(0 0 0 / 8%); }
     padding: 0.75rem 1rem 1rem;
   }
 }
+/* In the panel at the right of the page (SidePanel) they are no card. */
+.document-layout[data-aside='panel'] { grid-template-columns: minmax(0, 1fr); }
+[data-beside='panel'] .document-header-actions { width: auto; }
+.document-aside .document-panel,
+html[data-theme='light'] .document-aside .document-panel { border: 0; background: none; padding: 0; }
+.side-panel-enter { animation: side-panel-enter 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes side-panel-enter { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .side-panel-enter { animation: none; } }
 @container (min-width: 60rem) {
   .document-layout { column-gap: 2.5rem; }
 }
@@ -2006,7 +2014,8 @@ html[data-theme='light'] .settings-sheet {
 @media (width < 640px) {
   :root {
     --page-edge: max(0.75rem, calc(var(--screen-corner, 0px) * 0.7 - 1rem));
-    --page-top: calc(env(safe-area-inset-top, 0px) + var(--page-edge));
+    /* The screen's round corners are beside the clock, so below it there is nothing else to clear. */
+    --page-top: max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.375rem));
   }
 }
 

@@ -9,9 +9,11 @@ import { chooseOption } from '../ui/selection'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import { Button } from '#nubols/components/ui/button'
 import { PageClose } from '#nubols/components/ui/page-close'
-import { PageSave } from '#nubols/components/ui/page-save'
+import { PageDelete, PageSave } from '#nubols/components/ui/page-save'
 import { PhonePage } from '#nubols/components/ui/phone-page'
-import { usePhone } from '#nubols/hooks/usePhone'
+import { NARROW_QUERY, usePhone } from '#nubols/hooks/usePhone'
+import { DocumentAsideContext } from '#nubols/hooks/documentAside'
+import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
@@ -25,10 +27,10 @@ import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/to
 import { AgentCard } from './AgentCard'
 import { AgentIconPicker } from '../ui/agent-icon'
 import { ToolPolicyPicker } from '../ui/tool-policy-picker'
-import { AgentDeleteButton } from './AgentDeleteButton'
+import { AgentDeleteButton, DELETE_NOTE } from './AgentDeleteButton'
 import { formatName } from './formatName'
 import { wheelThrough } from '#nubols/lib/wheelThrough'
-import { DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, DocumentLayout, DocumentPanel, DocumentPanelGroup, DocumentSection } from '#nubols/components/ui/document-editor'
+import { DocumentAside, DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, DocumentLayout, DocumentPanel, DocumentPanelGroup, DocumentSection } from '#nubols/components/ui/document-editor'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
 import { capabilityMetadata } from '../ui/capability-metadata'
 import { ModelIdentity, ModelOption } from '../ui/runtime-metadata'
@@ -105,7 +107,8 @@ export function AgentsView({
   const scrollRef = useRef<HTMLDivElement>(null)
   const catalogScrollTop = useRef(0)
   const reduceMotion = useReducedMotion()
-  const phone = usePhone()
+  const phone = usePhone(), narrow = useMediaQuery(NARROW_QUERY)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [capabilities, setCapabilities] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(owner, 'capabilities', null, isCapabilityCatalog)
   useEffect(() => { void fetchCapabilities([], owner).then(setCapabilities).catch(() => {}) }, [owner, setCapabilities])
 
@@ -218,6 +221,7 @@ export function AgentsView({
 
   // On phones an agent opens on a page of its own, over the list.
   const inPlace = creating && !phone
+  const inPanel = inPlace && !narrow
   const deletable = !locked && currentRuntime && editingName !== null && !isBuiltInAgent(editingName)
   const title = <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{locked ? 'Agent' : `${editingName ? 'Edit' : 'Create'} Agent`}</span><HelpHint label={capabilityHelp.agents.question}>{capabilityHelp.agents.text}</HelpHint></span>
   const note = locked && !unreachable && <div className="shader-legible mb-4 text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{locked}</p></div>
@@ -246,7 +250,8 @@ export function AgentsView({
 
   return (
     <TooltipProvider delayDuration={350}>
-    <div data-workspace-surface={inPlace ? 'page' : 'shader'} className={cn('relative flex flex-1 flex-col h-full w-full min-w-0 overflow-hidden', inPlace && 'bg-[var(--color-surface-page)]')}>
+    <DocumentAsideContext.Provider value={slot}>
+    <div data-beside={inPanel ? 'panel' : undefined} data-workspace-surface={inPlace ? 'page' : 'shader'} className={cn('relative flex flex-1 flex-col h-full w-full min-w-0 overflow-hidden', inPlace && 'bg-[var(--color-surface-page)]')}>
       <div className="relative flex flex-col h-full min-h-0">
       <div ref={scrollRef} className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
         <div className="w-full flex justify-center">
@@ -313,10 +318,9 @@ export function AgentsView({
       </div>
 
       {phone && <PhonePage open={creating} title={title} backLabel="Back to agents" under={scrollRef} unsaved={!locked && !saving && (editingName ? hasChanges : JSON.stringify(draft) !== JSON.stringify(emptyDraft()))} onBack={closeEditor} className="pb-80"
-        overlay={<>{onSend && UNDER_BOX}{save}</>}>
+        overlay={<>{onSend && UNDER_BOX}{save}{deletable && <PageDelete title={`Delete ${formatName(editingName!)}?`} description={DELETE_NOTE} onDelete={() => { void removeAgent(editingName!) }} />}</>}>
         {note}
         {editor}
-        {deletable && <AgentDeleteButton name={editingName!} size="words" onDelete={() => { void removeAgent(editingName!) }} className="mt-8" />}
       </PhonePage>}
       {/* On phones nothing shows under the message box, as in a chat. */}
       {phone && onSend && UNDER_BOX}
@@ -352,6 +356,8 @@ export function AgentsView({
       </div>}
       </div>
     </div>
+    {inPanel && <DocumentAside onSlot={setSlot} />}
+    </DocumentAsideContext.Provider>
     </TooltipProvider>
   )
 }

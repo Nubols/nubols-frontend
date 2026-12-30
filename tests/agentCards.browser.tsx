@@ -238,7 +238,7 @@ const check = async () => {
   const range = document.createRange(); range.selectNodeContents(title)
   const text = range.getBoundingClientRect()
   const bin = document.querySelector('.document-header-actions [aria-label="Delete Freehand"]')!
-  assert(innerWidth < 640 || Math.abs(bin.getBoundingClientRect().left - panel.left) < 1, `the bin starts where the settings card does: ${bin.getBoundingClientRect().left} and ${panel.left}`)
+  assert(innerWidth < 880 || document.querySelector('#document-settings .document-panel'), 'the settings are in the panel at the right')
   press(bin, 'Delete'); await wait(250)
   assert(files.freehand, 'deleting asks first')
   press([...document.querySelectorAll('[role=dialog] button')].find(item => item.textContent === 'Delete'), 'confirm')

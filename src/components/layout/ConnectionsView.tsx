@@ -4,13 +4,15 @@ import { CheckCircle2, Folder, FolderOpen, Globe2, MessagesSquare, Plus, Termina
 import { ContextSelect } from '#nubols/components/ui/context-select'
 import { Button } from '#nubols/components/ui/button'
 import { PageClose } from '#nubols/components/ui/page-close'
-import { PageSave } from '#nubols/components/ui/page-save'
+import { PageDelete, PageSave } from '#nubols/components/ui/page-save'
 import { PhonePage } from '#nubols/components/ui/phone-page'
-import { usePhone } from '#nubols/hooks/usePhone'
+import { NARROW_QUERY, usePhone } from '#nubols/hooks/usePhone'
+import { DocumentAsideContext } from '#nubols/hooks/documentAside'
+import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
-import { DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, DocumentLayout, DocumentPanel, DocumentPanelGroup, DocumentSection } from '#nubols/components/ui/document-editor'
+import { DocumentAside, DocumentBody, DocumentEditor, DocumentField, DocumentIdentity, DocumentLayout, DocumentPanel, DocumentPanelGroup, DocumentSection } from '#nubols/components/ui/document-editor'
 import { Tabs, TabsList, TabsTrigger } from '#nubols/components/ui/tabs'
 import { capabilityKinds, capabilityMetadata, type CapabilityKind } from '../ui/capability-metadata'
 import { MetadataChip } from '../ui/metadata-chip'
@@ -116,7 +118,8 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
   const [saving, setSaving] = useState(false)
   const [loadingItem, setLoadingItem] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const phone = usePhone()
+  const phone = usePhone(), narrow = useMediaQuery(NARROW_QUERY)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   const catalogScrollTop = useRef(0)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [originalSignature, setOriginalSignature] = useState(emptySignature)
@@ -289,9 +292,9 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
     } catch (error) { setFeedback(error instanceof Error ? error.message : 'Failed to save capability.') }
     finally { setSaving(false) }
   }
-  const removeCurrent = async () => {
+  const removeCurrent = async (confirmed = confirmDelete) => {
     if (!editing) return
-    if (!confirmDelete) { setConfirmDelete(true); return }
+    if (!confirmed) { setConfirmDelete(true); return }
     setSaving(true); setFeedback(null)
     try { await deleteCapability(tab, editing, documentRevision, editingFolder, owner); await onRefresh(); await refresh(); closeEditor() }
     catch (error) { setFeedback(error instanceof Error ? error.message : 'Failed to delete capability.') }
@@ -302,10 +305,12 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
 
   // On phones it opens on a page of its own, over the list.
   const inPlace = creating && !phone
+  // The others have no settings.
+  const inPanel = inPlace && !narrow && (tab === 'mcps' || tab === 'hooks')
   const title = <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{locked ? singular : `${editing ? 'Edit' : 'Create'} ${singular}`}</span><HelpHint label={capabilityHelp[tab].question}>{capabilityHelp[tab].text}</HelpHint></span>
   const note = locked && !unreachable && <div className="shader-legible mb-4 text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{locked}</p></div>
   const save = !locked && <PageSave saving={saving} disabled={saving || loadingItem || !hasChanges} onClick={submit}>{editing ? 'Save changes' : `Save ${singular}`}</PageSave>
-  const remove = !locked && (editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving || loadingItem} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>
+  const remove = !locked && (editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving || loadingItem} onClick={() => void removeCurrent()}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>
   const editor = <DocumentEditor className="mb-5" inert={loadingItem}>
     <DocumentLayout aside={tab === 'mcps' ? <DocumentPanel>
       <DocumentPanelGroup title="Tools">
@@ -382,7 +387,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
     </DocumentLayout>
   </DocumentEditor>
 
-  return <div data-workspace-surface={inPlace ? 'page' : 'shader'} className={cn('relative flex-1 h-full w-full min-w-0 overflow-hidden', inPlace && 'bg-[var(--color-surface-page)]')}>
+  return <DocumentAsideContext.Provider value={slot}><div data-beside={inPanel ? 'panel' : undefined} data-workspace-surface={inPlace ? 'page' : 'shader'} className={cn('relative flex-1 h-full w-full min-w-0 overflow-hidden', inPlace && 'bg-[var(--color-surface-page)]')}>
     <div ref={scrollRef} className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"><ContentContainer asChild gutter="workspace" spacing="page" width="workspace"><motion.main
       key={inPlace ? `editor:${editing ?? 'new'}` : 'catalog'}
       initial={reduceMotion ? false : { opacity: 0, y: 6, filter: 'blur(2px)' }}
@@ -418,12 +423,14 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
         {catalogLoaded && items.length === 0 && <EmptyState tab={tab} onCreate={locked ? undefined : beginNew} />}
       </div></SkeletonWhen>}
     </motion.main></ContentContainer></div>
-    {phone && <PhonePage open={creating} title={title} backLabel="Back to capabilities" under={scrollRef} unsaved={!locked && !saving && !loadingItem && hasChanges} onBack={closeEditor} className="pb-32" overlay={save}>
+    {phone && <PhonePage open={creating} title={title} backLabel="Back to capabilities" under={scrollRef} unsaved={!locked && !saving && !loadingItem && hasChanges} onBack={closeEditor} className="pb-32" overlay={<>{save}{!locked && editing && <PageDelete title={`Delete ${editing}?`} description="Agents that use it go on without it." disabled={saving || loadingItem} onDelete={() => void removeCurrent(true)} />}</>}>
       {note}
       {editor}
-      {remove}
+      {feedback && <p className="mt-5 text-ui-sm text-[var(--color-status-danger)]">{feedback}</p>}
     </PhonePage>}
   </div>
+  {inPanel && <DocumentAside onSlot={setSlot} />}
+  </DocumentAsideContext.Provider>
 }
 
 function CapabilityStatus({ tab, item }: { tab: Tab; item: McpInfo | CapabilityFileInfo | HookInfo }) {
