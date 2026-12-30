@@ -55,8 +55,11 @@
 .runtime-main-pane .caption-scroll-viewport::-webkit-scrollbar-track {
   margin-top: var(--caption-scrollbar-inset, var(--caption-scroll-inset, 0px));
 }
-.runtime-main-pane[data-workbench-open='true'] > [data-workspace-kind='chat'] {
-  --caption-scrollbar-inset: 0px;
+/* Not on phones: they have no caption, and it would restyle the whole chat. */
+@media (width >= 640px) {
+  .runtime-main-pane[data-workbench-open='true'] > [data-workspace-kind='chat'] {
+    --caption-scrollbar-inset: 0px;
+  }
 }
 /* With tools open, the chat rail no longer shares the window-button edge.
    Leave that rail interactive rather than covering it with the drag region. */
@@ -2006,19 +2009,14 @@ html[data-theme='light'] .settings-sheet {
 
 /* The phone's sidebar, behind the page: it reaches under the page's round
    corners, and is cut along them, as the page itself may be see-through. */
-@property --page-corner {
-  syntax: '<length>';
-  inherits: true;
-  initial-value: 0px;
-}
 .sidebar-behind-page {
   --drawer-width: min(88vw, 24rem);
   width: calc(var(--drawer-width) + 5rem);
   background: var(--color-surface-sidebar);
   mask:
     linear-gradient(#000 0 0) 0 0 / var(--drawer-width) 100% no-repeat,
-    radial-gradient(circle at 100% 100%, transparent calc(var(--page-corner) - 0.5px), #000 var(--page-corner)) var(--drawer-width) 0 / var(--page-corner) var(--page-corner) no-repeat,
-    radial-gradient(circle at 100% 0, transparent calc(var(--page-corner) - 0.5px), #000 var(--page-corner)) var(--drawer-width) 100% / var(--page-corner) var(--page-corner) no-repeat;
+    radial-gradient(circle at 100% 100%, transparent calc(var(--screen-corner) - 0.5px), #000 var(--screen-corner)) var(--drawer-width) 0 / var(--screen-corner) var(--screen-corner) no-repeat,
+    radial-gradient(circle at 100% 0, transparent calc(var(--screen-corner) - 0.5px), #000 var(--screen-corner)) var(--drawer-width) 100% / var(--screen-corner) var(--screen-corner) no-repeat;
 }
 
 /* Search over the phone's sidebar: its content fades around the field. */

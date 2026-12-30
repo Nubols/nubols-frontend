@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { FileDiff, Folder, List, PanelLeft, Terminal } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
@@ -154,7 +154,8 @@ export function WorkbenchMenu({
         place(next ? window.innerWidth : 0, reduceMotion ? false : speed)
         if (next === opened.current) return
         opened.current = next
-        change(next)
+        // The redraw waits: it would hold back the first frames.
+        startTransition(() => change(next))
       },
     }
     return () => {

@@ -1,16 +1,19 @@
+const STIFF = 25 // per second
+const SPAN = 7 // by then the spring is there
+
 /**
- * How something goes on when a finger lets go of it: it starts at the finger's
- * speed and slows down to its place. Let go slowly, it glides slowly. A plain
- * curve, as phones move those without the page's help, whatever it is doing.
+ * How something goes on when a finger lets go of it: the spring of an iPhone's
+ * own apps, measured on one. It leaves at the finger's speed and takes the same
+ * time from anywhere. As a plain curve, less than 2% from that spring: phones
+ * move those smoothly whatever the page is doing.
  */
 export function glide(distance: number, speed: number): { ms: number; ease: string } {
-  const far = Math.abs(distance), toward = Math.max(0, speed)
+  const far = Math.abs(distance)
   if (far < 1) return { ms: 0, ease: 'linear' }
-  const slow = 320 + Math.min(1, far / 340) * 200
-  const ms = toward ? Math.min(slow, Math.max(150, 4 * far / toward)) : slow
-  // The curve leaves with this slope: 1 would be the average speed.
-  const slope = Math.min(5, toward * ms / far), x = slope > 1 ? Math.min(0.3, 0.9 / slope) : 0.3
-  return { ms: Math.round(ms), ease: `cubic-bezier(${x.toFixed(3)},${(x * slope).toFixed(3)},${slope > 1 ? 0.3 : 0.45},1)` }
+  // The finger's speed, as a share of the most the spring takes without going past its place.
+  const push = Math.min(1, Math.max(0, speed) * 1000 / (STIFF * far))
+  const y = 0.17 * push * SPAN
+  return { ms: SPAN / STIFF * 1000, ease: `cubic-bezier(0.17,${y.toFixed(3)},${Math.min(0.34, 0.14 + 0.25 * push).toFixed(3)},1)` }
 }
 
 const RECENT = 80 // ms: one step alone is too uneven to tell a speed

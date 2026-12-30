@@ -1,5 +1,5 @@
 import { Menu } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { SearchOverSidebar } from './SearchOverSidebar'
@@ -11,7 +11,6 @@ import { drawerSwipe, type SwipedDrawer } from '#nubols/lib/drawerSwipe'
 import { glide } from '#nubols/lib/glide'
 
 const SLIDE_MS = 340
-const ROUND_MS = 100
 const EASE = 'cubic-bezier(0.32,0.72,0,1)'
 /** How far the sidebar itself drifts while the page uncovers it, as a share of its width. */
 const DRIFT = 0.12
@@ -83,11 +82,9 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
     shade.current.style.transition = animate ? `opacity ${moved}` : 'none'
     frame.current.style.visibility = 'visible'
     put()
-    // Round from the first pixel until the page is back, where the screen's own corners take over.
+    // As round as the screen until the page is back, where the screen's own corners take over.
     corners.current.style.visibility = 'visible'
-    page.current.style.clipPath = 'inset(0 round var(--page-corner) 0 0 var(--page-corner))'
-    root.current.style.transition = `--page-corner ${ROUND_MS}ms ease-out ${shown === 0 && animate ? Math.max(0, ms - ROUND_MS) : 0}ms`
-    root.current.style.setProperty('--page-corner', shown === 0 ? '0px' : `${screenCorners(navigator.userAgent, screen.width, screen.height)}px`)
+    page.current.style.clipPath = 'inset(0 round var(--screen-corner) 0 0 var(--screen-corner))'
     if (shown > 0) return
     const rest = () => {
       if (frame.current) frame.current.style.visibility = 'hidden'
@@ -118,7 +115,8 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
       settle: (next, speed) => {
         opened.current = next
         place(next ? content.current!.offsetWidth : 0, reduceMotion ? false : speed)
-        setOpen(next)
+        // The redraw waits: it would hold back the first frames.
+        startTransition(() => setOpen(next))
       },
     }
     const stop = drawerSwipe(root.current!, () => searchRef.current ?? sidebarDrawer, () => searchRef.current ? null : rightRef.current)
@@ -139,6 +137,15 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
   }, [open, searching, setOpen])
+  // The page behind the sidebar: `inert` would restyle all of a long chat just as
+  // it starts to move. The shade takes the taps, and this the keyboard.
+  useEffect(() => {
+    if (phone && open && page.current?.contains(document.activeElement) && document.activeElement !== shade.current) (document.activeElement as HTMLElement).blur()
+  }, [phone, open])
+  const keepOut = (event: FocusEvent<HTMLElement>) => {
+    const target = event.relatedTarget === shade.current ? content.current?.querySelector<HTMLElement>('a[href], button, input') : shade.current
+    target?.focus()
+  }
   // What is at the page's edges keeps clear of the screen's round corners.
   useLayoutEffect(() => {
     if (!phone) return
@@ -154,21 +161,21 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
   return <SidebarDrawerContext.Provider value={useMemo(() => ({ phone, narrow, open, setOpen, rightRef }), [phone, narrow, open, setOpen])}>
     {/* The same elements in both layouts, so turning a phone keeps the chat as it is. */}
     <div ref={root} data-page-layout className={phone ? 'relative flex h-full w-full overflow-hidden' : 'contents'}>
-      <div ref={frame} inert={phone && (!open || searching)} className={phone ? 'sidebar-behind-page pointer-events-none absolute inset-y-0 left-0 z-20 overflow-hidden' : 'contents'}>
-        <div ref={content} className={phone ? 'pointer-events-auto h-full w-(--drawer-width)' : 'contents'}>{sidebar}</div>
+      <div ref={frame} inert={phone && (!open || searching)} className={phone ? 'sidebar-behind-page pointer-events-none absolute inset-y-0 left-0 z-20 overflow-hidden will-change-transform' : 'contents'}>
+        <div ref={content} className={phone ? 'pointer-events-auto h-full w-(--drawer-width) will-change-transform' : 'contents'}>{sidebar}</div>
       </div>
-      <div ref={page} data-page className={phone ? 'relative z-10 flex h-full w-full min-w-0' : 'contents'}>
-        <div inert={phone && open} className="contents">
+      <div ref={page} data-page className={phone ? 'relative z-10 flex h-full w-full min-w-0 will-change-transform' : 'contents'}>
+        <div aria-hidden={phone && open || undefined} onFocus={phone && open ? keepOut : undefined} className="contents">
           {phone && <IconButton label="Open sidebar" variant="ghost" onClick={() => setOpen(true)}
             // Its left edge sits on the pages' 16px phone margin.
             className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-edge) z-30`}><Menu size={20} /></IconButton>}
           {children}
         </div>
         {phone && <div className={`absolute inset-0 z-[75] overflow-hidden ${open ? '' : 'pointer-events-none'}`}>
-          <button ref={shade} type="button" aria-label="Close sidebar" tabIndex={open ? 0 : -1} aria-hidden={!open} style={{ opacity: 0 }} className="absolute inset-0 h-full w-full cursor-default bg-black/45"
+          <button ref={shade} type="button" aria-label="Close sidebar" tabIndex={open ? 0 : -1} aria-hidden={!open} style={{ opacity: 0 }} className="absolute inset-0 h-full w-full cursor-default bg-black/45 will-change-[opacity]"
             onPointerDown={() => { closesMenu.current = Boolean(document.querySelector('[data-radix-popper-content-wrapper]')) }}
             onClick={() => { if (closesMenu.current) closesMenu.current = false; else setOpen(false) }} />
-          <div ref={corners} aria-hidden="true" style={{ visibility: 'hidden' }} className="pointer-events-none absolute -right-20 inset-y-0 left-0 rounded-l-(--page-corner) border border-[var(--color-border-default)]" />
+          <div ref={corners} aria-hidden="true" style={{ visibility: 'hidden' }} className="pointer-events-none absolute -right-20 inset-y-0 left-0 rounded-l-(--screen-corner) border border-[var(--color-border-default)]" />
         </div>}
       </div>
       {searching && <SearchOverSidebar swipeRef={searchRef} onClosed={onSearchClosed} onLeave={leaveSearch}>{search}</SearchOverSidebar>}

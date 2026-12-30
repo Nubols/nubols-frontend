@@ -11,12 +11,10 @@ test('it goes on at the speed of the finger', () => {
   for (const speed of [0.3, 0.8, 1.5, 3]) expect(startSpeed(250, speed)).toBeCloseTo(speed, 1)
 })
 
-test('let go slowly it glides slowly, and a flick is quicker', () => {
+test('let go slowly it takes no longer, and never leaves backwards', () => {
   expect(startSpeed(250, 0)).toBe(0)
-  expect(glide(250, 0).ms).toBeGreaterThan(350)
-  expect(glide(250, 4).ms).toBeLessThan(glide(250, 1).ms + 1)
+  for (const [far, speed] of [[250, 0], [250, 2], [40, 0.2]]) expect(glide(far, speed).ms).toBe(280)
   expect(glide(0, 2).ms).toBe(0)
-  // Moving away from where it goes: it does not start backwards.
   expect(startSpeed(250, -2)).toBe(0)
 })
 
