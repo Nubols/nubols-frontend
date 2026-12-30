@@ -2276,3 +2276,11 @@ html[data-theme='light'] .settings-sheet {
   margin-left: var(--strip-inset, 0px);
   margin-right: var(--strip-inset, 0px);
 }
+
+/* On a phone, between the top buttons and the message box: with a long text
+   over the keyboard there is no room left for the title. */
+.new-session-room { container-type: size; }
+.new-session-room > * { transition: opacity 150ms ease-out; }
+@container (height < 4.5rem) {
+  .new-session-room > * { opacity: 0; }
+}

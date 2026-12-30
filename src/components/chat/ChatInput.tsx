@@ -718,8 +718,8 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
             // Focused from here an iPhone does not scroll the page to it. With text, the tap also places the cursor.
             onTouchEnd={event => {
               const { clientX, clientY } = event.changedTouches[0], field = event.currentTarget
-              if (!phone || value || document.activeElement === field || Math.hypot(clientX - touchedAt.current.x, clientY - touchedAt.current.y) > 10) return
-              event.preventDefault()
+              if (!phone || document.activeElement === field || Math.hypot(clientX - touchedAt.current.x, clientY - touchedAt.current.y) > 10) return
+              if (!value) event.preventDefault()
               field.focus({ preventScroll: true })
             }}
             enterKeyHint="enter"

@@ -8,6 +8,7 @@ import { chatMessagesFromHistory } from '#nubols/hooks/useChat'
 const PLACEHOLDER_MESSAGES = chatMessagesFromHistory(PLACEHOLDER_HISTORY)
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
 import { ClockFade } from '#nubols/components/ui/clock-fade'
+import { usePhone } from '#nubols/hooks/usePhone'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
 import { RunningTerminalsContext } from '#nubols/lib/runningTerminalsContext'
 import { PromptRail } from '#nubols/components/chat/PromptRail'
@@ -98,6 +99,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
   const isEmpty = visibleMessages.length === 0 && !visibleLoading
   const showEmptyState = isEmpty && !compactEmpty
   const reduceMotion = useReducedMotion()
+  const phone = usePhone()
   const composerRef = useRef<HTMLDivElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
   const [composerHeight, setComposerHeight] = useState(0)
@@ -137,6 +139,35 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
   }, [])
 
   const overlapComposer = !showEmptyState && !compactEmpty
+  /** Over the box on a PC. On a phone the box is at the bottom, as in a chat, and this in the middle of the room above it. */
+  const emptyTitle = (
+    <AnimatePresence initial={initialEntrance}>
+      {showEmptyState && (!phone || composerHeight > 0) && (
+        <motion.div
+          className={phone
+              ? 'new-session-room pointer-events-none absolute inset-x-0 top-[calc(var(--page-top)+var(--page-button))] z-0 flex items-center justify-center px-6 transition-[height] duration-300 ease-out motion-reduce:transition-none'
+              : 'absolute inset-x-0 bottom-full z-0 flex justify-center px-6 pb-6'}
+            style={phone ? { height: `calc(100% - var(--page-top) - var(--page-button) - ${composerHeight}px)` } : undefined}
+          initial={reduceMotion
+            ? false
+            : initialEntrance
+              ? { opacity: 0, y: 20 }
+              : { opacity: 0 }}
+          animate={initialEntrance ? { opacity: 1, y: 0 } : { opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={reduceMotion
+            ? { duration: 0 }
+            : {
+                duration: initialEntrance ? 0.42 : 0.48,
+                delay: initialEntrance ? 0.12 : 0,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+        >
+          <EmptyState />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
 
   return (
     <div data-workspace-surface={chatName ? 'page' : 'shader'} data-workspace-kind="chat" data-empty={showEmptyState} className={cn(
@@ -218,12 +249,13 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
         />
       )}
 
+      {phone && emptyTitle}
       {/* ── Heading + input group ── */}
       <div
         ref={composerRef}
         className="pointer-events-none relative z-20 flex-shrink-0"
         style={{
-          top: showEmptyState ? 'clamp(31px, 3.7vw, 37px)' : 0,
+          top: showEmptyState && !phone ? 'clamp(31px, 3.7vw, 37px)' : 0,
         }}
       >
         <motion.div
@@ -245,29 +277,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
             },
           }}
         >
-          <AnimatePresence initial={initialEntrance}>
-            {showEmptyState && (
-              <motion.div
-                className="absolute inset-x-0 bottom-full z-0 flex justify-center px-6 pb-6"
-                initial={reduceMotion
-                  ? false
-                  : initialEntrance
-                    ? { opacity: 0, y: 20 }
-                    : { opacity: 0 }}
-                animate={initialEntrance ? { opacity: 1, y: 0 } : { opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={reduceMotion
-                  ? { duration: 0 }
-                  : {
-                      duration: initialEntrance ? 0.42 : 0.48,
-                      delay: initialEntrance ? 0.12 : 0,
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-              >
-                <EmptyState />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {!phone && emptyTitle}
 
           {!showEmptyState && (
             // Over the composer and its panel, whose lower edge sits behind the composer.
@@ -323,7 +333,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
       <div
         style={{
           flexGrow: 0,
-          flexBasis: showEmptyState ? 'max(0px, calc(50% - 3.5rem))' : 0,
+          flexBasis: showEmptyState && !phone ? 'max(0px, calc(50% - 3.5rem))' : 0,
           flexShrink: 0,
         }}
       />
