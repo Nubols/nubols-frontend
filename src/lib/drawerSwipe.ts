@@ -1,11 +1,13 @@
+import { speedometer } from './glide'
+
 /** What a swipe moves: a drawer at one side of the screen. */
 export interface SwipedDrawer {
   isOpen: () => boolean
   width: () => number
   /** Follows the finger: how much of the drawer shows, in pixels. */
   move: (shown: number) => void
-  /** The finger left. */
-  settle: (open: boolean) => void
+  /** The finger left, at that speed (px/ms) towards where it goes. */
+  settle: (open: boolean, speed: number) => void
 }
 
 export const START = 8 // px before a touch is a swipe or a scroll
@@ -44,7 +46,7 @@ export function drawerSwipe(root: HTMLElement, left: () => SwipedDrawer | null, 
   let dragged: { drawer: SwipedDrawer; toward: 1 | -1; wasOpen: boolean; x: number } | null = null
   let swallowing = false
   let shown = 0
-  let last = { x: 0, time: 0, speed: 0 }
+  const finger = speedometer()
 
   const drawerFor = (direction: 1 | -1) => {
     const other = right(), sidebar = left()
@@ -76,24 +78,25 @@ export function drawerSwipe(root: HTMLElement, left: () => SwipedDrawer | null, 
         return
       }
       dragged = { ...found, x: touch.clientX } // it starts where it is, without a jump
-      last = { x: touch.clientX, time: event.timeStamp, speed: 0 }
+      finger.start(touch.clientX, event.timeStamp)
     }
     if (!dragged) return
     event.preventDefault() // no scrolling, no tap at the end
-    const width = dragged.drawer.width(), elapsed = event.timeStamp - last.time
-    if (elapsed > 0) last = { x: touch.clientX, time: event.timeStamp, speed: (touch.clientX - last.x) / elapsed }
+    const width = dragged.drawer.width()
+    finger.move(touch.clientX, event.timeStamp)
     shown = Math.min(width, Math.max(0, (dragged.wasOpen ? width : 0) + (touch.clientX - dragged.x) * dragged.toward))
     dragged.drawer.move(shown)
   }
   const end = (event: TouchEvent) => {
     if (dragged) {
-      const speed = event.timeStamp - last.time > 100 ? 0 : last.speed * dragged.toward // it stopped first
-      dragged.drawer.settle(Math.abs(speed) > FLICK ? speed > 0 : shown > dragged.drawer.width() / 2)
+      const speed = finger.speed(event.timeStamp) * dragged.toward
+      const open = Math.abs(speed) > FLICK ? speed > 0 : shown > dragged.drawer.width() / 2
+      dragged.drawer.settle(open, open ? speed : -speed)
     }
     dragged = from = null
   }
   const stop = () => {
-    dragged?.drawer.settle(dragged.wasOpen)
+    dragged?.drawer.settle(dragged.wasOpen, 0)
     dragged = from = null
   }
   root.addEventListener('touchstart', start, { passive: true })

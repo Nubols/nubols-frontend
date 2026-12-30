@@ -60,7 +60,17 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const keyboard = useKeyboardHeight(phone)
   // The browser must not scroll to it.
   useLayoutEffect(() => { inputRef.current?.focus({ preventScroll: true }) }, [opened])
-  const listRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null), screenRef = useRef<HTMLElement>(null)
+  // With the keyboard there is no room for the title: the results take the whole
+  // height above the field, and the title is one scroll up.
+  const [above, setAbove] = useState(0)
+  const typing = keyboard > 0
+  useLayoutEffect(() => {
+    const screen = screenRef.current, list = listRef.current
+    if (!screen || !list) return
+    setAbove(typing ? Math.max(0, Math.round(list.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop) - 4) : 0)
+  }, [typing])
+  useLayoutEffect(() => { if (above) screenRef.current?.scrollTo({ top: above }) }, [above])
   const reducedMotion = useReducedMotion()
 
   useEffect(() => {
@@ -135,9 +145,9 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const visible: Found['chats'] = firstLoad ? placeholderSearchResults(pageSize) : results
 
   return (
-    <section data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
+    <section ref={screenRef} data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
       <ContentContainer gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col max-sm:pb-[max(var(--page-edge),env(safe-area-inset-bottom))]"
-        style={keyboard ? { paddingBottom: keyboard + 12 } : undefined}>
+        style={keyboard ? { paddingBottom: keyboard + 12, ...(above ? { flex: 'none', height: `calc(100% + ${above}px)` } : {}) } : undefined}>
         <PageHeader title="Search"
           aside={several ? <MachineMenu of="Search" machines={listed} value={chosen} onChange={id => { setChosen(id); setPage(1); setData(null) }} all={() => { setChosen(null); setPage(1); setData(null) }} /> : undefined}
           description="Find a conversation. Pick up where you left off." />

@@ -1,3 +1,4 @@
+import { speedometer } from './glide'
 import { FLICK, HELD, selecting, START } from './drawerSwipe'
 
 /** Something under the finger that takes a drag down itself: a slider, a terminal, a text being written, a list that is not at its top. */
@@ -15,10 +16,11 @@ function takesPull(target: EventTarget | null, root: HTMLElement): boolean {
  * Closes a sheet that came from the bottom with a pull down: by its title, or
  * while the screen it shows is at its very top. Anywhere else the finger scrolls.
  */
-export function sheetPull(root: HTMLElement, sheet: { byTitle: (y: number) => boolean; atTop: () => boolean; move: (down: number) => void; settle: (close: boolean) => void }): () => void {
+export function sheetPull(root: HTMLElement, sheet: { byTitle: (y: number) => boolean; atTop: () => boolean; move: (down: number) => void; settle: (close: boolean, speed: number) => void }): () => void {
   let from: { x: number; y: number; time: number } | null = null
   let start: number | null = null
-  let last = { y: 0, time: 0, speed: 0 }
+  let down = 0
+  const finger = speedometer()
 
   const begin = (event: TouchEvent) => {
     if (start !== null) return cancel() // a second finger
@@ -37,23 +39,23 @@ export function sheetPull(root: HTMLElement, sheet: { byTitle: (y: number) => bo
       from = null
       if (y <= Math.abs(x) || !event.cancelable || event.timeStamp - time > HELD || selecting()) return
       start = touch.clientY // it starts where it is, without a jump
-      last = { y: start, time: event.timeStamp, speed: 0 }
+      finger.start(start, event.timeStamp)
     }
     if (start === null) return
     event.preventDefault() // no scrolling, no tap at the end
-    const elapsed = event.timeStamp - last.time
-    if (elapsed > 0) last = { y: touch.clientY, time: event.timeStamp, speed: (touch.clientY - last.y) / elapsed }
-    sheet.move(Math.max(0, touch.clientY - start))
+    finger.move(touch.clientY, event.timeStamp)
+    down = Math.max(0, touch.clientY - start)
+    sheet.move(down)
   }
   const end = (event: TouchEvent) => {
     if (start !== null) {
-      const speed = event.timeStamp - last.time > 100 ? 0 : last.speed // it stopped first
-      sheet.settle(Math.abs(speed) > FLICK ? speed > 0 : last.y - start > root.clientHeight / 3)
+      const speed = finger.speed(event.timeStamp), close = Math.abs(speed) > FLICK ? speed > 0 : down > root.clientHeight / 3
+      sheet.settle(close, close ? speed : -speed)
     }
     start = from = null
   }
   const cancel = () => {
-    if (start !== null) sheet.settle(false)
+    if (start !== null) sheet.settle(false, 0)
     start = from = null
   }
   root.addEventListener('touchstart', begin, { passive: true })

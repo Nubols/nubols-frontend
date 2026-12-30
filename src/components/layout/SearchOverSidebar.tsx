@@ -20,7 +20,7 @@ export function SearchOverSidebar({ swipeRef, onClosed, onLeave, children }: {
   onLeave: () => void
   children: (leave: () => void) => ReactNode
 }) {
-  const screenRef = useRef<HTMLDivElement>(null), ground = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null), screenRef = useRef<HTMLDivElement>(null), ground = useRef<HTMLDivElement>(null)
   const [closing, close] = useState<'to sidebar' | 'to page' | null>(null)
   const reduceMotion = useReducedMotion()
 
@@ -78,9 +78,12 @@ export function SearchOverSidebar({ swipeRef, onClosed, onLeave, children }: {
     return () => { swipeRef.current = null; window.removeEventListener('keydown', escape) }
   }, [swipeRef, place])
 
-  return <div ref={screenRef} role="dialog" aria-label="Search" inert={closing !== null} className="search-over-sidebar absolute inset-0 z-40 flex">
+  return <div ref={screenRef} role="dialog" aria-label="Search" inert={closing !== null}
+    // The menu button is part of the top of the screen, which scrolls away.
+    onScrollCapture={event => { const screen = event.target as HTMLElement; if (screen.parentElement === screenRef.current && button.current) button.current.style.translate = `0 ${-Math.max(0, screen.scrollTop)}px` }}
+    className="search-over-sidebar absolute inset-0 z-40 flex">
     <div ref={ground} aria-hidden="true" className="absolute inset-0 bg-[var(--color-surface-page)]" />
-    <IconButton data-search-back label="Back to the sidebar" variant="ghost" onClick={() => close('to sidebar')} className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-edge) z-30`}><Menu size={20} /></IconButton>
+    <IconButton ref={button} data-search-back label="Back to the sidebar" variant="ghost" onClick={() => close('to sidebar')} className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-edge) z-30`}><Menu size={20} /></IconButton>
     {children(() => close('to page'))}
   </div>
 }

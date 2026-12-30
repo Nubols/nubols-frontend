@@ -1,9 +1,10 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { FileDiff, Folder, List, PanelLeft, Terminal } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
+import { glide } from '#nubols/lib/glide'
 import { NARROW_QUERY } from '#nubols/hooks/usePhone'
 import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
 import { useStable } from '#nubols/hooks/useStable'
@@ -26,7 +27,9 @@ const MIN_WIDTH = 240
 const MAX_VIEWPORT_FRACTION = 0.7
 const DEFAULT_WIDTH = 420
 const WIDTH_KEY = 'nubols.workbench.width'
-const SLIDE = 'width 260ms cubic-bezier(0.4,0,0.2,1)'
+const SLIDE_MS = 260
+const EASE = 'cubic-bezier(0.4,0,0.2,1)'
+const SLIDE = `width ${SLIDE_MS}ms ${EASE}`
 
 function isMobile() {
   return typeof window !== 'undefined' && window.matchMedia?.(NARROW_QUERY).matches
@@ -123,20 +126,42 @@ export function WorkbenchMenu({
   // On a phone a swipe to the left opens it, over the whole screen.
   const { phone, rightRef } = useContext(SidebarDrawerContext)
   const change = useStable(onOpenChange)
-  const opened = useRef(open)
-  useLayoutEffect(() => { opened.current = open }, [open])
+  const drawer = phone && !hideToggle
+  const opened = useRef(open), at = useRef(0)
+  /** Not through React: it follows a finger. It moves as a whole; a width would lay it all out again at each step. */
+  const place = useCallback((shown: number, motion: boolean | number) => {
+    const panel = panelRef.current
+    if (!panel) return
+    const { ms, ease } = motion === false ? { ms: 0, ease: 'linear' } : motion === true ? { ms: SLIDE_MS, ease: EASE } : glide(shown - at.current, motion)
+    panel.style.transition = `transform ${ms}ms ${ease}, visibility 0s ${shown === 0 ? ms : 0}ms`
+    panel.style.transform = `translate3d(${100 - shown / window.innerWidth * 100}%,0,0)`
+    panel.style.visibility = shown === 0 ? 'hidden' : 'visible'
+    at.current = shown
+  }, [])
+  const placed = useRef(false)
+  useLayoutEffect(() => {
+    // A swipe has already put it there.
+    if (drawer && !(placed.current && opened.current === open)) place(open ? window.innerWidth : 0, !reduceMotion && placed.current)
+    opened.current = open
+    placed.current = drawer
+  }, [drawer, open, place, reduceMotion])
   useEffect(() => {
-    if (!phone || hideToggle) return
-    const place = (width: string, animate: boolean) => {
-      panelRef.current?.style.setProperty('transition', animate ? SLIDE : 'none')
-      panelRef.current?.style.setProperty('width', width)
-    }
+    if (!drawer) return
+    const panel = panelRef.current
     rightRef.current = {
-      isOpen: () => opened.current, width: () => window.innerWidth, move: shown => place(`${shown}px`, false),
-      settle: next => { place(next ? '100vw' : '0px', true); if (next !== opened.current) change(next) },
+      isOpen: () => opened.current, width: () => window.innerWidth, move: shown => place(shown, false),
+      settle: (next, speed) => {
+        place(next ? window.innerWidth : 0, reduceMotion ? false : speed)
+        if (next === opened.current) return
+        opened.current = next
+        change(next)
+      },
     }
-    return () => { rightRef.current = null }
-  }, [phone, rightRef, hideToggle, change])
+    return () => {
+      rightRef.current = null
+      if (panel) panel.style.transform = panel.style.visibility = ''
+    }
+  }, [drawer, rightRef, change, place, reduceMotion])
 
   const updateWidth = (next: number) => setWidth(clampWidth(next))
   const handleResizeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -181,14 +206,6 @@ export function WorkbenchMenu({
 
   return (
     <>
-      {mobile && open && (
-        <button
-          type="button"
-          aria-label="Close workspace tools"
-          onClick={() => onOpenChange(false)}
-          className="absolute inset-0 z-40 cursor-default bg-black/45 backdrop-blur-[1px]"
-        />
-      )}
       {!hideToggle && <TooltipProvider delayDuration={400}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -224,9 +241,9 @@ export function WorkbenchMenu({
           mobile ? 'fixed inset-y-0 right-0 z-50' : 'relative z-[1]',
         )}
         style={{
-          width: mobile ? (open ? '100vw' : 0) : (open ? width : 0),
+          width: drawer ? '100vw' : mobile ? (open ? '100vw' : 0) : (open ? width : 0),
           '--workbench-content-width': mobile ? '100vw' : `${width}px`,
-          transition: resizing ? 'none' : SLIDE,
+          ...(drawer ? {} : { transition: resizing ? 'none' : SLIDE }),
         } as CSSProperties}
       >
         <div
@@ -249,7 +266,7 @@ export function WorkbenchMenu({
             id="workspace-tools-sidebar"
             aria-label="Workspace tools"
             initial={false}
-            animate={{ x: open ? 0 : 14 }}
+            animate={{ x: open || drawer ? 0 : 14 }}
             transition={reduceMotion ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
               'relative flex h-full w-full flex-col overflow-hidden bg-[var(--color-surface-sidebar)] text-[var(--color-text-primary)] transition-colors duration-[var(--motion-duration-fast)]',

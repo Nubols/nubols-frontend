@@ -8,12 +8,15 @@ import { NARROW_QUERY, usePhone } from '#nubols/hooks/usePhone'
 import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { screenCorners } from '#nubols/lib/screenCorners'
 import { drawerSwipe, type SwipedDrawer } from '#nubols/lib/drawerSwipe'
+import { glide } from '#nubols/lib/glide'
 
 const SLIDE_MS = 340
 const ROUND_MS = 100
 const EASE = 'cubic-bezier(0.32,0.72,0,1)'
 /** How far the sidebar itself drifts while the page uncovers it, as a share of its width. */
 const DRIFT = 0.12
+/** What a host paints behind everything, seen through the page: it goes with it. */
+const BACKGROUND = '[data-shader-mode], .page-shader-vignette'
 
 /**
  * The sidebar and the page. On a PC they are side by side; in a narrow desktop
@@ -43,29 +46,47 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
   const reduceMotion = useReducedMotion()
   const root = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null)
   const page = useRef<HTMLDivElement>(null), shade = useRef<HTMLButtonElement>(null), corners = useRef<HTMLDivElement>(null)
+  const background = useRef<HTMLElement[]>([]), at = useRef(0), following = useRef(false)
   const hiding = useRef(0), opened = useRef(false), placed = useRef(false)
 
   /**
    * Shows that much of the sidebar. Not through React: it follows a finger. The
    * page may be see-through (it shows the shader), so the sidebar sits in a
    * window that ends exactly at the page's edge, along its round corners.
+   * `motion`: at once, as a button does, or from a finger's speed.
    */
-  const place = useCallback((shown: number, animate: boolean) => {
+  const place = useCallback((shown: number, motion: boolean | number) => {
     if (!root.current || !frame.current || !content.current || !page.current || !shade.current || !corners.current) return
     const width = content.current.offsetWidth
-    const moved = `${SLIDE_MS}ms ${EASE}`
+    const animate = motion !== false
+    const { ms, ease } = typeof motion === 'number' ? glide(shown - at.current, motion) : { ms: SLIDE_MS, ease: EASE }
+    const moved = `${ms}ms ${ease}`
+    const put = () => {
+      frame.current!.style.transform = `translate3d(${shown - width}px,0,0)`
+      content.current!.style.transform = `translate3d(${(width - shown) * (1 - DRIFT)}px,0,0)`
+      page.current!.style.transform = `translate3d(${shown}px,0,0)`
+      for (const element of background.current) element.style.transform = `translate3d(${shown}px,0,0)`
+      shade.current!.style.opacity = String(shown / width)
+      at.current = shown
+    }
+    // Under a finger only that changes, many times a second.
+    if (!animate && following.current && shown > 0) return put()
+    following.current = !animate && shown > 0
     window.clearTimeout(hiding.current)
-    for (const element of [frame.current, content.current, page.current]) element.style.transition = animate ? `transform ${moved}` : 'none'
+    background.current = [...document.querySelectorAll<HTMLElement>(BACKGROUND)].filter(element => !root.current!.contains(element))
+    // It may be new since the page moved: it starts where the page is.
+    for (const element of background.current) if (animate && !element.style.transform && at.current) {
+      element.style.transform = `translate3d(${at.current}px,0,0)`
+      void element.offsetWidth
+    }
+    for (const element of [frame.current, content.current, page.current, ...background.current]) element.style.transition = animate ? `transform ${moved}` : 'none'
     shade.current.style.transition = animate ? `opacity ${moved}` : 'none'
     frame.current.style.visibility = 'visible'
-    frame.current.style.transform = `translate3d(${shown - width}px,0,0)`
-    content.current.style.transform = `translate3d(${(width - shown) * (1 - DRIFT)}px,0,0)`
-    page.current.style.transform = `translate3d(${shown}px,0,0)`
-    shade.current.style.opacity = String(shown / width)
+    put()
     // Round from the first pixel until the page is back, where the screen's own corners take over.
     corners.current.style.visibility = 'visible'
     page.current.style.clipPath = 'inset(0 round var(--page-corner) 0 0 var(--page-corner))'
-    root.current.style.transition = `--page-corner ${ROUND_MS}ms ease-out ${shown === 0 && animate ? SLIDE_MS - ROUND_MS : 0}ms`
+    root.current.style.transition = `--page-corner ${ROUND_MS}ms ease-out ${shown === 0 && animate ? Math.max(0, ms - ROUND_MS) : 0}ms`
     root.current.style.setProperty('--page-corner', shown === 0 ? '0px' : `${screenCorners(navigator.userAgent, screen.width, screen.height)}px`)
     if (shown > 0) return
     const rest = () => {
@@ -73,8 +94,9 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
       if (corners.current) corners.current.style.visibility = 'hidden'
       // At rest it is no layer of its own, so what is fixed in it stays on the screen.
       if (page.current) page.current.style.transform = page.current.style.clipPath = ''
+      for (const element of background.current) element.style.transform = element.style.transition = ''
     }
-    if (animate) hiding.current = window.setTimeout(rest, SLIDE_MS)
+    if (animate) hiding.current = window.setTimeout(rest, ms)
     else rest()
   }, [])
 
@@ -93,9 +115,9 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
     window.addEventListener('resize', resize)
     const sidebarDrawer: SwipedDrawer = {
       isOpen: () => opened.current, width: () => content.current!.offsetWidth, move: shown => place(shown, false),
-      settle: next => {
+      settle: (next, speed) => {
         opened.current = next
-        place(next ? content.current!.offsetWidth : 0, !reduceMotion)
+        place(next ? content.current!.offsetWidth : 0, reduceMotion ? false : speed)
         setOpen(next)
       },
     }
@@ -105,6 +127,9 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
       window.removeEventListener('resize', resize)
       window.clearTimeout(hiding.current)
       for (const element of parts) element.removeAttribute('style')
+      for (const element of background.current) element.style.transform = element.style.transition = ''
+      at.current = 0
+      following.current = false
       placed.current = false
     }
   }, [phone, place, reduceMotion, setOpen])
