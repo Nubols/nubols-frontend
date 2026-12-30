@@ -329,7 +329,9 @@ export function AgentsView({
       </PhonePage>}
       {/* On phones nothing shows under the message box, as in a chat. */}
       {phone && onSend && UNDER_BOX}
-      {onSend && <div onWheel={event => wheelThrough(event, scrollRef.current)} className="absolute inset-x-0 bottom-0 h-[42%] min-h-[280px] pointer-events-none z-20">
+      {onSend && <div onWheel={event => wheelThrough(event, scrollRef.current)}
+        // With a phone's keyboard the box needs more than that.
+        className="absolute inset-x-0 bottom-0 h-[42%] min-h-[280px] max-sm:has-[textarea:focus]:h-full pointer-events-none z-20">
         <div className="h-full pointer-events-none">
           <ChatPanel
             chatName={null}

@@ -1,6 +1,6 @@
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { placeholderSearchResults } from '#nubols/lib/placeholders'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Search, Folder, MessageSquare, LoaderCircle, X } from 'lucide-react'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
@@ -16,6 +16,7 @@ import { useOffline } from '#nubols/hooks/useConnection'
 import { useListedMachines } from '#nubols/hooks/useListedMachines'
 import { MachineMenu, type SettingsMachine } from '#nubols/components/workspace/SettingsMachines'
 import { plainSnippet } from '#nubols/lib/promptOutline'
+import { fromMatch, matchPieces, searchPattern } from '#nubols/lib/searchMatch'
 import { displayChatTitle } from '#nubols/lib/chatTitle'
 import { cn } from '#nubols/lib/utils'
 
@@ -138,6 +139,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   }, [query, pageSize, page, retry, revision, requestKey, setLatest, machines, several, only, offline])
 
   const results = data?.chats ?? []
+  // Of what the results are for, not of what is being typed.
+  const pattern = useMemo(() => searchPattern(answered), [answered])
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize))
   const currentPage = Math.min(page, pages)
   // The first page, before any result arrived, shows as a skeleton.
@@ -169,6 +172,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
               onChange={event => { setQuery(event.target.value); setPage(1) }}
               className="h-full min-w-0 flex-1 bg-transparent pl-11 pr-3 text-base outline-none placeholder:text-[var(--color-text-disabled)] max-sm:font-medium max-sm:placeholder:text-[var(--color-text-muted)] sm:text-sm"
             />
+            {/* Going back, the field is the sidebar's again. */}
+            {phone && query && <span aria-hidden="true" data-search-emptied className="pointer-events-none absolute left-11 text-base font-medium text-[var(--color-text-muted)] opacity-0">Search</span>}
             {busy && <LoaderCircle aria-hidden="true" size={15} className={cn(query ? 'mr-2' : 'mr-[15.5px]', 'shrink-0 animate-spin motion-reduce:animate-none text-[var(--color-text-muted)]')} />}
             {query && <IconButton variant="ghost" size="small" className="mr-[7px] shrink-0 rounded-md" label="Clear search" onClick={() => { setQuery(''); setPage(1) }}><X size={14} /></IconButton>}
         </label>
@@ -185,8 +190,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
             {visible.map(chat => <article key={`${chat.machine ?? ''}/${chat.name}`} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name, chat.machine) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name, chat.machine) } }} className="group relative flex h-[72px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-4 max-sm:rounded-none max-sm:px-0 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
               <MessageSquare size={18} className="shrink-0 max-sm:hidden text-[var(--color-text-disabled)]" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{displayChatTitle(chat.display_name || chat.name)}</div>
-                <Snippet text={chat.snippet} />
+                <div className="truncate text-sm font-medium"><Marked text={displayChatTitle(chat.display_name || chat.name)} pattern={pattern} /></div>
+                <Snippet text={chat.snippet} pattern={pattern} before={phone ? 12 : 48} />
               </div>
               <div className={cn(chat.machine && !only ? 'w-[34%]' : 'w-[30%]', 'min-w-0 max-w-48 shrink-0 text-right text-xs text-[var(--color-text-muted)]')}>
                 <div className="leading-5"><Tooltip>
@@ -194,7 +199,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
                   <TooltipContent>{new Date(chat.updated_at_ms).toLocaleString()}</TooltipContent>
                 </Tooltip></div>
                 {chat.machine && !only && <MachineOf machine={listed.find(machine => machine.id === chat.machine)} />}
-                <span className={cn('flex items-center justify-end gap-1.5', chat.machine && !only ? 'mt-0.5' : 'mt-1')}><Folder size={12} className="shrink-0" /><span className="truncate">{chat.project}</span></span>
+                <span className={cn('flex items-center justify-end gap-1.5', chat.machine && !only ? 'mt-0.5' : 'mt-1')}><Folder size={12} className="shrink-0" /><span className="truncate"><Marked text={chat.project} pattern={pattern} /></span></span>
               </div>
             </article>)}
             {!busy && error && <div role="alert" className="py-10 text-center text-sm text-[var(--color-text-muted)]"><p>{error}</p><Button variant="ghost" className="mt-3" onClick={() => setRetry(current => current + 1)}>Retry</Button></div>}
@@ -209,9 +214,14 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
 }
 
 /** Part of a message. From the middle of one, it fades in instead of starting with "…". */
-function Snippet({ text }: { text: string }) {
-  const shown = text ? plainSnippet(text) : 'No messages yet.'
-  return <div className={cn('mt-1 truncate text-xs text-[var(--color-text-muted)]', shown.startsWith('…') && 'starts-cut')}>{shown.replace(/^…\s*/, '')}</div>
+function Snippet({ text, pattern, before }: { text: string; pattern: RegExp | null; before: number }) {
+  const shown = text ? fromMatch(plainSnippet(text), pattern, before) : 'No messages yet.'
+  return <div className={cn('mt-1 truncate text-xs text-[var(--color-text-muted)]', shown.startsWith('…') && 'starts-cut')}><Marked text={shown.replace(/^…\s*/, '')} pattern={text ? pattern : null} /></div>
+}
+
+/** Text with what was searched for highlighted. */
+function Marked({ text, pattern }: { text: string; pattern: RegExp | null }) {
+  return <>{matchPieces(text, pattern).map((piece, index) => index % 2 ? <mark key={index} className="rounded-[0.2em] bg-[color-mix(in_srgb,var(--color-text-primary)_18%,transparent)] text-[var(--color-text-primary)]">{piece}</mark> : piece)}</>
 }
 
 /** The machine a result is on. */

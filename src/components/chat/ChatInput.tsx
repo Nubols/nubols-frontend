@@ -1,5 +1,7 @@
 import { memo, createElement, useLayoutEffect, useState, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { useKeyboardHeight } from '#nubols/hooks/useKeyboardHeight'
+import { usePhone } from '#nubols/hooks/usePhone'
 import { ArrowUp, Square, Paperclip, ChevronDown, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil, Server } from 'lucide-react'
 import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { isCommandMessage, matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
@@ -281,6 +283,18 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
   const configuredAgents = agents.filter(agent => agent.name !== 'Default')
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  // On a phone it stays above the keyboard, whole. By itself, an iPhone shows only
+  // the line being written, and pushes the top of the page off the screen for it.
+  const boxRef = useRef<HTMLDivElement>(null), touchedAt = useRef({ x: 0, y: 0 })
+  const phone = usePhone()
+  const [writing, setWriting] = useState(false)
+  const keyboard = useKeyboardHeight(phone && writing, boxRef)
+  useLayoutEffect(() => {
+    // The fade under the box, which the page draws, goes up with it.
+    const inner = boxRef.current?.closest('[data-workspace-surface]')
+    const page = inner?.parentElement?.closest('[data-workspace-surface]') ?? inner
+    for (const fade of page?.querySelectorAll<HTMLElement>('.chat-bottom-fade') ?? []) fade.style.bottom = keyboard ? `${keyboard}px` : ''
+  }, [keyboard])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const activeAgentRef = useRef<HTMLButtonElement>(null)
 
@@ -592,7 +606,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
   }
 
   return (
-    <div data-composer className="pointer-events-none shrink-0 px-3 pb-[max(var(--page-edge),env(safe-area-inset-bottom))] sm:px-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div ref={boxRef} data-composer style={keyboard ? { paddingBottom: keyboard + 12 } : undefined} className="pointer-events-none shrink-0 px-3 pb-[max(var(--page-edge),env(safe-area-inset-bottom))] sm:px-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="pointer-events-auto relative mx-auto w-full min-w-0 max-w-[var(--content-width-reading)]">
         <AnimatePresence>
           {panel && (
@@ -698,6 +712,16 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
             value={value}
             onChange={onTextChange}
             onKeyDown={onKeyDown}
+            onFocus={() => setWriting(true)}
+            onBlur={() => setWriting(false)}
+            onTouchStart={event => { touchedAt.current = { x: event.touches[0].clientX, y: event.touches[0].clientY } }}
+            // Focused from here an iPhone does not scroll the page to it. With text, the tap also places the cursor.
+            onTouchEnd={event => {
+              const { clientX, clientY } = event.changedTouches[0], field = event.currentTarget
+              if (!phone || value || document.activeElement === field || Math.hypot(clientX - touchedAt.current.x, clientY - touchedAt.current.y) > 10) return
+              event.preventDefault()
+              field.focus({ preventScroll: true })
+            }}
             enterKeyHint="enter"
             onPaste={onPaste}
             onSelect={event => {

@@ -560,7 +560,7 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       const limit = Number(params.get('limit') ?? 20)
       const offset = Number(params.get('offset') ?? 0)
       const all = (mode === 'empty' ? [] : chats).map(chat => ({
-        ...chat, project: 'Workspace', snippet: 'Reusable runtime UI design system.', updated_at_ms: 1700000000000,
+        ...chat, project: 'Workspace', snippet: '…settled on the spacing, the type scale and the colors for each part of the reusable design system.', updated_at_ms: 1700000000000,
       }))
       const found = all.filter(chat => query.split(/\s+/).every(term => `${chat.name} ${chat.display_name ?? ''} ${chat.project} ${chat.snippet}`.toLowerCase().includes(term)))
       return json({ chats: found.slice(offset, offset + limit), total: found.length, total_chats: all.length, limit, offset })

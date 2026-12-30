@@ -2037,8 +2037,24 @@ html[data-theme='light'] .settings-sheet {
   background: transparent;
 }
 /* Attributes, not :has(): with it, every letter typed in a chat restyled the whole page. */
-.search-over-sidebar :is([data-search-back], [data-search-content] > :not([data-search-field])) {
+/* The title is drawn over the page, outside its content (PageTitle). */
+.search-over-sidebar :is([data-search-back], [data-page-title], [data-search-content] > :not([data-search-field])) {
   opacity: var(--search-content);
+}
+/* Its own fade would trail behind the rest. */
+.search-over-sidebar [data-search-back] {
+  transition-property: color, background-color;
+}
+/* Back to the sidebar, what was typed gives way to the sidebar's "Search". */
+.search-over-sidebar [data-search-field] :is(input, button, svg.animate-spin, [data-search-emptied]) {
+  transition: opacity 120ms ease-out;
+}
+.search-over-sidebar[data-closing='to sidebar'] [data-search-field]:has([data-search-emptied]) :is(input, button, svg.animate-spin) {
+  opacity: 0;
+}
+.search-over-sidebar[data-closing='to sidebar'] [data-search-emptied] {
+  opacity: 1;
+  transition-delay: 120ms; /* one word at a time */
 }
 [data-page-layout][data-searching] [data-sidebar-search] {
   visibility: hidden;

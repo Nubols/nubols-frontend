@@ -883,7 +883,8 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           onMouseLeave={() => setHovered(false)}
           className={cn(
             'relative z-10 flex h-full w-full flex-col overflow-hidden',
-            phone ? 'pt-[calc(var(--page-top)-0.75rem)]' : 'ui-border-sidebar',
+            // The logo's row, 4rem high, is level with the page's round button.
+            phone ? 'pt-[calc(var(--page-top)+var(--page-button)/2-2rem)]' : 'ui-border-sidebar',
           )}
           style={{ background: 'var(--color-surface-sidebar)' }}
         >
@@ -929,7 +930,9 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
             </IconButton>
           </div>
         ) : (
-          <div className="flex items-center justify-between h-16 pl-4 pr-3 flex-shrink-0">
+          <div className={cn('flex items-center justify-between h-16 pr-3 flex-shrink-0',
+            // On a phone the logo starts where the icons below do.
+            phone ? '-mb-1 pl-[23px]' : 'pl-4')}>
             <Button
               variant="ghost"
               onClick={onBrandSelect ? () => selectFromSidebar(onBrandSelect) : undefined}

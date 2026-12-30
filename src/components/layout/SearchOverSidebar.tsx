@@ -1,4 +1,4 @@
-import { Menu } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
@@ -9,8 +9,8 @@ const EASE = 'cubic-bezier(0.22,1,0.36,1)'
 
 /**
  * Search on a phone: a screen that appears over the open sidebar, around its
- * search field, which stays where it was. A swipe to the right or the menu
- * button go back to the sidebar; `leave` goes on to the page instead.
+ * search field, which stays where it was. A swipe to the right or the arrow
+ * go back to the sidebar; `leave` goes on to the page instead.
  */
 export function SearchOverSidebar({ swipeRef, onClosed, onLeave, children }: {
   /** The swipe that closes it, while it shows. */
@@ -78,12 +78,12 @@ export function SearchOverSidebar({ swipeRef, onClosed, onLeave, children }: {
     return () => { swipeRef.current = null; window.removeEventListener('keydown', escape) }
   }, [swipeRef, place])
 
-  return <div ref={screenRef} role="dialog" aria-label="Search" inert={closing !== null}
-    // The menu button is part of the top of the screen, which scrolls away.
+  return <div ref={screenRef} role="dialog" aria-label="Search" inert={closing !== null} data-closing={closing ?? undefined}
+    // The arrow is part of the top of the screen, which scrolls away.
     onScrollCapture={event => { const screen = event.target as HTMLElement; if (screen.parentElement === screenRef.current && button.current) button.current.style.translate = `0 ${-Math.max(0, screen.scrollTop)}px` }}
     className="search-over-sidebar absolute inset-0 z-40 flex">
     <div ref={ground} aria-hidden="true" className="absolute inset-0 bg-[var(--color-surface-page)]" />
-    <IconButton ref={button} data-search-back label="Back to the sidebar" variant="ghost" onClick={() => close('to sidebar')} className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-top) z-30`}><Menu size={20} /></IconButton>
+    <IconButton ref={button} data-search-back label="Back to the sidebar" variant="ghost" onClick={() => close('to sidebar')} className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-top) z-30 !bg-[var(--color-surface-raised)]`}><ChevronLeft size={24} className="-ml-0.5" /></IconButton>
     {children(() => close('to page'))}
     {/* With the keyboard the results start right below the clock; the line over them hides behind this. */}
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top,0px)] bg-[linear-gradient(var(--color-surface-page)_85%,transparent)]" />
