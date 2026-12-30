@@ -19,6 +19,8 @@ interface PhonePageProps {
   /** What stays in place over the page, as its Save. */
   overlay?: ReactNode
   className?: string
+  /** The room its end leaves for what floats over it, in px. */
+  bottom?: number
   children: ReactNode
 }
 
@@ -32,7 +34,7 @@ export function PhonePage({ open, ...page }: PhonePageProps & { open: boolean })
   return <AnimatePresence>{open && <OpenPage key="page" {...page} />}</AnimatePresence>
 }
 
-function OpenPage({ title, backLabel, under, unsaved, onBack, overlay, className, children }: PhonePageProps) {
+function OpenPage({ title, backLabel, under, unsaved, onBack, overlay, className, bottom, children }: PhonePageProps) {
   const page = useRef<HTMLDivElement>(null)
   const { setBack } = useContext(SidebarDrawerContext)
   const reduceMotion = useReducedMotion() ?? false
@@ -80,7 +82,7 @@ function OpenPage({ title, backLabel, under, unsaved, onBack, overlay, className
     <div ref={page} inert={!present}
       className="absolute inset-0 z-[12] overflow-hidden bg-[var(--color-surface-page)] data-moving:rounded-l-(--screen-corner) data-moving:shadow-[0_0_0_1px_var(--color-border-default)] data-moving:will-change-transform">
       <div className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto overscroll-contain">
-        <ContentContainer gutter="workspace" spacing="page" width="workspace" className={className}>
+        <ContentContainer gutter="workspace" spacing="page" width="workspace" className={className} style={bottom === undefined ? undefined : { paddingBottom: bottom }}>
           <PageHeader title={title} />
           {children}
         </ContentContainer>

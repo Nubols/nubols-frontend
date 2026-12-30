@@ -1,5 +1,6 @@
-import { Save, Trash2 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Plus, Save, Trash2 } from 'lucide-react'
+import { useRef, type ReactNode } from 'react'
+import { useComposerHeight } from '#nubols/hooks/useComposerHeight'
 import { usePhone } from '#nubols/hooks/usePhone'
 import { Button, IconButton, type ButtonProps } from './button'
 import { ConfirmPopover } from './confirm-popover'
@@ -15,17 +16,20 @@ export function PageSave({ saving, children, ...props }: Omit<ButtonProps, 'chil
   return <Button {...props} variant="primary" className="gap-1.5"><Save size={13} />{saving ? 'Saving…' : children}</Button>
 }
 
+/** On phones, the button of a list that adds to it: a round + at the page's top right, where the Save of what it opens will be. */
+export function PageNew({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <IconButton label={label} onClick={onClick} variant="primary"
+      className="absolute right-4 top-(--page-top) z-10 size-(--page-button) !rounded-full shadow-[var(--shadow-surface)]">
+      <Plus size={22} />
+    </IconButton>
+  )
+}
+
 /** On phones, the delete button of what a page edits: at the bottom right, above the message box where there is one. It asks first. */
 export function PageDelete({ title, description, disabled, onDelete }: { title: string; description: ReactNode; disabled?: boolean; onDelete: () => void }) {
   const place = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState(0)
-  useLayoutEffect(() => {
-    const composer = place.current?.closest('[data-workspace-surface]')?.querySelector('[data-composer]')
-    if (!composer) return
-    const observer = new ResizeObserver(() => setBox(composer.getBoundingClientRect().height))
-    observer.observe(composer, { box: 'border-box' })
-    return () => observer.disconnect()
-  }, [])
+  const box = useComposerHeight(place)
   return (
     <div ref={place} style={{ bottom: box ? box + 12 : 'max(var(--page-edge), env(safe-area-inset-bottom, 0px))' }} className="absolute right-4 z-10">
       <ConfirmPopover title={title} description={description} onConfirm={onDelete} side="top" align="end" trigger={

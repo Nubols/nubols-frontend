@@ -173,7 +173,7 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
         <div aria-hidden={phone && open || undefined} onFocus={phone && open ? keepOut : undefined} className="contents">
           {/* Its left edge sits on the pages' 16px phone margin. The round ground
               stays while what it holds changes, to go back from a page (PhonePage). */}
-          {phone && <div className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-top) z-30 transition-colors duration-200 ${back ? '!bg-[var(--color-surface-selected)]' : ''}`}>
+          {phone && <div className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-top) z-30 transition-colors duration-200 ${back ? '!bg-[var(--color-surface-raised)]' : ''}`}>
             <IconButton data-page-menu label="Open sidebar" variant="ghost" inert={back !== null} onClick={() => setOpen(true)} className={ROUND}><Menu size={20} /></IconButton>
             <IconButton data-page-back label={back?.label ?? 'Back'} variant="ghost" inert={back === null} onClick={() => back?.go()} className={`${ROUND} opacity-0`}><ChevronLeft size={24} className="-ml-0.5" /></IconButton>
           </div>}

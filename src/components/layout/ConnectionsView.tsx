@@ -4,7 +4,7 @@ import { CheckCircle2, Folder, FolderOpen, Globe2, MessagesSquare, Plus, Termina
 import { ContextSelect } from '#nubols/components/ui/context-select'
 import { Button } from '#nubols/components/ui/button'
 import { PageClose } from '#nubols/components/ui/page-close'
-import { PageDelete, PageSave } from '#nubols/components/ui/page-save'
+import { PageDelete, PageNew, PageSave } from '#nubols/components/ui/page-save'
 import { PhonePage } from '#nubols/components/ui/phone-page'
 import { NARROW_QUERY, usePhone } from '#nubols/hooks/usePhone'
 import { DocumentAsideContext } from '#nubols/hooks/documentAside'
@@ -304,6 +304,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
   const singular = tabs.find(value => value.id === tab)?.label.slice(0, -1) ?? 'Capability'
 
   // On phones it opens on a page of its own, over the list.
+  const newLabel = `New ${tabs.find(value => value.id === tab)?.label.slice(0, -1)}`
   const inPlace = creating && !phone
   // The others have no settings.
   const inPanel = inPlace && !narrow && (tab === 'mcps' || tab === 'hooks')
@@ -403,7 +404,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
         responsive={inPlace ? false : undefined}
         action={inPlace
           ? <div className="flex items-center gap-2">{save}<PageClose label="Close capability editor" onClick={closeEditor} /></div>
-          : locked || unreachable ? undefined : <Button variant="primary" onClick={beginNew} className="gap-1.5 pl-2"><Plus size={14} />{`New ${tabs.find(value => value.id === tab)?.label.slice(0, -1)}`}</Button>}
+          : phone || locked || unreachable ? undefined : <Button variant="primary" onClick={beginNew} className="gap-1.5 pl-2"><Plus size={14} />{newLabel}</Button>}
       />
 
       {note}
@@ -423,6 +424,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
         {catalogLoaded && items.length === 0 && <EmptyState tab={tab} onCreate={locked ? undefined : beginNew} />}
       </div></SkeletonWhen>}
     </motion.main></ContentContainer></div>
+    {phone && !locked && !unreachable && <PageNew label={newLabel} onClick={beginNew} />}
     {phone && <PhonePage open={creating} title={title} backLabel="Back to capabilities" under={scrollRef} unsaved={!locked && !saving && !loadingItem && hasChanges} onBack={closeEditor} className="pb-32" overlay={<>{save}{!locked && editing && <PageDelete title={`Delete ${editing}?`} description="Agents that use it go on without it." disabled={saving || loadingItem} onDelete={() => void removeCurrent(true)} />}</>}>
       {note}
       {editor}

@@ -89,6 +89,8 @@ export function WorkbenchMenu({
   }, [])
   const placed = useRef(false)
   useLayoutEffect(() => {
+    // Elsewhere its width shows or hides it.
+    if (!drawer && panelRef.current) panelRef.current.style.transform = panelRef.current.style.visibility = panelRef.current.style.transition = ''
     // A swipe has already put it there.
     if (drawer && !(placed.current && opened.current === open)) place(open ? window.innerWidth : 0, !reduceMotion && placed.current)
     opened.current = open
@@ -96,7 +98,6 @@ export function WorkbenchMenu({
   }, [drawer, open, place, reduceMotion])
   useEffect(() => {
     if (!drawer) return
-    const panel = panelRef.current
     rightRef.current = {
       isOpen: () => opened.current, width: () => window.innerWidth, move: shown => place(shown, false),
       settle: (next, speed) => {
@@ -107,10 +108,7 @@ export function WorkbenchMenu({
         startTransition(() => change(next))
       },
     }
-    return () => {
-      rightRef.current = null
-      if (panel) panel.style.transform = panel.style.visibility = ''
-    }
+    return () => { rightRef.current = null }
   }, [drawer, rightRef, change, place, reduceMotion])
 
   return (

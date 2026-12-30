@@ -9,8 +9,9 @@ import { chooseOption } from '../ui/selection'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import { Button } from '#nubols/components/ui/button'
 import { PageClose } from '#nubols/components/ui/page-close'
-import { PageDelete, PageSave } from '#nubols/components/ui/page-save'
+import { PageDelete, PageNew, PageSave } from '#nubols/components/ui/page-save'
 import { PhonePage } from '#nubols/components/ui/phone-page'
+import { useComposerHeight } from '#nubols/hooks/useComposerHeight'
 import { NARROW_QUERY, usePhone } from '#nubols/hooks/usePhone'
 import { DocumentAsideContext } from '#nubols/hooks/documentAside'
 import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
@@ -220,6 +221,9 @@ export function AgentsView({
   }
 
   // On phones an agent opens on a page of its own, over the list.
+  // Its end clears the message box, however high that is.
+  const box = useComposerHeight(scrollRef, phone && Boolean(onSend))
+  const beginNew = () => { editorRequest.current++; setLoadingFile(false); setDocumentRevision('missing'); showEditor(); setCreating(true); setEditingName(null); setDraft(emptyDraft()); setOriginalDraft(null); setFeedback(null) }
   const inPlace = creating && !phone
   const inPanel = inPlace && !narrow
   const deletable = !locked && currentRuntime && editingName !== null && !isBuiltInAgent(editingName)
@@ -255,7 +259,7 @@ export function AgentsView({
       <div className="relative flex flex-col h-full min-h-0">
       <div ref={scrollRef} className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
         <div className="w-full flex justify-center">
-        <ContentContainer asChild gutter="workspace" spacing="pageWithFooter" width="workspace">
+        <ContentContainer asChild gutter="workspace" spacing="pageWithFooter" width="workspace" style={box ? { paddingBottom: box + 16 } : undefined}>
         <motion.main
           key={inPlace ? `editor:${editingName ?? 'new'}` : 'catalog'}
           initial={reduceMotion ? false : { opacity: 0, y: 6, filter: 'blur(2px)' }}
@@ -281,9 +285,9 @@ export function AgentsView({
                   <TooltipContent side="bottom">{locked ? 'Close' : 'Close & Discard changes'}</TooltipContent>
                 </Tooltip>
               </div>
-            ) : locked || unreachable ? undefined : (
+            ) : phone || locked || unreachable ? undefined : (
               <Button
-                onClick={() => { editorRequest.current++; setLoadingFile(false); setDocumentRevision('missing'); showEditor(); setCreating(true); setEditingName(null); setDraft(emptyDraft()); setOriginalDraft(null); setFeedback(null) }}
+                onClick={beginNew}
                 variant="primary"
                 className="gap-1.5 pl-2"
               >
@@ -317,7 +321,8 @@ export function AgentsView({
         </div>
       </div>
 
-      {phone && <PhonePage open={creating} title={title} backLabel="Back to agents" under={scrollRef} unsaved={!locked && !saving && (editingName ? hasChanges : JSON.stringify(draft) !== JSON.stringify(emptyDraft()))} onBack={closeEditor} className="pb-80"
+      {phone && !locked && !unreachable && <PageNew label="New Agent" onClick={beginNew} />}
+      {phone && <PhonePage open={creating} title={title} backLabel="Back to agents" under={scrollRef} unsaved={!locked && !saving && (editingName ? hasChanges : JSON.stringify(draft) !== JSON.stringify(emptyDraft()))} onBack={closeEditor} bottom={(box || 32) + (deletable ? 84 : 24)}
         overlay={<>{onSend && UNDER_BOX}{save}{deletable && <PageDelete title={`Delete ${formatName(editingName!)}?`} description={DELETE_NOTE} onDelete={() => { void removeAgent(editingName!) }} />}</>}>
         {note}
         {editor}
