@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { BarChart3, BookOpen } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { ClockFade } from '#nubols/components/ui/clock-fade'
 import { ContentContainer, PageHeader } from './components'
 import { WorkspaceCard } from '../components/ui/workspace-card'
 import { Badge } from '../components/ui/badge'
@@ -46,6 +47,7 @@ export function PersonalDashboard({ active = true, dataSource, description = 'Yo
     ...additionalCards,
   ]
   return <div data-workspace-surface={view === 'overview' ? 'shader' : 'page'} className={`relative h-full min-w-0 flex-1 overflow-hidden ${view === 'overview' ? 'bg-transparent' : 'bg-[var(--color-surface-page)]'}`} style={{ '--caption-scroll-inset': 'var(--desktop-titlebar-height,0px)' } as CSSProperties}>
+    {view === 'usage' && <ClockFade strong />}
     <div className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
       {view === 'usage' ? <MachinesUsage dataSource={dataSource} onClose={() => setView('overview')} /> : <ContentContainer asChild gutter="workspace" spacing="page" width="workspace">
         <motion.main

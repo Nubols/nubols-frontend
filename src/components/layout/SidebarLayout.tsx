@@ -2,6 +2,7 @@ import { ChevronLeft, Menu } from 'lucide-react'
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
+import { ClockFade } from '#nubols/components/ui/clock-fade'
 import { SearchOverSidebar } from './SearchOverSidebar'
 import { SidebarDrawerContext, type PageBack } from '#nubols/hooks/sidebarDrawer'
 import { NARROW_QUERY, usePhone } from '#nubols/hooks/usePhone'
@@ -177,8 +178,7 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
             <IconButton data-page-back label={back?.label ?? 'Back'} variant="ghost" inert={back === null} onClick={() => back?.go()} className={`${ROUND} opacity-0`}><ChevronLeft size={24} className="-ml-0.5" /></IconButton>
           </div>}
           {children}
-          {/* What scrolls behind the clock, in a web app, fades out under it. */}
-          {phone && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top,0px)] bg-[linear-gradient(var(--color-surface-page)_35%,transparent)]" />}
+          {phone && <ClockFade />}
         </div>
         {phone && <div className={`absolute inset-0 z-[75] overflow-hidden ${open ? '' : 'pointer-events-none'}`}>
           <button ref={shade} type="button" aria-label="Close sidebar" tabIndex={open ? 0 : -1} aria-hidden={!open} style={{ opacity: 0 }} className="absolute inset-0 h-full w-full cursor-default bg-black/45 will-change-[opacity]"

@@ -2,6 +2,7 @@ import { startTransition, useContext, useEffect, useLayoutEffect, useRef, useSta
 import { AnimatePresence, usePresence, useReducedMotion } from 'framer-motion'
 import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
 import { pageSlide, type PageSlide } from '#nubols/lib/pageSlide'
+import { ClockFade } from './clock-fade'
 import { ConfirmMessage } from './confirm-popover'
 import { ContentContainer, PageHeader } from './layout'
 import { Popover, PopoverAnchor, PopoverContent } from './popover'
@@ -84,6 +85,7 @@ function OpenPage({ title, backLabel, under, unsaved, onBack, overlay, className
           {children}
         </ContentContainer>
       </div>
+      <ClockFade strong />
       {overlay}
       <Popover open={asking} onOpenChange={setAsking}>
         <PopoverAnchor asChild><span aria-hidden="true" className="pointer-events-none absolute left-4 top-(--page-top) size-(--page-button)" /></PopoverAnchor>
