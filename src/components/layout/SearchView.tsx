@@ -45,6 +45,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const offline = useOffline(several ? machines.map(machine => machine.id) : [])
   const scope = several ? only?.id ?? 'all' : ''
   const [query, setQuery] = useState('')
+  /** What the results shown are for. */
+  const [answered, setAnswered] = useState('')
   const [completedRequest, setCompletedRequest] = useState<string | null>(null)
   const [found, setData] = useState<Found | null>(null)
   // The latest conversations, shown when Search opens again while they refresh.
@@ -55,7 +57,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const [pageSize, setPageSize] = useState(5)
   const inputRef = useRef<HTMLInputElement>(null)
   const keyboard = useKeyboardHeight(usePhone())
-  // On a phone the page is still sliding in: the browser must not scroll to it.
+  // The browser must not scroll to it.
   useLayoutEffect(() => { inputRef.current?.focus({ preventScroll: true }) }, [opened])
   const listRef = useRef<HTMLDivElement>(null)
   const reducedMotion = useReducedMotion()
@@ -107,6 +109,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
         .then(result => {
           if (controller.signal.aborted) return
           setData(result)
+          setAnswered(query.trim())
           if (!query.trim() && page === 1) setLatest(result)
           setError(null)
           setPage(current => Math.min(current, Math.max(1, Math.ceil(result.total / pageSize))))
@@ -132,13 +135,13 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
 
   return (
     <section data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
-      <ContentContainer gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      <ContentContainer gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col max-sm:pb-[max(var(--page-edge),env(safe-area-inset-bottom))]"
         style={keyboard ? { paddingBottom: keyboard + 12 } : undefined}>
         <PageHeader title="Search"
           aside={several ? <MachineMenu of="Search" machines={listed} value={chosen} onChange={id => { setChosen(id); setPage(1); setData(null) }} all={() => { setChosen(null); setPage(1); setData(null) }} /> : undefined}
           description="Find a conversation. Pick up where you left off." />
         {/* On a phone the field is at the bottom, by the thumb and the keyboard. */}
-        <label className="max-sm:order-last max-sm:mt-3 max-sm:rounded-full ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
+        <label data-search-field className="max-sm:order-last max-sm:mt-3 max-sm:rounded-full max-sm:border-0 max-sm:bg-[var(--color-surface-field)] max-sm:shadow-none ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
             <Search aria-hidden="true" size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
             <input
               ref={inputRef} type="text" enterKeyHint="search" aria-label="Search conversations" maxLength={128}
@@ -150,13 +153,15 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
             {query && <IconButton variant="ghost" size="small" className="mr-[7px] shrink-0 rounded-md" label="Clear search" onClick={() => { setQuery(''); setPage(1) }}><X size={14} /></IconButton>}
         </label>
         <div className="flex shrink-0 items-center justify-between gap-2 py-4 text-xs text-[var(--color-text-muted)]">
-          <span role="status">{busy ? 'Searching…' : query.trim() ? 'Matching conversations' : 'Recent conversations'}</span>
-          <span>{data ? `${data.total} ${query.trim() ? 'matching ' : ''}${data.total === 1 ? 'chat' : 'chats'}` : ''}</span>
+          <span role="status">{answered ? 'Matching conversations' : 'Recent conversations'}{busy && <span className="sr-only">, searching</span>}</span>
+          <span>{data ? `${data.total} ${answered ? 'matching ' : ''}${data.total === 1 ? 'chat' : 'chats'}` : ''}</span>
         </div>
         {missing.length > 0 && <p role="status" className="-mt-2 shrink-0 pb-3 text-xs text-[var(--color-status-warning)]">{listNames(missing)} can’t be reached, so {missing.length === 1 ? 'its' : 'their'} chats aren’t included.</p>}
         <TooltipProvider delayDuration={400}><div ref={listRef} className="min-h-0 flex-1 overflow-hidden" aria-busy={busy}>
           <SkeletonWhen loading={firstLoad} label="Loading conversations">
-          <motion.div className="flex h-full flex-col" key={`${query.trim()}-${currentPage}`} initial={reducedMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: busy && !firstLoad ? 0.5 : 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
+          <motion.div className="flex h-full flex-col" key={currentPage} initial={reducedMotion ? false : { opacity: 0, y: 5 }}
+            // While typing, the results stay as they are until the next ones are here.
+            animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
             {visible.map(chat => <article key={`${chat.machine ?? ''}/${chat.name}`} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name, chat.machine) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name, chat.machine) } }} className="group relative flex h-[72px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-4 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
               <MessageSquare size={18} className="shrink-0 text-[var(--color-text-disabled)]" />
               <div className="min-w-0 flex-1">

@@ -1,4 +1,4 @@
-/** What a swipe moves: a drawer at the left of the screen. */
+/** What a swipe moves: a drawer at one side of the screen. */
 export interface SwipedDrawer {
   isOpen: () => boolean
   width: () => number
@@ -23,7 +23,7 @@ const selecting = () => {
 /** Something under the finger that moves sideways itself: a wide table, a slider, a terminal, the cursor of a text being written. */
 function movesItself(target: EventTarget | null, root: HTMLElement, direction: 1 | -1): boolean {
   if (!(target instanceof Element)) return true
-  if (target.closest('[data-no-swipe], [role="slider"], input[type="range"], [data-workbench-panel], .xterm')) return true
+  if (target.closest('[data-no-swipe], [role="slider"], input[type="range"], .xterm')) return true
   if (document.activeElement !== document.body && document.activeElement?.contains(target) && document.activeElement.matches('input, textarea, [contenteditable="true"]')) return true
   for (let element: Element | null = target; element && element !== root; element = element.parentElement) {
     const style = getComputedStyle(element)
@@ -34,58 +34,67 @@ function movesItself(target: EventTarget | null, root: HTMLElement, direction: 1
   return false
 }
 
-/** Opens the drawer with a swipe to the right anywhere in `root`, and closes it with one to the left. */
-export function drawerSwipe(root: HTMLElement, drawer: SwipedDrawer): () => void {
-  let from: { x: number; y: number; time: number; open: boolean; target: EventTarget | null } | null = null
-  let dragging = false
+/**
+ * Opens the left drawer with a swipe to the right anywhere in `root`, and the
+ * right one, when there is one, with a swipe to the left. The opposite closes them.
+ */
+export function drawerSwipe(root: HTMLElement, left: () => SwipedDrawer, right: () => SwipedDrawer | null): () => void {
+  let from: { x: number; y: number; time: number; target: EventTarget | null } | null = null
+  // `toward` is the direction that opens it.
+  let dragged: { drawer: SwipedDrawer; toward: 1 | -1; wasOpen: boolean; x: number } | null = null
   let swallowing = false
   let shown = 0
   let last = { x: 0, time: 0, speed: 0 }
 
+  const drawerFor = (direction: 1 | -1) => {
+    const other = right(), sidebar = left()
+    if (sidebar.isOpen()) return direction === -1 ? { drawer: sidebar, toward: 1 as const, wasOpen: true } : null
+    if (other?.isOpen()) return direction === 1 ? { drawer: other, toward: -1 as const, wasOpen: true } : null
+    if (direction === 1) return { drawer: sidebar, toward: 1 as const, wasOpen: false }
+    return other && { drawer: other, toward: -1 as const, wasOpen: false }
+  }
   const start = (event: TouchEvent) => {
-    if (dragging) return stop() // a second finger
+    if (dragged) return stop() // a second finger
     swallowing = false
     const touch = event.touches[0]
-    from = event.touches.length === 1
-      ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp, open: drawer.isOpen(), target: event.target } : null
+    from = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp, target: event.target } : null
   }
   const move = (event: TouchEvent) => {
     if (swallowing) event.preventDefault()
-    if (!from) return
     const touch = event.touches[0]
-    if (!dragging) {
-      const x = touch.clientX - from.x, y = touch.clientY - from.y
+    if (from) {
+      const x = touch.clientX - from.x, y = touch.clientY - from.y, direction = x > 0 ? 1 : -1
       if (Math.hypot(x, y) < START) return
-      if (Math.abs(x) < Math.abs(y) * 1.5 || !event.cancelable || movesItself(from.target, root, x > 0 ? 1 : -1)) { from = null; return }
-      if (from.open === x > 0 || event.timeStamp - from.time > HELD || selecting()) {
+      const { time, target } = from
+      from = null
+      if (Math.abs(x) < Math.abs(y) * 1.5 || !event.cancelable || movesItself(target, root, direction)) return
+      const found = event.timeStamp - time > HELD || selecting() ? null : drawerFor(direction)
+      if (!found) {
         // Nothing moves sideways here: the browser would go back a page.
         event.preventDefault()
         swallowing = true
-        from = null
         return
       }
-      dragging = true
-      from.x = touch.clientX // it starts where it is, without a jump
+      dragged = { ...found, x: touch.clientX } // it starts where it is, without a jump
       last = { x: touch.clientX, time: event.timeStamp, speed: 0 }
     }
+    if (!dragged) return
     event.preventDefault() // no scrolling, no tap at the end
-    const width = drawer.width(), elapsed = event.timeStamp - last.time
+    const width = dragged.drawer.width(), elapsed = event.timeStamp - last.time
     if (elapsed > 0) last = { x: touch.clientX, time: event.timeStamp, speed: (touch.clientX - last.x) / elapsed }
-    shown = Math.min(width, Math.max(0, (from.open ? width : 0) + touch.clientX - from.x))
-    drawer.move(shown)
+    shown = Math.min(width, Math.max(0, (dragged.wasOpen ? width : 0) + (touch.clientX - dragged.x) * dragged.toward))
+    dragged.drawer.move(shown)
   }
   const end = (event: TouchEvent) => {
-    if (dragging) {
-      const speed = event.timeStamp - last.time > 100 ? 0 : last.speed // it stopped first
-      drawer.settle(Math.abs(speed) > FLICK ? speed > 0 : shown > drawer.width() / 2)
+    if (dragged) {
+      const speed = event.timeStamp - last.time > 100 ? 0 : last.speed * dragged.toward // it stopped first
+      dragged.drawer.settle(Math.abs(speed) > FLICK ? speed > 0 : shown > dragged.drawer.width() / 2)
     }
-    dragging = false
-    from = null
+    dragged = from = null
   }
   const stop = () => {
-    if (dragging && from) drawer.settle(from.open)
-    dragging = false
-    from = null
+    dragged?.drawer.settle(dragged.wasOpen)
+    dragged = from = null
   }
   root.addEventListener('touchstart', start, { passive: true })
   root.addEventListener('touchmove', move, { passive: false })

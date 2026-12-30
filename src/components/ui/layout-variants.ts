@@ -25,7 +25,7 @@ export const contentContainerVariants = cva('mx-auto w-full min-w-0', {
 })
 
 export const pageHeaderVariants = cva(
-  'flex items-start justify-between gap-4 max-sm:pt-7',
+  'flex items-start justify-between gap-4 max-sm:pt-[calc(1rem+var(--page-edge))]',
   {
     variants: {
       spacing: {

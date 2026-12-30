@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { FileDiff, Folder, List, PanelLeft, Terminal } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
+import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
+import { useStable } from '#nubols/hooks/useStable'
 import { useBorderPreference } from '#nubols/theme/theme'
 
 export type WorkbenchView = 'system-prompt' | 'terminal' | 'review' | 'files'
@@ -23,6 +25,7 @@ const MIN_WIDTH = 240
 const MAX_VIEWPORT_FRACTION = 0.7
 const DEFAULT_WIDTH = 420
 const WIDTH_KEY = 'nubols.workbench.width'
+const SLIDE = 'width 260ms cubic-bezier(0.4,0,0.2,1)'
 const MOBILE_QUERY = '(max-width: 879px)'
 
 function isMobile() {
@@ -116,6 +119,24 @@ export function WorkbenchMenu({
     }
   }, [resizing])
 
+  // On a phone a swipe to the left opens it, over the whole screen.
+  const { phone, rightRef } = useContext(SidebarDrawerContext)
+  const change = useStable(onOpenChange)
+  const opened = useRef(open)
+  useLayoutEffect(() => { opened.current = open }, [open])
+  useEffect(() => {
+    if (!phone || hideToggle) return
+    const place = (width: string, animate: boolean) => {
+      panelRef.current?.style.setProperty('transition', animate ? SLIDE : 'none')
+      panelRef.current?.style.setProperty('width', width)
+    }
+    rightRef.current = {
+      isOpen: () => opened.current, width: () => window.innerWidth, move: shown => place(`${shown}px`, false),
+      settle: next => { place(next ? '100vw' : '0px', true); if (next !== opened.current) change(next) },
+    }
+    return () => { rightRef.current = null }
+  }, [phone, rightRef, hideToggle, change])
+
   const updateWidth = (next: number) => setWidth(clampWidth(next))
   const handleResizeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!open || mobile || event.button !== 0) return
@@ -183,7 +204,7 @@ export function WorkbenchMenu({
                 // mirrors the sidebar's collapse button: 32px, centred in the
                 // 64px header, as far from the right edge as from the top.
                 mobile
-                  ? ['right-4 top-[calc(var(--desktop-titlebar-height,0px)+0.75rem)]', mobileSidebarToggleButtonClassName]
+                  ? ['right-4 top-[calc(var(--desktop-titlebar-height,0px)+var(--page-edge))]', mobileSidebarToggleButtonClassName]
                   : 'right-4 top-[calc(var(--desktop-titlebar-height,0px)+1rem)] border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
               )}
             >
@@ -204,7 +225,7 @@ export function WorkbenchMenu({
         style={{
           width: mobile ? (open ? '100vw' : 0) : (open ? width : 0),
           '--workbench-content-width': mobile ? '100vw' : `${width}px`,
-          transition: resizing ? 'none' : 'width 260ms cubic-bezier(0.4,0,0.2,1)',
+          transition: resizing ? 'none' : SLIDE,
         } as CSSProperties}
       >
         <div
@@ -246,7 +267,8 @@ export function WorkbenchMenu({
                   ? ['flex-wrap-reverse pl-1 [--strip:var(--desktop-titlebar-height,2.25rem)]',
                     // A line under the row; drawn inside it, so it adds no height.
                     activeView !== null && 'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)]']
-                  : ['items-center gap-1', mobile ? 'h-12 px-2 pr-14' : 'h-16 px-4 pr-16'])}>
+                  : ['items-center gap-1', // Its icons are level with the button at the right.
+                    mobile ? 'h-[calc(var(--page-edge)*2+var(--control-height-md))] px-3 pr-16' : 'h-16 px-4 pr-16'])}>
                 {/* One icon per tool. Clicking opens it; clicking the open one
                     returns to the tool list, keeping its state (terminals). The
                     list itself shows the same tools, so the icons wait until one is open. */}

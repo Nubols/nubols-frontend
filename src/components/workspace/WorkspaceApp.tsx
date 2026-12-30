@@ -8,6 +8,7 @@ import { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useM
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import { Gauge, Laptop, MessageSquare, Palette, PlugZap, Settings, Settings2, Smartphone } from 'lucide-react'
 import { Sidebar } from '#nubols/components/layout/Sidebar'
+import { usePhone } from '#nubols/hooks/usePhone'
 import { SidebarLayout } from '#nubols/components/layout/SidebarLayout'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
 import { WorkbenchMenu, type WorkbenchView } from '#nubols/components/workspace/WorkbenchMenu'
@@ -714,13 +715,18 @@ export default function WorkspaceApp({
 
   /** Each time Search is asked for, also while it shows: it is then ready to type in. */
   const [searchOpened, setSearchOpened] = useState(0)
+  const phone = usePhone()
+  /** On a phone Search shows over the sidebar, and the page behind stays what it was. */
+  const [phoneSearch, setPhoneSearch] = useState(false)
+  if (!phone && phoneSearch) setPhoneSearch(false)
   const handleShowSearch = useCallback(() => {
+    if (phone) { setPhoneSearch(true); return }
     setActiveExternalView(null)
     setActiveWorkbenchView(null)
     setWorkbenchOpen(false)
     setActiveView('search')
     setSearchOpened(count => count + 1)
-  }, [])
+  }, [phone])
 
   const handleShowConnections = useCallback(() => {
     setActiveExternalView(null)
@@ -1007,6 +1013,13 @@ export default function WorkspaceApp({
     onBackgroundVisibilityChange?.(welcomeOpen || sidebarOverShader)
   }, [onBackgroundVisibilityChange, sidebarOverShader, welcomeOpen])
 
+  const closePhoneSearch = useCallback(() => setPhoneSearch(false), [])
+  /** `leave` is given where it shows over another page. */
+  const searchView = (leave?: () => void) => <SearchView opened={searchOpened} machines={settingsMachines}
+    onSelectChat={(name, machine) => { if (machine && machine !== currentMachine.id) runtimeDirectory?.open(machine, name); else handleSelect(name); leave?.() }}
+    onNewChat={() => { handleNew(); leave?.() }}
+    revision={chats.map(chat => `${chat.name}:${chat.display_name}:${chat.cwd}:${chat.cwd_updated_at_ms}`).join('\n')} />
+
   return (
     <ProviderConfigurationContext.Provider value={handleConfigureProvider}>
     <ModelCatalogPendingContext.Provider value={!catalogLoaded}>
@@ -1014,7 +1027,7 @@ export default function WorkspaceApp({
     <UnavailableProvidersContext.Provider value={availability}>
     <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
-        <SidebarLayout sidebar={<AgentCatalogContext.Provider value={agents}>
+        <SidebarLayout search={phoneSearch ? searchView : null} onSearchClosed={closePhoneSearch} sidebar={<AgentCatalogContext.Provider value={agents}>
         <Sidebar
           directory={runtimeDirectory}
           connection={runtimeStatus}
@@ -1085,7 +1098,7 @@ export default function WorkspaceApp({
               }}
             />
           ) : activeView === 'search' ? (
-            <SearchView opened={searchOpened} machines={settingsMachines} onSelectChat={(name, machine) => machine && machine !== currentMachine.id ? runtimeDirectory?.open(machine, name) : handleSelect(name)} onNewChat={handleNew} revision={chats.map(chat => `${chat.name}:${chat.display_name}:${chat.cwd}:${chat.cwd_updated_at_ms}`).join('\n')} />
+            searchView()
           ) : activeView === 'connections' ? (
             <MachineCapabilities machines={settingsMachines} current={currentMachine}
               own={{ mcps, onRefresh: refreshMcps, chatFolders: chats.map(chat => chat.cwd), runtimeFolder }} />

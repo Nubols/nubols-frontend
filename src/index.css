@@ -346,9 +346,12 @@ html[data-borders='off'] {
    rules only while an element sets no scrollbar-width or scrollbar-color
    (with those, Chrome switches to its own bar), so components set neither;
    Firefox has no WebKit rules and gets the standard properties instead. */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* Touch screens keep their own, which take no space. */
+@media not all and (hover: none) and (pointer: coarse) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
 }
 ::-webkit-scrollbar-button {
   display: none;
@@ -1955,6 +1958,17 @@ html[data-software-renderer] .modal-backdrop {
 }
 
 
+/* How far from the top and bottom of the screen buttons and fields are: more
+   on phones with rounder corners. `SidebarLayout` sets --screen-corner. */
+:root {
+  --page-edge: 0.75rem;
+}
+@media (width < 640px) {
+  :root {
+    --page-edge: max(0.75rem, calc(var(--screen-corner, 0px) * 0.7 - 1rem));
+  }
+}
+
 /* The phone's sidebar, behind the page: it reaches under the page's round
    corners, and is cut along them, as the page itself may be see-through. */
 @property --page-corner {
@@ -1970,6 +1984,23 @@ html[data-software-renderer] .modal-backdrop {
     linear-gradient(#000 0 0) 0 0 / var(--drawer-width) 100% no-repeat,
     radial-gradient(circle at 100% 100%, transparent calc(var(--page-corner) - 0.5px), #000 var(--page-corner)) var(--drawer-width) 0 / var(--page-corner) var(--page-corner) no-repeat,
     radial-gradient(circle at 100% 0, transparent calc(var(--page-corner) - 0.5px), #000 var(--page-corner)) var(--drawer-width) 100% / var(--page-corner) var(--page-corner) no-repeat;
+}
+
+/* Search over the phone's sidebar: its content fades around the field. */
+@property --search-content {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+.search-over-sidebar > section {
+  position: relative;
+  background: transparent;
+}
+.search-over-sidebar :is([data-search-back], :has(> [data-search-field]) > :not([data-search-field])) {
+  opacity: var(--search-content);
+}
+[data-page-layout]:has(.search-over-sidebar) [data-sidebar-search] {
+  visibility: hidden;
 }
 
 /* A slightly denser phone navigation scale. Scope the type tokens to the

@@ -1,4 +1,4 @@
-import { MoreHorizontal, Search, SquarePen } from 'lucide-react'
+import { MoreHorizontal, Search, Settings, SquarePen } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
@@ -13,18 +13,19 @@ const Tab = ({ icon, label }: { icon: ReactNode; label: string }) => <>
   <span aria-hidden="true">{icon}</span><span className="w-full truncate text-center text-ui-xs font-medium leading-4">{label}</span>
 </>
 
-/** The sidebar's pages, menu, search and new session on a phone: at the bottom, in reach of the thumb. */
-export function PhoneSidebarBar({ pages, machine, menu, onMenuDone, onSearch, onNew }: {
+/** The sidebar's pages, menu, settings, search and new session on a phone: at the bottom, in reach of the thumb. */
+export function PhoneSidebarBar({ pages, machine, menu, onMenuDone, onSettings, onSearch, onNew }: {
   pages: { id: string; label: string; icon: ReactNode; active: boolean; onSelect: () => void }[]
   machine: { label: string; icon: ReactNode }
   menu: HoverMenuItem[]
   onMenuDone: () => void
+  onSettings: () => void
   onSearch: () => void
   onNew: () => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-t border-[var(--color-border-default)] px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="flex shrink-0 flex-col gap-2 border-t border-[var(--color-border-default)] px-3 pt-2 pb-[max(var(--page-edge),env(safe-area-inset-bottom))]">
       <nav aria-label="Pages" className="flex gap-1">
         {pages.map(page => (
           <Button key={page.id} variant="ghost" aria-current={page.active ? 'page' : undefined} onClick={page.onSelect} className={tabClassName(page.active)}>
@@ -44,9 +45,10 @@ export function PhoneSidebarBar({ pages, machine, menu, onMenuDone, onSearch, on
         </Popover>
       </nav>
       <div className="flex gap-2">
-        <Button variant="ghost" onClick={onSearch}
-          className="h-12 min-w-0 flex-1 items-center justify-start gap-3 rounded-full border-0 bg-[var(--color-surface-field)] px-4 text-ui-md text-[var(--color-text-muted)]">
-          <Search aria-hidden="true" size={18} className="shrink-0" />Search
+        <IconButton label="Settings" variant="ghost" onClick={onSettings} className="size-12 shrink-0 rounded-full border-0 bg-[var(--color-surface-field)]"><Settings size={20} /></IconButton>
+        <Button variant="ghost" data-sidebar-search onClick={onSearch}
+          className="h-12 min-w-0 flex-1 items-center justify-start gap-[11px] rounded-full border-0 bg-[var(--color-surface-field)] px-4 text-ui-md text-[var(--color-text-muted)]">
+          <Search aria-hidden="true" size={17} className="shrink-0" />Search
         </Button>
         <IconButton label="New Session" variant="primary" onClick={onNew} className="size-12 shrink-0 rounded-full"><SquarePen size={20} /></IconButton>
       </div>

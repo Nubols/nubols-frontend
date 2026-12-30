@@ -872,7 +872,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           onMouseLeave={() => setHovered(false)}
           className={cn(
             'relative z-10 flex h-full w-full flex-col overflow-hidden',
-            !phone && 'ui-border-sidebar',
+            phone ? 'pt-[calc(var(--page-edge)-0.75rem)]' : 'ui-border-sidebar',
           )}
           style={{ background: 'var(--color-surface-sidebar)' }}
         >
@@ -1005,12 +1005,13 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           ]}
           machine={{ label: footerLabel, icon: directory?.device?.icon ?? <Monitor /> }}
           menu={[
-            ...footerIdentityMenuItems,
+            ...footerIdentityMenuItems.filter(item => item.label !== 'Settings'),
             ...directory?.add ? [{ label: 'Add machine', icon: <Plus size={14} />, onSelect: directory.add }] : [],
           ]}
           onMenuDone={() => setDrawerOpen(false)}
           // At once, still within the tap: a phone shows its keyboard for nothing later.
-          onSearch={() => flushSync(() => selectFromSidebar(onSearch))}
+          onSearch={() => flushSync(onSearch)}
+          onSettings={() => selectFromSidebar(onSettings)}
           onNew={() => selectFromSidebar(onNew)} /> : <div
           className="flex shrink-0 items-center px-2 py-2"
           style={{ borderTop: '1px solid var(--color-border-default)' }}

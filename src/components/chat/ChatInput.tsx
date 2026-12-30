@@ -592,7 +592,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
   }
 
   return (
-    <div className="pointer-events-none shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="pointer-events-none shrink-0 px-3 pb-[max(var(--page-edge),env(safe-area-inset-bottom))] sm:px-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="pointer-events-auto relative mx-auto w-full min-w-0 max-w-[var(--content-width-reading)]">
         <AnimatePresence>
           {panel && (
