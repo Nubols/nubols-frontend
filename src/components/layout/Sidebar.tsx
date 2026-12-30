@@ -13,8 +13,9 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { PLACEHOLDER_CHATS } from '#nubols/lib/placeholders'
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, Menu, MoreHorizontal, PanelLeft, Pencil, Pin, Plus, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
+import { Blocks, Bot, Search, Settings, SquarePen, ArrowUpDown, Folder, FolderInput, FolderOpen, GripVertical, MoreHorizontal, PanelLeft, Pencil, Pin, Plus, PinOff, Trash2, FolderMinus, Monitor } from 'lucide-react'
 import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
 import { cn } from '#nubols/lib/utils'
 import { displayChatTitle, isGeneratedChatName } from '#nubols/lib/chatTitle'
@@ -24,11 +25,13 @@ import {
 } from '#nubols/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { ConfirmMessage } from '#nubols/components/ui/confirm-popover'
+import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
+import { PhoneSidebarBar } from './PhoneSidebarBar'
 import { useStable } from '#nubols/hooks/useStable'
 import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { forgetFolder, rememberFolders, useKeptFolders } from '#nubols/hooks/useKeptFolders'
 import { parseStrings, useStoredState } from '#nubols/hooks/useStoredState'
-import { Button, IconButton, desktopSidebarExpandButtonClassName, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
+import { Button, IconButton, desktopSidebarExpandButtonClassName } from '#nubols/components/ui/button'
 import { openContextMenu } from '#nubols/lib/contextMenu'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import type { Connection } from '#nubols/hooks/useConnection'
@@ -80,12 +83,6 @@ const SIDEBAR_MAX_WIDTH = SIDEBAR_MIN_WIDTH * 2.5
 const SIDEBAR_COLLAPSED_WIDTH = 56
 const WORKSPACE_MIN_WIDTH = 320
 const SIDEBAR_WIDTH_STORAGE_KEY = 'nubols.sidebar.width'
-const MOBILE_SIDEBAR_QUERY = '(max-width: 639px)'
-
-function isMobileSidebar(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia?.(MOBILE_SIDEBAR_QUERY).matches
-}
-
 function availableSidebarMaxWidth(): number {
   if (typeof window === 'undefined') return SIDEBAR_MAX_WIDTH
   return Math.max(
@@ -648,10 +645,12 @@ const sidebarScroll = new Map<string, number>()
 
 /** Kept as it is while a reply is written: its props only change with the chats or the view. */
 export const Sidebar = memo(function Sidebar({ directory, connection = 'online', chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
-  const [mobile, setMobile] = useState(isMobileSidebar)
-  const [collapsed, setCollapsed] = useState(isMobileSidebar)
+  // On a phone it is a drawer, which `SidebarLayout` opens and closes.
+  const { phone, open: drawerOpen, setOpen: setDrawerOpen } = useContext(SidebarDrawerContext)
+  const [narrow, setNarrow] = useState(false)
+  const collapsed = phone ? !drawerOpen : narrow
   // The icon rail is a desktop layout; a phone drawer always shows its full content.
-  const rail = collapsed && !mobile
+  const rail = collapsed && !phone
   const sessionsArea = useRef<HTMLDivElement>(null)
   const sessionsFade = useEdgeFade<HTMLDivElement>('y')
   const scrollKey = directory ? 'runtimes' : 'current'
@@ -714,18 +713,11 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
   }, [identityMenuItems, onSettings])
   const sidebarRef = useRef<HTMLDivElement>(null)
   const resizeStart = useRef({ pointerX: 0, width: SIDEBAR_MIN_WIDTH })
-  const scrimTapClosesMenu = useRef(false)
   const liveResizeWidth = useRef(sidebarWidth)
-  const desktopCollapsed = useRef(false)
-
-  const setSidebarCollapsed = (next: boolean) => {
-    if (!mobile) desktopCollapsed.current = next
-    setCollapsed(next)
-  }
 
   const selectFromSidebar = useStable((action: () => void) => {
     action()
-    if (mobile) setCollapsed(true)
+    setDrawerOpen(false)
   })
   const treeShared = { reordering, touch, onReorderMode: useCallback(() => setReordering(true), []), select: selectFromSidebar }
   // The list of sessions, the largest part here, is drawn again only when it changes.
@@ -808,27 +800,6 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
   }, [])
 
   useEffect(() => {
-    const media = window.matchMedia(MOBILE_SIDEBAR_QUERY)
-    const handleMobileChange = (event: MediaQueryListEvent | MediaQueryList) => {
-      const nextMobile = event.matches
-      setMobile(nextMobile)
-      setCollapsed(nextMobile ? true : desktopCollapsed.current)
-    }
-    handleMobileChange(media)
-    media.addEventListener('change', handleMobileChange)
-    return () => media.removeEventListener('change', handleMobileChange)
-  }, [])
-
-  useEffect(() => {
-    if (!mobile || collapsed) return
-    const handleEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') setCollapsed(true)
-    }
-    window.addEventListener('keydown', handleEscape)
-    return () => window.removeEventListener('keydown', handleEscape)
-  }, [collapsed, mobile])
-
-  useEffect(() => {
     if (!isResizing) return
 
     const previousCursor = document.body.style.cursor
@@ -844,60 +815,15 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
 
   return (
     <TooltipProvider delayDuration={400}>
-      {mobile && (
-        <button
-          type="button"
-          aria-label="Close sidebar"
-          aria-hidden={collapsed}
-          tabIndex={collapsed ? -1 : 0}
-          className={cn(
-            'absolute inset-0 z-20 cursor-default bg-black/45 backdrop-blur-[1px] transition-opacity duration-300 ease-out motion-reduce:transition-none',
-            collapsed ? 'pointer-events-none opacity-0' : 'opacity-100',
-          )}
-          // A tap outside an open menu (a session's options) only closes the
-          // menu: the menu goes on pointer-down, before this click lands.
-          onPointerDown={() => { scrimTapClosesMenu.current = Boolean(document.querySelector('[data-radix-popper-content-wrapper]')) }}
-          onClick={() => {
-            if (scrimTapClosesMenu.current) { scrimTapClosesMenu.current = false; return }
-            setCollapsed(true)
-          }}
-        />
-      )}
-
-      {mobile && collapsed && (
-        <IconButton
-          label="Open sidebar"
-          variant="ghost"
-          onClick={() => setCollapsed(false)}
-          // Its left edge sits on the pages' 16px phone margin.
-          className={cn(mobileSidebarToggleButtonClassName, 'absolute left-4 top-3 z-30')}
-        >
-          <Menu size={18} />
-        </IconButton>
-      )}
-
       <div
         ref={sidebarRef}
         data-navigation-sidebar
         className={cn(
-          'h-full flex-shrink-0',
+          'relative h-full flex-shrink-0',
           // Above the main pane (z-10), so the resize edge's outer half is reachable.
-          mobile ? 'absolute inset-y-0 left-0 z-30' : 'relative z-20',
+          phone ? 'w-full' : 'z-20',
         )}
-        style={mobile ? {
-          // On phones the drawer keeps its width and slides; shrinking it
-          // would squeeze its content while it closes. It hides only once
-          // the slide has finished.
-          paddingTop: 'var(--desktop-sidebar-top-inset, 0px)',
-          width: `min(320px, calc(100vw - 3rem))`,
-          transform: collapsed ? 'translateX(-100%)' : 'translateX(0)',
-          visibility: collapsed ? 'hidden' : 'visible',
-          transition: reduceMotion
-            ? 'none'
-            : collapsed
-              ? 'transform 300ms cubic-bezier(0.32,0.72,0,1), visibility 0s linear 300ms'
-              : 'transform 300ms cubic-bezier(0.32,0.72,0,1), visibility 0s',
-        } : {
+        style={phone ? undefined : {
           // macOS draws its window buttons over the top-left corner; start below them.
           paddingTop: 'var(--desktop-sidebar-top-inset, 0px)',
           width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : sidebarWidth,
@@ -908,7 +834,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300 ease-out"
+          className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300 ease-out max-sm:hidden"
           style={{
             boxShadow: 'var(--shadow-sidebar)',
             opacity: overShader ? 1 : 0,
@@ -916,7 +842,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
         />
         {/* Outside the aside, which clips: just past its border, over the
             page, so the list's scrollbar at the sidebar's edge stays clickable. */}
-        {!collapsed && !mobile && (
+        {!collapsed && !phone && (
           <div
             role="separator"
             aria-label="Resize sidebar"
@@ -937,7 +863,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           />
         )}
         <motion.aside
-          initial={reduceMotion || !entering ? false : { opacity: 0, x: -14 }}
+          initial={reduceMotion || phone || !entering ? false : { opacity: 0, x: -14 }}
           animate={{ opacity: 1, x: 0 }}
           transition={reduceMotion
             ? { duration: 0 }
@@ -945,8 +871,8 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           className={cn(
-            'relative z-10 flex h-full w-full flex-col overflow-hidden ui-border-sidebar',
-            mobile && collapsed && 'pointer-events-none',
+            'relative z-10 flex h-full w-full flex-col overflow-hidden',
+            !phone && 'ui-border-sidebar',
           )}
           style={{ background: 'var(--color-surface-sidebar)' }}
         >
@@ -960,7 +886,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               variant="ghost"
               onClick={() => {
                 setShowExpandHint(false)
-                setSidebarCollapsed(false)
+                setNarrow(false)
               }}
               className={cn(desktopSidebarExpandButtonClassName, 'relative ml-0.5')}
             >
@@ -1005,23 +931,23 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
                 {brandLabel}
               </span>
             </Button>
-            <IconButton
+            {!phone && <IconButton
               label="Collapse sidebar"
               variant="ghost"
               size="small"
               onClick={() => {
                 setShowExpandHint(true)
-                setSidebarCollapsed(true)
+                setNarrow(true)
               }}
               className="text-[var(--color-text-subtle)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
             >
               <PanelLeft size={ICON_SIZE} />
-            </IconButton>
+            </IconButton>}
           </div>
         )}
 
         {/* ── Nav buttons ── */}
-        <div className="flex flex-col gap-0.5 px-2 pb-3 flex-shrink-0">
+        {!phone && <div className="flex flex-col gap-0.5 px-2 pb-3 flex-shrink-0">
           <NavBtn icon={<SquarePen size={15} />}         label="New Session" collapsed={rail} active={activeView === 'sessions' && activeChat === null} onClick={() => selectFromSidebar(onNew)} />
           <NavBtn icon={<Bot size={15} />}              label="Agents"      collapsed={rail} active={activeView === 'agents'} onClick={() => selectFromSidebar(onAgents)} />
           <NavBtn icon={<Blocks size={15} />}            label="Capabilities" collapsed={rail} active={activeView === 'connections'} onClick={() => selectFromSidebar(onConnections)} />
@@ -1036,7 +962,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               onClick={() => selectFromSidebar(item.onSelect)}
             />
           ))}
-        </div>
+        </div>}
 
         {/* ── Sessions list (expanded only) ── */}
         {rail && directory?.peers.map(peer => !peer.connect && <PeerStatus key={peer.id} peer={peer} />)}
@@ -1071,9 +997,22 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
         )}
 
         {/* ── Footer ── */}
-        <div
-          // Phones with rounded corners and a home indicator: keep the footer above them.
-          className="flex shrink-0 items-center px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        {phone ? <PhoneSidebarBar
+          pages={[
+            { id: 'agents', label: 'Agents', icon: <Bot />, active: activeView === 'agents', onSelect: () => selectFromSidebar(onAgents) },
+            { id: 'connections', label: 'Capabilities', icon: <Blocks />, active: activeView === 'connections', onSelect: () => selectFromSidebar(onConnections) },
+            ...externalNavigation.map(item => ({ id: item.id, label: item.label, icon: item.icon, active: item.active ?? false, onSelect: () => selectFromSidebar(item.onSelect) })),
+          ]}
+          machine={{ label: footerLabel, icon: directory?.device?.icon ?? <Monitor /> }}
+          menu={[
+            ...footerIdentityMenuItems,
+            ...directory?.add ? [{ label: 'Add machine', icon: <Plus size={14} />, onSelect: directory.add }] : [],
+          ]}
+          onMenuDone={() => setDrawerOpen(false)}
+          // At once, still within the tap: a phone shows its keyboard for nothing later.
+          onSearch={() => flushSync(() => selectFromSidebar(onSearch))}
+          onNew={() => selectFromSidebar(onNew)} /> : <div
+          className="flex shrink-0 items-center px-2 py-2"
           style={{ borderTop: '1px solid var(--color-border-default)' }}
         >
           {footerIdentityMenuItems.length > 0 ? <Popover open={identityMenuOpen} onOpenChange={setIdentityMenuOpen}>
@@ -1109,10 +1048,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               </div>
               <HoverMenu
                 items={footerIdentityMenuItems}
-                onDone={() => {
-                  setIdentityMenuOpen(false)
-                  if (mobile) setCollapsed(true)
-                }}
+                onDone={() => setIdentityMenuOpen(false)}
               />
             </PopoverContent>
           </Popover> : (
@@ -1136,7 +1072,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           {!rail && directory?.add && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" aria-label="Add machine" onClick={() => { directory.add!(); if (mobile) setCollapsed(true) }}
+                <Button variant="ghost" aria-label="Add machine" onClick={directory.add}
                   className="flex h-(--control-height-row) w-(--control-height-row) shrink-0 items-center justify-center border-0 p-0 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]">
                   <Plus aria-hidden="true" className="!size-[15px] shrink-0" />
                 </Button>
@@ -1144,7 +1080,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               <TooltipContent side="top">Add machine</TooltipContent>
             </Tooltip>
           )}
-        </div>
+        </div>}
 
         </motion.aside>
       </div>

@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { forwardRef, useState, type ButtonHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
-import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
+import { usePhone } from '#nubols/hooks/usePhone'
 import { IconButton } from './button'
 
 /**
@@ -11,7 +11,7 @@ import { IconButton } from './button'
  * `data-page-corner`.
  */
 export const PageClose = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { label: string }>(function PageClose(props, ref) {
-  const phone = useMediaQuery('(max-width: 639px)')
+  const phone = usePhone()
   const [page, setPage] = useState<HTMLElement | null>(null)
   if (phone && page) return createPortal(
     <IconButton ref={ref} variant="primary" {...props}

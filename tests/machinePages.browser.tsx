@@ -32,7 +32,7 @@ function machine(name: string, tokens: number): RuntimeTransport {
 const cloud = machine('cloud', 1000), pc = machine('pc', 200), off = machine('off', 0)
 const machines = [
   { id: 'cloud', label: 'Nubols Cloud', icon: <Cloud />, transport: cloud, environment: 'remote' as const },
-  { id: 'pc', label: 'Home PC', icon: <Monitor />, transport: pc, environment: 'remote' as const, locked: 'Not from here.' },
+  { id: 'pc', label: 'Home PC', icon: <Monitor />, transport: pc, environment: 'remote' as const, locked: 'Not from here, only on Home PC.' },
   { id: 'off', label: 'Old laptop', icon: <Laptop />, transport: off, environment: 'remote' as const },
 ].slice(0, one ? 1 : 3)
 const source = runtimeUsageDataSource(cloud, 'cloud')
@@ -75,7 +75,7 @@ async function run() {
   assert(button('New Agent', main()) && composer(), 'which can be changed')
   calls.length = 0
   await choose('Agents', 'Home PC')
-  await waitFor(() => text().includes('Change these on Home PC itself, in Agents'), 'says where to change them')
+  await waitFor(() => text().includes('only on Home PC.'), 'says where to change them')
   assert(calls.some(call => call === 'pc GET /agents') && !button('New Agent', main()) && !composer(), 'its agents, only to read')
   ;[...main().querySelectorAll<HTMLElement>('article h2 button')].at(-1)!.click()
   await waitFor(() => button('Close agent builder', main()), 'an agent opens')
@@ -87,7 +87,7 @@ async function run() {
   await page('Capabilities')
   assert(menu('Capabilities')?.textContent?.includes('Nubols Cloud'), 'opens on the machine in use again')
   await choose('Capabilities', 'Home PC')
-  assert(text().includes('in Capabilities') && !button('New MCP', main()) && calls.some(call => call.startsWith('pc GET /capabilities')), 'its capabilities, only to read')
+  assert(text().includes('only on Home PC.') && !button('New MCP', main()) && calls.some(call => call.startsWith('pc GET /capabilities')), 'its capabilities, only to read')
 
   await page('Search')
   await waitFor(() => main().querySelectorAll('article').length > 1, 'chats of the machines')

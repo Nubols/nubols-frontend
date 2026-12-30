@@ -3,6 +3,7 @@
 import { StrictMode, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Sidebar } from '../src/components/layout/Sidebar'
+import { SidebarLayout } from '../src/components/layout/SidebarLayout'
 import { useChat } from '../src/hooks/useChat'
 import { configureRuntimeTransport, type ChatSession, type Message, type RunInfo } from '../src/lib/api'
 import '../src/index.css'
@@ -53,7 +54,7 @@ export function App() {
   const chat = useChat('recovery', activeRun)
   useLayoutEffect(() => { latest = chat })
   return <><div className="flex h-[700px]">
-    <Sidebar chats={chats} activeChat="title" activeView="sessions" onSelect={() => { selections++; setSelectionCount(selections) }} onNew={noop} onNewInProject={noop} onDelete={async () => {}} onDeleteProject={async () => {}} onToggleHooks={async () => { hooks++ }} onRename={async (_name, title) => { renamed = title }} onReorder={async () => {}} onAgents={noop} onConnections={noop} onSearch={noop} onSettings={noop} brandLabel="Nubols" identityLabel="Test" identityInitial="T" externalNavigation={[]} overShader={false} />
+    <SidebarLayout sidebar={<Sidebar chats={chats} activeChat="title" activeView="sessions" onSelect={() => { selections++; setSelectionCount(selections) }} onNew={noop} onNewInProject={noop} onDelete={async () => {}} onDeleteProject={async () => {}} onToggleHooks={async () => { hooks++ }} onRename={async (_name, title) => { renamed = title }} onReorder={async () => {}} onAgents={noop} onConnections={noop} onSearch={noop} onSettings={noop} brandLabel="Nubols" identityLabel="Test" identityInitial="T" externalNavigation={[]} overShader={false} />}>{null}</SidebarLayout>
   </div><button id="end-run" onClick={() => setRun(null)}>End catalog run</button><button id="start-run" onClick={() => setRun(run)}>Start catalog run</button><output id="selections">{selectionCount}</output></>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

@@ -1,6 +1,6 @@
 import { SkeletonWhen } from '#nubols/components/ui/skeleton'
 import { placeholderSearchResults } from '#nubols/lib/placeholders'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Search, Folder, MessageSquare, LoaderCircle, X } from 'lucide-react'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
@@ -9,6 +9,9 @@ import { Button, IconButton } from '#nubols/components/ui/button'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { runtimeTransport, searchChats, type ChatSearchPage, type ChatSearchResult } from '#nubols/lib/api'
 import { askMachines, firstResults, listNames, mergeResults } from '#nubols/lib/askMachines'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
+import { useKeyboardHeight } from '#nubols/hooks/useKeyboardHeight'
+import { usePhone } from '#nubols/hooks/usePhone'
 import { useOffline } from '#nubols/hooks/useConnection'
 import { useListedMachines } from '#nubols/hooks/useListedMachines'
 import { MachineMenu, type SettingsMachine } from '#nubols/components/workspace/SettingsMachines'
@@ -24,7 +27,9 @@ interface Found extends Omit<ChatSearchPage, 'chats'> {
 const NONE: SettingsMachine[] = []
 const isSearchPage = (value: unknown): value is Found => typeof value === 'object' && value !== null
 
-export function SearchView({ onSelectChat, onNewChat, revision = '', machines: listed = NONE }: {
+export function SearchView({ onSelectChat, onNewChat, revision = '', machines: listed = NONE, opened = 0 }: {
+  /** Changes each time the user asks for Search, which then takes the typing. */
+  opened?: number
   /** `machine`: the id of the one the chat is on, when there are several. */
   onSelectChat: (name: string, machine?: string) => void
   onNewChat: () => void
@@ -48,6 +53,10 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const [retry, setRetry] = useState(0)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const keyboard = useKeyboardHeight(usePhone())
+  // On a phone the page is still sliding in: the browser must not scroll to it.
+  useLayoutEffect(() => { inputRef.current?.focus({ preventScroll: true }) }, [opened])
   const listRef = useRef<HTMLDivElement>(null)
   const reducedMotion = useReducedMotion()
 
@@ -123,14 +132,16 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
 
   return (
     <section data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
-      <ContentContainer gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col">
+      <ContentContainer gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        style={keyboard ? { paddingBottom: keyboard + 12 } : undefined}>
         <PageHeader title="Search"
           aside={several ? <MachineMenu of="Search" machines={listed} value={chosen} onChange={id => { setChosen(id); setPage(1); setData(null) }} all={() => { setChosen(null); setPage(1); setData(null) }} /> : undefined}
           description="Find a conversation. Pick up where you left off." />
-        <label className="ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
+        {/* On a phone the field is at the bottom, by the thumb and the keyboard. */}
+        <label className="max-sm:order-last max-sm:mt-3 max-sm:rounded-full ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
             <Search aria-hidden="true" size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
             <input
-              type="text" aria-label="Search conversations" maxLength={128}
+              ref={inputRef} type="text" enterKeyHint="search" aria-label="Search conversations" maxLength={128}
               value={query} placeholder="Search chats or projects…"
               onChange={event => { setQuery(event.target.value); setPage(1) }}
               className="h-full min-w-0 flex-1 bg-transparent pl-11 pr-3 text-base outline-none placeholder:text-[var(--color-text-disabled)] sm:text-sm"
@@ -143,7 +154,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
           <span>{data ? `${data.total} ${query.trim() ? 'matching ' : ''}${data.total === 1 ? 'chat' : 'chats'}` : ''}</span>
         </div>
         {missing.length > 0 && <p role="status" className="-mt-2 shrink-0 pb-3 text-xs text-[var(--color-status-warning)]">{listNames(missing)} can’t be reached, so {missing.length === 1 ? 'its' : 'their'} chats aren’t included.</p>}
-        <div ref={listRef} className="min-h-0 flex-1 overflow-hidden" aria-busy={busy}>
+        <TooltipProvider delayDuration={400}><div ref={listRef} className="min-h-0 flex-1 overflow-hidden" aria-busy={busy}>
           <SkeletonWhen loading={firstLoad} label="Loading conversations">
           <motion.div className="flex h-full flex-col" key={`${query.trim()}-${currentPage}`} initial={reducedMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: busy && !firstLoad ? 0.5 : 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
             {visible.map(chat => <article key={`${chat.machine ?? ''}/${chat.name}`} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name, chat.machine) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name, chat.machine) } }} className="group relative flex h-[72px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-4 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
@@ -153,7 +164,10 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
                 <div className="mt-1 truncate text-xs text-[var(--color-text-muted)]">{chat.snippet ? plainSnippet(chat.snippet) : 'No messages yet.'}</div>
               </div>
               <div className={cn(chat.machine && !only ? 'w-[34%]' : 'w-[30%]', 'min-w-0 max-w-48 shrink-0 text-right text-xs text-[var(--color-text-muted)]')}>
-                <time dateTime={new Date(chat.updated_at_ms).toISOString()} title={new Date(chat.updated_at_ms).toLocaleString()} className="block leading-5">{new Date(chat.updated_at_ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
+                <div className="leading-5"><Tooltip>
+                  <TooltipTrigger asChild><time className="leading-5" dateTime={new Date(chat.updated_at_ms).toISOString()}>{new Date(chat.updated_at_ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time></TooltipTrigger>
+                  <TooltipContent>{new Date(chat.updated_at_ms).toLocaleString()}</TooltipContent>
+                </Tooltip></div>
                 {chat.machine && !only && <MachineOf machine={listed.find(machine => machine.id === chat.machine)} />}
                 <span className={cn('flex items-center justify-end gap-1.5', chat.machine && !only ? 'mt-0.5' : 'mt-1')}><Folder size={12} className="shrink-0" /><span className="truncate">{chat.project}</span></span>
               </div>
@@ -162,7 +176,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
             {!busy && !error && !results.length && <div className="grid flex-1 grid-rows-[2fr_auto_3fr] text-center text-sm text-[var(--color-text-muted)]"><div className="row-start-2 flex flex-col items-center"><Search size={24} className="mb-3" /><p>{query.trim() ? 'No conversations found.' : 'No chats yet.'}</p><p className="mt-2 text-xs">{query.trim() ? 'Try another title, project, or phrase.' : <><a href="#new-chat" onClick={event => { event.preventDefault(); onNewChat() }} className="underline underline-offset-2 hover:text-[var(--color-text-primary)]">Start a conversation</a> to see it here.</>}</p></div></div>}
           </motion.div>
           </SkeletonWhen>
-        </div>
+        </div></TooltipProvider>
         {(data?.total ?? 0) > 0 && <Pagination id="search-pagination" label="Search result pages" page={currentPage} pages={pages} onPage={setPage} />}
       </ContentContainer>
     </section>

@@ -39,12 +39,12 @@ function QrCode({ text }: { text: string }) {
 const LEVELS: { value: PhoneLevel; label: string; description: string }[] = [
   { value: 'view', label: 'View only', description: 'Reads sessions. It cannot send messages.' },
   { value: 'ask', label: 'Ask first', description: 'Sends messages. Commands and file changes wait for your approval on this machine.' },
-  { value: 'full', label: 'Full access', description: 'Approves and runs anything, as you do here. Only for a device you keep locked.' },
+  { value: 'full', label: 'Full access', description: 'Approves and runs anything, and changes settings, as you do here. Only for a device you keep locked.' },
 ]
 
 const TERMINAL = [
   { value: 'off', label: 'Off', description: 'It cannot open a terminal on this machine.' },
-  { value: 'on', label: 'Allowed', description: 'Opens a terminal on this machine and runs commands in it. Nothing asks first, whatever its access and sessions are.' },
+  { value: 'on', label: 'Allowed', description: 'Opens a terminal on this machine and runs commands in it, and changes settings. Nothing asks first, whatever its access and sessions are.' },
 ] as const
 
 type Change = Partial<Pick<Phone, 'name' | 'level' | 'sessions' | 'terminal'>>

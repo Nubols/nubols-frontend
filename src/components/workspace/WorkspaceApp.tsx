@@ -8,6 +8,7 @@ import { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useM
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import { Gauge, Laptop, MessageSquare, Palette, PlugZap, Settings, Settings2, Smartphone } from 'lucide-react'
 import { Sidebar } from '#nubols/components/layout/Sidebar'
+import { SidebarLayout } from '#nubols/components/layout/SidebarLayout'
 import { ChatPanel } from '#nubols/components/layout/ChatPanel'
 import { WorkbenchMenu, type WorkbenchView } from '#nubols/components/workspace/WorkbenchMenu'
 import { ContextMenuHost } from '#nubols/components/workspace/ContextMenuHost'
@@ -711,11 +712,14 @@ export default function WorkspaceApp({
     void refreshAgents()
   }, [refreshAgents])
 
+  /** Each time Search is asked for, also while it shows: it is then ready to type in. */
+  const [searchOpened, setSearchOpened] = useState(0)
   const handleShowSearch = useCallback(() => {
     setActiveExternalView(null)
     setActiveWorkbenchView(null)
     setWorkbenchOpen(false)
     setActiveView('search')
+    setSearchOpened(count => count + 1)
   }, [])
 
   const handleShowConnections = useCallback(() => {
@@ -1010,7 +1014,7 @@ export default function WorkspaceApp({
     <UnavailableProvidersContext.Provider value={availability}>
     <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
-        <AgentCatalogContext.Provider value={agents}>
+        <SidebarLayout sidebar={<AgentCatalogContext.Provider value={agents}>
         <Sidebar
           directory={runtimeDirectory}
           connection={runtimeStatus}
@@ -1042,7 +1046,7 @@ export default function WorkspaceApp({
           initialDeleteChat={initialDeleteChat}
           overShader={sidebarOverShader}
         />
-        </AgentCatalogContext.Provider>
+        </AgentCatalogContext.Provider>}>
 
         {notification && <div className="relative z-[15]">{notification}</div>}
 
@@ -1081,7 +1085,7 @@ export default function WorkspaceApp({
               }}
             />
           ) : activeView === 'search' ? (
-            <SearchView machines={settingsMachines} onSelectChat={(name, machine) => machine && machine !== currentMachine.id ? runtimeDirectory?.open(machine, name) : handleSelect(name)} onNewChat={handleNew} revision={chats.map(chat => `${chat.name}:${chat.display_name}:${chat.cwd}:${chat.cwd_updated_at_ms}`).join('\n')} />
+            <SearchView opened={searchOpened} machines={settingsMachines} onSelectChat={(name, machine) => machine && machine !== currentMachine.id ? runtimeDirectory?.open(machine, name) : handleSelect(name)} onNewChat={handleNew} revision={chats.map(chat => `${chat.name}:${chat.display_name}:${chat.cwd}:${chat.cwd_updated_at_ms}`).join('\n')} />
           ) : activeView === 'connections' ? (
             <MachineCapabilities machines={settingsMachines} current={currentMachine}
               own={{ mcps, onRefresh: refreshMcps, chatFolders: chats.map(chat => chat.cwd), runtimeFolder }} />
@@ -1177,6 +1181,7 @@ export default function WorkspaceApp({
             </WorkbenchMenu>
           )}
         </LayoutGroup>
+        </SidebarLayout>
       </div>
 
       <ContextMenuHost workspaceRoot={chatWorkspaceRoot} chatFolder={chatFolder} onShowFile={showFile} />

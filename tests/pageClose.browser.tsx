@@ -59,7 +59,7 @@ async function run() {
   await page('Agents')
   main().querySelector<HTMLElement>('[aria-label^="Agents of"]')!.click()
   ;(await waitFor(() => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(item => item.textContent?.includes('Home PC')), 'the machines')).click()
-  await waitFor(() => main().innerText.includes('Change these on Home PC itself'), 'an agent of the PC')
+  await waitFor(() => main().innerText.includes('Not from here.'), 'an agent of the PC')
   ;[...main().querySelectorAll<HTMLElement>('article h2 button')].find(item => item.innerText === 'Default')!.click()
   const read = await waitFor(() => button('Read them', main()), 'Read them')
   await pause(400); read.scrollIntoView({ block: 'center' })
