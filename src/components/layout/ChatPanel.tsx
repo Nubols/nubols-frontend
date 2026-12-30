@@ -7,7 +7,6 @@ import { chatMessagesFromHistory } from '#nubols/hooks/useChat'
 
 const PLACEHOLDER_MESSAGES = chatMessagesFromHistory(PLACEHOLDER_HISTORY)
 import { ToolPermissionContext } from '#nubols/lib/toolPermissionContext'
-import { ClockFade } from '#nubols/components/ui/clock-fade'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
 import { RunningTerminalsContext } from '#nubols/lib/runningTerminalsContext'
 import { PromptRail } from '#nubols/components/chat/PromptRail'
@@ -148,7 +147,6 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
 
       {!overlapComposer && <ConnectionNotice connection={connection} className="absolute inset-x-0 top-[calc(var(--caption-scroll-inset,0px)+env(safe-area-inset-top)+0.75rem)] z-30" />}
 
-      {chatName && <ClockFade strong />}
       {/* ── Messages region — grows to flex-1 when messages arrive, 0 when empty ──
               The scroll track extends behind the composer to the panel edge, while
               equivalent content padding keeps the final message above the input.  */}

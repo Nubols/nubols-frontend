@@ -2,7 +2,6 @@ import { ChevronLeft, Menu } from 'lucide-react'
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
-import { ClockFade } from '#nubols/components/ui/clock-fade'
 import { SearchOverSidebar } from './SearchOverSidebar'
 import { SidebarDrawerContext, type PageBack } from '#nubols/hooks/sidebarDrawer'
 import { NARROW_QUERY, usePhone } from '#nubols/hooks/usePhone'
@@ -178,7 +177,6 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
             <IconButton data-page-back label={back?.label ?? 'Back'} variant="ghost" inert={back === null} onClick={() => back?.go()} className={`${ROUND} opacity-0`}><ChevronLeft size={24} className="-ml-0.5" /></IconButton>
           </div>}
           {children}
-          {phone && <ClockFade />}
         </div>
         {phone && <div className={`absolute inset-0 z-[75] overflow-hidden ${open ? '' : 'pointer-events-none'}`}>
           <button ref={shade} type="button" aria-label="Close sidebar" tabIndex={open ? 0 : -1} aria-hidden={!open} style={{ opacity: 0 }} className="absolute inset-0 h-full w-full cursor-default bg-black/45 will-change-[opacity]"
@@ -187,6 +185,7 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
           <div ref={corners} aria-hidden="true" style={{ visibility: 'hidden' }} className="pointer-events-none absolute -right-20 inset-y-0 left-0 rounded-l-(--screen-corner) border border-[var(--color-border-default)]" />
         </div>}
       </div>
+      {phone && <div aria-hidden="true" className="below-status-bar" />}
       {searching && <SearchOverSidebar swipeRef={searchRef} onClosed={onSearchClosed} onLeave={leaveSearch}>{search}</SearchOverSidebar>}
     </div>
   </SidebarDrawerContext.Provider>

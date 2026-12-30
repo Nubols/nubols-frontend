@@ -2,7 +2,6 @@ import { startTransition, useContext, useEffect, useLayoutEffect, useRef, useSta
 import { AnimatePresence, usePresence, useReducedMotion } from 'framer-motion'
 import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
 import { pageSlide, type PageSlide } from '#nubols/lib/pageSlide'
-import { ClockFade } from './clock-fade'
 import { ConfirmMessage } from './confirm-popover'
 import { ContentContainer, PageHeader } from './layout'
 import { Popover, PopoverAnchor, PopoverContent } from './popover'
@@ -79,7 +78,7 @@ function OpenPage({ title, backLabel, under, unsaved, onBack, overlay, className
   useEffect(() => present ? undefined : slide.current?.leave(() => remove?.()), [present, remove])
 
   return (
-    <div ref={page} inert={!present}
+    <div ref={page} data-page-corner inert={!present}
       className="absolute inset-0 z-[12] overflow-hidden bg-[var(--color-surface-page)] data-moving:rounded-l-(--screen-corner) data-moving:shadow-[0_0_0_1px_var(--color-border-default)] data-moving:will-change-transform">
       <div className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto overscroll-contain">
         <ContentContainer gutter="workspace" spacing="page" width="workspace" className={className} style={bottom === undefined ? undefined : { paddingBottom: bottom }}>
@@ -87,7 +86,6 @@ function OpenPage({ title, backLabel, under, unsaved, onBack, overlay, className
           {children}
         </ContentContainer>
       </div>
-      <ClockFade strong />
       {overlay}
       <Popover open={asking} onOpenChange={setAsking}>
         <PopoverAnchor asChild><span aria-hidden="true" className="pointer-events-none absolute left-4 top-(--page-top) size-(--page-button)" /></PopoverAnchor>

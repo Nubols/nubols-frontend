@@ -20,7 +20,7 @@ export function PageSave({ saving, children, ...props }: Omit<ButtonProps, 'chil
 export function PageNew({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <IconButton label={label} onClick={onClick} variant="primary"
-      className="absolute right-4 top-(--page-top) z-10 size-(--page-button) !rounded-full shadow-[var(--shadow-surface)]">
+      className="absolute right-4 top-(--page-top) z-[11] size-(--page-button) !rounded-full shadow-[var(--shadow-surface)]">
       <Plus size={22} />
     </IconButton>
   )

@@ -17,6 +17,8 @@ export interface PageSlide {
 export function pageSlide(page: HTMLElement, list: HTMLElement | null, still: boolean): PageSlide {
   const layout = page.closest('[data-page-layout]')
   const menu = layout?.querySelector<HTMLElement>('[data-page-menu]'), arrow = layout?.querySelector<HTMLElement>('[data-page-back]')
+  // The list's title does not move with it (PageTitle), so it fades as the page's own comes.
+  const listTitle = [...layout?.querySelectorAll<HTMLElement>('[data-page-title]') ?? []].find(title => !page.contains(title) && title.parentElement?.contains(page))
   let at = 0, restsAt = 0, resting = 0
 
   const place: PageSlide['place'] = (shown, motion) => {
@@ -38,6 +40,7 @@ export function pageSlide(page: HTMLElement, list: HTMLElement | null, still: bo
     move(page, `translateX(${(1 - shown) * 100}%)`)
     if (list) { list.style.visibility = ''; move(list, `translateX(${shown * -30}%)`) }
     fade(page.querySelector('h1'), (shown - 0.4) * 2)
+    fade(listTitle, 1 - shown * 1.7)
     fade(menu, 1 - shown)
     fade(arrow, shown)
     window.clearTimeout(resting)
@@ -57,7 +60,7 @@ export function pageSlide(page: HTMLElement, list: HTMLElement | null, still: bo
     destroy() {
       window.clearTimeout(resting)
       if (list) list.style.transform = list.style.transition = list.style.visibility = ''
-      for (const button of [menu, arrow]) if (button) button.style.opacity = button.style.transition = ''
+      for (const part of [menu, arrow, listTitle]) if (part) part.style.opacity = part.style.transition = ''
     },
   }
 }
