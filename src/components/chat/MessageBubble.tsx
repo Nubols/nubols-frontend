@@ -86,7 +86,7 @@ export const MessageBubble = memo(function MessageBubble({ message, chatName, cw
     .join('\n\n')
 
   return (
-    <div className={cn('flex w-full min-w-0 max-w-full gap-3', isUser ? 'justify-end' : 'justify-start')}>
+    <div data-message-row className={cn('flex w-full min-w-0 max-w-full gap-3', isUser ? 'justify-end' : 'justify-start')}>
       <div className={cn(
         'group/message relative flex flex-col gap-2',
         actions && copyContent && !message.streaming && 'pb-7 -mb-7',

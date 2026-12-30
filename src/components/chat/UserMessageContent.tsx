@@ -4,6 +4,7 @@ import { ImagePlus, X } from 'lucide-react'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { messageImages, uploadAttachment, deleteAttachment } from '#nubols/lib/api'
 import { useCommands } from '#nubols/hooks/useCommands'
+import { useLongestLine } from '#nubols/hooks/useLongestLine'
 import { isCommandMessage } from '#nubols/lib/commandPalette'
 import { messageAttachments, type MessageAttachment } from '#nubols/lib/messageAttachments'
 import { editImageTokens, imageSpans } from '#nubols/lib/imageInput'
@@ -44,6 +45,8 @@ export function UserMessageContent({ chat, content, steered }: { chat?: string; 
   const commands = useCommands(!steered && content.trimStart().startsWith('/'))
   const command = !steered && isCommandMessage(content, commands)
   const parsed = messageAttachments(content)
+  const textRef = useRef<HTMLDivElement>(null)
+  useLongestLine(textRef, '[data-message-row]', parsed.text)
   return <>
     {pendingImages > 0 && <div className="flex max-w-full flex-wrap justify-end gap-2" aria-busy="true">
       {Array.from({ length: pendingImages }, (_, index) => <div key={index} className="size-20 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-surface-recessed)]" />)}
@@ -53,7 +56,7 @@ export function UserMessageContent({ chat, content, steered }: { chat?: string; 
     </div>}
     <div className="min-w-0 max-w-full type-scope text-surface rounded-xl bg-white/[0.08] [--pad:0.25] text-ui-lg leading-7 text-white/90">
       {/* Not cn(): it would drop text-surface-copy as another text color. */}
-      <div data-command={command || undefined} className={`text-surface-copy whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${command ? 'text-[var(--color-data-series-1)]' : ''}`}>{parsed.text}</div>
+      <div ref={textRef} data-command={command || undefined} className={`text-surface-copy max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${command ? 'text-[var(--color-data-series-1)]' : ''}`}>{parsed.text}</div>
       {!images.length && !pendingImages && parsed.names.length > 0 && <div className="flex flex-wrap gap-1.5 pb-2 pt-2">{parsed.names.map((name, index) => <span key={index} className="max-w-56 truncate rounded bg-[var(--color-surface-recessed)] px-2 py-1 text-xs text-[var(--color-text-muted)]">{name}</span>)}</div>}
     </div>
   </>
