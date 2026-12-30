@@ -93,7 +93,7 @@ export function ModelOption({ active, model, provider, title, unavailable, onCon
       <ModelCompanyIcon model={model} provider={provider} />
       <span className={cn('mobile-menu-label min-w-0 truncate text-ui-sm font-medium', unavailable ? 'text-[var(--color-text-disabled)]' : active ? 'text-white/90' : 'text-white/65')}>
         {title}
-        {unavailable && <span className={cn('block truncate text-ui-xs font-normal text-[var(--color-status-warning)]', onConfigure && 'underline underline-offset-2')}>{unavailable}</span>}
+        {unavailable && <span className="block truncate text-ui-xs font-normal text-[var(--color-status-warning)]">{onConfigure ? <LinkedEnd className="underline underline-offset-2" text={unavailable} /> : unavailable}</span>}
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
         <ModelSourceIcon model={model} provider={provider} />
@@ -132,4 +132,10 @@ export function InlineCapabilityCount({ kind, count }: { kind: CapabilityKind | 
       <TooltipContent side="top">{label}</TooltipContent>
     </Tooltip>
   )
+}
+
+/** A reason whose last word ("connected", "running") shows that it leads somewhere. */
+function LinkedEnd({ text, className }: { text: string; className: string }) {
+  const end = text.lastIndexOf(' ') + 1
+  return <>{text.slice(0, end)}<span className={className}>{text.slice(end)}</span></>
 }

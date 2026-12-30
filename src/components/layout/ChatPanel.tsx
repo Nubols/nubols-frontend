@@ -278,6 +278,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
           )}
           <ChatInput
             runtime={runtime}
+            overShader={!chatName}
             onPriorityPanelHeightChange={setApprovalHeight}
             onCommandListHeightChange={setCommandListHeight}
             onSend={onSend}

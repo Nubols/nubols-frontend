@@ -35,6 +35,8 @@ function fileKey(file: File) {
 }
 
 interface Props {
+  /** Whether the shader shows behind it: only then it has a shadow. */
+  overShader?: boolean
   onSend: (text: string, files?: File[]) => void | Promise<void>
   onAbort: () => void
   streaming: boolean
@@ -184,7 +186,7 @@ export interface ComposerRuntime {
 }
 
 /** Kept as it is while a reply is written: only its own props redraw it. */
-export const ChatInput = memo(function ChatInput({ runtime, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, onCommandListHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
+export const ChatInput = memo(function ChatInput({ runtime, overShader = false, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, onCommandListHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
@@ -654,14 +656,16 @@ export const ChatInput = memo(function ChatInput({ runtime, settingsPending = fa
           )}
         </AnimatePresence>
         <div
-          className={cn(
-            'ui-border-chat-input relative z-10 flex min-w-0 max-w-full flex-col rounded-xl outline-none transition-shadow duration-[var(--motion-duration-deliberate)]',
-          )}
-          style={{
-            background: 'var(--color-surface-panel)',
-            boxShadow: 'var(--shadow-surface)',
-          }}
+          className="ui-border-chat-input relative z-10 flex min-w-0 max-w-full flex-col rounded-xl outline-none"
+          style={{ background: 'var(--color-surface-panel)' }}
         >
+          {/* Like the sidebar's, the shadow is there only over the shader. */}
+          <div
+            aria-hidden="true"
+            data-composer-shadow
+            className="pointer-events-none absolute -inset-(--ui-border-width) -z-10 rounded-xl transition-opacity duration-300 ease-out"
+            style={{ boxShadow: 'var(--shadow-surface)', opacity: overShader ? 1 : 0 }}
+          />
           {/* File chips */}
           <AnimatePresence initial={false}>
           {(showAttachmentStatus || sendError || attachmentError || files.length > 0) && <motion.div key="attachments"

@@ -108,5 +108,5 @@ test('a model whose provider is not connected leads to the providers, when there
   )
   expect(render()).toContain('disabled=""')
   expect(render(() => {})).not.toContain('disabled=""')
-  expect(render(() => {})).toMatch(/underline[^>]*>Codex is not connected/)
+  expect(render(() => {})).toMatch(/>Codex is not <span[^>]*underline[^>]*>connected</)
 })
