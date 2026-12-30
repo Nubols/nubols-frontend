@@ -425,7 +425,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
       </div></SkeletonWhen>}
     </motion.main></ContentContainer></div>
     {phone && !locked && !unreachable && <PageNew label={newLabel} onClick={beginNew} />}
-    {phone && <PhonePage open={creating} title={title} backLabel="Back to capabilities" under={scrollRef} unsaved={!locked && !saving && !loadingItem && hasChanges} onBack={closeEditor} className="pb-32" overlay={<>{save}{!locked && editing && <PageDelete title={`Delete ${editing}?`} description="Agents that use it go on without it." disabled={saving || loadingItem} onDelete={() => void removeCurrent(true)} />}</>}>
+    {phone && <PhonePage open={creating} title={title} backLabel="Back to capabilities" under={scrollRef} onNew={locked || unreachable ? undefined : beginNew} unsaved={!locked && !saving && !loadingItem && hasChanges} onBack={closeEditor} className="pb-32" overlay={<>{save}{!locked && editing && <PageDelete title={`Delete ${editing}?`} description="Agents that use it go on without it." disabled={saving || loadingItem} onDelete={() => void removeCurrent(true)} />}</>}>
       {note}
       {editor}
       {feedback && <p className="mt-5 text-ui-sm text-[var(--color-status-danger)]">{feedback}</p>}

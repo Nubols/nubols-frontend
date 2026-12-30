@@ -1,6 +1,9 @@
 import { startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { AnimatePresence, usePresence, useReducedMotion } from 'framer-motion'
 import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
+import { useStable } from '#nubols/hooks/useStable'
+import type { SwipedDrawer } from '#nubols/lib/drawerSwipe'
 import { pageSlide, type PageSlide } from '#nubols/lib/pageSlide'
 import { ConfirmMessage } from './confirm-popover'
 import { ContentContainer, PageHeader } from './layout'
@@ -23,34 +26,65 @@ interface PhonePageProps {
   children: ReactNode
 }
 
+interface OpenPageProps extends PhonePageProps {
+  slideRef: RefObject<PageSlide | null>
+  /** A finger is pulling the page in: it follows it instead of sliding in by itself. */
+  pulledRef: RefObject<boolean>
+}
+
 /**
  * On phones, what opens from a list: a page of its own that comes from the
  * right over the list, as a section of Settings does. The sidebar's button
- * becomes an arrow back, and a swipe to the right goes back too.
+ * becomes an arrow back, and a swipe to the right goes back too. With `onNew`,
+ * a swipe to the left on the list opens a new one, as its + does.
  */
-export function PhonePage({ open, ...page }: PhonePageProps & { open: boolean }) {
+export function PhonePage({ open, onNew, ...page }: PhonePageProps & { open: boolean; onNew?: () => void }) {
+  const { rightRef } = useContext(SidebarDrawerContext)
+  const reduceMotion = useReducedMotion() ?? false
+  const slideRef = useRef<PageSlide | null>(null), pulledRef = useRef(false)
+  const begin = useStable(() => onNew?.()), cancel = useStable(page.onBack)
+  const pulls = !open && onNew !== undefined
+  useEffect(() => {
+    if (!pulls) return
+    const width = () => window.innerWidth
+    const drawer: SwipedDrawer = {
+      isOpen: () => false, width,
+      move: shown => {
+        // The page is there from the first step, to follow the finger.
+        if (!pulledRef.current) { pulledRef.current = true; flushSync(begin) }
+        slideRef.current?.place(shown / width(), false)
+      },
+      settle: (opens, speed) => {
+        if (!pulledRef.current) return
+        pulledRef.current = false
+        slideRef.current?.place(opens ? 1 : 0, reduceMotion ? false : speed)
+        if (!opens) startTransition(cancel)
+      },
+    }
+    rightRef.current = drawer
+    return () => { if (rightRef.current === drawer) rightRef.current = null }
+  }, [pulls, rightRef, begin, cancel, reduceMotion])
   // On its way out it stays as it was, whatever the list has already cleared.
-  return <AnimatePresence>{open && <OpenPage key="page" {...page} />}</AnimatePresence>
+  return <AnimatePresence>{open && <OpenPage key="page" {...page} slideRef={slideRef} pulledRef={pulledRef} />}</AnimatePresence>
 }
 
-function OpenPage({ title, backLabel, under, unsaved, onBack, overlay, className, bottom, children }: PhonePageProps) {
+function OpenPage({ title, backLabel, under, unsaved, onBack, overlay, className, bottom, children, slideRef, pulledRef }: OpenPageProps) {
   const page = useRef<HTMLDivElement>(null)
   const { setBack } = useContext(SidebarDrawerContext)
   const reduceMotion = useReducedMotion() ?? false
   const [present, remove] = usePresence()
   const [asking, setAsking] = useState(false)
-  const slide = useRef<PageSlide | null>(null)
   const latest = useRef({ unsaved, onBack })
   useLayoutEffect(() => { latest.current = { unsaved, onBack } })
 
   useLayoutEffect(() => {
     const element = page.current!, moving = pageSlide(element, under.current, reduceMotion)
-    slide.current = moving
+    slideRef.current = moving
     moving.place(0, false)
     void element.offsetWidth // it starts from there
-    moving.place(1, true)
+    if (!pulledRef.current) moving.place(1, true)
     return () => moving.destroy()
-  }, [reduceMotion, under])
+  }, [reduceMotion, under, slideRef, pulledRef])
 
   useLayoutEffect(() => {
     if (!present) return
@@ -63,19 +97,19 @@ function OpenPage({ title, backLabel, under, unsaved, onBack, overlay, className
       label: backLabel,
       go: () => { if (mayLeave()) latest.current.onBack() },
       drawer: {
-        isOpen: () => false, width, move: shown => slide.current?.place(1 - shown / width(), false),
+        isOpen: () => false, width, move: shown => slideRef.current?.place(1 - shown / width(), false),
         settle: (back, speed) => {
           const leaves = back && mayLeave()
-          slide.current?.place(leaves ? 0 : 1, back && !leaves ? 0 : speed)
+          slideRef.current?.place(leaves ? 0 : 1, back && !leaves ? 0 : speed)
           // It moves at once; React draws the change a little later.
           if (leaves) startTransition(() => latest.current.onBack())
         },
       },
     })
     return () => setBack(null)
-  }, [present, backLabel, setBack])
+  }, [present, backLabel, setBack, slideRef])
 
-  useEffect(() => present ? undefined : slide.current?.leave(() => remove?.()), [present, remove])
+  useEffect(() => present ? undefined : slideRef.current?.leave(() => remove?.()), [present, remove, slideRef])
 
   return (
     <div ref={page} data-page-corner inert={!present}

@@ -322,7 +322,7 @@ export function AgentsView({
       </div>
 
       {phone && !locked && !unreachable && <PageNew label="New Agent" onClick={beginNew} />}
-      {phone && <PhonePage open={creating} title={title} backLabel="Back to agents" under={scrollRef} unsaved={!locked && !saving && (editingName ? hasChanges : JSON.stringify(draft) !== JSON.stringify(emptyDraft()))} onBack={closeEditor} bottom={(box || 32) + (deletable ? 84 : 24)}
+      {phone && <PhonePage open={creating} title={title} backLabel="Back to agents" under={scrollRef} onNew={locked || unreachable ? undefined : beginNew} unsaved={!locked && !saving && (editingName ? hasChanges : JSON.stringify(draft) !== JSON.stringify(emptyDraft()))} onBack={closeEditor} bottom={(box || 32) + (deletable ? 84 : 24)}
         overlay={<>{onSend && UNDER_BOX}{save}{deletable && <PageDelete title={`Delete ${formatName(editingName!)}?`} description={DELETE_NOTE} onDelete={() => { void removeAgent(editingName!) }} />}</>}>
         {note}
         {editor}

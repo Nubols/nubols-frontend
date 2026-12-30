@@ -39,9 +39,10 @@ export function MachinesSettings({ machines, selected, onSelect, disabled, notic
   notice?: ReactNode
   children: ReactNode
 }) {
+  // On a phone the rows sit 6px inside a card with 24px corners, so theirs are 18px.
   const row = (item: MachineItem) => (
     <Button key={item.id} variant="ghost" aria-pressed={selected === item.id} onClick={() => onSelect(item.id)}
-      className={cn('mobile-list-control w-full justify-start gap-2 [&_svg]:size-[15px] max-sm:[&_svg]:size-[18px]', selected === item.id && 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]')}>
+      className={cn('mobile-list-control w-full max-sm:rounded-[1.125rem] justify-start gap-2 [&_svg]:size-[15px] max-sm:[&_svg]:size-[18px]', selected === item.id && 'bg-[var(--color-surface-selected)] text-[var(--color-text-primary)]')}>
       {item.icon}<span className="flex min-w-0 items-center gap-1"><span className="truncate">{item.label}</span>{item.runtime !== undefined && <MachineDot runtime={item.runtime} />}</span>
       {item.note && <span className="ml-auto shrink-0 text-ui-xs text-[var(--color-text-muted)]">{item.note}</span>}
     </Button>

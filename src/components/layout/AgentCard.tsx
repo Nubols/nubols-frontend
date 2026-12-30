@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, type MouseEvent } from 'react'
 import { motion } from 'framer-motion'
 import { Wrench } from 'lucide-react'
 import type { AgentInfo, ModelInfo, ReasoningEffort, SecurityMode } from '#nubols/lib/api'
@@ -35,6 +35,12 @@ export const AgentCard = memo(function AgentCard({ agent, defaults, models, tool
   readOnly?: boolean
 }) {
   const onOpen = () => open(agent), onChange = (next: AgentChange) => change(agent, next), onDelete = () => remove(agent)
+  // The title's button also covers the card, but not in Safari, nor over the counts.
+  // Its controls and what they open (elsewhere on the page) keep their own clicks.
+  const openFromCard = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target as Element
+    if (event.currentTarget.contains(target) && !target.closest('button')) onOpen()
+  }
   const isDefault = agent.name === 'Default'
   // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
   const current = agent.icon !== undefined
@@ -58,7 +64,8 @@ export const AgentCard = memo(function AgentCard({ agent, defaults, models, tool
   return (
     <WorkspaceCard asChild>
       <motion.article
-        className="group/card flex flex-col"
+        className="group/card flex cursor-pointer flex-col"
+        onClick={openFromCard}
         initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.985, filter: 'blur(3px)' }}
         animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
         transition={reduceMotion

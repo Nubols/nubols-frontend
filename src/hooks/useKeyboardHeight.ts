@@ -1,22 +1,43 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 
-/** The part of the page a phone's keyboard covers, in pixels, for a field kept above it. 0 without one. */
-export function useKeyboardHeight(active: boolean): number {
+/** How long an iPhone may still move things after the keyboard starts to open or close. */
+const SETTLES_MS = 900
+
+/**
+ * The part at the bottom of `screenRef` that a phone's keyboard covers, in pixels,
+ * for a field kept above it. 0 without one. It is measured on the screen itself:
+ * in a web app on an iPhone the page can be taller than the window says it is.
+ */
+export function useKeyboardHeight(active: boolean, screenRef: RefObject<HTMLElement | null>): number {
   const [height, setHeight] = useState(0)
   useEffect(() => {
     const viewport = window.visualViewport
     if (!active || !viewport) return
+    let frame = 0, until = 0
     const update = () => {
-      const covered = viewport.scale === 1 ? Math.round(window.innerHeight - viewport.height) : 0
-      // Less is the browser's own bar.
-      setHeight(covered > 120 ? covered : 0)
+      const screen = screenRef.current
+      if (!screen) return
+      const open = viewport.scale === 1 && window.innerHeight - viewport.height > 120 // less is the browser's own bar
       // An iPhone also shifts the page up to show the field, which is already in sight.
-      if (covered > 120 && viewport.offsetTop > 0) window.scrollTo(0, 0)
+      if (open && (viewport.offsetTop > 0 || window.scrollY > 0)) window.scrollTo(0, 0)
+      setHeight(open ? Math.max(0, Math.round(screen.getBoundingClientRect().bottom - viewport.offsetTop - viewport.height)) : 0)
     }
-    update()
-    viewport.addEventListener('resize', update)
-    viewport.addEventListener('scroll', update)
-    return () => { viewport.removeEventListener('resize', update); viewport.removeEventListener('scroll', update) }
-  }, [active])
+    // It does not always tell where the keyboard ended up.
+    const follow = () => { update(); frame = performance.now() < until ? requestAnimationFrame(follow) : 0 }
+    const changed = () => {
+      until = performance.now() + SETTLES_MS
+      if (!frame) follow()
+    }
+    changed()
+    viewport.addEventListener('resize', changed)
+    viewport.addEventListener('scroll', changed)
+    document.addEventListener('focusin', changed)
+    return () => {
+      cancelAnimationFrame(frame)
+      viewport.removeEventListener('resize', changed)
+      viewport.removeEventListener('scroll', changed)
+      document.removeEventListener('focusin', changed)
+    }
+  }, [active, screenRef])
   return active ? height : 0
 }

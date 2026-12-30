@@ -202,7 +202,6 @@
   --blur-glass: 12px;
   --blur-overlay: 24px;
   --blur-heading-glow: 18px;
-  --blur-heading-glow-large: 32px;
 
   /* Keyboard focus. Width and color remain independently composable. */
   --focus-ring-width: 1px;
@@ -915,20 +914,6 @@ html[data-runtime-workspace] .overflow-x-auto {
 
 .workbench-tab-focus { outline: none; }
 
-.empty-state-heading-blob::before {
-  inset: -2.75rem -5rem -3rem;
-  background: radial-gradient(
-    ellipse 68% 72% at 50% 48%,
-    rgba(0, 0, 0, 0.78) 0%,
-    rgba(0, 0, 0, 0.48) 38%,
-    rgba(0, 0, 0, 0.18) 68%,
-    transparent 100%
-  );
-  border-radius: 50%;
-  filter: blur(var(--blur-heading-glow-large));
-  transform: none;
-}
-
 .shader-bottom-fade {
   height: 55%;
   background: linear-gradient(
@@ -949,6 +934,10 @@ body:has(.shader-bottom-fade) {
 }
 body:has(.shader-bottom-fade) :is(.page-heading, .shader-legible) {
   text-shadow: 0 0 2px color-mix(in srgb, var(--shader-shadow) 70%, transparent), 0 0 8px color-mix(in srgb, var(--shader-shadow) 75%, transparent), 0 0 20px color-mix(in srgb, var(--shader-shadow) 70%, transparent);
+}
+/* The big title moves as the message grows. A blurred shape behind it left cuts in Safari. */
+.new-session-title {
+  text-shadow: 0 0 3px color-mix(in srgb, var(--color-surface-page) 70%, transparent), 0 0 12px color-mix(in srgb, var(--color-surface-page) 80%, transparent), 0 0 32px color-mix(in srgb, var(--color-surface-page) 85%, transparent), 0 0 56px color-mix(in srgb, var(--color-surface-page) 70%, transparent);
 }
 body:has(.shader-bottom-fade) :is(.page-heading, .shader-legible) p {
   color: color-mix(in srgb, var(--color-text-primary) 88%, transparent);
@@ -983,16 +972,6 @@ html[data-theme='light'] .app-heading-blob::before {
   background:
     radial-gradient(ellipse 65% 62% at 35% 42%, rgb(255 255 255 / 92%) 0%, rgb(255 255 255 / 68%) 44%, transparent 80%),
     radial-gradient(ellipse 58% 54% at 72% 61%, rgb(255 255 255 / 76%) 0%, rgb(255 255 255 / 42%) 48%, transparent 84%);
-}
-
-html[data-theme='light'] .empty-state-heading-blob::before {
-  background: radial-gradient(
-    ellipse 68% 72% at 50% 48%,
-    rgb(255 255 255 / 84%) 0%,
-    rgb(255 255 255 / 55%) 38%,
-    rgb(255 255 255 / 22%) 68%,
-    transparent 100%
-  );
 }
 
 .nubols-scroll-canvas {

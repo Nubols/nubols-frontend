@@ -57,10 +57,11 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const [pageSize, setPageSize] = useState(5)
   const inputRef = useRef<HTMLInputElement>(null)
   const phone = usePhone()
-  const keyboard = useKeyboardHeight(phone)
   // The browser must not scroll to it.
   useLayoutEffect(() => { inputRef.current?.focus({ preventScroll: true }) }, [opened])
   const listRef = useRef<HTMLDivElement>(null), screenRef = useRef<HTMLElement>(null)
+  const keyboard = useKeyboardHeight(phone, screenRef)
+  const touched = useRef({ x: 0, y: 0 })
   // With the keyboard there is no room for the title: the results take the whole
   // height above the field, and the title is one scroll up.
   const [above, setAbove] = useState(0)
@@ -70,7 +71,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
     if (!screen || !list) return
     setAbove(typing ? Math.max(0, Math.round(list.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop - (parseFloat(getComputedStyle(screen).scrollPaddingTop) || 0)) - 4) : 0)
   }, [typing])
-  useLayoutEffect(() => { if (above) screenRef.current?.scrollTo({ top: above }) }, [above])
+  useLayoutEffect(() => { if (above) screenRef.current?.scrollTo({ top: above }) }, [above, keyboard])
   const reducedMotion = useReducedMotion()
 
   useEffect(() => {
@@ -149,10 +150,18 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
       <ContentContainer data-search-content gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col max-sm:pb-[max(var(--page-edge),env(safe-area-inset-bottom))]"
         style={keyboard ? { paddingBottom: keyboard + 12, ...(above ? { flex: 'none', height: `calc(100% + ${above}px)` } : {}) } : undefined}>
         <PageHeader title="Search"
-          aside={several ? <MachineMenu of="Search" machines={listed} value={chosen} onChange={id => { setChosen(id); setPage(1); setData(null) }} all={() => { setChosen(null); setPage(1); setData(null) }} /> : undefined}
-          description="Find a conversation. Pick up where you left off." />
+          aside={several ? <MachineMenu of="Search" machines={listed} value={chosen} onChange={id => { setChosen(id); setPage(1); setData(null) }} all={() => { setChosen(null); setPage(1); setData(null) }} /> : undefined} />
         {/* On a phone the field is at the bottom, by the thumb and the keyboard. */}
-        <label data-search-field className="max-sm:order-last max-sm:mt-3 max-sm:rounded-full max-sm:[--ui-border-width:0px] max-sm:bg-[var(--color-surface-sidebar)] max-sm:[background-image:linear-gradient(var(--color-surface-field),var(--color-surface-field))] max-sm:shadow-none ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
+        <label data-search-field
+          onTouchStart={event => { touched.current = { x: event.touches[0].clientX, y: event.touches[0].clientY } }}
+          // A tap focuses it from here: by itself, an iPhone would also scroll the page to it.
+          onTouchEnd={event => {
+            const { clientX, clientY } = event.changedTouches[0]
+            if (!phone || document.activeElement === inputRef.current || (event.target as Element).closest('button') || Math.hypot(clientX - touched.current.x, clientY - touched.current.y) > 10) return
+            event.preventDefault()
+            inputRef.current?.focus({ preventScroll: true })
+          }}
+          className="max-sm:order-last max-sm:mt-3 max-sm:rounded-full max-sm:[--ui-border-width:0px] max-sm:bg-[var(--color-surface-sidebar)] max-sm:[background-image:linear-gradient(var(--color-surface-field),var(--color-surface-field))] max-sm:shadow-none ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
             <Search aria-hidden="true" size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
             <input
               ref={inputRef} type="text" enterKeyHint="search" aria-label="Search conversations" maxLength={128}
@@ -163,7 +172,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
             {busy && <LoaderCircle aria-hidden="true" size={15} className={cn(query ? 'mr-2' : 'mr-[15.5px]', 'shrink-0 animate-spin motion-reduce:animate-none text-[var(--color-text-muted)]')} />}
             {query && <IconButton variant="ghost" size="small" className="mr-[7px] shrink-0 rounded-md" label="Clear search" onClick={() => { setQuery(''); setPage(1) }}><X size={14} /></IconButton>}
         </label>
-        <div className="flex shrink-0 items-center justify-between gap-2 py-4 text-xs text-[var(--color-text-muted)]">
+        <div className="flex shrink-0 items-center justify-between gap-2 py-4 max-sm:pb-1 max-sm:pt-0 text-xs text-[var(--color-text-muted)]">
           <span role="status">{answered ? 'Matching conversations' : 'Recent conversations'}{busy && <span className="sr-only">, searching</span>}</span>
           <span>{data ? `${data.total} ${answered ? 'matching ' : ''}${data.total === 1 ? 'chat' : 'chats'}` : ''}</span>
         </div>
@@ -173,8 +182,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
           <motion.div className="flex h-full flex-col" key={currentPage} initial={reducedMotion ? false : { opacity: 0, y: 5 }}
             // While typing, the results stay as they are until the next ones are here.
             animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
-            {visible.map(chat => <article key={`${chat.machine ?? ''}/${chat.name}`} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name, chat.machine) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name, chat.machine) } }} className="group relative flex h-[72px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-4 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
-              <MessageSquare size={18} className="shrink-0 text-[var(--color-text-disabled)]" />
+            {visible.map(chat => <article key={`${chat.machine ?? ''}/${chat.name}`} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name, chat.machine) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name, chat.machine) } }} className="group relative flex h-[72px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-4 max-sm:rounded-none max-sm:px-0 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
+              <MessageSquare size={18} className="shrink-0 max-sm:hidden text-[var(--color-text-disabled)]" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{displayChatTitle(chat.display_name || chat.name)}</div>
                 <Snippet text={chat.snippet} />
@@ -193,7 +202,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
           </motion.div>
           </SkeletonWhen>
         </div></TooltipProvider>
-        {(data?.total ?? 0) > 0 && <Pagination id="search-pagination" label="Search result pages" page={currentPage} pages={pages} onPage={setPage} />}
+        {pages > 1 && <Pagination id="search-pagination" label="Search result pages" page={currentPage} pages={pages} onPage={setPage} />}
       </ContentContainer>
     </section>
   )

@@ -447,11 +447,9 @@ function EmptyState() {
 
   return (
     <div className="text-center">
-      <div className="app-heading-blob empty-state-heading-blob">
-        <h1 className="max-w-xl text-balance text-[clamp(1.875rem,4vw,2.5rem)] font-medium leading-tight tracking-[-0.035em] text-white/95">
-          {EMPTY_STATE_PROMPTS[promptIndex]}
-        </h1>
-      </div>
+      <h1 className="new-session-title max-w-xl text-balance text-[clamp(1.875rem,4vw,2.5rem)] font-medium leading-tight tracking-[-0.035em] text-white/95">
+        {EMPTY_STATE_PROMPTS[promptIndex]}
+      </h1>
     </div>
   )
 }

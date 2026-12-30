@@ -98,9 +98,9 @@ export function WorkbenchMenu({
   }, [drawer, open, place, reduceMotion])
   useEffect(() => {
     if (!drawer) return
-    rightRef.current = {
-      isOpen: () => opened.current, width: () => window.innerWidth, move: shown => place(shown, false),
-      settle: (next, speed) => {
+    const swiped = rightRef.current = {
+      isOpen: () => opened.current, width: () => window.innerWidth, move: (shown: number) => place(shown, false),
+      settle: (next: boolean, speed: number) => {
         place(next ? window.innerWidth : 0, reduceMotion ? false : speed)
         if (next === opened.current) return
         opened.current = next
@@ -108,7 +108,7 @@ export function WorkbenchMenu({
         startTransition(() => change(next))
       },
     }
-    return () => { rightRef.current = null }
+    return () => { if (rightRef.current === swiped) rightRef.current = null }
   }, [drawer, rightRef, change, place, reduceMotion])
 
   return (
