@@ -56,7 +56,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const inputRef = useRef<HTMLInputElement>(null)
-  const keyboard = useKeyboardHeight(usePhone())
+  const phone = usePhone()
+  const keyboard = useKeyboardHeight(phone)
   // The browser must not scroll to it.
   useLayoutEffect(() => { inputRef.current?.focus({ preventScroll: true }) }, [opened])
   const listRef = useRef<HTMLDivElement>(null)
@@ -141,13 +142,13 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
           aside={several ? <MachineMenu of="Search" machines={listed} value={chosen} onChange={id => { setChosen(id); setPage(1); setData(null) }} all={() => { setChosen(null); setPage(1); setData(null) }} /> : undefined}
           description="Find a conversation. Pick up where you left off." />
         {/* On a phone the field is at the bottom, by the thumb and the keyboard. */}
-        <label data-search-field className="max-sm:order-last max-sm:mt-3 max-sm:rounded-full max-sm:border-0 max-sm:bg-[var(--color-surface-field)] max-sm:shadow-none ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
+        <label data-search-field className="max-sm:order-last max-sm:mt-3 max-sm:rounded-full max-sm:[--ui-border-width:0px] max-sm:bg-[var(--color-surface-sidebar)] max-sm:[background-image:linear-gradient(var(--color-surface-field),var(--color-surface-field))] max-sm:shadow-none ui-border-surface relative z-20 flex h-12 cursor-text shrink-0 items-center overflow-hidden rounded-xl bg-[var(--color-surface-panel)] shadow-[var(--shadow-surface-subtle)] focus-within:[--ui-border-color:var(--color-border-focus)]">
             <Search aria-hidden="true" size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
             <input
               ref={inputRef} type="text" enterKeyHint="search" aria-label="Search conversations" maxLength={128}
-              value={query} placeholder="Search chats or projects…"
+              value={query} placeholder={phone ? 'Search' : 'Search chats or projects…'}
               onChange={event => { setQuery(event.target.value); setPage(1) }}
-              className="h-full min-w-0 flex-1 bg-transparent pl-11 pr-3 text-base outline-none placeholder:text-[var(--color-text-disabled)] sm:text-sm"
+              className="h-full min-w-0 flex-1 bg-transparent pl-11 pr-3 text-base outline-none placeholder:text-[var(--color-text-disabled)] max-sm:font-medium max-sm:placeholder:text-[var(--color-text-muted)] sm:text-sm"
             />
             {busy && <LoaderCircle aria-hidden="true" size={15} className={cn(query ? 'mr-2' : 'mr-[15.5px]', 'shrink-0 animate-spin motion-reduce:animate-none text-[var(--color-text-muted)]')} />}
             {query && <IconButton variant="ghost" size="small" className="mr-[7px] shrink-0 rounded-md" label="Clear search" onClick={() => { setQuery(''); setPage(1) }}><X size={14} /></IconButton>}

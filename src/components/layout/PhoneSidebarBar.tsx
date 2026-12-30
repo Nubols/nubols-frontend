@@ -47,7 +47,8 @@ export function PhoneSidebarBar({ pages, machine, menu, onMenuDone, onSettings, 
       <div className="flex gap-2">
         <IconButton label="Settings" variant="ghost" onClick={onSettings} className="size-12 shrink-0 rounded-full border-0 bg-[var(--color-surface-field)]"><Settings size={20} /></IconButton>
         <Button variant="ghost" data-sidebar-search onClick={onSearch}
-          className="h-12 min-w-0 flex-1 items-center justify-start gap-[11px] rounded-full border-0 bg-[var(--color-surface-field)] px-4 text-ui-md text-[var(--color-text-muted)]">
+          // Exactly like Search's own field, which takes its place.
+          className="h-12 min-w-0 flex-1 items-center justify-start gap-[11px] rounded-full border-0 bg-[var(--color-surface-field)] px-4 font-medium [&_svg]:!size-[17px] text-[var(--color-text-muted)]">
           <Search aria-hidden="true" size={17} className="shrink-0" />Search
         </Button>
         <IconButton label="New Session" variant="primary" onClick={onNew} className="size-12 shrink-0 rounded-full"><SquarePen size={20} /></IconButton>

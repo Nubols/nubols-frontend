@@ -772,8 +772,10 @@ html[data-runtime-workspace] .overflow-x-auto {
 
 /* iOS Safari zooms the page when it focuses editable controls below 16px.
    Keep the viewport pinch-zoom accessible and make mobile controls readable
-   instead of disabling zoom with a viewport hack. */
+   instead of disabling zoom with a viewport hack. The sidebar's Search button
+   looks like the field that takes its place. */
 @media (max-width: 767px) {
+  [data-sidebar-search],
   input:not([type='file']),
   textarea,
   select {
