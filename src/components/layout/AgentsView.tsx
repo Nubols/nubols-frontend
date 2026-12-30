@@ -2,13 +2,16 @@ import { EffortSlider } from '../ui/effort-slider'
 import { useModelAccent } from '#nubols/hooks/useModelAccent'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useId, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ChevronDown, ChevronsUpDown, Plus, Save, Wrench, RotateCcw } from 'lucide-react'
+import { ChevronDown, ChevronsUpDown, Plus, Wrench, RotateCcw } from 'lucide-react'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { chooseOption } from '../ui/selection'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import { Button } from '#nubols/components/ui/button'
 import { PageClose } from '#nubols/components/ui/page-close'
+import { PageSave } from '#nubols/components/ui/page-save'
+import { PhonePage } from '#nubols/components/ui/phone-page'
+import { usePhone } from '#nubols/hooks/usePhone'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
@@ -70,6 +73,8 @@ interface Props {
 }
 
 const NO_MESSAGES: ChatMessage[] = []
+/** Nothing shows under the message box, as in a chat. */
+const UNDER_BOX = <div aria-hidden="true" className="chat-bottom-fade pointer-events-none absolute inset-x-0 bottom-0 z-10 h-36" />
 
 const FALLBACK_TOOL_NAMES = [
   'bash', 'control_subagent', 'create_subagent', 'edit_file', 'list_files',
@@ -100,6 +105,7 @@ export function AgentsView({
   const scrollRef = useRef<HTMLDivElement>(null)
   const catalogScrollTop = useRef(0)
   const reduceMotion = useReducedMotion()
+  const phone = usePhone()
   const [capabilities, setCapabilities] = useRemembered<CapabilityCatalog | null, CapabilityCatalog>(owner, 'capabilities', null, isCapabilityCatalog)
   useEffect(() => { void fetchCapabilities([], owner).then(setCapabilities).catch(() => {}) }, [owner, setCapabilities])
 
@@ -129,6 +135,7 @@ export function AgentsView({
   const defaults = useMemo(() => ({ model: defaultModel, effort: defaultEffort, securityMode: defaultSecurity }), [defaultModel, defaultEffort, defaultSecurity])
 
   const showEditor = () => {
+    if (phone) return
     catalogScrollTop.current = scrollRef.current?.scrollTop ?? 0
     requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
   }
@@ -138,7 +145,7 @@ export function AgentsView({
     setLoadingFile(false)
     setDocumentRevision('missing')
     setCreating(false); setEditingName(null); setDraft(emptyDraft()); setOriginalDraft(null); setFeedback(null)
-    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: catalogScrollTop.current }))
+    if (!phone) requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: catalogScrollTop.current }))
   }
 
   const openAgent = async (agent: AgentInfo) => {
@@ -209,38 +216,59 @@ export function AgentsView({
     }
   }
 
+  // On phones an agent opens on a page of its own, over the list.
+  const inPlace = creating && !phone
+  const deletable = !locked && currentRuntime && editingName !== null && !isBuiltInAgent(editingName)
+  const title = <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{locked ? 'Agent' : `${editingName ? 'Edit' : 'Create'} Agent`}</span><HelpHint label={capabilityHelp.agents.question}>{capabilityHelp.agents.text}</HelpHint></span>
+  const note = locked && !unreachable && <div className="shader-legible mb-4 text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{locked}</p></div>
+  const save = !locked && <PageSave onClick={submit} saving={saving} disabled={saving || loadingFile || (editingName !== null && !hasChanges)}>
+    {editingName ? 'Save changes' : 'Save agent'}
+  </PageSave>
+  const editor = (
+    <AgentBuilder
+      readOnly={Boolean(locked)}
+      key={editingName ?? 'new-agent'}
+      draft={draft}
+      mcps={mcps}
+      feedback={feedback}
+      toolNames={availableToolNames}
+      capabilities={capabilities}
+      models={models}
+      defaultModel={defaults.model}
+      inheritedReasoningEffort={defaults.effort}
+      onUpdate={update}
+      ordinaryTools={ordinaryTools}
+      editingName={editingName}
+      currentRuntime={currentRuntime}
+      shipped={profile?.instructions}
+    />
+  )
+
   return (
     <TooltipProvider delayDuration={350}>
-    <div data-workspace-surface={creating ? 'page' : 'shader'} className={cn('relative flex flex-1 flex-col h-full w-full min-w-0 overflow-hidden', creating && 'bg-[var(--color-surface-page)]')}>
+    <div data-workspace-surface={inPlace ? 'page' : 'shader'} className={cn('relative flex flex-1 flex-col h-full w-full min-w-0 overflow-hidden', inPlace && 'bg-[var(--color-surface-page)]')}>
       <div className="relative flex flex-col h-full min-h-0">
       <div ref={scrollRef} className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
         <div className="w-full flex justify-center">
         <ContentContainer asChild gutter="workspace" spacing="pageWithFooter" width="workspace">
         <motion.main
-          key={creating ? `editor:${editingName ?? 'new'}` : 'catalog'}
+          key={inPlace ? `editor:${editingName ?? 'new'}` : 'catalog'}
           initial={reduceMotion ? false : { opacity: 0, y: 6, filter: 'blur(2px)' }}
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
           transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
-          <div className={creating ? 'document-layout-frame' : undefined}>
+          <div className={inPlace ? 'document-layout-frame' : undefined}>
           <PageHeader
-            title={creating
-              ? <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{locked ? 'Agent' : `${editingName ? 'Edit' : 'Create'} Agent`}</span><HelpHint label={capabilityHelp.agents.question}>{capabilityHelp.agents.text}</HelpHint></span>
+            title={inPlace
+              ? title
               : 'Agents'}
-            aside={creating ? undefined : machineMenu}
-            description={creating ? undefined : 'Reusable configurations for focused sessions.'}
-            responsive={creating ? false : undefined}
-            action={creating ? (
+            aside={inPlace ? undefined : machineMenu}
+            description={inPlace ? undefined : 'Reusable configurations for focused sessions.'}
+            responsive={inPlace ? false : undefined}
+            action={inPlace ? (
               <div className="document-header-actions flex items-center gap-2">
-                {!locked && currentRuntime && editingName && !isBuiltInAgent(editingName) && <AgentDeleteButton name={editingName} onDelete={() => { void removeAgent(editingName) }} className="mr-auto" />}
-                {!locked && <Button
-                  onClick={submit}
-                  variant="primary"
-                  disabled={saving || loadingFile || (editingName !== null && !hasChanges)}
-                  className="gap-1.5"
-                >
-                  {saving ? <span className="animate-pulse">Saving...</span> : <><Save size={13} /> <span className="max-sm:hidden">{editingName ? 'Save changes' : 'Save agent'}</span><span className="sm:hidden">Save</span></>}
-                </Button>}
+                {deletable && <AgentDeleteButton name={editingName!} onDelete={() => { void removeAgent(editingName!) }} className="mr-auto" />}
+                {save}
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <PageClose onClick={closeEditor} label="Close agent builder" />
@@ -260,26 +288,8 @@ export function AgentsView({
           />
           </div>
 
-          {locked && !unreachable && <div className="shader-legible mb-4 text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{locked}</p></div>}
-          {creating ? (
-            <AgentBuilder
-              readOnly={Boolean(locked)}
-              key={editingName ?? 'new-agent'}
-              draft={draft}
-              mcps={mcps}
-              feedback={feedback}
-              toolNames={availableToolNames}
-              capabilities={capabilities}
-              models={models}
-              defaultModel={defaults.model}
-              inheritedReasoningEffort={defaults.effort}
-              onUpdate={update}
-              ordinaryTools={ordinaryTools}
-              editingName={editingName}
-              currentRuntime={currentRuntime}
-              shipped={profile?.instructions}
-            />
-          ) : unreachable ? (
+          {note}
+          {inPlace ? editor : unreachable ? (
             <div role="status" className="shader-legible text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{unreachable}</p></div>
           ) : (
             <>
@@ -302,6 +312,14 @@ export function AgentsView({
         </div>
       </div>
 
+      {phone && <PhonePage open={creating} title={title} backLabel="Back to agents" under={scrollRef} unsaved={!locked && !saving && (editingName ? hasChanges : JSON.stringify(draft) !== JSON.stringify(emptyDraft()))} onBack={closeEditor} className="pb-80"
+        overlay={<>{onSend && UNDER_BOX}{save}</>}>
+        {note}
+        {editor}
+        {deletable && <AgentDeleteButton name={editingName!} size="words" onDelete={() => { void removeAgent(editingName!) }} className="mt-8" />}
+      </PhonePage>}
+      {/* On phones nothing shows under the message box, as in a chat. */}
+      {phone && onSend && UNDER_BOX}
       {onSend && <div onWheel={event => wheelThrough(event, scrollRef.current)} className="absolute inset-x-0 bottom-0 h-[42%] min-h-[280px] pointer-events-none z-20">
         <div className="h-full pointer-events-none">
           <ChatPanel

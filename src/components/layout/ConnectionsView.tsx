@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { CheckCircle2, Folder, FolderOpen, Globe2, MessagesSquare, Plus, Save, Terminal, Trash2 } from 'lucide-react'
+import { CheckCircle2, Folder, FolderOpen, Globe2, MessagesSquare, Plus, Terminal, Trash2 } from 'lucide-react'
 import { ContextSelect } from '#nubols/components/ui/context-select'
 import { Button } from '#nubols/components/ui/button'
 import { PageClose } from '#nubols/components/ui/page-close'
+import { PageSave } from '#nubols/components/ui/page-save'
+import { PhonePage } from '#nubols/components/ui/phone-page'
+import { usePhone } from '#nubols/hooks/usePhone'
 import { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
@@ -113,6 +116,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
   const [saving, setSaving] = useState(false)
   const [loadingItem, setLoadingItem] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const phone = usePhone()
   const catalogScrollTop = useRef(0)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [originalSignature, setOriginalSignature] = useState(emptySignature)
@@ -143,7 +147,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
   const resetEditor = () => { editorRequest.current++; setLoadingItem(false); setDocumentRevision('missing'); setSharedRevision(''); setCreating(false); setEditing(null); setName(''); setDescription(''); setContent(''); setTransport('http'); setEvent('webhook'); setDetail(''); resetExtended(); setPlace(ALL_CHATS); setOtherFolder(''); setEditingFolder(undefined); setFeedback(null); setConfirmDelete(false); setOriginalSignature(emptySignature) }
   const closeEditor = () => {
     resetEditor()
-    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: catalogScrollTop.current }))
+    if (!phone) requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: catalogScrollTop.current }))
   }
   const beginNew = () => {
     catalogScrollTop.current = scrollRef.current?.scrollTop ?? 0
@@ -159,7 +163,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
         if (request === editorRequest.current) setFeedback(error instanceof Error ? error.message : 'Failed to load shared hook configuration.')
       })
     }
-    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
+    if (!phone) requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
   }
   const switchTab = (nextTab: Tab) => {
     if (nextTab === tab) return
@@ -211,7 +215,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
     // Opens at once with what the list has. It can be changed when the saved
     // values are here, as the list may leave some out.
     setLoadingItem(true); showItem(listed)
-    requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
+    if (!phone) requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: 0 }))
     if (locked) return
     let item = listed
     try {
@@ -296,28 +300,110 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
 
   const singular = tabs.find(value => value.id === tab)?.label.slice(0, -1) ?? 'Capability'
 
-  return <div data-workspace-surface={creating ? 'page' : 'shader'} className={cn('relative flex-1 h-full w-full min-w-0 overflow-hidden', creating && 'bg-[var(--color-surface-page)]')}>
+  // On phones it opens on a page of its own, over the list.
+  const inPlace = creating && !phone
+  const title = <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{locked ? singular : `${editing ? 'Edit' : 'Create'} ${singular}`}</span><HelpHint label={capabilityHelp[tab].question}>{capabilityHelp[tab].text}</HelpHint></span>
+  const note = locked && !unreachable && <div className="shader-legible mb-4 text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{locked}</p></div>
+  const save = !locked && <PageSave saving={saving} disabled={saving || loadingItem || !hasChanges} onClick={submit}>{editing ? 'Save changes' : `Save ${singular}`}</PageSave>
+  const remove = !locked && (editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving || loadingItem} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>
+  const editor = <DocumentEditor className="mb-5" inert={loadingItem}>
+    <DocumentLayout aside={tab === 'mcps' ? <DocumentPanel>
+      <DocumentPanelGroup title="Tools">
+        <DocumentField htmlFor={`${fieldId}-include`} title="Included tools" description="Allowlist, one tool per line."><textarea id={`${fieldId}-include`} aria-describedby={`${fieldId}-include-description`} value={includeText} onChange={e => setIncludeText(e.target.value)} className={cn(inputClass, 'min-h-24 font-mono leading-5')} placeholder="All tools" /></DocumentField>
+        <DocumentField htmlFor={`${fieldId}-exclude`} title="Excluded tools" description="Denylist, one tool per line."><textarea id={`${fieldId}-exclude`} aria-describedby={`${fieldId}-exclude-description`} value={excludeText} onChange={e => setExcludeText(e.target.value)} className={cn(inputClass, 'min-h-24 font-mono leading-5')} placeholder="No tools" /></DocumentField>
+      </DocumentPanelGroup>
+      <DocumentPanelGroup title="Sessions">
+        <DocumentField title="Default sessions" description="Whether new sessions load this MCP automatically."><Checkbox appearance="field" checked={excluded} onChange={e => setExcluded(e.target.checked)} label="Exclude by default" /></DocumentField>
+      </DocumentPanelGroup>
+    </DocumentPanel> : tab === 'hooks' ? <DocumentPanel>
+      <DocumentPanelGroup title="Trigger">
+        <DocumentField title="Event" description="The event source that starts this hook."><ContextSelect appearance="row" value={event} onChange={setEvent} ariaLabel="Hook event" options={[{ value: 'webhook', label: 'Webhook' }, { value: 'cron', label: 'Cron' }, { value: 'telegram', label: 'Telegram' }, { value: 'file', label: 'File' }]} contentWidth="w-72" side="bottom" /></DocumentField>
+        {(event === 'webhook' || event === 'file') && <DocumentField htmlFor={`${fieldId}-path`} title="Path" description={event === 'webhook' ? 'The incoming webhook route.' : 'The file path to watch.'}><input id={`${fieldId}-path`} aria-describedby={`${fieldId}-path-description`} value={detail} onChange={e => setDetail(e.target.value)} className={fieldClass} placeholder={event === 'webhook' ? '/webhook/github' : '/tmp/nubols-trigger'} /></DocumentField>}
+        {event === 'webhook' && <DocumentField htmlFor={`${fieldId}-secret`} title="HMAC secret" description="Secret or environment reference used to verify requests."><input id={`${fieldId}-secret`} aria-describedby={`${fieldId}-secret-description`} value={secret} onChange={e => setSecret(e.target.value)} className={fieldClass} placeholder="$GITHUB_WEBHOOK_SECRET" /></DocumentField>}
+        {event === 'cron' && <div className="grid grid-cols-2 gap-3">
+          <DocumentField htmlFor={`${fieldId}-interval`} title="Interval"><input id={`${fieldId}-interval`} value={every} onChange={e => setEvery(e.target.value)} className={fieldClass} placeholder="30m" /></DocumentField>
+          <DocumentField htmlFor={`${fieldId}-time`} title="Time of day"><input id={`${fieldId}-time`} value={at} onChange={e => setAt(e.target.value)} className={fieldClass} placeholder="09:00" /></DocumentField>
+        </div>}
+        {event === 'telegram' && <DocumentField htmlFor={`${fieldId}-telegram`} title="Telegram token" description="Bot token or environment reference."><input id={`${fieldId}-telegram`} aria-describedby={`${fieldId}-telegram-description`} value={telegramToken} onChange={e => setTelegramToken(e.target.value)} className={fieldClass} placeholder="$TELEGRAM_BOT_TOKEN" /></DocumentField>}
+        <DocumentField htmlFor={`${fieldId}-filter`} title="Payload filter" description="Optional JSON conditions for incoming events."><textarea id={`${fieldId}-filter`} aria-describedby={`${fieldId}-filter-description`} value={filterJson} onChange={e => setFilterJson(e.target.value)} className={cn(inputClass, 'min-h-20 font-mono leading-5')} placeholder={'{\n  "ref": "refs/heads/main"\n}'} /></DocumentField>
+      </DocumentPanelGroup>
+      <DocumentPanelGroup title="Sessions">
+        <DocumentField title="Default session" description="Also fire this hook in the default session."><Checkbox appearance="field" checked={hookDefault} onChange={e => setHookDefault(e.target.checked)} label="Enabled" /></DocumentField>
+      </DocumentPanelGroup>
+    </DocumentPanel> : undefined}>
+      <DocumentIdentity
+        name={name}
+        description={description}
+        showDescription={tab === 'mcps' || tab === 'skills'}
+        nameDisabled={Boolean(editing)}
+        onNameChange={setName}
+        onDescriptionChange={setDescription}
+      />
+      {editing && activeItem && <CapabilityStatus tab={tab} item={activeItem} />}
+
+      {tab === 'mcps' ? <DocumentSection title="Connection">
+        <div className="grid gap-x-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
+          <DocumentField title="Transport">
+            <ContextSelect appearance="row" value={transport} onChange={setTransport} ariaLabel="MCP transport" options={[{ value: 'http', label: 'HTTP', icon: <Globe2 size={14} /> }, { value: 'stdio', label: 'Local process', icon: <Terminal size={14} /> }]} contentWidth="w-52" side="bottom" />
+          </DocumentField>
+          <DocumentField htmlFor={`${fieldId}-connection`} title={transport === 'http' ? 'Server URL' : 'Launch command'}>
+            <input id={`${fieldId}-connection`} value={detail} onChange={e => setDetail(e.target.value)} className={cn(fieldClass, 'font-mono')} placeholder={transport === 'http' ? 'https://example.com/mcp' : 'python3 .nubols/servers/example.py'} />
+          </DocumentField>
+        </div>
+        <DocumentField htmlFor={`${fieldId}-options`} title={transport === 'http' ? 'HTTP headers' : 'Environment variables'} description="Optional JSON object passed to the connection.">
+          <textarea id={`${fieldId}-options`} aria-describedby={`${fieldId}-options-description`} value={transport === 'http' ? headersJson : envJson} onChange={e => transport === 'http' ? setHeadersJson(e.target.value) : setEnvJson(e.target.value)} className={cn(inputClass, 'min-h-28 font-mono leading-5')} placeholder={transport === 'http' ? '{\n  "Authorization": "Bearer $TOKEN"\n}' : '{\n  "API_TOKEN": "$API_TOKEN"\n}'} />
+        </DocumentField>
+      </DocumentSection> : <>{tab === 'rules' && !editing && <DocumentSection title="Where it applies">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full sm:w-64"><ContextSelect value={place} onChange={setPlace} ariaLabel="Where the rule applies" side="bottom" contentWidth="w-64" options={[
+            { value: ALL_CHATS, label: 'All chats', icon: <MessagesSquare size={14} /> },
+            // Two projects of the same name are told apart by their paths.
+            ...folders.slice(0, 8).map(folder => ({ value: folder, icon: <Folder size={14} />,
+              label: folders.some(other => other !== folder && projectDirectoryLabel(other) === projectDirectoryLabel(folder)) ? folder : projectDirectoryLabel(folder) })),
+            { value: OTHER_FOLDER, label: 'Another folder…', icon: <FolderOpen size={14} /> },
+          ]} /></div>
+          {place === OTHER_FOLDER && <>
+            <input value={otherFolder} onChange={e => setOtherFolder(e.target.value)} aria-label="Project folder" placeholder="/path/to/project" className={cn(fieldClass, 'min-w-0 flex-1 font-mono sm:max-w-md')} />
+            {canBrowse && getRuntimeHostServices().chooseDirectory && <Button variant="secondary" onClick={() => {
+              void getRuntimeHostServices().chooseDirectory!().then(path => { if (path) setOtherFolder(path) }).catch(error => setFeedback(error instanceof Error ? error.message : String(error)))
+            }}><FolderOpen size={13} />Browse</Button>}
+          </>}
+        </div>
+        {(place === ALL_CHATS ? rulesDirectory : newRuleFolder) && <p className="mt-2 text-ui-xs text-[var(--color-text-subtle)]">Saved as <span className="font-mono break-all">{newRuleFolder ? `${newRuleFolder.replace(/[\\/]+$/, '')}/.nubols/rules/` : rulesDirectory}{fileName(name) || 'title'}.md</span></p>}
+      </DocumentSection>}<DocumentSection className="flex flex-1 flex-col" title={tab === 'hooks' || tab === 'commands' ? 'Prompt template' : tab === 'rules' ? 'Rule content' : 'Instructions'}>
+        <DocumentBody
+          value={content}
+          onChange={event => setContent(event.target.value)}
+          placeholder={tab === 'hooks' ? 'Describe what the agent should do when this hook runs.' : tab === 'commands' ? '---\ndescription: Review a file\n---\nReview $ARGUMENTS for bugs. Current changes:\n!`git diff --stat`' : tab === 'rules' ? 'Write the rule here.' : 'Describe how the agent should use this skill.'}
+          className={cn(tab === 'commands' && 'font-mono')}
+        />
+      </DocumentSection></>}
+      {!phone && remove}
+    </DocumentLayout>
+  </DocumentEditor>
+
+  return <div data-workspace-surface={inPlace ? 'page' : 'shader'} className={cn('relative flex-1 h-full w-full min-w-0 overflow-hidden', inPlace && 'bg-[var(--color-surface-page)]')}>
     <div ref={scrollRef} className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"><ContentContainer asChild gutter="workspace" spacing="page" width="workspace"><motion.main
-      key={creating ? `editor:${editing ?? 'new'}` : 'catalog'}
+      key={inPlace ? `editor:${editing ?? 'new'}` : 'catalog'}
       initial={reduceMotion ? false : { opacity: 0, y: 6, filter: 'blur(2px)' }}
       animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
     >
       <PageHeader
-        title={creating
-          ? <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{locked ? singular : `${editing ? 'Edit' : 'Create'} ${singular}`}</span><HelpHint label={capabilityHelp[tab].question}>{capabilityHelp[tab].text}</HelpHint></span>
+        title={inPlace
+          ? title
           : 'Capabilities'}
-        aside={creating ? undefined : machineMenu}
-        description={creating ? undefined : 'Build the tools, knowledge, automation, and rules available to your agents.'}
-        responsive={creating ? false : undefined}
-        action={creating
-          ? <div className="flex items-center gap-2">{!locked && <Button variant="primary" disabled={saving || loadingItem || !hasChanges} onClick={submit}><Save size={13} />{saving ? 'Saving…' : <><span className="max-sm:hidden">{editing ? 'Save changes' : `Save ${singular}`}</span><span className="sm:hidden">Save</span></>}</Button>}<PageClose label="Close capability editor" onClick={closeEditor} /></div>
+        aside={inPlace ? undefined : machineMenu}
+        description={inPlace ? undefined : 'Build the tools, knowledge, automation, and rules available to your agents.'}
+        responsive={inPlace ? false : undefined}
+        action={inPlace
+          ? <div className="flex items-center gap-2">{save}<PageClose label="Close capability editor" onClick={closeEditor} /></div>
           : locked || unreachable ? undefined : <Button variant="primary" onClick={beginNew} className="gap-1.5 pl-2"><Plus size={14} />{`New ${tabs.find(value => value.id === tab)?.label.slice(0, -1)}`}</Button>}
       />
 
-      {locked && !unreachable && <div className="shader-legible mb-4 text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{locked}</p></div>}
-      {!creating && unreachable && <div role="status" className="shader-legible text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{unreachable}</p></div>}
-      {!creating && !unreachable && <Tabs value={tab} onValueChange={value => switchTab(value as Tab)}>
+      {note}
+      {!inPlace && unreachable && <div role="status" className="shader-legible text-ui-sm leading-5 text-[var(--color-text-secondary)]"><p>{unreachable}</p></div>}
+      {!inPlace && !unreachable && <Tabs value={tab} onValueChange={value => switchTab(value as Tab)}>
         <TabsList aria-label="Capability type" variant="panel" size="default" className="mb-5">
           {tabs.map(item => <TabsTrigger key={item.id} value={item.id} className="border-[var(--color-surface-selected)] data-[state=active]:border-r-transparent">
             {item.icon}<span>{item.label}</span>
@@ -325,87 +411,18 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
         </TabsList>
       </Tabs>}
 
-      {creating && <DocumentEditor className="mb-5" inert={loadingItem}>
-        <DocumentLayout aside={tab === 'mcps' ? <DocumentPanel>
-          <DocumentPanelGroup title="Tools">
-            <DocumentField htmlFor={`${fieldId}-include`} title="Included tools" description="Allowlist, one tool per line."><textarea id={`${fieldId}-include`} aria-describedby={`${fieldId}-include-description`} value={includeText} onChange={e => setIncludeText(e.target.value)} className={cn(inputClass, 'min-h-24 font-mono leading-5')} placeholder="All tools" /></DocumentField>
-            <DocumentField htmlFor={`${fieldId}-exclude`} title="Excluded tools" description="Denylist, one tool per line."><textarea id={`${fieldId}-exclude`} aria-describedby={`${fieldId}-exclude-description`} value={excludeText} onChange={e => setExcludeText(e.target.value)} className={cn(inputClass, 'min-h-24 font-mono leading-5')} placeholder="No tools" /></DocumentField>
-          </DocumentPanelGroup>
-          <DocumentPanelGroup title="Sessions">
-            <DocumentField title="Default sessions" description="Whether new sessions load this MCP automatically."><Checkbox appearance="field" checked={excluded} onChange={e => setExcluded(e.target.checked)} label="Exclude by default" /></DocumentField>
-          </DocumentPanelGroup>
-        </DocumentPanel> : tab === 'hooks' ? <DocumentPanel>
-          <DocumentPanelGroup title="Trigger">
-            <DocumentField title="Event" description="The event source that starts this hook."><ContextSelect appearance="row" value={event} onChange={setEvent} ariaLabel="Hook event" options={[{ value: 'webhook', label: 'Webhook' }, { value: 'cron', label: 'Cron' }, { value: 'telegram', label: 'Telegram' }, { value: 'file', label: 'File' }]} contentWidth="w-72" side="bottom" /></DocumentField>
-            {(event === 'webhook' || event === 'file') && <DocumentField htmlFor={`${fieldId}-path`} title="Path" description={event === 'webhook' ? 'The incoming webhook route.' : 'The file path to watch.'}><input id={`${fieldId}-path`} aria-describedby={`${fieldId}-path-description`} value={detail} onChange={e => setDetail(e.target.value)} className={fieldClass} placeholder={event === 'webhook' ? '/webhook/github' : '/tmp/nubols-trigger'} /></DocumentField>}
-            {event === 'webhook' && <DocumentField htmlFor={`${fieldId}-secret`} title="HMAC secret" description="Secret or environment reference used to verify requests."><input id={`${fieldId}-secret`} aria-describedby={`${fieldId}-secret-description`} value={secret} onChange={e => setSecret(e.target.value)} className={fieldClass} placeholder="$GITHUB_WEBHOOK_SECRET" /></DocumentField>}
-            {event === 'cron' && <div className="grid grid-cols-2 gap-3">
-              <DocumentField htmlFor={`${fieldId}-interval`} title="Interval"><input id={`${fieldId}-interval`} value={every} onChange={e => setEvery(e.target.value)} className={fieldClass} placeholder="30m" /></DocumentField>
-              <DocumentField htmlFor={`${fieldId}-time`} title="Time of day"><input id={`${fieldId}-time`} value={at} onChange={e => setAt(e.target.value)} className={fieldClass} placeholder="09:00" /></DocumentField>
-            </div>}
-            {event === 'telegram' && <DocumentField htmlFor={`${fieldId}-telegram`} title="Telegram token" description="Bot token or environment reference."><input id={`${fieldId}-telegram`} aria-describedby={`${fieldId}-telegram-description`} value={telegramToken} onChange={e => setTelegramToken(e.target.value)} className={fieldClass} placeholder="$TELEGRAM_BOT_TOKEN" /></DocumentField>}
-            <DocumentField htmlFor={`${fieldId}-filter`} title="Payload filter" description="Optional JSON conditions for incoming events."><textarea id={`${fieldId}-filter`} aria-describedby={`${fieldId}-filter-description`} value={filterJson} onChange={e => setFilterJson(e.target.value)} className={cn(inputClass, 'min-h-20 font-mono leading-5')} placeholder={'{\n  "ref": "refs/heads/main"\n}'} /></DocumentField>
-          </DocumentPanelGroup>
-          <DocumentPanelGroup title="Sessions">
-            <DocumentField title="Default session" description="Also fire this hook in the default session."><Checkbox appearance="field" checked={hookDefault} onChange={e => setHookDefault(e.target.checked)} label="Enabled" /></DocumentField>
-          </DocumentPanelGroup>
-        </DocumentPanel> : undefined}>
-          <DocumentIdentity
-            name={name}
-            description={description}
-            showDescription={tab === 'mcps' || tab === 'skills'}
-            nameDisabled={Boolean(editing)}
-            onNameChange={setName}
-            onDescriptionChange={setDescription}
-          />
-          {editing && activeItem && <CapabilityStatus tab={tab} item={activeItem} />}
+      {inPlace && editor}
 
-          {tab === 'mcps' ? <DocumentSection title="Connection">
-            <div className="grid gap-x-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
-              <DocumentField title="Transport">
-                <ContextSelect appearance="row" value={transport} onChange={setTransport} ariaLabel="MCP transport" options={[{ value: 'http', label: 'HTTP', icon: <Globe2 size={14} /> }, { value: 'stdio', label: 'Local process', icon: <Terminal size={14} /> }]} contentWidth="w-52" side="bottom" />
-              </DocumentField>
-              <DocumentField htmlFor={`${fieldId}-connection`} title={transport === 'http' ? 'Server URL' : 'Launch command'}>
-                <input id={`${fieldId}-connection`} value={detail} onChange={e => setDetail(e.target.value)} className={cn(fieldClass, 'font-mono')} placeholder={transport === 'http' ? 'https://example.com/mcp' : 'python3 .nubols/servers/example.py'} />
-              </DocumentField>
-            </div>
-            <DocumentField htmlFor={`${fieldId}-options`} title={transport === 'http' ? 'HTTP headers' : 'Environment variables'} description="Optional JSON object passed to the connection.">
-              <textarea id={`${fieldId}-options`} aria-describedby={`${fieldId}-options-description`} value={transport === 'http' ? headersJson : envJson} onChange={e => transport === 'http' ? setHeadersJson(e.target.value) : setEnvJson(e.target.value)} className={cn(inputClass, 'min-h-28 font-mono leading-5')} placeholder={transport === 'http' ? '{\n  "Authorization": "Bearer $TOKEN"\n}' : '{\n  "API_TOKEN": "$API_TOKEN"\n}'} />
-            </DocumentField>
-          </DocumentSection> : <>{tab === 'rules' && !editing && <DocumentSection title="Where it applies">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="w-full sm:w-64"><ContextSelect value={place} onChange={setPlace} ariaLabel="Where the rule applies" side="bottom" contentWidth="w-64" options={[
-                { value: ALL_CHATS, label: 'All chats', icon: <MessagesSquare size={14} /> },
-                // Two projects of the same name are told apart by their paths.
-                ...folders.slice(0, 8).map(folder => ({ value: folder, icon: <Folder size={14} />,
-                  label: folders.some(other => other !== folder && projectDirectoryLabel(other) === projectDirectoryLabel(folder)) ? folder : projectDirectoryLabel(folder) })),
-                { value: OTHER_FOLDER, label: 'Another folder…', icon: <FolderOpen size={14} /> },
-              ]} /></div>
-              {place === OTHER_FOLDER && <>
-                <input value={otherFolder} onChange={e => setOtherFolder(e.target.value)} aria-label="Project folder" placeholder="/path/to/project" className={cn(fieldClass, 'min-w-0 flex-1 font-mono sm:max-w-md')} />
-                {canBrowse && getRuntimeHostServices().chooseDirectory && <Button variant="secondary" onClick={() => {
-                  void getRuntimeHostServices().chooseDirectory!().then(path => { if (path) setOtherFolder(path) }).catch(error => setFeedback(error instanceof Error ? error.message : String(error)))
-                }}><FolderOpen size={13} />Browse</Button>}
-              </>}
-            </div>
-            {(place === ALL_CHATS ? rulesDirectory : newRuleFolder) && <p className="mt-2 text-ui-xs text-[var(--color-text-subtle)]">Saved as <span className="font-mono break-all">{newRuleFolder ? `${newRuleFolder.replace(/[\\/]+$/, '')}/.nubols/rules/` : rulesDirectory}{fileName(name) || 'title'}.md</span></p>}
-          </DocumentSection>}<DocumentSection className="flex flex-1 flex-col" title={tab === 'hooks' || tab === 'commands' ? 'Prompt template' : tab === 'rules' ? 'Rule content' : 'Instructions'}>
-            <DocumentBody
-              value={content}
-              onChange={event => setContent(event.target.value)}
-              placeholder={tab === 'hooks' ? 'Describe what the agent should do when this hook runs.' : tab === 'commands' ? '---\ndescription: Review a file\n---\nReview $ARGUMENTS for bugs. Current changes:\n!`git diff --stat`' : tab === 'rules' ? 'Write the rule here.' : 'Describe how the agent should use this skill.'}
-              className={cn(tab === 'commands' && 'font-mono')}
-            />
-          </DocumentSection></>}
-          {!locked && (editing || feedback) && <div className="mt-5 flex items-center gap-3">{editing && <Button variant="danger" disabled={saving || loadingItem} onClick={removeCurrent}><Trash2 size={13} />{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}<p className="text-ui-sm text-[var(--color-status-danger)]">{feedback}</p></div>}
-        </DocumentLayout>
-      </DocumentEditor>}
-
-      {!creating && !unreachable && <SkeletonWhen key={tab} loading={!catalogLoaded} delayMs={350} label={`Loading ${tab}`}><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {!inPlace && !unreachable && <SkeletonWhen key={tab} loading={!catalogLoaded} delayMs={350} label={`Loading ${tab}`}><div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(items as Array<McpInfo | CapabilityFileInfo | HookInfo>).map((item, index) => <CapabilityCard key={`${tab}:${(item as CapabilityFileInfo).folder ?? ''}:${item.name}`} tab={tab} item={item} index={index} onClick={() => { void editItem(item) }} />)}
         {catalogLoaded && items.length === 0 && <EmptyState tab={tab} onCreate={locked ? undefined : beginNew} />}
       </div></SkeletonWhen>}
     </motion.main></ContentContainer></div>
+    {phone && <PhonePage open={creating} title={title} backLabel="Back to capabilities" under={scrollRef} unsaved={!locked && !saving && !loadingItem && hasChanges} onBack={closeEditor} className="pb-32" overlay={save}>
+      {note}
+      {editor}
+      {remove}
+    </PhonePage>}
   </div>
 }
 

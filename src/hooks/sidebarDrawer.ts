@@ -11,5 +11,8 @@ export interface SidebarDrawer {
   setOpen: (open: boolean, still?: boolean) => void
   /** What a swipe to the left opens, where there is something. */
   rightRef: RefObject<SwipedDrawer | null>
+  /** A page opened over this one: the sidebar's button and swipe go back from it. */
+  setBack: (back: PageBack | null) => void
 }
-export const SidebarDrawerContext = createContext<SidebarDrawer>({ phone: false, narrow: false, open: false, setOpen: () => {}, rightRef: { current: null } })
+export interface PageBack { label: string; go: () => void; drawer: SwipedDrawer }
+export const SidebarDrawerContext = createContext<SidebarDrawer>({ phone: false, narrow: false, open: false, setOpen: () => {}, rightRef: { current: null }, setBack: () => {} })

@@ -1,9 +1,9 @@
-import { Menu } from 'lucide-react'
+import { ChevronLeft, Menu } from 'lucide-react'
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { SearchOverSidebar } from './SearchOverSidebar'
-import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
+import { SidebarDrawerContext, type PageBack } from '#nubols/hooks/sidebarDrawer'
 import { NARROW_QUERY, usePhone } from '#nubols/hooks/usePhone'
 import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { screenCorners } from '#nubols/lib/screenCorners'
@@ -14,6 +14,8 @@ const SLIDE_MS = 340
 const EASE = 'cubic-bezier(0.32,0.72,0,1)'
 /** How far the sidebar itself drifts while the page uncovers it, as a share of its width. */
 const DRIFT = 0.12
+/** A button over all of the round ground. */
+const ROUND = 'absolute inset-0 size-full !rounded-full border-0 text-[var(--color-text-primary)]'
 /** What a host paints behind everything, seen through the page: it goes with it. */
 const BACKGROUND = '[data-shader-mode], .page-shader-vignette'
 
@@ -38,6 +40,8 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
   const still = useRef(false)
   const setOpen = useCallback((next: boolean, atOnce = false) => { still.current = atOnce; setWanted(next) }, [])
   const rightRef = useRef<SwipedDrawer | null>(null), searchRef = useRef<SwipedDrawer | null>(null)
+  const backRef = useRef<PageBack | null>(null), [back, showBack] = useState<PageBack | null>(null)
+  const setBack = useCallback((next: PageBack | null) => { backRef.current = next; showBack(next) }, [])
   const searching = phone && search !== null
   const open = (phone || narrow) && wanted
   // Back in a narrow window, it starts closed.
@@ -119,7 +123,7 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
         startTransition(() => setOpen(next))
       },
     }
-    const stop = drawerSwipe(root.current!, () => searchRef.current ?? sidebarDrawer, () => searchRef.current ? null : rightRef.current)
+    const stop = drawerSwipe(root.current!, () => searchRef.current ?? backRef.current?.drawer ?? sidebarDrawer, () => searchRef.current || backRef.current ? null : rightRef.current)
     return () => {
       stop()
       window.removeEventListener('resize', resize)
@@ -158,7 +162,7 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
   // A tap outside an open menu (a session's options) only closes the menu: it
   // goes on pointer-down, before the click lands.
   const closesMenu = useRef(false)
-  return <SidebarDrawerContext.Provider value={useMemo(() => ({ phone, narrow, open, setOpen, rightRef }), [phone, narrow, open, setOpen])}>
+  return <SidebarDrawerContext.Provider value={useMemo(() => ({ phone, narrow, open, setOpen, rightRef, setBack }), [phone, narrow, open, setOpen, setBack])}>
     {/* The same elements in both layouts, so turning a phone keeps the chat as it is. */}
     <div ref={root} data-page-layout data-searching={searching || undefined} className={phone ? 'relative flex h-full w-full overflow-hidden' : 'contents'}>
       <div ref={frame} inert={phone && (!open || searching)} className={phone ? 'sidebar-behind-page pointer-events-none absolute inset-y-0 left-0 z-20 overflow-hidden will-change-transform' : 'contents'}>
@@ -166,9 +170,12 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
       </div>
       <div ref={page} data-page className={phone ? 'relative z-10 flex h-full w-full min-w-0 will-change-transform' : 'contents'}>
         <div aria-hidden={phone && open || undefined} onFocus={phone && open ? keepOut : undefined} className="contents">
-          {phone && <IconButton label="Open sidebar" variant="ghost" onClick={() => setOpen(true)}
-            // Its left edge sits on the pages' 16px phone margin.
-            className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-top) z-30`}><Menu size={20} /></IconButton>}
+          {/* Its left edge sits on the pages' 16px phone margin. The round ground
+              stays while what it holds changes, to go back from a page (PhonePage). */}
+          {phone && <div className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-top) z-30`}>
+            <IconButton data-page-menu label="Open sidebar" variant="ghost" inert={back !== null} onClick={() => setOpen(true)} className={ROUND}><Menu size={20} /></IconButton>
+            <IconButton data-page-back label={back?.label ?? 'Back'} variant="ghost" inert={back === null} onClick={() => back?.go()} className={`${ROUND} opacity-0`}><ChevronLeft size={24} className="-ml-0.5" /></IconButton>
+          </div>}
           {children}
           {/* What scrolls behind the clock, in a web app, fades out under it. */}
           {phone && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top,0px)] bg-[linear-gradient(var(--color-surface-page)_35%,transparent)]" />}

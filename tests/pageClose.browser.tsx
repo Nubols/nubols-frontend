@@ -33,7 +33,7 @@ const waitFor = async <T,>(find: () => T, label: string) => {
   return find()!
 }
 const main = () => document.querySelector<HTMLElement>('.runtime-main-pane')!
-const button = (name: string, scope: ParentNode = document) => [...scope.querySelectorAll<HTMLElement>('button, [role="button"]')].find(item => item.offsetWidth && (item.innerText.trim().split('\n')[0] === name || item.getAttribute('aria-label') === name))
+const button = (name: string, scope: ParentNode = document) => [...scope.querySelectorAll<HTMLElement>('button, [role="button"]')].find(item => item.offsetWidth && !item.closest('[inert]') && (item.innerText.trim().split('\n')[0] === name || item.getAttribute('aria-label') === name))
 async function page(name: string) {
   const item = await waitFor(() => { button('Open sidebar')?.click(); return button(name, document.querySelector('[data-navigation-sidebar]')!) }, `${name} is in the sidebar`)
   await pause(400); item.click(); await pause(600)
@@ -46,12 +46,22 @@ async function closes(label: string, back: () => unknown) {
   const menu = button('Open sidebar')!.getBoundingClientRect()
   assert(Math.abs(before.top - menu.top) < 1 && Math.abs(before.height - menu.height) < 1 && Math.abs(innerWidth - before.right - menu.left) < 1,
     `${label}: across from the sidebar's button, not ${JSON.stringify([before, menu])}`)
-  assert(before.top > 0 && main().querySelector('h1')!.getBoundingClientRect().top >= before.bottom, `${label}: above the title`)
+  const title = document.createRange(); title.selectNodeContents(main().querySelector('h1')!)
+  const words = title.getBoundingClientRect()
+  assert(words.left > menu.right && words.right < before.left && Math.abs(words.top + words.height / 2 - before.top - before.height / 2) < 3, `${label}: level with the title, clear of it`)
   ;(scroller.firstElementChild as HTMLElement).style.minHeight = '200vh'
   scroller.scrollTop = 300; await pause(150)
   assert(scroller.scrollTop > 0, `${label}: the page scrolls`)
   assert(place().top === before.top && close.contains(document.elementFromPoint(before.left + 20, before.top + 20)), `${label}: stays while it scrolls`)
   close.click(); await waitFor(back, `${label}: closes`)
+}
+/** An agent or a capability has the arrow in the menu's place instead. */
+async function goesBack(label: string, back: () => unknown) {
+  const arrow = await waitFor(() => button(label), `${label} is there`)
+  await waitFor(() => !document.querySelector('[data-page-menu]')!.matches(':not([inert])'), `${label}: in place of the menu`); await pause(500)
+  assert(!main().querySelector('[aria-label^="Close agent"], [aria-label^="Close capability"]'), `${label}: without an X`)
+  arrow.click(); await waitFor(back, `${label}: goes back`); await pause(500)
+  assert(button('Open sidebar') && getComputedStyle(document.querySelector('[data-page-menu]')!).opacity === '1', `${label}: the menu is back`)
 }
 async function run() {
   assert(innerWidth < 640, 'open it on a phone-sized window')
@@ -70,12 +80,12 @@ async function run() {
   assert(main().querySelector<HTMLButtonElement>('[role="switch"]')!.disabled, 'the switch cannot be changed')
   assert(main().querySelector('[aria-label="Description"]')!.closest('[inert]') && main().querySelector('.document-panel')!.closest('[inert]'), 'nor the rest')
   assert([...main().querySelectorAll('textarea')].some(item => item.readOnly), 'nor its text')
-  await closes('Close agent builder', () => main().querySelector('article'))
+  await goesBack('Back to agents', () => !button('Back to agents'))
   await page('Capabilities')
   button('New MCP', main())!.click()
-  await closes('Close capability editor', () => button('New MCP', main()))
+  await goesBack('Back to capabilities', () => !button('Back to capabilities'))
   await page('Dashboard'); button('Usage', main())!.click()
   await closes('Back to Dashboard', () => button('Usage', main()))
-  document.querySelector('#results')!.textContent = 'PASS: the X stays across from the menu on every page; instructions can be read'
+  document.querySelector('#results')!.textContent = 'PASS: an agent and a capability go back by an arrow; the X stays across from the menu elsewhere; instructions can be read'
 }
 run().catch(error => { document.querySelector('#results')!.textContent = `FAIL: ${error.message}` })
