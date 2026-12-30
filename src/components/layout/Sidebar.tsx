@@ -25,6 +25,7 @@ import {
 } from '#nubols/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '#nubols/components/ui/popover'
 import { ConfirmMessage } from '#nubols/components/ui/confirm-popover'
+import { NARROW_QUERY } from '#nubols/hooks/usePhone'
 import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
 import { PhoneSidebarBar } from './PhoneSidebarBar'
 import { useStable } from '#nubols/hooks/useStable'
@@ -83,16 +84,18 @@ const SIDEBAR_MAX_WIDTH = SIDEBAR_MIN_WIDTH * 2.5
 const SIDEBAR_COLLAPSED_WIDTH = 56
 const WORKSPACE_MIN_WIDTH = 320
 const SIDEBAR_WIDTH_STORAGE_KEY = 'nubols.sidebar.width'
-function availableSidebarMaxWidth(): number {
+/** Over the page it may cover all but a strip, where a click closes it. */
+function availableSidebarMaxWidth(over = false): number {
   if (typeof window === 'undefined') return SIDEBAR_MAX_WIDTH
+  if (over) return Math.min(SIDEBAR_MAX_WIDTH, window.innerWidth - SIDEBAR_COLLAPSED_WIDTH)
   return Math.max(
     SIDEBAR_MIN_WIDTH,
     Math.min(SIDEBAR_MAX_WIDTH, window.innerWidth - WORKSPACE_MIN_WIDTH - (document.querySelector('[data-workbench-panel]')?.getBoundingClientRect().width ?? 0)),
   )
 }
 
-function clampSidebarWidth(width: number): number {
-  return Math.min(Math.max(width, SIDEBAR_MIN_WIDTH), availableSidebarMaxWidth())
+function clampSidebarWidth(width: number, over = false): number {
+  return Math.min(Math.max(width, SIDEBAR_MIN_WIDTH), availableSidebarMaxWidth(over))
 }
 
 
@@ -646,9 +649,11 @@ const sidebarScroll = new Map<string, number>()
 /** Kept as it is while a reply is written: its props only change with the chats or the view. */
 export const Sidebar = memo(function Sidebar({ directory, connection = 'online', chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   // On a phone it is a drawer, which `SidebarLayout` opens and closes.
-  const { phone, open: drawerOpen, setOpen: setDrawerOpen } = useContext(SidebarDrawerContext)
+  // In a narrow window it opens over the page, whatever was chosen in a wide one.
+  const { phone, narrow: over, open: drawerOpen, setOpen: setDrawerOpen } = useContext(SidebarDrawerContext)
   const [narrow, setNarrow] = useState(false)
-  const collapsed = phone ? !drawerOpen : narrow
+  const collapsed = phone || over ? !drawerOpen : narrow
+  const collapse = (next: boolean) => { if (over) setDrawerOpen(!next); else setNarrow(next) }
   // The icon rail is a desktop layout; a phone drawer always shows its full content.
   const rail = collapsed && !phone
   const sessionsArea = useRef<HTMLDivElement>(null)
@@ -736,7 +741,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
 
 
   const updateSidebarWidth = (width: number) => {
-    setSidebarWidth(clampSidebarWidth(width))
+    setSidebarWidth(clampSidebarWidth(width, over))
   }
 
   useEffect(() => {
@@ -770,10 +775,11 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
   const handleResizeMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!isResizing) return
     const nextWidth = clampSidebarWidth(
-      resizeStart.current.width + event.clientX - resizeStart.current.pointerX,
+      resizeStart.current.width + event.clientX - resizeStart.current.pointerX, over,
     )
     liveResizeWidth.current = nextWidth
     sidebarRef.current?.style.setProperty('width', `${nextWidth}px`)
+    if (over) sidebarRef.current?.style.setProperty('margin-right', `${SIDEBAR_COLLAPSED_WIDTH - nextWidth}px`)
   }
 
   const handleResizeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -783,7 +789,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
     if (event.key === 'ArrowLeft') updateSidebarWidth(sidebarWidth - step)
     else if (event.key === 'ArrowRight') updateSidebarWidth(sidebarWidth + step)
     else if (event.key === 'Home') updateSidebarWidth(SIDEBAR_MIN_WIDTH)
-    else if (event.key === 'End') updateSidebarWidth(availableSidebarMaxWidth())
+    else if (event.key === 'End') updateSidebarWidth(availableSidebarMaxWidth(over))
     else return
 
     event.preventDefault()
@@ -794,10 +800,11 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
   }, [sidebarWidth])
 
   useEffect(() => {
-    const handleWindowResize = () => setSidebarWidth(current => clampSidebarWidth(current))
+    // Making the window narrow does not forget the width chosen for a wide one.
+    const handleWindowResize = () => setSidebarWidth(current => clampSidebarWidth(current, over || window.matchMedia(NARROW_QUERY).matches))
     window.addEventListener('resize', handleWindowResize)
     return () => window.removeEventListener('resize', handleWindowResize)
-  }, [])
+  }, [over])
 
   useEffect(() => {
     if (!isResizing) return
@@ -815,6 +822,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
 
   return (
     <TooltipProvider delayDuration={400}>
+      {over && drawerOpen && <button type="button" aria-label="Close sidebar" tabIndex={-1} onClick={() => setDrawerOpen(false)} className="fixed inset-0 z-[19] cursor-default" />}
       <div
         ref={sidebarRef}
         data-navigation-sidebar
@@ -826,10 +834,13 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
         style={phone ? undefined : {
           // macOS draws its window buttons over the top-left corner; start below them.
           paddingTop: 'var(--desktop-sidebar-top-inset, 0px)',
+          background: over && !collapsed ? 'var(--color-surface-sidebar)' : undefined, // the page is behind them
           width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : sidebarWidth,
+          // Over the page it takes the room of its icons: the page does not move.
+          marginRight: over && !collapsed ? SIDEBAR_COLLAPSED_WIDTH - sidebarWidth : 0,
           transition: isResizing
             ? 'none'
-            : 'width 260ms cubic-bezier(0.4,0,0.2,1)',
+            : 'width 260ms cubic-bezier(0.4,0,0.2,1), margin-right 260ms cubic-bezier(0.4,0,0.2,1)',
         }}
       >
         <div
@@ -837,7 +848,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300 ease-out max-sm:hidden"
           style={{
             boxShadow: 'var(--shadow-sidebar)',
-            opacity: overShader ? 1 : 0,
+            opacity: overShader || (over && !collapsed) ? 1 : 0,
           }}
         />
         {/* Outside the aside, which clips: just past its border, over the
@@ -848,7 +859,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
             aria-label="Resize sidebar"
             aria-orientation="vertical"
             aria-valuemin={SIDEBAR_MIN_WIDTH}
-            aria-valuemax={availableSidebarMaxWidth()}
+            aria-valuemax={availableSidebarMaxWidth(over)}
             aria-valuenow={Math.round(sidebarWidth)}
             tabIndex={0}
             className="sidebar-resize-handle"
@@ -886,7 +897,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               variant="ghost"
               onClick={() => {
                 setShowExpandHint(false)
-                setNarrow(false)
+                collapse(false)
               }}
               className={cn(desktopSidebarExpandButtonClassName, 'relative ml-0.5')}
             >
@@ -937,7 +948,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               size="small"
               onClick={() => {
                 setShowExpandHint(true)
-                setNarrow(true)
+                collapse(true)
               }}
               className="text-[var(--color-text-subtle)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
             >

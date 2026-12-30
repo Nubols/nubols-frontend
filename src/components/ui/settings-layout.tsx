@@ -53,12 +53,12 @@ export function SettingsRow({ label, description, children, htmlFor, className }
 }) {
   const Label = htmlFor ? 'label' : 'div'
   return (
-    <div className={cn('settings-row py-3.5 sm:flex sm:items-center sm:justify-between sm:gap-8', className)}>
-      <div className="settings-row-text min-w-0 flex-1">
+    <div className={cn('settings-row py-3.5 sm:flex sm:items-center sm:flex-wrap sm:justify-between sm:gap-x-8 sm:gap-y-2.5', className)}>
+      <div className="settings-row-text min-w-0 flex-1 sm:basis-44">
         <Label htmlFor={htmlFor} className="flex items-center gap-2 text-ui-md text-[var(--color-text-primary)]">{label}</Label>
         {description && <div className="settings-row-description mt-0.5 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">{description}</div>}
       </div>
-      {children !== undefined && <div className="settings-row-control flex flex-wrap items-center justify-end gap-2 sm:shrink-0">{children}</div>}
+      {children !== undefined && <div className="settings-row-control flex flex-wrap items-center justify-end gap-2 sm:ml-auto sm:max-w-full sm:shrink-0">{children}</div>}
     </div>
   )
 }

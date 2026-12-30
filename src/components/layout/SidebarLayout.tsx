@@ -4,7 +4,8 @@ import { useReducedMotion } from 'framer-motion'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { SearchOverSidebar } from './SearchOverSidebar'
 import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
-import { usePhone } from '#nubols/hooks/usePhone'
+import { NARROW_QUERY, usePhone } from '#nubols/hooks/usePhone'
+import { useMediaQuery } from '#nubols/hooks/useMediaQuery'
 import { screenCorners } from '#nubols/lib/screenCorners'
 import { drawerSwipe, type SwipedDrawer } from '#nubols/lib/drawerSwipe'
 
@@ -15,26 +16,30 @@ const EASE = 'cubic-bezier(0.32,0.72,0,1)'
 const DRIFT = 0.12
 
 /**
- * The sidebar and the page. On a PC they are side by side. On a phone the
+ * The sidebar and the page. On a PC they are side by side; in a narrow desktop
+ * window the sidebar is icons and opens over the page. On a phone the
  * sidebar waits behind: the page slides to the right, with its button or a
  * swipe, and shows it.
  */
-export function SidebarLayout({ sidebar, search, onSearchClosed, children }: {
+export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, children }: {
   sidebar: ReactNode
+  /** In a desktop app's window. A browser goes from the PC's layout to the phone's. */
+  desktop: boolean
   /** On a phone, Search over the sidebar while it is wanted. Its callback leaves for the page. */
   search: ((leave: () => void) => ReactNode) | null
   onSearchClosed: () => void
   children: ReactNode
 }) {
   const phone = usePhone()
+  const narrow = useMediaQuery(NARROW_QUERY) && desktop && !phone
   const [wanted, setWanted] = useState(false)
   const still = useRef(false)
   const setOpen = useCallback((next: boolean, atOnce = false) => { still.current = atOnce; setWanted(next) }, [])
   const rightRef = useRef<SwipedDrawer | null>(null), searchRef = useRef<SwipedDrawer | null>(null)
   const searching = phone && search !== null
-  const open = phone && wanted
-  // Back on a phone, it starts closed.
-  if (!phone && wanted) setWanted(false)
+  const open = (phone || narrow) && wanted
+  // Back in a narrow window, it starts closed.
+  if (!phone && !narrow && wanted) setWanted(false)
   const reduceMotion = useReducedMotion()
   const root = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null)
   const page = useRef<HTMLDivElement>(null), shade = useRef<HTMLButtonElement>(null), corners = useRef<HTMLDivElement>(null)
@@ -105,7 +110,7 @@ export function SidebarLayout({ sidebar, search, onSearchClosed, children }: {
   }, [phone, place, reduceMotion, setOpen])
   useEffect(() => {
     if (!open || searching) return
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) setOpen(false) }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
   }, [open, searching, setOpen])
@@ -121,14 +126,14 @@ export function SidebarLayout({ sidebar, search, onSearchClosed, children }: {
   // A tap outside an open menu (a session's options) only closes the menu: it
   // goes on pointer-down, before the click lands.
   const closesMenu = useRef(false)
-  return <SidebarDrawerContext.Provider value={useMemo(() => ({ phone, open, setOpen, rightRef }), [phone, open, setOpen])}>
+  return <SidebarDrawerContext.Provider value={useMemo(() => ({ phone, narrow, open, setOpen, rightRef }), [phone, narrow, open, setOpen])}>
     {/* The same elements in both layouts, so turning a phone keeps the chat as it is. */}
     <div ref={root} data-page-layout className={phone ? 'relative flex h-full w-full overflow-hidden' : 'contents'}>
       <div ref={frame} inert={phone && (!open || searching)} className={phone ? 'sidebar-behind-page pointer-events-none absolute inset-y-0 left-0 z-20 overflow-hidden' : 'contents'}>
         <div ref={content} className={phone ? 'pointer-events-auto h-full w-(--drawer-width)' : 'contents'}>{sidebar}</div>
       </div>
       <div ref={page} data-page className={phone ? 'relative z-10 flex h-full w-full min-w-0' : 'contents'}>
-        <div inert={open} className="contents">
+        <div inert={phone && open} className="contents">
           {phone && <IconButton label="Open sidebar" variant="ghost" onClick={() => setOpen(true)}
             // Its left edge sits on the pages' 16px phone margin.
             className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-edge) z-30`}><Menu size={20} /></IconButton>}

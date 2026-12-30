@@ -1039,7 +1039,7 @@ export default function WorkspaceApp({
     <UnavailableProvidersContext.Provider value={availability}>
     <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
-        <SidebarLayout search={phoneSearch ? searchView : null} onSearchClosed={closePhoneSearch} sidebar={<AgentCatalogContext.Provider value={agents}>
+        <SidebarLayout desktop={Boolean(onWorkspaceToolsChange)} search={phoneSearch ? searchView : null} onSearchClosed={closePhoneSearch} sidebar={<AgentCatalogContext.Provider value={agents}>
         <Sidebar
           directory={runtimeDirectory}
           connection={runtimeStatus}

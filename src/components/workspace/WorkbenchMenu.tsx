@@ -4,6 +4,7 @@ import { FileDiff, Folder, List, PanelLeft, Terminal } from 'lucide-react'
 import { cn } from '#nubols/lib/utils'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
+import { NARROW_QUERY } from '#nubols/hooks/usePhone'
 import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
 import { useStable } from '#nubols/hooks/useStable'
 import { useBorderPreference } from '#nubols/theme/theme'
@@ -26,10 +27,9 @@ const MAX_VIEWPORT_FRACTION = 0.7
 const DEFAULT_WIDTH = 420
 const WIDTH_KEY = 'nubols.workbench.width'
 const SLIDE = 'width 260ms cubic-bezier(0.4,0,0.2,1)'
-const MOBILE_QUERY = '(max-width: 879px)'
 
 function isMobile() {
-  return typeof window !== 'undefined' && window.matchMedia?.(MOBILE_QUERY).matches
+  return typeof window !== 'undefined' && window.matchMedia?.(NARROW_QUERY).matches
 }
 
 function maxWidth() {
@@ -78,7 +78,7 @@ export function WorkbenchMenu({
   const { enabled: bordersEnabled } = useBorderPreference()
 
   useEffect(() => {
-    const media = window.matchMedia(MOBILE_QUERY)
+    const media = window.matchMedia(NARROW_QUERY)
     const update = (event: MediaQueryListEvent | MediaQueryList) => setMobile(event.matches)
     update(media)
     media.addEventListener('change', update)
@@ -90,7 +90,8 @@ export function WorkbenchMenu({
   }, [width])
 
   useEffect(() => {
-    const resize = () => setWidth(current => clampWidth(current))
+    // Over the whole window it has no width of its own; the chosen one waits.
+    const resize = () => { if (!isMobile()) setWidth(current => clampWidth(current)) }
     const navigation = document.querySelector('[data-navigation-sidebar]')
     const observer = new ResizeObserver(resize)
     if (navigation) observer.observe(navigation)
@@ -256,7 +257,9 @@ export function WorkbenchMenu({
             style={{ width: 'calc(var(--workbench-content-width) - 1px)', flexShrink: 0 }}
           >
           <>
-              <div className={cn('relative shrink-0 bg-[var(--color-surface-sidebar)]', !hideToggle && 'pt-[var(--desktop-titlebar-height,0px)]')}>
+              <div className={cn('relative shrink-0 bg-[var(--color-surface-sidebar)]', hideToggle
+                // Over the whole window, macOS draws its buttons on this corner.
+                ? mobile && 'pt-[var(--desktop-sidebar-top-inset,0px)]' : 'pt-[var(--desktop-titlebar-height,0px)]')}>
                 <div data-tauri-drag-region aria-hidden="true" className="absolute inset-x-0 top-0 h-[var(--desktop-titlebar-height,0px)]" />
                 {/* On desktop the header matches the left sidebar's: 64px tall, 32px
                     buttons centred in it, the first one as far from the left edge as from the top. */}
@@ -293,7 +296,7 @@ export function WorkbenchMenu({
                                   : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
                               )}
                             >
-                              <Icon size={mobile ? 20 : 15} />
+                              <Icon size={mobile && !hideToggle ? 20 : 15} />
                             </button>
                           </TooltipTrigger>
                           <TooltipContent side="bottom">{label}</TooltipContent>

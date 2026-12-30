@@ -4,10 +4,12 @@ import type { SwipedDrawer } from '#nubols/lib/drawerSwipe'
 /** On phones the sidebar is a drawer behind the page. */
 export interface SidebarDrawer {
   phone: boolean
+  /** A narrow desktop window: the sidebar stays as icons and opens over the page. */
+  narrow: boolean
   open: boolean
   /** `still` changes to the page at once, without sliding it. */
   setOpen: (open: boolean, still?: boolean) => void
   /** What a swipe to the left opens, where there is something. */
   rightRef: RefObject<SwipedDrawer | null>
 }
-export const SidebarDrawerContext = createContext<SidebarDrawer>({ phone: false, open: false, setOpen: () => {}, rightRef: { current: null } })
+export const SidebarDrawerContext = createContext<SidebarDrawer>({ phone: false, narrow: false, open: false, setOpen: () => {}, rightRef: { current: null } })
