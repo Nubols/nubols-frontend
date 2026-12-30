@@ -352,6 +352,13 @@ html[data-borders='off'] {
     width: 8px;
     height: 8px;
   }
+  /* The phone layout never gives up width for one, also in a narrow window
+     or a phone preview with a mouse. */
+  @media (width < 640px) {
+    ::-webkit-scrollbar {
+      width: 0;
+    }
+  }
 }
 ::-webkit-scrollbar-button {
   display: none;
