@@ -1955,6 +1955,23 @@ html[data-software-renderer] .modal-backdrop {
 }
 
 
+/* The phone's sidebar, behind the page: it reaches under the page's round
+   corners, and is cut along them, as the page itself may be see-through. */
+@property --page-corner {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+.sidebar-behind-page {
+  --drawer-width: min(88vw, 24rem);
+  width: calc(var(--drawer-width) + 5rem);
+  background: var(--color-surface-sidebar);
+  mask:
+    linear-gradient(#000 0 0) 0 0 / var(--drawer-width) 100% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent calc(var(--page-corner) - 0.5px), #000 var(--page-corner)) var(--drawer-width) 0 / var(--page-corner) var(--page-corner) no-repeat,
+    radial-gradient(circle at 100% 0, transparent calc(var(--page-corner) - 0.5px), #000 var(--page-corner)) var(--drawer-width) 100% / var(--page-corner) var(--page-corner) no-repeat;
+}
+
 /* A slightly denser phone navigation scale. Scope the type tokens to the
    drawer so settings, forms and chat keep their independently approved sizes. */
 @media (width < 640px) {
