@@ -145,7 +145,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
       {showEmptyState && (!phone || composerHeight > 0) && (
         <motion.div
           className={phone
-              ? 'new-session-room pointer-events-none absolute inset-x-0 top-[calc(var(--page-top)+var(--page-button))] z-0 flex items-center justify-center px-6 transition-[height] duration-300 ease-out motion-reduce:transition-none'
+              ? 'new-session-room pointer-events-none absolute inset-x-0 top-[calc(var(--page-top)+var(--page-button))] z-0 flex items-center justify-center px-6'
               : 'absolute inset-x-0 bottom-full z-0 flex justify-center px-6 pb-6'}
             style={phone ? { height: `calc(100% - var(--page-top) - var(--page-button) - ${composerHeight}px)` } : undefined}
           initial={reduceMotion
@@ -259,7 +259,8 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
         }}
       >
         <motion.div
-          layoutId="workspace-chat-input"
+          // On a phone it is always at the bottom, and only follows the keyboard.
+          layoutId={phone ? undefined : 'workspace-chat-input'}
           className="relative z-10"
           initial={reduceMotion || !initialEntrance ? false : { opacity: 0, y: 18, scale: 0.99 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}

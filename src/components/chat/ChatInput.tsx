@@ -288,12 +288,16 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
   const boxRef = useRef<HTMLDivElement>(null), touchedAt = useRef({ x: 0, y: 0 })
   const phone = usePhone()
   const [writing, setWriting] = useState(false)
-  const keyboard = useKeyboardHeight(phone && writing, boxRef)
+  // Measured on the page: the box itself moves with the result.
+  const pageRef = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const inner = boxRef.current?.closest<HTMLElement>('[data-workspace-surface]') ?? null
+    pageRef.current = inner?.parentElement?.closest<HTMLElement>('[data-workspace-surface]') ?? inner
+  }, [])
+  const keyboard = useKeyboardHeight(phone && writing, pageRef)
   useLayoutEffect(() => {
     // The fade under the box, which the page draws, goes up with it.
-    const inner = boxRef.current?.closest('[data-workspace-surface]')
-    const page = inner?.parentElement?.closest('[data-workspace-surface]') ?? inner
-    for (const fade of page?.querySelectorAll<HTMLElement>('.chat-bottom-fade') ?? []) fade.style.bottom = keyboard ? `${keyboard}px` : ''
+    for (const fade of pageRef.current?.querySelectorAll<HTMLElement>('.chat-bottom-fade') ?? []) fade.style.bottom = keyboard ? `${keyboard}px` : ''
   }, [keyboard])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const activeAgentRef = useRef<HTMLButtonElement>(null)
