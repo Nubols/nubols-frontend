@@ -1,6 +1,6 @@
 import { EffortSlider } from '../ui/effort-slider'
 import { useModelAccent } from '#nubols/hooks/useModelAccent'
-import { useEffect, useRef, useState, useId, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useId, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronDown, ChevronsUpDown, Plus, Save, Wrench, X, RotateCcw } from 'lucide-react'
 import { MultiSelect } from '#nubols/components/ui/multi-select'
@@ -13,8 +13,9 @@ import { HelpHint } from '#nubols/components/ui/help-hint'
 import { capabilityHelp } from '#nubols/lib/capabilityHelp'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import { Switch } from '#nubols/components/ui/switch'
+import { useStable } from '#nubols/hooks/useStable'
 import { useEdgeFade } from '#nubols/hooks/useEdgeFade'
-import { withBaseInstructions, withDraftChanges, draftFromAgent, emptyDraft, isBuiltInAgent, toMarkdown, type AgentDraft } from '#nubols/lib/agentDocument'
+import { withBaseInstructions, withDraftChanges, draftFromAgent, emptyDraft, isBuiltInAgent, toMarkdown, type AgentChange, type AgentDraft } from '#nubols/lib/agentDocument'
 import { useAgentEdits } from '#nubols/hooks/useAgentEdits'
 import { ordinaryPolicies, shownPolicy, type ToolPolicies } from '#nubols/lib/toolPolicy'
 import { AgentCard } from './AgentCard'
@@ -104,12 +105,13 @@ export function AgentsView({
   const hasChanges = editingName !== null && originalDraft !== null
     ? JSON.stringify(draft) !== JSON.stringify(originalDraft)
     : true
-  const availableToolNames = Array.from(new Set([
+  const toolNames = Array.from(new Set([
     ...FALLBACK_TOOL_NAMES,
     ...(capabilities?.tools ?? []).map(tool => tool.name).filter(name => !name.startsWith('mcp:')),
     ...agents.flatMap(agent => Object.keys(agent.tools ?? {})),
     ...Object.keys(draft.tools),
-  ])).sort()
+  ])).sort().join('\n')
+  const availableToolNames = useMemo(() => toolNames.split('\n'), [toolNames])
 
   const update = <K extends keyof AgentDraft>(key: K, value: AgentDraft[K]) =>
     setDraft(prev => ({ ...prev, [key]: value }))
@@ -120,11 +122,10 @@ export function AgentsView({
   const profile = agents.find(agent => agent.name === 'Default')
   // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
   const currentRuntime = profile?.icon !== undefined
-  const defaults = {
-    model: profile?.model || models[0]?.slug || '',
-    effort: profile?.reasoning_effort ?? 'medium' as const,
-    securityMode: profile?.security_mode ?? 'default' as const,
-  }
+  const defaultModel = profile?.model || models[0]?.slug || ''
+  const defaultEffort = profile?.reasoning_effort ?? 'medium'
+  const defaultSecurity = profile?.security_mode ?? 'default'
+  const defaults = useMemo(() => ({ model: defaultModel, effort: defaultEffort, securityMode: defaultSecurity }), [defaultModel, defaultEffort, defaultSecurity])
 
   const showEditor = () => {
     catalogScrollTop.current = scrollRef.current?.scrollTop ?? 0
@@ -176,6 +177,13 @@ export function AgentsView({
       setFeedback(message)
     }
   }
+
+  const openCard = useStable((agent: AgentInfo) => { void openAgent(agent) })
+  const changeCard = useStable((agent: AgentInfo, change: AgentChange) => { void edit(agent, change) })
+  const removeCard = useStable((agent: AgentInfo) => { void removeAgent(agent.name) })
+  // The cards are built right after the page, in the background: together with
+  // it they held up the composer, which is sliding into place.
+  const cardsReady = useDeferredValue(true, false)
 
   const submit = async () => {
     const name = editingName ?? draft.name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-')
@@ -282,10 +290,8 @@ export function AgentsView({
             {problem && <p role="alert" className="mb-3 rounded-[var(--radius-control)] bg-[var(--color-surface-panel)] px-3 py-2 text-ui-sm text-[var(--color-status-danger)]">{problem}</p>}
             <SkeletonWhen loading={agentsLoading} label="Loading agents">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {(agentsLoading ? PLACEHOLDER_AGENTS : agents).map((agent, index) => <AgentCard key={agent.name} agent={agent} defaults={defaults} models={models} toolNames={availableToolNames} index={index} reduceMotion={Boolean(reduceMotion)} readOnly={Boolean(locked)}
-                onOpen={() => { void openAgent(agent) }}
-                onChange={change => { void edit(agent, change) }}
-                onDelete={() => { void removeAgent(agent.name) }} />)}
+              {cardsReady && (agentsLoading ? PLACEHOLDER_AGENTS : agents).map((agent, index) => <AgentCard key={agent.name} agent={agent} defaults={defaults} models={models} toolNames={availableToolNames} index={index} reduceMotion={Boolean(reduceMotion)} readOnly={Boolean(locked)}
+                onOpen={openCard} onChange={changeCard} onDelete={removeCard} />)}
               {!agentsLoading && agents.length === 0 && (
                 <div className="col-span-full flex min-h-[170px] items-center justify-center rounded-[var(--radius-surface)] bg-black/20 p-10 text-center text-xs font-medium text-[var(--color-text-secondary)] backdrop-blur-md">
                   No agents are configured yet.

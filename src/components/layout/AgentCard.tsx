@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { Wrench } from 'lucide-react'
 import type { AgentInfo, ModelInfo, ReasoningEffort, SecurityMode } from '#nubols/lib/api'
@@ -14,21 +15,26 @@ import { SecurityModeSelect } from '../ui/security-mode-select'
 import { ToolPolicyPicker } from '../ui/tool-policy-picker'
 import { WorkspaceCard } from '../ui/workspace-card'
 
-/** An agent. Its icon, model, security and tools change right here; the rest of the card opens its editor. */
-export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange, onDelete, index, reduceMotion, readOnly = false }: {
+/**
+ * An agent. Its icon, model, security and tools change right here; the rest of
+ * the card opens its editor. Its pickers make it heavy, so it is drawn again
+ * only when something it shows changes.
+ */
+export const AgentCard = memo(function AgentCard({ agent, defaults, models, toolNames, onOpen: open, onChange: change, onDelete: remove, index, reduceMotion, readOnly = false }: {
   agent: AgentInfo
   /** What an agent that leaves these out runs with. */
   defaults: { model: string; effort: ReasoningEffort; securityMode: SecurityMode }
   models: ModelInfo[]
   toolNames: string[]
-  onOpen: () => void
-  onChange: (change: AgentChange) => void
-  onDelete: () => void
+  onOpen: (agent: AgentInfo) => void
+  onChange: (agent: AgentInfo, change: AgentChange) => void
+  onDelete: (agent: AgentInfo) => void
   index: number
   reduceMotion: boolean
   /** It can be read here, not changed. */
   readOnly?: boolean
 }) {
+  const onOpen = () => open(agent), onChange = (next: AgentChange) => change(agent, next), onDelete = () => remove(agent)
   const isDefault = agent.name === 'Default'
   // Runtimes from before v0.4.0 keep no icon and cannot delete an agent.
   const current = agent.icon !== undefined
@@ -113,4 +119,4 @@ export function AgentCard({ agent, defaults, models, toolNames, onOpen, onChange
       </motion.article>
     </WorkspaceCard>
   )
-}
+})
