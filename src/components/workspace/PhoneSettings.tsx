@@ -122,7 +122,7 @@ export function PhoneSettings({ title, groups, active, listed, onSection, onList
                 <Button key={section.id} variant="ghost" data-settings-section={section.id} onClick={() => onSection(section.id)}
                   className="group/row h-[3.25rem] w-full items-center justify-start gap-3.5 rounded-none border-0 py-0 pl-4 pr-0 text-left text-ui-md font-normal text-[var(--color-text-primary)] [&_svg]:!size-[19px]">
                   <span aria-hidden="true" className="flex shrink-0">{section.icon}</span>
-                  <span className="flex h-full min-w-0 flex-1 items-center gap-2 border-t border-[var(--color-border-subtle)] pr-3.5 group-first/row:border-transparent">
+                  <span className="mr-4 flex h-full min-w-0 flex-1 items-center gap-2 border-t border-[var(--color-border-subtle)] group-first/row:border-transparent">
                     <span className="min-w-0 flex-1 truncate">{section.label}</span>
                     {section.notice && <span className="flex shrink-0 items-center gap-1.5 text-ui-sm text-[var(--color-text-muted)]">
                       <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--color-status-info)]" />{section.notice}

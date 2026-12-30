@@ -2004,8 +2004,9 @@ html[data-theme='light'] .settings-sheet {
 
 /* How far from the top and bottom of the screen buttons and fields are: more
    on phones with rounder corners. `SidebarLayout` sets --screen-corner. */
-/* As a phone's web app: the strip behind the clock is the page's color, and
-   what is below it (the shader, the sidebar) starts from that color, with no line. */
+/* As a phone's web app that starts below the clock: the strip behind the clock is
+   the page's color, and what is below it (the shader, the sidebar) starts from that
+   color, with no line. Behind the clock there is no strip, and this has no height. */
 .below-status-bar { display: none; }
 @media (display-mode: standalone) {
   .below-status-bar {
@@ -2013,7 +2014,7 @@ html[data-theme='light'] .settings-sheet {
     position: absolute;
     inset: 0 0 auto;
     z-index: 80;
-    height: 0.75rem;
+    height: max(0px, calc(0.75rem - env(safe-area-inset-top, 0px)));
     background: linear-gradient(var(--color-surface-page), transparent);
     pointer-events: none;
   }
