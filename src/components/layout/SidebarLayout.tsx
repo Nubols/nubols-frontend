@@ -4,9 +4,11 @@ import { useReducedMotion } from 'framer-motion'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { SidebarDrawerContext } from '#nubols/hooks/sidebarDrawer'
 import { usePhone } from '#nubols/hooks/usePhone'
+import { screenCorners } from '#nubols/lib/screenCorners'
 import { drawerSwipe } from '#nubols/lib/drawerSwipe'
 
 const SLIDE_MS = 340
+const ROUND_MS = 100
 const EASE = 'cubic-bezier(0.32,0.72,0,1)'
 /** How far the sidebar itself drifts while the page uncovers it, as a share of its width. */
 const DRIFT = 0.12
@@ -24,7 +26,7 @@ export function SidebarLayout({ sidebar, children }: { sidebar: ReactNode; child
   if (!phone && wanted) setOpen(false)
   const reduceMotion = useReducedMotion()
   const root = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null)
-  const page = useRef<HTMLDivElement>(null), cover = useRef<HTMLDivElement>(null)
+  const page = useRef<HTMLDivElement>(null), shade = useRef<HTMLButtonElement>(null), corners = useRef<HTMLDivElement>(null)
   const hiding = useRef(0), opened = useRef(false), placed = useRef(false)
 
   /**
@@ -33,20 +35,25 @@ export function SidebarLayout({ sidebar, children }: { sidebar: ReactNode; child
    * window that ends exactly where the page starts.
    */
   const place = useCallback((shown: number, animate: boolean) => {
-    if (!frame.current || !content.current || !page.current || !cover.current) return
+    if (!frame.current || !content.current || !page.current || !shade.current || !corners.current) return
     const width = frame.current.offsetWidth
     const moved = `${SLIDE_MS}ms ${EASE}`
     window.clearTimeout(hiding.current)
     for (const element of [frame.current, content.current, page.current]) element.style.transition = animate ? `transform ${moved}` : 'none'
-    cover.current.style.transition = animate ? `opacity ${moved}` : 'none'
+    shade.current.style.transition = animate ? `opacity ${moved}` : 'none'
     frame.current.style.visibility = 'visible'
     frame.current.style.transform = `translate3d(${shown - width}px,0,0)`
     content.current.style.transform = `translate3d(${(width - shown) * (1 - DRIFT)}px,0,0)`
     page.current.style.transform = `translate3d(${shown}px,0,0)`
-    cover.current.style.opacity = String(shown / width)
+    shade.current.style.opacity = String(shown / width)
+    // Round from the first pixel until the page is back, where the screen's own corners take over.
+    corners.current.style.visibility = 'visible'
+    corners.current.style.transition = `border-radius ${ROUND_MS}ms ease-out ${shown === 0 && animate ? SLIDE_MS - ROUND_MS : 0}ms`
+    corners.current.style.borderRadius = shown === 0 ? '0px' : `${screenCorners(navigator.userAgent, screen.width, screen.height)}px`
     if (shown > 0) return
     const rest = () => {
       if (frame.current) frame.current.style.visibility = 'hidden'
+      if (corners.current) corners.current.style.visibility = 'hidden'
       // At rest it is no layer of its own, so what is fixed in it stays on the screen.
       if (page.current) page.current.style.transform = ''
     }
@@ -105,12 +112,12 @@ export function SidebarLayout({ sidebar, children }: { sidebar: ReactNode; child
             className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-3 z-30`}><Menu size={18} /></IconButton>}
           {children}
         </div>
-        {phone && <div ref={cover} style={{ opacity: 0 }} className={`absolute inset-0 z-[75] overflow-hidden ${open ? '' : 'pointer-events-none'}`}>
-          <button type="button" aria-label="Close sidebar" tabIndex={open ? 0 : -1} aria-hidden={!open} className="absolute inset-0 h-full w-full cursor-default bg-black/45"
+        {phone && <div className={`absolute inset-0 z-[75] overflow-hidden ${open ? '' : 'pointer-events-none'}`}>
+          <button ref={shade} type="button" aria-label="Close sidebar" tabIndex={open ? 0 : -1} aria-hidden={!open} style={{ opacity: 0 }} className="absolute inset-0 h-full w-full cursor-default bg-black/45"
             onPointerDown={() => { closesMenu.current = Boolean(document.querySelector('[data-radix-popper-content-wrapper]')) }}
             onClick={() => { if (closesMenu.current) closesMenu.current = false; else setOpen(false) }} />
-          {/* Rounds the page's corners: its shadow paints what is outside them as the sidebar. */}
-          <div aria-hidden="true" className="pointer-events-none absolute -right-10 inset-y-0 left-0 rounded-[2.5rem] border border-[var(--color-border-default)] shadow-[0_0_0_2.5rem_var(--color-surface-sidebar)]" />
+          {/* The page's round corners: its shadow paints what is outside them as the sidebar. */}
+          <div ref={corners} aria-hidden="true" style={{ visibility: 'hidden' }} className="pointer-events-none absolute -right-20 inset-y-0 left-0 border border-[var(--color-border-default)] shadow-[0_0_0_4rem_var(--color-surface-sidebar)]" />
         </div>}
       </div>
     </div>
