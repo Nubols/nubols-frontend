@@ -160,7 +160,7 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
   const closesMenu = useRef(false)
   return <SidebarDrawerContext.Provider value={useMemo(() => ({ phone, narrow, open, setOpen, rightRef }), [phone, narrow, open, setOpen])}>
     {/* The same elements in both layouts, so turning a phone keeps the chat as it is. */}
-    <div ref={root} data-page-layout className={phone ? 'relative flex h-full w-full overflow-hidden' : 'contents'}>
+    <div ref={root} data-page-layout data-searching={searching || undefined} className={phone ? 'relative flex h-full w-full overflow-hidden' : 'contents'}>
       <div ref={frame} inert={phone && (!open || searching)} className={phone ? 'sidebar-behind-page pointer-events-none absolute inset-y-0 left-0 z-20 overflow-hidden will-change-transform' : 'contents'}>
         <div ref={content} className={phone ? 'pointer-events-auto h-full w-(--drawer-width) will-change-transform' : 'contents'}>{sidebar}</div>
       </div>
@@ -168,8 +168,10 @@ export function SidebarLayout({ sidebar, desktop, search, onSearchClosed, childr
         <div aria-hidden={phone && open || undefined} onFocus={phone && open ? keepOut : undefined} className="contents">
           {phone && <IconButton label="Open sidebar" variant="ghost" onClick={() => setOpen(true)}
             // Its left edge sits on the pages' 16px phone margin.
-            className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-edge) z-30`}><Menu size={20} /></IconButton>}
+            className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-top) z-30`}><Menu size={20} /></IconButton>}
           {children}
+          {/* What scrolls behind the clock, in a web app, fades out under it. */}
+          {phone && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top,0px)] bg-[linear-gradient(var(--color-surface-page)_35%,transparent)]" />}
         </div>
         {phone && <div className={`absolute inset-0 z-[75] overflow-hidden ${open ? '' : 'pointer-events-none'}`}>
           <button ref={shade} type="button" aria-label="Close sidebar" tabIndex={open ? 0 : -1} aria-hidden={!open} style={{ opacity: 0 }} className="absolute inset-0 h-full w-full cursor-default bg-black/45 will-change-[opacity]"

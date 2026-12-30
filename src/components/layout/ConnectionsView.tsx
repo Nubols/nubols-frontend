@@ -305,7 +305,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
     >
       <PageHeader
         title={creating
-          ? <span className="flex min-w-0 items-center gap-1.5 max-sm:text-xl"><span className="truncate">{locked ? singular : `${editing ? 'Edit' : 'Create'} ${singular}`}</span><HelpHint label={capabilityHelp[tab].question}>{capabilityHelp[tab].text}</HelpHint></span>
+          ? <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{locked ? singular : `${editing ? 'Edit' : 'Create'} ${singular}`}</span><HelpHint label={capabilityHelp[tab].question}>{capabilityHelp[tab].text}</HelpHint></span>
           : 'Capabilities'}
         aside={creating ? undefined : machineMenu}
         description={creating ? undefined : 'Build the tools, knowledge, automation, and rules available to your agents.'}

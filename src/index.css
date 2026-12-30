@@ -1809,7 +1809,7 @@ html[data-software-renderer] .modal-backdrop {
 }
 /* On a phone Settings is a sheet: what is behind stays as it is. */
 @media (width < 640px) {
-  html .modal-backdrop:has(.settings-sheet) {
+  html .modal-backdrop.settings-backdrop {
     background-color: transparent;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -1998,12 +1998,15 @@ html[data-theme='light'] .settings-sheet {
    on phones with rounder corners. `SidebarLayout` sets --screen-corner. */
 :root {
   --page-edge: 0.75rem;
+  /* From the top it is also clear of the clock and the notch, which a web app draws behind. */
+  --page-top: var(--page-edge);
   /* The round buttons at the top of a phone's page, as big as the sidebar's at the bottom. */
   --page-button: 3rem;
 }
 @media (width < 640px) {
   :root {
     --page-edge: max(0.75rem, calc(var(--screen-corner, 0px) * 0.7 - 1rem));
+    --page-top: calc(env(safe-area-inset-top, 0px) + var(--page-edge));
   }
 }
 
@@ -2029,10 +2032,11 @@ html[data-theme='light'] .settings-sheet {
   position: relative;
   background: transparent;
 }
-.search-over-sidebar :is([data-search-back], :has(> [data-search-field]) > :not([data-search-field])) {
+/* Attributes, not :has(): with it, every letter typed in a chat restyled the whole page. */
+.search-over-sidebar :is([data-search-back], [data-search-content] > :not([data-search-field])) {
   opacity: var(--search-content);
 }
-[data-page-layout]:has(.search-over-sidebar) [data-sidebar-search] {
+[data-page-layout][data-searching] [data-sidebar-search] {
   visibility: hidden;
 }
 
@@ -2138,6 +2142,8 @@ html[data-theme='light'] .settings-sheet {
 }
 
 /* Registered so the fade widths can ease in and out instead of snapping. */
+/* Set on the body by a dialog's scroll lock; inherited, it would restyle the whole page. */
+@property --removed-body-scroll-bar-size { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 
@@ -2164,8 +2170,7 @@ html[data-theme='light'] .settings-sheet {
     animation-timeline: scroll(self x);
   }
   .tool-activity-running::after { text-overflow: clip; }
-  /* A folder path cut at its start. */
-  .truncate[class*='direction:rtl'] { animation-name: text-cut-fade-start; }
+  .truncate.starts-cut { animation-name: text-cut-fade-both; }
   /* Three lines of a longer text: the end of the last one fades. The line
      clamp always draws its "…", so the height limits the lines instead. */
   .line-clamp-3 {
@@ -2188,11 +2193,17 @@ html[data-theme='light'] .settings-sheet {
     mask-image: linear-gradient(to left, transparent, #000 min(1.5rem, 40%));
   }
 }
-@keyframes text-cut-fade-start {
+@keyframes text-cut-fade-both {
   from, to {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 min(1.5rem, 40%));
-    mask-image: linear-gradient(to right, transparent, #000 min(1.5rem, 40%));
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 min(1.5rem, 40%), #000 calc(100% - min(1.5rem, 40%)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 min(1.5rem, 40%), #000 calc(100% - min(1.5rem, 40%)), transparent);
   }
+}
+/* A line cut at its start: a folder path without room (CutStart), or a text
+   that comes from the middle of a longer one. */
+.cut-start[data-cut], .starts-cut {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 min(1.5rem, 40%));
+  mask-image: linear-gradient(to right, transparent, #000 min(1.5rem, 40%));
 }
 /* The same, top and bottom, for a list that scrolls down. */
 .edge-fade-y {

@@ -308,6 +308,9 @@ export default function WorkspaceApp({
   /** On a phone: the list of sections, before one is chosen. */
   const [settingsListed, setSettingsListed] = useState(false)
   const changeSettingsOpen = useCallback((open: boolean) => { setSettingsKept(false); setSettingsOpen(open) }, [])
+  // Open, or still sliding away.
+  const [settingsLeaving, setSettingsLeaving] = useState(false)
+  if (settingsOpen && !settingsLeaving) setSettingsLeaving(true)
   const closeSettings = useCallback(() => changeSettingsOpen(false), [changeSettingsOpen])
   const showSettingsList = useCallback(() => setSettingsListed(true), [])
   const settingsOpener = useRef<HTMLElement | null>(null)
@@ -1037,7 +1040,9 @@ export default function WorkspaceApp({
     <ModelCatalogPendingContext.Provider value={!catalogLoaded}>
     <ModelCatalogContext.Provider value={models}>
     <UnavailableProvidersContext.Provider value={availability}>
-    <div className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent">
+    {/* Its own value while Settings is open: the dialog turns the pointer off on the
+        body, and inheriting that would restyle the whole page as the sheet moves. */}
+    <div style={{ pointerEvents: settingsOpen || settingsLeaving ? 'auto' : undefined }} className="relative z-[2] flex h-[var(--runtime-viewport-height,100dvh)] w-full overflow-hidden bg-transparent sm:pt-[env(safe-area-inset-top,0px)]">
       <div data-runtime-layout aria-hidden={welcomeOpen || undefined} inert={welcomeOpen} className="relative flex h-full w-full" style={{ zIndex: 1, visibility: welcomeOpen ? 'hidden' : undefined }}>
         <SidebarLayout desktop={Boolean(onWorkspaceToolsChange)} search={phoneSearch ? searchView : null} onSearchClosed={closePhoneSearch} sidebar={<AgentCatalogContext.Provider value={agents}>
         <Sidebar
@@ -1213,11 +1218,11 @@ export default function WorkspaceApp({
 
       <DialogPrimitive.Root open={settingsOpen} onOpenChange={changeSettingsOpen}>
       <DialogPrimitive.Portal forceMount>
-      <AnimatePresence>
+      <AnimatePresence onExitComplete={() => setSettingsLeaving(false)}>
         {settingsOpen && (
           <DialogPrimitive.Overlay forceMount asChild>
           <motion.div
-            className={`fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-5 ${MODAL_BACKDROP}`}
+            className={`fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-5 settings-backdrop ${MODAL_BACKDROP}`}
             initial={reduceMotion || settingsKept ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

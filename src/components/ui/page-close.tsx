@@ -15,7 +15,7 @@ export const PageClose = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTML
   const [page, setPage] = useState<HTMLElement | null>(null)
   if (phone && page) return createPortal(
     <IconButton ref={ref} variant="primary" {...props}
-      className="absolute right-4 top-(--page-edge) z-20 size-(--page-button) !rounded-full shadow-[var(--shadow-surface)]"><X size={20} /></IconButton>, page)
+      className="absolute right-4 top-(--page-top) z-20 size-(--page-button) !rounded-full shadow-[var(--shadow-surface)]"><X size={20} /></IconButton>, page)
   return <>
     <span hidden ref={mark => { if (mark) setPage(mark.closest<HTMLElement>('[data-workspace-surface], [data-page-corner]')) }} />
     <IconButton ref={ref} variant="primary" {...props}><X size={16} /></IconButton>

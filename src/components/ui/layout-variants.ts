@@ -24,8 +24,10 @@ export const contentContainerVariants = cva('mx-auto w-full min-w-0', {
   defaultVariants: { width: 'workspace', gutter: 'responsive', spacing: 'page' },
 })
 
+// On phones the title is centred between the round buttons, as in Settings: the
+// header starts at their height, whatever room the page leaves above it.
 export const pageHeaderVariants = cva(
-  'flex items-start justify-between gap-4 max-sm:pt-[calc(var(--page-button)-1.25rem+var(--page-edge))]',
+  'flex items-start justify-between gap-4 max-sm:mt-[calc(var(--page-top)-2rem)]',
   {
     variants: {
       spacing: {
@@ -35,7 +37,8 @@ export const pageHeaderVariants = cva(
       },
       responsive: {
         true: 'max-sm:flex-col max-sm:items-stretch',
-        false: '',
+        // Beside the title only where there is room: a phone has its round buttons there.
+        false: 'max-sm:flex-col max-sm:items-stretch max-sm:gap-1',
       },
     },
     defaultVariants: { spacing: 'default', responsive: true },

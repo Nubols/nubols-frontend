@@ -68,7 +68,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   useLayoutEffect(() => {
     const screen = screenRef.current, list = listRef.current
     if (!screen || !list) return
-    setAbove(typing ? Math.max(0, Math.round(list.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop) - 4) : 0)
+    setAbove(typing ? Math.max(0, Math.round(list.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop - (parseFloat(getComputedStyle(screen).scrollPaddingTop) || 0)) - 4) : 0)
   }, [typing])
   useLayoutEffect(() => { if (above) screenRef.current?.scrollTo({ top: above }) }, [above])
   const reducedMotion = useReducedMotion()
@@ -145,8 +145,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const visible: Found['chats'] = firstLoad ? placeholderSearchResults(pageSize) : results
 
   return (
-    <section ref={screenRef} data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
-      <ContentContainer gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col max-sm:pb-[max(var(--page-edge),env(safe-area-inset-bottom))]"
+    <section ref={screenRef} data-workspace-surface="page" className="caption-scroll-viewport flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto scroll-pt-[env(safe-area-inset-top)] [scrollbar-gutter:stable] bg-[var(--color-surface-page)] text-[var(--color-text-primary)]">
+      <ContentContainer data-search-content gutter="workspace" spacing="page" width="workspace" className="flex min-h-0 flex-1 flex-col max-sm:pb-[max(var(--page-edge),env(safe-area-inset-bottom))]"
         style={keyboard ? { paddingBottom: keyboard + 12, ...(above ? { flex: 'none', height: `calc(100% + ${above}px)` } : {}) } : undefined}>
         <PageHeader title="Search"
           aside={several ? <MachineMenu of="Search" machines={listed} value={chosen} onChange={id => { setChosen(id); setPage(1); setData(null) }} all={() => { setChosen(null); setPage(1); setData(null) }} /> : undefined}
@@ -177,7 +177,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
               <MessageSquare size={18} className="shrink-0 text-[var(--color-text-disabled)]" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{displayChatTitle(chat.display_name || chat.name)}</div>
-                <div className="mt-1 truncate text-xs text-[var(--color-text-muted)]">{chat.snippet ? plainSnippet(chat.snippet) : 'No messages yet.'}</div>
+                <Snippet text={chat.snippet} />
               </div>
               <div className={cn(chat.machine && !only ? 'w-[34%]' : 'w-[30%]', 'min-w-0 max-w-48 shrink-0 text-right text-xs text-[var(--color-text-muted)]')}>
                 <div className="leading-5"><Tooltip>
@@ -197,6 +197,12 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
       </ContentContainer>
     </section>
   )
+}
+
+/** Part of a message. From the middle of one, it fades in instead of starting with "…". */
+function Snippet({ text }: { text: string }) {
+  const shown = text ? plainSnippet(text) : 'No messages yet.'
+  return <div className={cn('mt-1 truncate text-xs text-[var(--color-text-muted)]', shown.startsWith('…') && 'starts-cut')}>{shown.replace(/^…\s*/, '')}</div>
 }
 
 /** The machine a result is on. */

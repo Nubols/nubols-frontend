@@ -1,6 +1,7 @@
 import { ChevronRight, FileCode2 } from 'lucide-react'
 import type { WorkspaceChange } from '#nubols/lib/api'
 import { parseUnifiedDiff } from '#nubols/lib/toolPresentation'
+import { CutStart } from '#nubols/components/ui/cut-start'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 
 interface ChangedFileSummary {
@@ -91,9 +92,7 @@ function FilePathLabel({ path }: { path: string }) {
       <TooltipTrigger asChild>
         <span className="flex min-w-0 flex-1 text-[var(--color-text-secondary)] group-hover/changed-file:text-[var(--color-text-primary)]">
           {directory && (
-            <span className="min-w-0 shrink truncate text-[var(--color-text-subtle)] [direction:rtl]">
-              <bdi>{directory}</bdi>
-            </span>
+            <CutStart className="shrink text-[var(--color-text-subtle)]">{directory}</CutStart>
           )}
           <span className="max-w-full shrink-0 truncate">{name}</span>
         </span>

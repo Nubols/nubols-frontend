@@ -223,7 +223,7 @@ export function WorkbenchMenu({
                 // mirrors the sidebar's collapse button: 32px, centred in the
                 // 64px header, as far from the right edge as from the top.
                 mobile
-                  ? ['right-4 top-[calc(var(--desktop-titlebar-height,0px)+var(--page-edge))]', mobileSidebarToggleButtonClassName]
+                  ? ['right-4 top-[calc(var(--desktop-titlebar-height,0px)+var(--page-top))]', mobileSidebarToggleButtonClassName]
                   : 'right-4 top-[calc(var(--desktop-titlebar-height,0px)+1rem)] border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
               )}
             >
@@ -289,7 +289,7 @@ export function WorkbenchMenu({
                     // A line under the row; drawn inside it, so it adds no height.
                     activeView !== null && 'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)]']
                   : ['items-center gap-1', // Its icons are level with the button at the right.
-                    mobile ? 'h-[calc(var(--page-edge)*2+var(--page-button))] px-3 pr-20' : 'h-16 px-4 pr-16'])}>
+                    mobile ? 'h-[calc(var(--page-top)+var(--page-button)+var(--page-edge))] px-3 pr-20 pt-(--page-top) pb-(--page-edge)' : 'h-16 px-4 pr-16'])}>
                 {/* One icon per tool. Clicking opens it; clicking the open one
                     returns to the tool list, keeping its state (terminals). The
                     list itself shows the same tools, so the icons wait until one is open. */}

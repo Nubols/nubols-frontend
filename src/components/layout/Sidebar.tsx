@@ -883,7 +883,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           onMouseLeave={() => setHovered(false)}
           className={cn(
             'relative z-10 flex h-full w-full flex-col overflow-hidden',
-            phone ? 'pt-[calc(var(--page-edge)-0.75rem)]' : 'ui-border-sidebar',
+            phone ? 'pt-[calc(var(--page-top)-0.75rem)]' : 'ui-border-sidebar',
           )}
           style={{ background: 'var(--color-surface-sidebar)' }}
         >

@@ -225,7 +225,7 @@ export function AgentsView({
           <div className={creating ? 'document-layout-frame' : undefined}>
           <PageHeader
             title={creating
-              ? <span className="flex min-w-0 items-center gap-1.5 max-sm:text-xl"><span className="truncate">{locked ? 'Agent' : `${editingName ? 'Edit' : 'Create'} Agent`}</span><HelpHint label={capabilityHelp.agents.question}>{capabilityHelp.agents.text}</HelpHint></span>
+              ? <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{locked ? 'Agent' : `${editingName ? 'Edit' : 'Create'} Agent`}</span><HelpHint label={capabilityHelp.agents.question}>{capabilityHelp.agents.text}</HelpHint></span>
               : 'Agents'}
             aside={creating ? undefined : machineMenu}
             description={creating ? undefined : 'Reusable configurations for focused sessions.'}

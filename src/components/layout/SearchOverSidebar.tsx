@@ -83,7 +83,9 @@ export function SearchOverSidebar({ swipeRef, onClosed, onLeave, children }: {
     onScrollCapture={event => { const screen = event.target as HTMLElement; if (screen.parentElement === screenRef.current && button.current) button.current.style.translate = `0 ${-Math.max(0, screen.scrollTop)}px` }}
     className="search-over-sidebar absolute inset-0 z-40 flex">
     <div ref={ground} aria-hidden="true" className="absolute inset-0 bg-[var(--color-surface-page)]" />
-    <IconButton ref={button} data-search-back label="Back to the sidebar" variant="ghost" onClick={() => close('to sidebar')} className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-edge) z-30`}><Menu size={20} /></IconButton>
+    <IconButton ref={button} data-search-back label="Back to the sidebar" variant="ghost" onClick={() => close('to sidebar')} className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-top) z-30`}><Menu size={20} /></IconButton>
     {children(() => close('to page'))}
+    {/* With the keyboard the results start right below the clock; the line over them hides behind this. */}
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top,0px)] bg-[linear-gradient(var(--color-surface-page)_85%,transparent)]" />
   </div>
 }
