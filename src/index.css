@@ -1804,6 +1804,14 @@ html[data-software-renderer] .modal-backdrop {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+/* On a phone Settings is a sheet: what is behind stays as it is. */
+@media (width < 640px) {
+  html .modal-backdrop:has(.settings-sheet) {
+    background-color: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
 
 /* Skeletons (components/ui/skeleton.tsx): the real view, its content hidden
    and drawn as bars. One shimmer sweeps across every bar on screen at once. */
@@ -1830,17 +1838,33 @@ html[data-software-renderer] .modal-backdrop {
 }
 
 
-@media (width < 640px) {
-  .settings-shell {
-    border: 0;
-    border-radius: 0;
-    background: var(--color-surface-sidebar);
-    box-shadow: none;
-  }
-  .settings-shell .settings-sidebar {
-    border: 0;
-    background: var(--color-surface-sidebar);
-  }
+/* Settings on a phone: a sheet with its rows in rounded cards. */
+.settings-sheet {
+  --settings-sheet: var(--color-surface-page);
+  --settings-card: color-mix(in srgb, var(--color-text-primary) 9%, var(--color-surface-page));
+  /* Controls stand out from the card they sit on. */
+  --color-surface-control: color-mix(in srgb, var(--color-text-primary) 12%, var(--settings-card));
+  --color-surface-field: color-mix(in srgb, var(--color-text-primary) 9%, var(--settings-card));
+  --color-surface-control-hover: color-mix(in srgb, var(--color-text-primary) 17%, var(--settings-card));
+  --color-control-glass: var(--color-surface-control);
+  --color-control-glass-hover: var(--color-surface-control-hover);
+  background: var(--settings-sheet);
+}
+html[data-theme='light'] .settings-sheet {
+  --settings-sheet: var(--color-surface-settings-block);
+  --settings-card: var(--color-surface-settings);
+}
+.settings-sheet .settings-group {
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: var(--settings-card);
+  padding-inline: 1rem;
+}
+.settings-sheet .settings-group-title {
+  padding-inline: 1rem;
+  font-size: var(--font-mobile-secondary);
+  font-weight: 500;
+  color: var(--color-text-muted);
 }
 
 
@@ -1971,6 +1995,8 @@ html[data-software-renderer] .modal-backdrop {
    on phones with rounder corners. `SidebarLayout` sets --screen-corner. */
 :root {
   --page-edge: 0.75rem;
+  /* The round buttons at the top of a phone's page, as big as the sidebar's at the bottom. */
+  --page-button: 3rem;
 }
 @media (width < 640px) {
   :root {

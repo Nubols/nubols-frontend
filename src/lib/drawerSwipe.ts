@@ -8,11 +8,11 @@ export interface SwipedDrawer {
   settle: (open: boolean) => void
 }
 
-const START = 8 // px before a touch is a swipe or a scroll
-const HELD = 400 // ms: a finger held still selects text or opens a menu
-const FLICK = 0.3 // px/ms that open or close it whatever the distance
+export const START = 8 // px before a touch is a swipe or a scroll
+export const HELD = 400 // ms: a finger held still selects text or opens a menu
+export const FLICK = 0.3 // px/ms that open or close it whatever the distance
 
-const selecting = () => {
+export const selecting = () => {
   const field = document.activeElement
   if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === 'text')) {
     if (field.selectionStart !== field.selectionEnd) return true
@@ -38,7 +38,7 @@ function movesItself(target: EventTarget | null, root: HTMLElement, direction: 1
  * Opens the left drawer with a swipe to the right anywhere in `root`, and the
  * right one, when there is one, with a swipe to the left. The opposite closes them.
  */
-export function drawerSwipe(root: HTMLElement, left: () => SwipedDrawer, right: () => SwipedDrawer | null): () => void {
+export function drawerSwipe(root: HTMLElement, left: () => SwipedDrawer | null, right: () => SwipedDrawer | null): () => void {
   let from: { x: number; y: number; time: number; target: EventTarget | null } | null = null
   // `toward` is the direction that opens it.
   let dragged: { drawer: SwipedDrawer; toward: 1 | -1; wasOpen: boolean; x: number } | null = null
@@ -48,9 +48,9 @@ export function drawerSwipe(root: HTMLElement, left: () => SwipedDrawer, right: 
 
   const drawerFor = (direction: 1 | -1) => {
     const other = right(), sidebar = left()
-    if (sidebar.isOpen()) return direction === -1 ? { drawer: sidebar, toward: 1 as const, wasOpen: true } : null
+    if (sidebar?.isOpen()) return direction === -1 ? { drawer: sidebar, toward: 1 as const, wasOpen: true } : null
     if (other?.isOpen()) return direction === 1 ? { drawer: other, toward: -1 as const, wasOpen: true } : null
-    if (direction === 1) return { drawer: sidebar, toward: 1 as const, wasOpen: false }
+    if (direction === 1) return sidebar && { drawer: sidebar, toward: 1 as const, wasOpen: false }
     return other && { drawer: other, toward: -1 as const, wasOpen: false }
   }
   const start = (event: TouchEvent) => {

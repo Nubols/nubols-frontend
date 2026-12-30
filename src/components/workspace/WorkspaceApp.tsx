@@ -41,6 +41,7 @@ import { SettingsShell, type SettingsSection } from '#nubols/components/workspac
 import { useChats } from '#nubols/hooks/useChats'
 import { WindowDragStrip } from '#nubols/components/ui/window-drag-strip'
 import { keepOpenForWindow } from '#nubols/lib/windowChrome'
+import { SHEET_EASE, SHEET_MS } from '#nubols/lib/sheet'
 import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { useChat, type ChatMessage } from '#nubols/hooks/useChat'
 import { recallSettings, rememberSettings, sessionSecurityOverride, settingsFromSession, type ExplicitSecurityMode, type SessionSettings } from '#nubols/lib/sessionSettings'
@@ -124,7 +125,10 @@ export interface RuntimeNavigationItem {
  * organizations, log out). An entry acts on click, or opens a `submenu` or
  * `panel` to the right on hover.
  */
-export type RuntimeIdentityMenuItem = HoverMenuItem
+export type RuntimeIdentityMenuItem = HoverMenuItem & {
+  /** It changes the page, so a phone's sidebar closes to show it. The rest opens over the sidebar. */
+  opensPage?: boolean
+}
 
 export type RuntimeWorkspaceView = 'sessions' | 'agents' | 'connections' | 'search'
 
@@ -301,7 +305,11 @@ export default function WorkspaceApp({
   const [settingsOpen, setSettingsOpen] = useState(Boolean(initialSettingsSection))
   // Open from the start, as after switching machine in Settings: it is simply there still.
   const [settingsKept, setSettingsKept] = useState(Boolean(settingsRequest))
-  const changeSettingsOpen = (open: boolean) => { setSettingsKept(false); setSettingsOpen(open) }
+  /** On a phone: the list of sections, before one is chosen. */
+  const [settingsListed, setSettingsListed] = useState(false)
+  const changeSettingsOpen = useCallback((open: boolean) => { setSettingsKept(false); setSettingsOpen(open) }, [])
+  const closeSettings = useCallback(() => changeSettingsOpen(false), [changeSettingsOpen])
+  const showSettingsList = useCallback(() => setSettingsListed(true), [])
   const settingsOpener = useRef<HTMLElement | null>(null)
   const [settingsSection, setSettingsSection] = useState(initialSettingsSection ?? 'providers')
   // Settings pages load before they are shown: whatever is still missing when
@@ -740,6 +748,7 @@ export default function WorkspaceApp({
   const handleShowSettings = useCallback(() => {
     settingsOpener.current = settingsFocusTarget()
     setSettingsSection('general')
+    setSettingsListed(true)
     setSettingsMachineId(null)
     setSettingsOpen(true)
   }, [])
@@ -747,6 +756,7 @@ export default function WorkspaceApp({
     settingsOpener.current = settingsFocusTarget()
     setWelcomeOpen(false)
     setSettingsSection(section)
+    setSettingsListed(false)
     setSettingsMachineId(null)
     setSettingsOpen(true)
   }, [])
@@ -757,6 +767,7 @@ export default function WorkspaceApp({
     if (settingsRequest) {
       setWelcomeOpen(false)
       setSettingsSection(settingsRequest.section)
+      setSettingsListed(false)
       setSettingsMachineId(settingsRequest.machine ?? null)
       setSettingsOpen(true)
     }
@@ -775,7 +786,7 @@ export default function WorkspaceApp({
   // The account menu: usage, providers and settings, then the host's own entries.
   const accountMenuItems = useMemo<RuntimeIdentityMenuItem[]>(() => {
     const builtIn: RuntimeIdentityMenuItem[] = [
-      ...(openUsage ? [{ label: 'Usage', icon: <Gauge size={14} />, onSelect: openUsage }] : []),
+      ...(openUsage ? [{ label: 'Usage', icon: <Gauge size={14} />, onSelect: openUsage, opensPage: true }] : []),
       { label: 'Providers', icon: <PlugZap size={14} />, onSelect: handleConfigureProvider },
       { label: 'Settings', icon: <Settings size={14} />, onSelect: handleShowSettings },
       ...additionalSettingsSections.flatMap(({ id, accountMenuLabel, icon }) => accountMenuLabel
@@ -853,6 +864,7 @@ export default function WorkspaceApp({
     // The page that waits is this computer's.
     if (section === 'remote-controls' && remoteControls.waiting && localMachine) setSettingsMachineId(localMachine.id)
     setSettingsSection(section)
+    setSettingsListed(false)
   }
   const hostSections = additionalSettingsSections.filter(section => !BUILT_IN_SECTIONS.includes(section.id))
   const hostSection = hostSections.find(section => section.id === settingsSection)
@@ -1205,7 +1217,7 @@ export default function WorkspaceApp({
         {settingsOpen && (
           <DialogPrimitive.Overlay forceMount asChild>
           <motion.div
-            className={`fixed inset-0 z-[80] flex items-center justify-center p-0 sm:p-5 ${MODAL_BACKDROP}`}
+            className={`fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-5 ${MODAL_BACKDROP}`}
             initial={reduceMotion || settingsKept ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -1226,10 +1238,10 @@ export default function WorkspaceApp({
               }}
             >
             <motion.div
-              initial={reduceMotion || settingsKept ? false : { opacity: 0, y: 10, scale: 0.985 }}
+              initial={reduceMotion || settingsKept ? false : phone ? { y: '100%' } : { opacity: 0, y: 10, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.985 }}
-              transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+              exit={phone ? { y: '100%' } : { opacity: 0, y: 8, scale: 0.985 }}
+              transition={{ duration: reduceMotion ? 0 : phone ? SHEET_MS / 1000 : 0.22, ease: SHEET_EASE }}
               className="relative w-full max-w-5xl outline-none"
             >
               <DialogPrimitive.Title className="sr-only">Settings</DialogPrimitive.Title>
@@ -1237,7 +1249,9 @@ export default function WorkspaceApp({
                 sections={settingsSections}
                 activeSection={settingsSection}
                 onSectionChange={showSettingsSection}
-                onClose={() => changeSettingsOpen(false)}
+                listed={settingsListed}
+                onList={showSettingsList}
+                onClose={closeSettings}
               >
                 {hostSection ? hostSection.content : settingsSection === 'appearance' ? <AppearanceSettings /> : (
                   <SettingsTitleContext.Provider value={MACHINE_SECTIONS.includes(settingsSection) && pageMachines.length > 1

@@ -14,12 +14,11 @@ const Tab = ({ icon, label }: { icon: ReactNode; label: string }) => <>
 </>
 
 /** The sidebar's pages, menu, settings, search and new session on a phone: at the bottom, in reach of the thumb. */
-export function PhoneSidebarBar({ pages, machine, menu, onMenuDone, onSettings, onSearch, onNew }: {
+export function PhoneSidebarBar({ pages, machine, menu, onSettings, onSearch, onNew }: {
   pages: { id: string; label: string; icon: ReactNode; active: boolean; onSelect: () => void }[]
   /** The name of the device this app runs on. */
   machine: string
   menu: HoverMenuItem[]
-  onMenuDone: () => void
   onSettings: () => void
   onSearch: () => void
   onNew: () => void
@@ -43,7 +42,7 @@ export function PhoneSidebarBar({ pages, machine, menu, onMenuDone, onSettings, 
             <div className="mb-1 border-b border-[var(--color-border-subtle)] px-2 py-2">
               <p className="truncate text-ui-sm font-medium text-[var(--color-text-primary)]">{machine}</p>
             </div>
-            <HoverMenu items={menu} onDone={() => { setMenuOpen(false); onMenuDone() }} />
+            <HoverMenu items={menu} onDone={() => setMenuOpen(false)} />
           </PopoverContent>
         </Popover>
       </nav>

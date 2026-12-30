@@ -131,7 +131,7 @@ export function SidebarLayout({ sidebar, search, onSearchClosed, children }: {
         <div inert={open} className="contents">
           {phone && <IconButton label="Open sidebar" variant="ghost" onClick={() => setOpen(true)}
             // Its left edge sits on the pages' 16px phone margin.
-            className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-edge) z-30`}><Menu size={18} /></IconButton>}
+            className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-edge) z-30`}><Menu size={20} /></IconButton>}
           {children}
         </div>
         {phone && <div className={`absolute inset-0 z-[75] overflow-hidden ${open ? '' : 'pointer-events-none'}`}>

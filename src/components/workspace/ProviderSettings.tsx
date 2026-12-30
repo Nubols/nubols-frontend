@@ -993,7 +993,7 @@ export function ProviderSettings({
   }, [chatGptState, claudeConnected, antigravityConnected, opencodeConnected, openrouterConnected, ollamaConnected, addedConnected, onConnectionsChange])
 
   return (
-    <TooltipProvider delayDuration={250}><div className={appearance === 'setup' ? 'space-y-3' : 'divide-y divide-[var(--color-border-subtle)]'}>
+    <TooltipProvider delayDuration={250}><div className={appearance === 'setup' ? 'space-y-3' : 'settings-group divide-y divide-[var(--color-border-subtle)]'}>
       {/* Codex */}
       <ProviderFrame appearance={appearance}>
         <div className="flex flex-col items-stretch gap-3 max-sm:[&>button]:self-end sm:flex-row sm:items-center sm:justify-between sm:gap-4">

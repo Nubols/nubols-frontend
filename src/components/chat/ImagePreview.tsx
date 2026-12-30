@@ -1,5 +1,6 @@
 import { keepOpenForWindow } from '#nubols/lib/windowChrome'
 import * as Dialog from '@radix-ui/react-dialog'
+import { pinchZoom } from '#nubols/lib/pinchZoom'
 import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
@@ -43,6 +44,12 @@ export function ImagePreview({ src, label, className, onError, filePath }: {
   const transition = { duration: reducedMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] as const }
   const width = size.width * scale
   const height = size.height * scale
+  const [shown, setShown] = useState<HTMLImageElement | null>(null)
+  useEffect(() => {
+    if (!open || !shown) return
+    // Up to four times, or until each of its pixels covers two of the page's.
+    return pinchZoom(shown, { width, height }, { width: viewport.width, height: viewport.height }, Math.max(4, 2 / scale), !reducedMotion)
+  }, [open, shown, width, height, scale, viewport.width, viewport.height, reducedMotion])
   const snap = (value: number) => Math.round(value * viewport.pixelRatio) / viewport.pixelRatio
   const collapsed = { left: origin.x - origin.width / 2, top: origin.y - origin.height / 2, width: origin.width, height: origin.height, borderRadius: origin.borderRadius }
   // Percentage centering puts odd-sized images on half pixels. Animate the
@@ -64,12 +71,12 @@ export function ImagePreview({ src, label, className, onError, filePath }: {
       <AnimatePresence>
         {open && <>
           <Dialog.Overlay forceMount asChild>
-            <motion.div data-image-preview-backdrop className={`fixed inset-0 z-[110] ${MODAL_BACKDROP}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transition} onClick={() => setOpen(false)} />
+            <motion.div data-image-preview-backdrop className={`fixed inset-0 z-[110] touch-none ${MODAL_BACKDROP}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transition} onClick={() => setOpen(false)} />
           </Dialog.Overlay>
           <Dialog.Content forceMount asChild aria-describedby={undefined} onInteractOutside={keepOpenForWindow}>
-            <motion.div className="fixed z-[120] overflow-hidden outline-none" initial={reducedMotion ? expanded : collapsed} animate={expanded} exit={reducedMotion ? { opacity: 0 } : collapsed} transition={transition}>
+            <motion.div className="fixed z-[120] touch-none overflow-hidden outline-none" initial={reducedMotion ? expanded : collapsed} animate={expanded} exit={reducedMotion ? { opacity: 0 } : collapsed} transition={transition}>
               <Dialog.Title className="sr-only">{label}</Dialog.Title>
-              <img data-image-preview="" data-file-path={filePath} src={src} alt={label} className="size-full object-cover" />
+              <img ref={setShown} data-image-preview="" data-file-path={filePath} src={src} alt={label} className="size-full object-cover" />
             </motion.div>
           </Dialog.Content>
         </>}

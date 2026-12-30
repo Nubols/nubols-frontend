@@ -16,12 +16,13 @@ export function SettingsPage({ title, description, children }: {
   const beside = useContext(SettingsTitleContext)
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <div className="flex min-w-0 items-center gap-2 pr-8">
-        <h2 className="shrink-0 text-ui-xl font-semibold text-[var(--color-text-primary)]">{title}</h2>
+      <div className={cn('flex min-w-0 items-center gap-2 pr-8', beside ? 'max-sm:mb-3' : 'max-sm:hidden')}>
+        {/* A phone has it at the top of the screen. */}
+        <h2 className="shrink-0 max-sm:hidden text-ui-xl font-semibold text-[var(--color-text-primary)]">{title}</h2>
         {beside}
       </div>
-      {description && <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">{description}</p>}
-      <div className="mt-3 space-y-8">{children}</div>
+      {description && <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)] max-sm:px-4">{description}</p>}
+      <div className="mt-3 space-y-8 max-sm:first:mt-0">{children}</div>
     </div>
   )
 }
@@ -34,9 +35,9 @@ export function SettingsSection({ title, description, children, className }: {
 }) {
   return (
     <section className={className}>
-      {title && <h3 className="text-ui-xl font-semibold text-[var(--color-text-primary)]">{title}</h3>}
-      {description && <p className="mt-1 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">{description}</p>}
-      <div className={cn('divide-y divide-[var(--color-border-subtle)]', title && 'mt-2')}>{children}</div>
+      {title && <h3 className="settings-group-title text-ui-xl font-semibold text-[var(--color-text-primary)]">{title}</h3>}
+      {description && <p className="mt-1 max-sm:px-4 mobile-secondary text-ui-sm leading-5 text-[var(--color-text-muted)]">{description}</p>}
+      <div className={cn('settings-group divide-y divide-[var(--color-border-subtle)]', title && 'mt-2')}>{children}</div>
     </section>
   )
 }

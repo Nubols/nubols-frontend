@@ -1005,13 +1005,14 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
           ]}
           machine={footerLabel}
           menu={[
-            ...footerIdentityMenuItems.filter(item => item.label !== 'Settings'),
+            ...footerIdentityMenuItems.filter(item => item.label !== 'Settings')
+              .map(item => item.opensPage ? { ...item, onSelect: () => selectFromSidebar(() => item.onSelect?.()) } : item),
             ...directory?.add ? [{ label: 'Add machine', icon: <Plus size={14} />, onSelect: directory.add }] : [],
           ]}
-          onMenuDone={() => setDrawerOpen(false)}
           // At once, still within the tap: a phone shows its keyboard for nothing later.
           onSearch={() => flushSync(onSearch)}
-          onSettings={() => selectFromSidebar(onSettings)}
+          // Over the sidebar, which is still there after it.
+          onSettings={onSettings}
           onNew={() => selectFromSidebar(onNew)} /> : <div
           className="flex shrink-0 items-center px-2 py-2"
           style={{ borderTop: '1px solid var(--color-border-default)' }}

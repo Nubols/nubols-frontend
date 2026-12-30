@@ -208,7 +208,7 @@ export function WorkbenchMenu({
                   : 'right-4 top-[calc(var(--desktop-titlebar-height,0px)+1rem)] border-0 bg-[var(--color-surface-sidebar)] text-[var(--color-text-muted)] hover:!bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
               )}
             >
-              <PanelLeft size={mobile ? 18 : 14} className="rotate-180" />
+              <PanelLeft size={mobile ? 20 : 14} className="rotate-180" />
             </IconButton>
           </TooltipTrigger>
           <TooltipContent side="bottom">{open ? 'Close workspace tools' : 'Workspace tools'}</TooltipContent>
@@ -268,7 +268,7 @@ export function WorkbenchMenu({
                     // A line under the row; drawn inside it, so it adds no height.
                     activeView !== null && 'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)]']
                   : ['items-center gap-1', // Its icons are level with the button at the right.
-                    mobile ? 'h-[calc(var(--page-edge)*2+var(--control-height-md))] px-3 pr-16' : 'h-16 px-4 pr-16'])}>
+                    mobile ? 'h-[calc(var(--page-edge)*2+var(--page-button))] px-3 pr-20' : 'h-16 px-4 pr-16'])}>
                 {/* One icon per tool. Clicking opens it; clicking the open one
                     returns to the tool list, keeping its state (terminals). The
                     list itself shows the same tools, so the icons wait until one is open. */}
@@ -287,13 +287,13 @@ export function WorkbenchMenu({
                               className={cn(
                                 'workbench-tab-focus grid shrink-0 place-items-center rounded-lg transition-colors',
                                 // In the window buttons' row: 28px in 36px, the same 4px above, below and at the panel's edge.
-                                hideToggle ? 'size-(--control-height-xs)' : mobile ? 'size-(--control-height-md)' : 'size-(--control-height-sm)',
+                                hideToggle ? 'size-(--control-height-xs)' : mobile ? 'size-(--page-button)' : 'size-(--control-height-sm)',
                                 selected
                                   ? 'bg-[var(--color-surface-tab-selected)] text-[var(--color-text-primary)]'
                                   : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]',
                               )}
                             >
-                              <Icon size={15} />
+                              <Icon size={mobile ? 20 : 15} />
                             </button>
                           </TooltipTrigger>
                           <TooltipContent side="bottom">{label}</TooltipContent>

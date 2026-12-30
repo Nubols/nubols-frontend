@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-import { LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import { cn } from '#nubols/lib/utils'
 import { Button, IconButton } from '#nubols/components/ui/button'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import { SearchField } from '#nubols/components/ui/search-field'
 import { TooltipProvider } from '#nubols/components/ui/tooltip'
+import { usePhone } from '#nubols/hooks/usePhone'
+import { PhoneSettings } from './PhoneSettings'
 import { floatingSurfaceVariants } from '../ui/floating-variants'
 
 export interface SettingsSection {
@@ -23,6 +25,9 @@ export interface SettingsShellProps {
   title?: string
   sections: SettingsSection[]
   activeSection: string
+  /** On a phone, the list of sections shows instead of the active one. */
+  listed: boolean
+  onList: () => void
   onSectionChange: (section: string) => void
   onClose: () => void
   children: ReactNode
@@ -40,31 +45,14 @@ export function SettingsShell({
   title = 'Settings',
   sections,
   activeSection,
+  listed,
+  onList,
   onSectionChange,
   onClose,
   children,
 }: SettingsShellProps) {
   const [query, setQuery] = useState('')
-  const reduceMotion = useReducedMotion()
-  const mobileNav = useRef<HTMLElement>(null)
-  const [overflow, setOverflow] = useState({ left: false, right: false })
-  useEffect(() => {
-    const nav = mobileNav.current
-    if (!nav) return
-    const update = () => setOverflow({ left: nav.scrollLeft > 1, right: nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1 })
-    const observer = new ResizeObserver(update)
-    observer.observe(nav)
-    for (const child of nav.children) observer.observe(child)
-    nav.addEventListener('scroll', update, { passive: true })
-    update()
-    return () => { observer.disconnect(); nav.removeEventListener('scroll', update) }
-  }, [sections])
-  // Opened at a later page, a phone's tabs start out of sight of it.
-  useEffect(() => {
-    const nav = mobileNav.current
-    const tab = nav?.querySelector<HTMLElement>('[aria-current=page]')
-    if (nav && tab) nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2
-  }, [activeSection])
+  const phone = usePhone()
   const normalizedQuery = query.trim().toLowerCase()
   const groups = useMemo(() => {
     const visible = normalizedQuery
@@ -79,57 +67,24 @@ export function SettingsShell({
   const noticed = sections.find(section => section.notice && Object.values(groups).flat().includes(section))
   const shell = useRef<HTMLElement>(null)
 
+  // The page lives in an element of its own, which each layout places: turning
+  // a phone changes the layout and must not start the page over.
+  const [page] = useState(() => Object.assign(document.createElement('div'), { className: 'contents' }))
+  const placed = <div className="contents" ref={place => { place?.append(page) }} />
+
   return (
     <TooltipProvider delayDuration={250}>
-      <section
+      {createPortal(children, page)}
+      {phone ? <PhoneSettings title={title} groups={groups} active={sections.find(section => section.id === activeSection)}
+        listed={listed} onSection={onSectionChange} onList={onList} onClose={onClose}>{placed}</PhoneSettings> : <section
       ref={shell}
       aria-label={title}
-      className="settings-shell ui-border-surface relative flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[var(--radius-large)] bg-[var(--color-surface-overlay)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)] sm:h-[min(720px,calc(100vh-2rem))] sm:flex-row"
+      className="settings-shell ui-border-surface relative flex h-[min(720px,calc(100vh-2rem))] w-full max-w-5xl flex-row overflow-hidden rounded-[var(--radius-large)] bg-[var(--color-surface-overlay)] text-[var(--color-text-primary)] shadow-[var(--shadow-surface)]"
     >
-      <header className="flex h-12 max-sm:h-14 shrink-0 items-center px-4 pr-12 sm:hidden">
-        <h2 className="text-ui-lg font-semibold text-[var(--color-text-primary)]">{title}</h2>
-      </header>
+      <aside className="settings-sidebar ui-border-sidebar flex w-56 shrink-0 flex-col bg-[var(--color-surface-sidebar)] p-2">
+        <SearchField value={query} onChange={setQuery} label="Search settings" />
 
-      <aside className="settings-sidebar ui-border-sidebar flex w-full shrink-0 flex-col bg-[var(--color-surface-sidebar)] sm:w-56 sm:p-2">
-        <SearchField value={query} onChange={setQuery} label="Search settings" className="hidden sm:flex" />
-
-        <div className="relative border-b border-[var(--color-border-subtle)] sm:hidden">
-        <LayoutGroup>
-        <nav
-          ref={mobileNav}
-          aria-label="Settings sections"
-          className="flex min-w-0 overflow-x-auto px-4 scrollbar-none"
-        >
-          {sections.map(section => (
-            <Button
-              key={section.id}
-              variant="ghost"
-              aria-current={activeSection === section.id ? 'page' : undefined}
-              onClick={() => onSectionChange(section.id)}
-              className={cn(
-                ' relative h-(--control-height-lg) shrink-0 rounded-none border-0 bg-transparent px-5 text-ui-lg hover:bg-transparent',
-                activeSection === section.id
-                  ? 'text-[var(--color-text-primary)]'
-                  : 'text-[var(--color-text-muted)] hover:bg-transparent hover:text-[var(--color-text-primary)]',
-              )}
-            >
-              {section.label}
-              {section.notice && <NoticeDot text={section.notice} />}
-              {activeSection === section.id && <motion.span
-                layoutId="settings-mobile-tab-underline"
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-[var(--color-text-primary)]"
-                transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-              />}
-            </Button>
-          ))}
-        </nav>
-        </LayoutGroup>
-        <div aria-hidden="true" className={cn('pointer-events-none absolute bottom-0 left-0 top-0 w-10 bg-gradient-to-r from-[var(--color-surface-sidebar)] to-transparent transition-opacity duration-200 motion-reduce:transition-none', overflow.left ? 'opacity-100' : 'opacity-0')} />
-        <div aria-hidden="true" className={cn('pointer-events-none absolute bottom-0 right-0 top-0 w-10 bg-gradient-to-l from-[var(--color-surface-sidebar)] to-transparent transition-opacity duration-200 motion-reduce:transition-none', overflow.right ? 'opacity-100' : 'opacity-0')} />
-        </div>
-
-        <ScrollArea className="mt-4 hidden min-h-0 flex-1 sm:block">
+        <ScrollArea className="mt-4 min-h-0 flex-1">
           <nav aria-label="Settings sections" className="pr-1">
             {Object.entries(groups).map(([group, items]) => (
               <div key={group} className="mb-5 last:mb-0">
@@ -176,24 +131,23 @@ export function SettingsShell({
         onClick={onClose}
         label="Close settings"
         variant="ghost"
-        className="absolute right-2 top-2 max-sm:top-[9px] z-10 flex h-[var(--control-height-field)] w-[var(--control-height-field)] cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+        className="absolute right-2 top-2 z-10 flex h-[var(--control-height-field)] w-[var(--control-height-field)] cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
       >
-        <X size={16} className="max-sm:size-5" />
+        <X size={16} />
       </IconButton>
 
-      {/* The app's thin scrollbar, starting below the close button, which on a
-          phone is in the header above (Radix positions it inline, hence the
-          important offsets). */}
+      {/* The app's thin scrollbar, starting below the close button (Radix
+          positions it inline, hence the important offsets). */}
       <ScrollArea
         className="min-h-0 min-w-0 flex-1 bg-[var(--color-surface-settings)] [--color-control-glass-hover:var(--color-surface-control-hover)] [--color-control-glass:var(--color-surface-control)]"
         viewportClassName="overscroll-contain"
-        scrollbarClassName="!top-0 !bottom-0 mr-0.5 sm:!top-12 sm:!bottom-2"
+        scrollbarClassName="!top-12 !bottom-2 mr-0.5"
       >
-        <div className="w-full p-4 sm:p-8">
-          {children}
+        <div className="w-full p-8">
+          {placed}
         </div>
       </ScrollArea>
-      </section>
+      </section>}
     </TooltipProvider>
   )
 }
