@@ -31,10 +31,9 @@ test('older runtimes report only Claude windows', () => {
 test('a plan without limits says why', () => {
   const [row] = planRows({ subscriptions: [usage] })
   expect(missingLimitsNote(row, null)).toBe('Checking limits…')
-  expect(missingLimitsNote(row, { windows: [] })).toContain('too old')
-  expect(missingLimitsNote(row, { windows: [], askable: [] })).toBe('See your limits under Manage usage.')
-  expect(missingLimitsNote(row, { windows: [], askable: ['codex'] })).toContain('Run codex once')
+  for (const limits of [{ windows: [] }, { windows: [], askable: [] }, 'failed'] as const) expect(missingLimitsNote(row, limits)).toBe('See your limits under Manage usage.')
   const [agy] = planRows({ subscriptions: [{ ...usage, provider: 'antigravity' }] })
+  expect(missingLimitsNote(agy, { windows: [] })).toContain('too old')
   expect(missingLimitsNote(agy, { windows: [], askable: [] })).toContain('Not signed in')
   expect(missingLimitsNote(agy, { windows: [], askable: ['antigravity'] })).toBe('It reported no limits.')
 })

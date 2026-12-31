@@ -91,14 +91,12 @@ export function usedPercentLabel(percent: number): string {
 export function missingLimitsNote(row: PlanRow, limits: PlanLimits | null | 'failed'): string {
   if (limits === null) return 'Checking limits…'
   if (row.name === 'Claude') return 'Reports its limits while it answers.'
+  // OpenAI offers other apps no way to ask for them.
+  if (row.name === 'ChatGPT') return 'See your limits under Manage usage.'
   if (!Object.hasOwn(PLAN_NAMES, row.provider)) return ''
   if (limits === 'failed') return 'Could not check its limits.'
   if (!limits.askable) return 'This runtime is too old to check its limits. Restart it to update.'
   const connected = limits.askable.some(provider => PLAN_NAMES[provider] === row.name)
-  // Read with the Codex CLI's sign-in, which only the CLI renews.
-  if (row.name === 'ChatGPT') return connected
-    ? 'Codex’s sign-in may have expired. Run codex once to renew it, or see your limits under Manage usage.'
-    : 'See your limits under Manage usage.'
   return connected ? 'It reported no limits.' : 'Not signed in, so its limits can’t be read. Connect it in Settings > Providers.'
 }
 

@@ -669,7 +669,7 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
       for (const chat of chats) if (chat.name === name || chat.parent_chat === name) chat.cwd = cwd
       return json({ ...sessionFor(name), cwd })
     }
-    if (route === '/usage/limits') return json({ windows: planWindows, askable: ['codex'] })
+    if (route === '/usage/limits') return json({ windows: planWindows, askable: [] })
     const readMatch = route.match(/^\/chat\/([^/]+)\/read$/)
     if (readMatch && method === 'PUT') {
       const chat = chats.find(item => item.name === decodeURIComponent(readMatch[1]))
