@@ -2,13 +2,13 @@ import { shownFolder } from './wslFolder'
 
 export const DEFAULT_WORKSPACE_ROOT = '/home/nubols/workspace'
 
+/** A folder's own name; the whole path for a disk's top folder. */
+export function folderName(path: string | undefined): string {
+  return path?.split(/[\\/]/).filter(Boolean).at(-1) ?? (path || 'Home')
+}
+
 export function projectDirectoryLabel(cwd: string, workspaceRoot?: string): string {
-  if (!cwd || cwd === '.') return 'Workspace'
-  const normalized = cwd.replace(/\\/g, '/').replace(/\/+$/, '')
-  const root = workspaceRoot?.replace(/\\/g, '/').replace(/\/+$/, '')
-  if (normalized === root) return 'Workspace'
-  const label = normalized.split('/').filter(Boolean).at(-1) ?? 'Workspace'
-  return label.toLowerCase() === 'workspace' ? 'Workspace' : label
+  return folderName(!cwd || cwd === '.' ? workspaceRoot : cwd)
 }
 
 const trimTrailingSlash = (path: string) => path.length > 1 ? path.replace(/[\\/]+$/, '') : path

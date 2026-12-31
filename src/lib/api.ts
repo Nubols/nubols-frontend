@@ -397,6 +397,9 @@ export interface ChatSession {
   wsl?: string
   display_name?: string
   agent?: string
+  /** The icon and color that agent chose. Absent on older runtimes. */
+  agent_icon?: string
+  agent_color?: string
   description?: string
   has_hooks?: boolean
   hooks_paused?: boolean

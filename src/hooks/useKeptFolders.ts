@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import type { KeptFolder } from '#nubols/lib/projectGroups'
+import { sameFolder, type KeptFolder } from '#nubols/lib/projectGroups'
 
 // Project folders the sidebar has shown. A folder stays, empty, after its
 // last session moves out or is deleted, so sessions can be moved back into
@@ -49,8 +49,11 @@ export function rememberFolders(shown: KeptFolder[], scope?: string) {
 }
 
 /** `named` gives a kept folder the name the sidebar shows it by. */
-export function forgetFolder(key: string, scope?: string, named: (folder: KeptFolder) => KeptFolder | undefined = folder => folder) {
-  write(read(scope).filter(folder => folder.key !== key && named(folder)?.key !== key), scope)
+export function forgetFolder({ key, path }: Pick<KeptFolder, 'key' | 'path'>, scope?: string, named: (folder: KeptFolder) => KeptFolder | undefined = folder => folder) {
+  write(read(scope).filter(folder => {
+    const shown = named(folder)
+    return folder.key !== key && shown?.key !== key && !(shown && sameFolder(shown.path, path))
+  }), scope)
 }
 
 export function useKeptFolders(scope?: string): KeptFolder[] {

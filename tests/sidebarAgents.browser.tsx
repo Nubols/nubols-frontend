@@ -17,6 +17,7 @@ const chats = [
   { name: 'e', display_name: 'A pinned chat with a rather long title', agent: 'freehand', pinned_at_ms: 1 },
   { name: 'g', display_name: 'Unread on an agent', agent: 'freehand', unread: true },
   { name: 'h', display_name: 'Running on an agent', agent: 'freehand', background_terminals: 1 },
+  { name: 'w', display_name: 'In WSL on an agent only it has', agent: 'linux-only', agent_icon: 'science', agent_color: 'orange', wsl: 'Ubuntu' },
   { name: 'f', display_name: 'Another pinned chat with a long title', pinned_at_ms: 1 },
 ] as ChatSession[]
 createRoot(document.getElementById('root')!).render(<div className="flex h-[500px] w-full bg-[var(--color-surface-page)]"><AgentCatalogContext.Provider value={agents}>
@@ -31,6 +32,7 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 1000))
   assert(icon('Greeting')?.ariaLabel === 'Agent: Freehand' && icon('Greeting')!.querySelector('.lucide-flask-conical'), `the icon chosen for the agent: ${icon('Greeting')?.innerHTML}`)
   assert(icon('Greeting')!.querySelector('svg')!.style.color === 'var(--color-data-series-3)' && !icon('Create')!.querySelector('svg')!.style.color, 'in the color chosen for it')
+  assert(icon('In WSL')!.querySelector('.lucide-flask-conical') && icon('In WSL')!.querySelector('svg')!.style.color === 'var(--color-data-series-2)', 'one in WSL shows the icon its row names')
   assert(!icon('Test') && !icon('Another pinned'), 'Default shows none')
   assert(icon('Create')!.querySelector('svg') && icon('gone')!.querySelector('.lucide-bot'), 'built-in and missing agents have one too')
   assert(!/Freehand$|Configurer/.test(row('Greeting').textContent! + row('Create').textContent!), 'the name is no longer written out')

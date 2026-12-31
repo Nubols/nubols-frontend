@@ -1,5 +1,6 @@
 import type { RuntimeHost } from '#nubols/hooks/useRuntimePlace'
 import type { ChatSession } from './api'
+import { folderName } from './workspacePath'
 import { pathInWsl, shownFolder, windowsPath, wslFolder, wslPlace } from './wslFolder'
 
 /** The user's saved sidebar order: session names and project keys, first to last. */
@@ -15,7 +16,6 @@ export interface ProjectGroup {
   chats: ChatSession[]
 }
 
-const WORKSPACE = 'Workspace'
 /** The runtime's own folder; with ":Ubuntu", the home folder there. */
 const WORKSPACE_KEY = '__workspace__'
 const workspaceKey = (distro?: string) => distro ? `${WORKSPACE_KEY}:${distro}` : WORKSPACE_KEY
@@ -36,6 +36,8 @@ export const groupPath = ({ path }: Pick<ProjectGroup, 'path'>) => /^([a-z]:|\/\
 function normalizePath(path?: string): string {
   return (path ?? '').replace(/\\/g, '/').replace(/\/+$/, '')
 }
+
+export const sameFolder = (a: string, b: string) => normalizePath(a) === normalizePath(b)
 
 /**
  * Sessions grouped by project folder. Within a project sessions follow the
@@ -61,10 +63,8 @@ export function projectGroups(chats: ChatSession[], order: SidebarOrder = { chat
     if (!group) {
       group = {
         key,
-        label: isWorkspace && !projectOwner.wsl
-          ? 'Workspace'
-          : ((cwd || root).split('/').filter(Boolean).at(-1) ?? 'Workspace'),
-        path: isWorkspace ? (root || WORKSPACE) : cwd,
+        label: folderName(cwd || root),
+        path: isWorkspace ? root || cwd : cwd,
         chats: [],
       }
       groups.set(key, group)
@@ -72,7 +72,9 @@ export function projectGroups(chats: ChatSession[], order: SidebarOrder = { chat
     group.chats.push(chat)
   }
   for (const folder of kept) {
-    if (!groups.has(folder.key)) groups.set(folder.key, { ...folder, chats: [] })
+    // One folder can be kept twice: as the runtime's own, and by its path.
+    if (![...groups.values()].some(group => group.key === folder.key || sameFolder(group.path, folder.path)))
+      groups.set(folder.key, { ...folder, label: folderName(folder.path), chats: [] })
   }
   const chatRank = ranks(order.chats)
   for (const group of groups.values()) group.chats = savedOrder(group.chats, chatRank)

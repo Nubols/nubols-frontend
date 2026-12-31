@@ -389,7 +389,7 @@ const SessionTree = memo(function SessionTree({ runtimeId, transport, connection
     ...(onNewInProject ? [{ label: 'New session here', icon: <SquarePen size={14} />, onSelect: () => newInFolder(group) }] : []),
     ...(touch && onReorder ? [{ label: 'Reorder', icon: <ArrowUpDown size={14} />, onSelect: onReorderMode }] : []),
     group.chats.length === 0
-      ? { label: 'Remove empty folder', icon: <FolderMinus size={14} />, onSelect: () => forgetFolder(group.key, runtimeId, folder => keptFolderOn(folder, host)) }
+      ? { label: 'Remove empty folder', icon: <FolderMinus size={14} />, onSelect: () => forgetFolder(group, runtimeId, folder => keptFolderOn(folder, host)) }
       : { label: 'Delete sessions', icon: <Trash2 size={14} />, tone: 'danger', separated: true, onSelect: () => setConfirmProject(group.key) },
   ]
 
@@ -562,7 +562,7 @@ const SessionTree = memo(function SessionTree({ runtimeId, transport, connection
                           label={`Remove ${group.label}`}
                           variant="ghost"
                           size="compact"
-                          onClick={event => { event.stopPropagation(); forgetFolder(group.key, runtimeId, folder => keptFolderOn(folder, host)) }}
+                          onClick={event => { event.stopPropagation(); forgetFolder(group, runtimeId, folder => keptFolderOn(folder, host)) }}
                           className="h-5 w-5 p-0 text-white/35"
                         >
                           <FolderMinus size={ICON_SIZE} />
@@ -1404,7 +1404,9 @@ const SessionItem = memo(function SessionItem({
   const [confirmOpen, setConfirmOpen] = useState(initialConfirmOpen)
   const [renaming, setRenaming] = useState(false)
   const agentName = chat.agent?.toLowerCase() === 'default' ? '' : (chat.agent ?? '')
-  const agent = useContext(AgentCatalogContext).find(item => item.name === agentName) ?? { name: agentName }
+  // The catalog is the open session's; one in WSL has agents of its own.
+  const known = useContext(AgentCatalogContext).find(item => item.name === agentName)
+  const agent = known && !chat.wsl ? known : { name: agentName, icon: chat.agent_icon ?? known?.icon, color: chat.agent_color ?? known?.color }
   const isSubagent = chat.kind === 'subagent'
   const pinned = (chat.pinned_at_ms ?? 0) > 0
   const displayName = isGeneratedChatName(chat.name)

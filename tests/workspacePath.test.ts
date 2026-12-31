@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { DEFAULT_WORKSPACE_ROOT, displayWorkspaceFolder, savedWorkspaceFolder, initialWorkspaceDirectory, resolveWorkspaceDirectory, projectDirectoryLabel } from '../src/lib/workspacePath'
 
-test('cached workspace metadata keeps the root label stable before session details arrive', () => {
+test('a folder is always shown by its own name, also the one Nubols starts in', () => {
   const cwd = '/mnt/c/Users/Jorge/NebulaWorkspace'
-  expect(projectDirectoryLabel(cwd, cwd)).toBe('Workspace')
-  expect(projectDirectoryLabel(cwd + '/', cwd)).toBe('Workspace')
-  expect(projectDirectoryLabel('C:\\Users\\Jorge\\NebulaWorkspace\\', 'C:/Users/Jorge/NebulaWorkspace')).toBe('Workspace')
+  expect(projectDirectoryLabel(cwd, cwd)).toBe('NebulaWorkspace')
+  expect(projectDirectoryLabel(cwd + '/', cwd)).toBe('NebulaWorkspace')
+  expect(projectDirectoryLabel('C:\\Users\\Jorge\\NebulaWorkspace\\', 'C:/Users/Jorge/NebulaWorkspace')).toBe('NebulaWorkspace')
+  expect(projectDirectoryLabel('.', cwd)).toBe('NebulaWorkspace')
+  expect(projectDirectoryLabel('/', '/')).toBe('/')
   expect(projectDirectoryLabel(cwd + '/my-project', cwd)).toBe('my-project')
   expect(projectDirectoryLabel(cwd + '/NebulaWorkspace', cwd)).toBe('NebulaWorkspace')
 })

@@ -79,16 +79,26 @@ test('a folder kept from the other mode is the same folder', () => {
   expect(groupPlace({ ...kept(there), chats: [] }, windows)).toBe('Ubuntu (WSL)')
 })
 
-test('sessions in the WSL home folder have a Workspace of their own', () => {
+test('the home folders of Windows and WSL are two folders, each with its own name', () => {
   const home = '\\\\wsl.localhost\\Ubuntu\\home\\me'
   const windows = { place: 'Windows', distributions: ['Ubuntu'] }
   const groups = projectGroups([
     { name: 'a', cwd: 'C:\\Users\\me', workspace_root: 'C:\\Users\\me' }, { name: 'b', cwd: home, workspace_root: home, wsl: 'Ubuntu' },
   ] as ChatSession[], undefined, [])
-  expect(groups.map(group => [group.label, groupPlace(group, windows), group.chats.length])).toEqual([['Workspace', 'Windows', 1], ['me', 'Ubuntu (WSL)', 1]])
+  expect(groups.map(group => [group.label, groupPlace(group, windows), group.chats.length])).toEqual([['me', 'Windows', 1], ['me', 'Ubuntu (WSL)', 1]])
   const [, there] = groups
   expect(groups.map(groupPath)).toEqual(['C:\\Users\\me', '/home/me'])
   expect(keptFolderOn({ key: '__workspace__', label: 'Workspace', path: '/home/me' }, windows)).toBeUndefined()
   expect(keptFolderOn(there, windows)).toBe(there)
   expect(keptFolderOn(there, { place: 'Ubuntu (WSL)', distributions: [] })).toBeUndefined()
+})
+
+test('a folder has one name and one place in the list, wherever sessions run', () => {
+  const home = '//wsl.localhost/Ubuntu/home/me', wsl = { place: 'Ubuntu (WSL)', distributions: [] }
+  // Kept while matching the folder, then shown by the runtime inside WSL, and one kept under the old name.
+  const kept = [{ key: home, label: 'me', path: home }, { key: '__workspace__', label: 'Workspace', path: '/home/me' }]
+  const shown = kept.flatMap(folder => keptFolderOn(folder, wsl) ?? [])
+  const groups = projectGroups([{ name: 'a', cwd: '/home/me', workspace_root: '/home/me' }] as ChatSession[], undefined, shown)
+  expect(groups.map(group => [group.label, group.chats.length])).toEqual([['me', 1]])
+  expect(projectGroups([], undefined, shown).map(group => group.label)).toEqual(['me'])
 })
