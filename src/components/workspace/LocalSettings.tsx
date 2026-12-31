@@ -17,6 +17,7 @@ import { getRuntimeHostServices } from '#nubols/runtime/hostServices'
 
 export const SEND_MESSAGES_DESCRIPTION = 'Let a session list other sessions and send one a message, which can reply the same way. The message starts a turn there.'
 
+export const HIDE_THINKING_DESCRIPTION = 'Don’t show what the model thinks before it answers. When off, replies from OpenAI models can appear all at once instead of as they are written.'
 export const SUBAGENTS_DESCRIPTION = 'Let the agent delegate work to subagents that run in parallel. Each one uses its own tokens, so turn this on for large tasks only.'
 
 /**
@@ -34,6 +35,8 @@ export function LocalSettings({
   onWelcome,
   runtimeModel,
   runtimeEffort,
+  hideThinking,
+  onHideThinkingChange,
   subagents,
   onSubagentsChange,
   sendMessages,
@@ -55,6 +58,9 @@ export function LocalSettings({
   chatFolder?: string
   onSave: (profile: LocalProfile) => void
   onWelcome?: () => void
+  /** The runtime's hide_thinking setting; null until it is known. */
+  hideThinking?: boolean | null
+  onHideThinkingChange?: (enabled: boolean) => void
   /** The runtime's subagents setting; null until it is known. */
   subagents?: boolean | null
   onSubagentsChange?: (enabled: boolean) => void
@@ -133,6 +139,11 @@ export function LocalSettings({
               />
             </div>
           </SettingsRow>
+          {onHideThinkingChange && (
+            <SettingsRow label="Hide thinking" description={HIDE_THINKING_DESCRIPTION}>
+              {hideThinking != null && <Switch aria-label="Hide thinking" checked={hideThinking} onCheckedChange={onHideThinkingChange} />}
+            </SettingsRow>
+          )}
           {onSubagentsChange && (
             <SettingsRow label="Subagents" description={SUBAGENTS_DESCRIPTION}>
               {subagents != null && <Switch aria-label="Subagents" checked={subagents} onCheckedChange={onSubagentsChange} />}

@@ -303,6 +303,8 @@ export default function WorkspaceApp({
   const [agentsLoaded, setAgentsLoaded]   = useState(Boolean(known.agents))
   // The runtime's subagents setting (off by default); null until loaded.
   const [subagents, setSubagents] = useState<boolean | null>(known.defaults ? known.defaults.subagents ?? false : null)
+  // The runtime's hide_thinking setting; null until loaded.
+  const [hideThinking, setHideThinking] = useState<boolean | null>(known.defaults ? known.defaults.hide_thinking ?? false : null)
   // The runtime's send_message setting (off by default); null until loaded.
   const [sendMessages, setSendMessages] = useState<boolean | null>(known.defaults ? known.defaults.send_message ?? false : null)
   const [mcps, setMcps]                   = useState<McpInfo[]>([])
@@ -445,6 +447,7 @@ export default function WorkspaceApp({
       if (!active) return
       setSubagents(defaults.subagents ?? false)
       setSendMessages(defaults.send_message ?? false)
+      setHideThinking(defaults.hide_thinking ?? false)
     }).catch(() => {})
     void fetchModels().then(catalog => {
       remember(activeTransport, MODELS_KEY, catalog)
@@ -818,9 +821,9 @@ export default function WorkspaceApp({
   }, [openUsage, handleConfigureProvider, handleShowSettings, openSettingsSection, additionalSettingsSections, identityMenuItems])
 
   useEffect(() => {
-    if (subagents === null || sendMessages === null) return
-    remember(activeTransport, DEFAULTS_KEY, { ...recall(activeTransport, DEFAULTS_KEY, isDefaults), subagents, send_message: sendMessages })
-  }, [activeTransport, subagents, sendMessages])
+    if (subagents === null || sendMessages === null || hideThinking === null) return
+    remember(activeTransport, DEFAULTS_KEY, { ...recall(activeTransport, DEFAULTS_KEY, isDefaults), subagents, send_message: sendMessages, hide_thinking: hideThinking })
+  }, [activeTransport, subagents, sendMessages, hideThinking])
 
   const updateSubagents = useCallback((enabled: boolean) => {
     const previous = subagents
@@ -837,6 +840,14 @@ export default function WorkspaceApp({
       .then(saved => setSendMessages(saved.send_message ?? enabled))
       .catch(() => setSendMessages(previous))
   }, [sendMessages])
+
+  const updateHideThinking = useCallback((enabled: boolean) => {
+    const previous = hideThinking
+    setHideThinking(enabled)
+    void saveRuntimeDefaults({ hide_thinking: enabled })
+      .then(saved => setHideThinking(saved.hide_thinking ?? enabled))
+      .catch(() => setHideThinking(previous))
+  }, [hideThinking])
 
   const updateProfile = useCallback((next: LocalProfile) => {
     const local = { ...next, defaultModel: '', defaultEffort: null }
@@ -1349,6 +1360,7 @@ export default function WorkspaceApp({
                         runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
                         workspaceRoot={runtimeFolder ?? sessionInfo?.workspace_root} chatFolder={activeChat ? sessionInfo?.cwd : undefined} onSave={updateProfile}
                         subagents={subagents} onSubagentsChange={updateSubagents}
+                        hideThinking={hideThinking} onHideThinkingChange={updateHideThinking}
                         sendMessages={sendMessages} onSendMessagesChange={updateSendMessages} phoneAccount={phoneAccount} machine={settingsMachine}
                         onWelcome={enableWelcome ? () => { setSettingsOpen(false); setWelcomeOpen(true) } : undefined}>{settingsSection === 'general' && settingsMachine.general}</LocalSettings>
                     )}

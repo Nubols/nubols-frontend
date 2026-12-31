@@ -52,6 +52,7 @@ export function OtherMachineSettings({ machine, section, phoneAccount, onConfigu
             : <SkeletonWhen loading={loading && section === 'models'} delayMs={200} label="Loading settings"><LocalSettings key={section} section={section} environment={machine.environment} transport={machine.transport} profile={profile} models={models}
                 runtimeModel={inheritedModel(agents, null) || models[0]?.slug || ''} runtimeEffort={inheritedEffort(agents, null)}
                 workspaceRoot={folder} onSave={update}
+                hideThinking={defaults ? defaults.hide_thinking ?? false : null} onHideThinkingChange={hide_thinking => void save({ hide_thinking })}
                 subagents={defaults ? defaults.subagents ?? false : null} onSubagentsChange={subagents => void save({ subagents })}
                 sendMessages={defaults ? defaults.send_message ?? false : null} onSendMessagesChange={send_message => void save({ send_message })}
                 phoneAccount={phoneAccount} machine={machine}>

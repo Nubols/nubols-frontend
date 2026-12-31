@@ -120,6 +120,7 @@ const chats: ChatSession[] = [
 let sidebarOrder = { chats: [] as string[], projects: [] as string[] }
 let previewSubagents = false
 let previewSendMessages = false
+let previewHideThinking = true
 
 const agents: AgentInfo[] = [
   {
@@ -567,11 +568,12 @@ export function createMockRuntimeTransport(mode: MockRuntimePreviewMode = 'works
     }
     if (route === '/configuration/defaults') {
       if (method === 'PATCH') {
-        const changes = JSON.parse(String(init?.body ?? '{}')) as { subagents?: boolean; send_message?: boolean }
+        const changes = JSON.parse(String(init?.body ?? '{}')) as { subagents?: boolean; send_message?: boolean; hide_thinking?: boolean }
         if (typeof changes.subagents === 'boolean') previewSubagents = changes.subagents
         if (typeof changes.send_message === 'boolean') previewSendMessages = changes.send_message
+        if (typeof changes.hide_thinking === 'boolean') previewHideThinking = changes.hide_thinking
       }
-      return json({ model: models.default_model, reasoning_effort: 'medium', security_mode: 'default', hide_thinking: false, subagents: previewSubagents, send_message: previewSendMessages })
+      return json({ model: models.default_model, reasoning_effort: 'medium', security_mode: 'default', hide_thinking: previewHideThinking, subagents: previewSubagents, send_message: previewSendMessages })
     }
     if (route === '/agents') return json({
       default: {

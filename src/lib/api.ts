@@ -476,6 +476,7 @@ export interface RuntimeDefaults {
   model?: string
   reasoning_effort?: ReasoningEffortChoice
   security_mode?: SecurityMode
+  /** Neither show thinking nor ask for its summaries (on by default). */
   hide_thinking?: boolean
   /** Offer the subagent tools to chats without a configured agent (off by default). */
   subagents?: boolean
