@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client'
 import { SettingsPage } from '../src/components/ui/settings-layout'
 import WorkspaceApp from '../src/components/workspace/WorkspaceApp'
 import { createMockRuntimeTransport } from '../src/runtime/mockRuntime'
+import { configureRuntimeHostServices } from '../src/runtime/hostServices'
 import type { RuntimeTransport } from '../src/runtime/transport'
 import '../src/index.css'
 
 const calls: string[] = []
+let picked: string | null = null
+configureRuntimeHostServices({ chooseDirectory: async () => picked })
 let slow = false
 const phones = { on: true, ready: true, account: false, host: 'pc.test:7443', phones: [], problem: null, name: 'Home PC',
   request: { name: 'Chrome', number: '41 42' } as object | null }
@@ -44,6 +47,7 @@ async function choose(name: string) {
   option!.click()
   await waitFor(() => menu()?.textContent?.includes(name), `${name} is chosen`)
 }
+const browse = () => [...document.querySelectorAll<HTMLButtonElement>('.settings-shell button')].find(item => item.textContent === 'Browse')
 async function run() {
   await waitFor(() => section('remote-controls'), 'settings opens, with remote controls')
   const groups = [...document.querySelectorAll<HTMLElement>('[data-settings-section]')].map(item => item.dataset.settingsSection).join()
@@ -53,6 +57,7 @@ async function run() {
   await waitFor(() => [...document.querySelectorAll('[role="status"]')].some(item => item.textContent === 'A device is waiting'), 'says a device is waiting on the computer')
 
   assert(text().includes('Cloud rows'), 'its own rows are on General')
+  assert(!browse(), "this computer's folders are not another machine's")
   section('models')!.click(); await pause()
   assert(!text().includes('Cloud rows'), 'and on no other page')
 
@@ -63,6 +68,15 @@ async function run() {
   slow = false
   section('general')!.click()
   await waitFor(() => text().includes('Linux environment'), "shows the chosen machine's rows")
+  const folder = () => document.querySelector<HTMLInputElement>('#settings-workspace-folder')!
+  const before = folder().value
+  browse()!.click(); await pause()
+  assert(folder().value === before, 'closing the folder window changes nothing')
+  picked = 'C:\\work\\app'
+  browse()!.click()
+  await waitFor(() => folder().value === picked, 'the folder picked is shown')
+  section('models')!.click(); await pause(); section('general')!.click()
+  await waitFor(() => folder()?.value === picked, 'and kept')
   section('models')!.click()
   await waitFor(() => document.querySelector('.settings-shell [role="switch"]'), 'its models')
   assert(menu()?.textContent?.includes('Local'), 'the choice stays between pages')

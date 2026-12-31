@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { FolderOpen } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
 import { RuntimeModelSelector } from '../ui/runtime-model-selector'
@@ -12,6 +13,7 @@ import { rememberOwnMachine, type MachineLook } from '#nubols/lib/machineLook'
 import { MachineIconPicker } from '../ui/agent-icon'
 import type { SettingsMachine } from './SettingsMachines'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
+import { getRuntimeHostServices } from '#nubols/runtime/hostServices'
 
 export const SEND_MESSAGES_DESCRIPTION = 'Let a session list other sessions and send one a message, which can reply the same way. The message starts a turn there.'
 
@@ -78,6 +80,20 @@ export function LocalSettings({
       setError('')
     } catch {
       setError('Could not save this preference on this device.')
+    }
+  }
+  // This computer's own folder window, so only for its own settings.
+  const chooseFolder = environment === 'local' ? getRuntimeHostServices().chooseDirectory : undefined
+  const [choosing, setChoosing] = useState(false)
+  const browse = async () => {
+    setChoosing(true)
+    try {
+      const workspace = await chooseFolder?.()
+      if (workspace) commit({ ...draft, workspace })
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setChoosing(false)
     }
   }
   const folderField = (
@@ -147,7 +163,10 @@ export function LocalSettings({
             {currentFolder && <> This chat uses <code className="break-all">{currentFolder}</code>.</>}
           </>}
         >
-          {folderField}
+          {chooseFolder ? <div className="flex w-full items-center gap-2 sm:w-auto">
+            <Button variant="secondary" disabled={choosing} onClick={() => { void browse() }}><FolderOpen size={13} />Browse</Button>
+            {folderField}
+          </div> : folderField}
         </SettingsRow>
         {onWelcome && (
           <SettingsRow label="Welcome setup" description="Machine name, providers and default model, step by step.">
