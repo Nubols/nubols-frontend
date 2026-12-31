@@ -441,7 +441,8 @@ export interface SessionInfo {
   mcp?: string[]
   skills?: string[]
   security_mode: SecurityMode
-  security_mode_override?: Exclude<SecurityMode, 'default'> | null
+  /** None: it follows its agent. */
+  security_mode_override?: SecurityMode | null
   workspace_root?: string
   cwd?: string
   cwd_updated_at_ms?: number
@@ -1124,7 +1125,7 @@ export function streamMessage(
     body.replace_last_user_request_id = editIdentity.requestId ?? null
   }
   if (agentName) body.agent = agentName
-  if (securityMode && securityMode !== 'default') body.security_mode = securityMode
+  if (securityMode) body.security_mode = securityMode
   if (reasoningEffort) body.reasoning_effort = reasoningEffort
   // "default" is a UI/API sentinel that clears an override; it is never a
   // provider model slug and must not leak into an inference request.

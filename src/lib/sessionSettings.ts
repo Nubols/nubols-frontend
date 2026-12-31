@@ -2,22 +2,20 @@ import type { ReasoningEffort, SecurityMode, SessionInfo } from '#nubols/lib/api
 import { recall, remember } from '#nubols/lib/remembered'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 
-export type ExplicitSecurityMode = Exclude<SecurityMode, 'default'>
-
 /** What the composer shows for a chat: its agent, folder, security, model and effort. */
 export interface SessionSettings {
   session: SessionInfo | null
   agent: string | null
   cwd: string
   securityMode: SecurityMode
-  securityModeOverride: ExplicitSecurityMode | null
+  securityModeOverride: SecurityMode | null
   reasoningEffort: ReasoningEffort
   reasoningEffortOverride: ReasoningEffort | null
   model: string
   modelOverride: string | null
 }
 
-export function sessionSecurityOverride(session: SessionInfo): ExplicitSecurityMode | null {
+export function sessionSecurityOverride(session: SessionInfo): SecurityMode | null {
   if (session.security_mode_override !== undefined)
     return session.security_mode_override
   // Compatibility with runtimes predating security_mode_override. Those

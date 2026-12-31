@@ -44,7 +44,7 @@ import { keepOpenForWindow } from '#nubols/lib/windowChrome'
 import { SHEET_EASE, SHEET_MS } from '#nubols/lib/sheet'
 import { MODAL_BACKDROP } from '#nubols/lib/renderer'
 import { useChat, type ChatMessage } from '#nubols/hooks/useChat'
-import { recallSettings, rememberSettings, sessionSecurityOverride, settingsFromSession, type ExplicitSecurityMode, type SessionSettings } from '#nubols/lib/sessionSettings'
+import { recallSettings, rememberSettings, sessionSecurityOverride, settingsFromSession, type SessionSettings } from '#nubols/lib/sessionSettings'
 import { fetchChat, forkChat } from '#nubols/lib/api'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { persistRemembered } from '#nubols/lib/remembered'
@@ -266,7 +266,7 @@ export default function WorkspaceApp({
   const [first] = useState(() => initialChat ? recallSettings(activeTransport, initialChat) : undefined)
   const [selectedAgent, setSelectedAgent] = useState<string | null>(first?.agent ?? null)
   const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>(first?.securityMode ?? 'default')
-  const [securityModeOverride, setSecurityModeOverride] = useState<ExplicitSecurityMode | null>(first?.securityModeOverride ?? null)
+  const [securityModeOverride, setSecurityModeOverride] = useState<SecurityMode | null>(first?.securityModeOverride ?? null)
   const [sessionInfo, setSessionInfo]     = useState<SessionInfo | null>(first?.session ?? null)
   // The chat whose settings the composer shows. Until they are known, its
   // controls stay hidden instead of showing the previous chat's.
@@ -639,9 +639,10 @@ export default function WorkspaceApp({
   const handleSwitchSecurityMode = useCallback((mode: SecurityMode) => {
     const previous = securityMode
     const previousOverride = securityModeOverride
-    const nextOverride = mode === 'default' ? null : mode
+    // Default is a choice too, unless it is what the agent has.
+    const nextOverride = mode === 'default' && inheritedSecurityMode(agents, selectedAgent) === mode ? null : mode
     setSecurityModeOverride(nextOverride)
-    setSecurityMode(nextOverride ?? inheritedSecurityMode(agents, selectedAgent))
+    setSecurityMode(mode)
     if (activeChat) {
       void setSessionSecurityMode(activeChat, mode)
         .then(session => {
@@ -1206,7 +1207,6 @@ export default function WorkspaceApp({
               onRespond={respond}
               onSwitchAgent={handleSwitchAgent}
               securityMode={securityMode}
-              securityModeOverride={securityModeOverride}
               onSwitchSecurityMode={handleSwitchSecurityMode}
               sandboxProblem={side ? undefined : host.sandboxProblem}
               cwd={pendingCwd}

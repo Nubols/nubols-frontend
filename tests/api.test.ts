@@ -162,7 +162,33 @@ test('streamMessage includes an explicit reasoning effort on the initial request
   })
 })
 
-test('streamMessage does not override inherited agent security with default mode', async () => {
+test('streamMessage does not override the agent\'s security when none was chosen', async () => {
+  let requestBody: unknown
+  let resolve: () => void = () => {}
+  const completed = new Promise<void>(r => { resolve = r })
+
+  globalThis.fetch = (async (_input, init) => {
+    requestBody = JSON.parse(String(init?.body))
+    return streamResponse(['data: [DONE]\n\n'])
+  }) as typeof fetch
+
+  streamMessage(
+    'chat-a',
+    'hello',
+    () => {},
+    resolve,
+    () => { throw new Error('unexpected stream error') },
+    'Default',
+    undefined,
+    undefined,
+    'default',
+  )
+
+  await completed
+  expect(requestBody).toEqual({ message: 'hello', agent: 'Default' })
+})
+
+test('streamMessage sends a chosen Default: the agent may be in Sandbox', async () => {
   let requestBody: unknown
   let resolve: () => void = () => {}
   const completed = new Promise<void>(r => { resolve = r })
@@ -185,7 +211,7 @@ test('streamMessage does not override inherited agent security with default mode
   )
 
   await completed
-  expect(requestBody).toEqual({ message: 'hello', agent: 'Default' })
+  expect(requestBody).toEqual({ message: 'hello', agent: 'Default', security_mode: 'default' })
 })
 
 test('setSessionSecurityMode returns the resolved mode and override state', async () => {
