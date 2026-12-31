@@ -469,8 +469,12 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (catalogLoaded && ownModels.length) saveModelCatalogCache(preferences, { models: ownModels, defaultModel: catalogDefaultModel })
   }, [catalogLoaded, ownModels, catalogDefaultModel, preferences])
+  const sandboxProblem = side ? undefined : host.sandboxProblem
+  /** What a new chat is told to use: what was chosen, or Default where its agent's Sandbox cannot run. */
+  const newChatSecurity = useCallback((agent: string | null) => securityModeOverride
+    ?? (sandboxProblem && inheritedSecurityMode(agents, agent) === 'sandbox' ? 'default' : null), [agents, sandboxProblem, securityModeOverride])
   const securityMode = !activeChat && securityModeOverride === null
-    ? inheritedSecurityMode(agents, selectedAgent) : sessionSecurityMode
+    ? newChatSecurity(selectedAgent) ?? inheritedSecurityMode(agents, selectedAgent) : sessionSecurityMode
 
   const applySettings = useCallback((chat: string, settings: SessionSettings) => {
     setSettingsChat(chat)
@@ -954,11 +958,13 @@ export default function WorkspaceApp({
       })
       setActiveChat(name)
       setSettingsChat(name)
-      return send(text, name, selectedAgent ?? undefined, securityModeOverride ?? undefined,
+      const security = newChatSecurity(selectedAgent)
+      if (security) { setSecurityMode(security); setSecurityModeOverride(security) }
+      return send(text, name, selectedAgent ?? undefined, security ?? undefined,
         reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
     }
     return send(text)
-  }, [activeChat, add, send, selectedAgent, securityModeOverride, reasoningEffortOverride, modelOverride, pendingCwd, activeTransport, side, startInWsl])
+  }, [activeChat, add, send, selectedAgent, newChatSecurity, reasoningEffortOverride, modelOverride, pendingCwd, activeTransport, side, startInWsl])
 
   /** A message from the Agents page starts a chat with Configurer and opens it. */
   const handleConfigurerSend = useCallback((text: string) => {
@@ -969,9 +975,11 @@ export default function WorkspaceApp({
     setSettingsChat(name)
     setSelectedAgent('configurer')
     setActiveView('sessions')
-    void send(text, name, 'configurer', securityModeOverride ?? undefined,
+    const security = newChatSecurity('configurer')
+    if (security) { setSecurityMode(security); setSecurityModeOverride(security) }
+    void send(text, name, 'configurer', security ?? undefined,
       reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
-  }, [add, send, securityModeOverride, reasoningEffortOverride, modelOverride])
+  }, [add, send, newChatSecurity, reasoningEffortOverride, modelOverride])
 
   const selectedExternalView = externalNavigation.find(
     item => !item.rightPanel && item.id === activeExternalView && item.content !== undefined,
@@ -1208,7 +1216,7 @@ export default function WorkspaceApp({
               onSwitchAgent={handleSwitchAgent}
               securityMode={securityMode}
               onSwitchSecurityMode={handleSwitchSecurityMode}
-              sandboxProblem={side ? undefined : host.sandboxProblem}
+              sandboxProblem={sandboxProblem}
               cwd={pendingCwd}
               workspaceRoot={sessionInfo?.workspace_root ?? activeChatSession?.workspace_root ?? runtimeFolder}
               onSwitchCwd={handleSwitchCwd}
