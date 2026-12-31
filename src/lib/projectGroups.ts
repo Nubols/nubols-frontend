@@ -1,3 +1,4 @@
+import type { RuntimeHost } from '#nubols/hooks/useRuntimePlace'
 import type { ChatSession } from './api'
 import { wslFolder } from './wslFolder'
 
@@ -14,8 +15,16 @@ export interface ProjectGroup {
   chats: ChatSession[]
 }
 
-/** Its sessions run in WSL, on a computer whose others run on Windows. */
-export const groupInWsl = (group: ProjectGroup) => Boolean(wslFolder(group.path)) || (group.chats.length > 0 && group.chats.every(chat => chat.wsl))
+/**
+ * Where a folder's sessions run, on a Windows computer; nothing on others.
+ * Its runtime runs in one of them, and one on Windows may also use WSL.
+ */
+export function groupPlace(group: Pick<ProjectGroup, 'path' | 'chats'>, { place, distributions }: RuntimeHost): 'Windows' | 'WSL' | undefined {
+  if (!place) return undefined
+  if (place !== 'Windows') return 'WSL'
+  if (!distributions.length) return 'Windows'
+  return wslFolder(group.path) || (group.chats.length > 0 && group.chats.every(chat => chat.wsl)) ? 'WSL' : 'Windows'
+}
 
 function normalizePath(path?: string): string {
   return (path ?? '').replace(/\\/g, '/').replace(/\/+$/, '')

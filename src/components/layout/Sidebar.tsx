@@ -1,12 +1,13 @@
 import { RuntimeConnect, RuntimeSection, type RuntimeDirectory } from './RuntimeSessions'
 import { useChats } from '#nubols/hooks/useChats'
+import { useRuntimeHost } from '#nubols/hooks/useRuntimePlace'
 import { OverflowText } from '../ui/overflow-text'
 import { AgentIcon } from '../ui/agent-icon'
 import { AgentCatalogContext } from '#nubols/hooks/agentCatalog'
 import { formatName } from './formatName'
 import { RunSpinner } from '../ui/run-spinner'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
-import { chatFamilies, groupInWsl, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
+import { chatFamilies, groupPlace, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
 import { hold, layoutRect } from '#nubols/lib/dragHold'
 import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, type DropResult } from '#nubols/components/layout/sidebarDnd'
 import { arrayMove } from '@dnd-kit/sortable'
@@ -143,6 +144,9 @@ const groupsKey = (groups: ProjectGroup[]) => groups.map(group => `${group.key}:
 
 interface SessionTreeProps {
   /** Scopes the stored folds and kept folders; none for the page's own runtime. */
+  /** Asked where its commands run, once it can be reached. */
+  transport?: RuntimeTransport
+  connection: Connection
   runtimeId?: string
   chats: ChatSession[]
   chatsLoading: boolean
@@ -177,8 +181,9 @@ const ICON_SIZE = 15
  */
 const NO_ORDER: SidebarOrder = { chats: [], projects: [] }
 
-const SessionTree = memo(function SessionTree({ runtimeId, chats, chatsLoading, activeChat, onSelect, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order = NO_ORDER, onReorder, onMove, initialDeleteChat = null, reordering, touch, onReorderMode, select }: SessionTreeProps) {
+const SessionTree = memo(function SessionTree({ runtimeId, transport, connection, chats, chatsLoading, activeChat, onSelect, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order = NO_ORDER, onReorder, onMove, initialDeleteChat = null, reordering, touch, onReorderMode, select }: SessionTreeProps) {
   const treeRef = useRef<HTMLDivElement>(null)
+  const host = useRuntimeHost(transport, connection === 'online')
   const reduceMotion = useReducedMotion()
   // Folded folders are remembered in this browser, per runtime.
   const [closedList, setClosedList] = useStoredState<string[]>(`nubols.sidebar.closed${runtimeId ? '.' + runtimeId : ''}`, [], parseStrings)
@@ -520,7 +525,7 @@ const SessionTree = memo(function SessionTree({ runtimeId, chats, chatsLoading, 
                           : <FolderOpen size={ICON_SIZE} className="text-white/45" />}
                       </span>
                       <span className="truncate">{group.label}</span>
-                      {groupInWsl(group) && <span className="ml-1.5 shrink-0 text-ui-sm font-normal text-[var(--color-text-disabled)]">WSL</span>}
+                      {groupPlace(group, host) && <span className="ml-1.5 shrink-0 text-ui-sm font-normal text-[var(--color-text-disabled)]">{groupPlace(group, host)}</span>}
                     </Button>
                 </RowSideTooltip>
 
@@ -629,8 +634,8 @@ function PeerSessions({ peer, tree, onOpen, onNewInProject }: {
   // Open by default, as the current runtime is: a runtime keeps its fold when
   // it becomes current or stops being so.
   const [open, setOpen] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, true)
-  return <RuntimeSection label={peer.label} transport={peer.transport} connection={data.status} unread={data.loading} open={open} onToggle={() => setOpen(value => !value)}>
-    <SessionTree {...tree} runtimeId={peer.id} chats={data.chats} chatsLoading={data.loading} activeChat={null}
+  return <RuntimeSection label={peer.label} connection={data.status} unread={data.loading} open={open} onToggle={() => setOpen(value => !value)}>
+    <SessionTree {...tree} runtimeId={peer.id} transport={peer.transport} connection={data.status} chats={data.chats} chatsLoading={data.loading} activeChat={null}
       onSelect={openChat} onNewInProject={newInProject} onDelete={data.remove} onDeleteProject={data.removeMany} onToggleHooks={data.toggleHooks}
       onRename={data.rename} onPin={data.pin} order={data.order} onReorder={data.reorder} onMove={data.move} />
   </RuntimeSection>
@@ -1004,8 +1009,8 @@ export const Sidebar = memo(function Sidebar({ directory, transport, connection 
               ? <PeerSessions key={runtime.id} peer={runtime.peer} tree={treeShared}
                   onOpen={chat => directory!.open(runtime.id, chat)}
                   onNewInProject={directory!.startIn && (path => directory!.startIn!(runtime.id, path))} />
-              : <RuntimeSection key={runtime.id} label={directory?.label ?? 'Local'} transport={transport} connection={connection} unread={chatsLoading} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
-                  <SessionTree {...treeShared} {...tree} runtimeId={directory?.id} chats={chats} chatsLoading={chatsLoading}
+              : <RuntimeSection key={runtime.id} label={directory?.label ?? 'Local'} connection={connection} unread={chatsLoading} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
+                  <SessionTree {...treeShared} {...tree} runtimeId={directory?.id} transport={transport} connection={connection} chats={chats} chatsLoading={chatsLoading}
                     activeChat={activeChat} order={order} initialDeleteChat={initialDeleteChat} />
                 </RuntimeSection>)}
             <div aria-hidden="true" className="h-2" />

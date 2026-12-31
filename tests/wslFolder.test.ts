@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
 import { configureRuntimeTransport, fetchWorkspaceFiles, setRuntimeSide } from '../src/lib/api'
+import { groupPlace } from '../src/lib/projectGroups'
+import type { ChatSession } from '../src/lib/api'
 import type { RuntimeTransport } from '../src/runtime/transport'
 import { pathInWsl, shownFolder, typedFolder, windowsPath, wslFolder } from '../src/lib/wslFolder'
 import { resolveWorkspaceDirectory, workspaceFileLink } from '../src/lib/workspacePath'
@@ -49,4 +51,15 @@ test('files of a session in WSL are asked for there, also after the app draws ag
   configureRuntimeTransport(runtime())
   await fetchWorkspaceFiles('app')
   expect(asked).toEqual(['/workspace/files?path=app&wsl=Ubuntu', '/workspace/files?path=app'])
+})
+
+test('each folder on a Windows computer says where its sessions run', () => {
+  const chat = (wsl?: string) => ({ name: 'a', wsl }) as ChatSession
+  const windows = { place: 'Windows', distributions: ['Ubuntu'] }
+  expect(groupPlace({ path: 'C:\\work', chats: [chat()] }, windows)).toBe('Windows')
+  expect(groupPlace({ path: 'C:\\work', chats: [chat('Ubuntu')] }, windows)).toBe('WSL')
+  expect(groupPlace({ path: '\\\\wsl.localhost\\Ubuntu\\home\\me', chats: [] }, windows)).toBe('WSL')
+  expect(groupPlace({ path: '\\\\wsl.localhost\\Ubuntu\\home\\me', chats: [chat()] }, { place: 'Windows', distributions: [] })).toBe('Windows')
+  expect(groupPlace({ path: '/mnt/c/work', chats: [chat()] }, { place: 'Ubuntu (WSL)', distributions: [] })).toBe('WSL')
+  expect(groupPlace({ path: '/home/me', chats: [chat()] }, { distributions: [] })).toBeUndefined()
 })

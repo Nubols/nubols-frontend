@@ -289,8 +289,9 @@ export default function WorkspaceApp({
   const [savedAgents, setAgents]          = useState<AgentInfo[]>(known.agents ?? [])
   // A Default agent without a model of its own runs with the catalog's.
   // On Windows a session in a WSL folder uses the agents and models set up there.
+  const host = useRuntimeHost(activeTransport, connection === 'online')
   const openChat = activeChat ? chats.find(chat => chat.name === activeChat) : undefined
-  const side = activeChat ? sessionInfo?.wsl ?? openChat?.wsl : wslFolder(pendingCwd)?.distro
+  const side = activeChat ? sessionInfo?.wsl ?? openChat?.wsl : host.distributions.length ? wslFolder(pendingCwd)?.distro : undefined
   useLayoutEffect(() => { setRuntimeSide(side) }, [side, activeTransport])
   const sideSetup = useWslSetup(activeTransport, side)
   const models = sideSetup?.models ?? ownModels
@@ -1016,10 +1017,9 @@ export default function WorkspaceApp({
   const selectWorkbenchTab = useCallback((view: WorkbenchView | null) => {
     setActiveWorkbenchView(view)
   }, [])
-  const host = useRuntimeHost(activeTransport, connection === 'online')
   const composerRuntime = useMemo(() => runtimeDirectory && {
     // An open session stays where it runs, also in a Windows folder.
-    placeOf: (folder: string) => side && activeChat ? wslPlace(side) : wslFolder(folder) && host.place ? wslPlace(wslFolder(folder)!.distro) : host.place,
+    placeOf: (folder: string) => activeChat ? side ? wslPlace(side) : host.place : wslFolder(folder) && host.distributions.length ? wslPlace(wslFolder(folder)!.distro) : host.place,
     distributions: host.distributions,
     label: runtimeDirectory.label,
     icon: runtimeDirectory.icon,

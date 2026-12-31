@@ -40,5 +40,3 @@ export function useRuntimeHost(transport: RuntimeTransport | undefined, reachabl
   }, [transport, reachable])
   return (transport && known.get(transport)) ?? UNKNOWN
 }
-
-export const useRuntimePlace = (transport: RuntimeTransport | undefined, reachable: boolean) => useRuntimeHost(transport, reachable).place
