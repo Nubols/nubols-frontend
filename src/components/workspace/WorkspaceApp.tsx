@@ -24,7 +24,7 @@ import { getRuntimeHostServices } from '../../runtime/hostServices'
 import { LocalSettings } from './LocalSettings'
 import { nameComputer } from '../../lib/phoneAccess'
 import { RemoteControlsSettings } from './RemoteControlsSettings'
-import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, type LocalProfile } from '../../lib/localProfile'
+import { EMPTY_PROFILE, readLocalProfile, saveLocalProfile, startFolder, type LocalProfile } from '../../lib/localProfile'
 import { AGENTS_KEY, DEFAULTS_KEY, isAgentList, isDefaults, isModelCatalog, MODELS_KEY } from '#nubols/lib/machineSettings'
 import { recall, remember } from '#nubols/lib/remembered'
 import { readModelCatalogCache, saveModelCatalogCache } from '../../lib/modelCatalogCache'
@@ -270,7 +270,7 @@ export default function WorkspaceApp({
   // The chat whose settings the composer shows. Until they are known, its
   // controls stay hidden instead of showing the previous chat's.
   const [settingsChat, setSettingsChat]   = useState<string | null>(first ? initialChat : null)
-  const [pendingCwd, setPendingCwd]       = useState(first?.cwd ?? initialFolder ?? profile.workspace)
+  const [pendingCwd, setPendingCwd]       = useState(first?.cwd ?? initialFolder ?? startFolder(profile, environment))
   const [sessionReasoningEffort, setReasoningEffort] = useState<ReasoningEffort>(first?.reasoningEffort ?? profile.defaultEffort ?? 'medium')
   const [reasoningEffortOverride, setReasoningEffortOverride] = useState<ReasoningEffort | null>(first ? first.reasoningEffortOverride : profile.defaultEffort)
   const [sessionModel, setModel]                   = useState(first?.model ?? profile.defaultModel)
@@ -541,12 +541,12 @@ export default function WorkspaceApp({
     setSecurityMode(inheritedSecurityMode(agents, null))
     setSecurityModeOverride(null)
     setSessionInfo(null)
-    setPendingCwd(profile.workspace)
+    setPendingCwd(startFolder(profile, environment))
     setReasoningEffortOverride(profile.defaultEffort)
     setReasoningEffort(profile.defaultEffort ?? inheritedEffort(agents, null))
     setModelOverride(profile.defaultModel || null)
     setModel(profile.defaultModel || inheritedModel(agents, null))
-  }, [agents, profile])
+  }, [agents, profile, environment])
 
   const handleSelect = useCallback((name: string) => {
     setActiveExternalView(null)
@@ -836,7 +836,7 @@ export default function WorkspaceApp({
     const local = { ...next, defaultModel: '', defaultEffort: null }
     saveLocalProfile(preferences, local)
     setProfile(local)
-    if (!activeChat) setPendingCwd(next.workspace)
+    if (!activeChat) setPendingCwd(startFolder(next, environment))
     // A chosen default model or effort becomes the runtime's global default.
     const changes: { model?: string; reasoning_effort?: ReasoningEffort } = {}
     if (next.defaultModel) changes.model = next.defaultModel
@@ -854,7 +854,7 @@ export default function WorkspaceApp({
         }
       })
       .catch(() => { /* the settings page keeps the choice; the runtime keeps its default */ })
-  }, [activeChat, selectedAgent, preferences])
+  }, [activeChat, selectedAgent, preferences, environment])
 
   // Settings of any machine: the one in use, or another chosen beside the page's title.
   const listedMachines = runtimeDirectory?.machines ?? NO_MACHINES
@@ -1028,7 +1028,7 @@ export default function WorkspaceApp({
     ],
     // Once a session exists it stays on its runtime.
     onSelect: !activeChat ? runtimeDirectory.select : undefined,
-  }, [runtimeDirectory, activeChat, host, side])
+  }, [runtimeDirectory, activeChat, host])
   const sidebarOverShader = selectedExternalView
     ? selectedExternalView.background === 'shader'
     : activeView !== 'search' && (activeView !== 'sessions' || activeChat === null)

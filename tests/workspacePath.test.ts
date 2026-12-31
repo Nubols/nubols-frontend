@@ -1,3 +1,5 @@
+import { EMPTY_PROFILE, startFolder } from '../src/lib/localProfile'
+import { configureRuntimeHostServices } from '../src/runtime/hostServices'
 import { describe, expect, test } from 'bun:test'
 import { DEFAULT_WORKSPACE_ROOT, displayWorkspaceFolder, savedWorkspaceFolder, initialWorkspaceDirectory, resolveWorkspaceDirectory, projectDirectoryLabel } from '../src/lib/workspacePath'
 
@@ -69,4 +71,16 @@ test('the folder for new chats shows the real path and still saves "."', () => {
   expect(savedWorkspaceFolder(root + '/site', root)).toBe(root + '/site')
   expect(savedWorkspaceFolder('C:\\work\\', 'C:\\work')).toBe('.')
   expect(savedWorkspaceFolder('/', '/')).toBe('.')
+})
+
+test('new chats start in the app\'s own folder until another is chosen', () => {
+  const chosen = (workspace: string) => ({ ...EMPTY_PROFILE, workspace })
+  configureRuntimeHostServices({ defaultFolder: '/home/me/Nubols' })
+  try {
+    expect(startFolder(EMPTY_PROFILE, 'local')).toBe('/home/me/Nubols')
+    expect(startFolder(chosen('/home/me/app'), 'local')).toBe('/home/me/app')
+    // Another machine has its own.
+    expect(startFolder(EMPTY_PROFILE, 'remote')).toBe('.')
+  } finally { configureRuntimeHostServices({}) }
+  expect(startFolder(EMPTY_PROFILE, 'local')).toBe('.')
 })

@@ -14,6 +14,8 @@ export interface RuntimeHostServices {
   claudeEnvironmentLabel?: string
   openExternalUrl?: (url: string) => Promise<void>
   interceptExternalLinks?: boolean
+  /** Where new chats of this computer start until another folder is chosen; else the runtime's own. */
+  readonly defaultFolder?: string
   chooseDirectory?: () => Promise<string | null>
   /** Native hosts can reference existing files without uploading runtime copies. */
   chooseAttachments?: () => Promise<{ file: File; path: string }[]>

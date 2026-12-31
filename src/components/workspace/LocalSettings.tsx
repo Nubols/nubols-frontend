@@ -6,7 +6,7 @@ import { RuntimeModelSelector } from '../ui/runtime-model-selector'
 import { SettingsPage, SettingsRow, SettingsSection } from '../ui/settings-layout'
 import { FormMessage, Input } from '../ui/form'
 import { displayWorkspaceFolder, savedWorkspaceFolder } from '../../lib/workspacePath'
-import type { LocalProfile } from '../../lib/localProfile'
+import { defaultFolder, type LocalProfile } from '../../lib/localProfile'
 import { fetchPhoneAccess, lastPhoneAccess, nameComputer, type PhoneAccount } from '../../lib/phoneAccess'
 import type { ModelInfo, ReasoningEffort } from '../../lib/api'
 import { rememberOwnMachine, type MachineLook } from '#nubols/lib/machineLook'
@@ -71,9 +71,11 @@ export function LocalSettings({
 }) {
   const [draft, setDraft] = useState(profile)
   const [error, setError] = useState('')
+  // The folder used while none is chosen.
+  const ownFolder = defaultFolder(environment) ?? workspaceRoot
   const commit = (changed: LocalProfile) => {
     // An emptied folder is the machine's own one again, and shows it.
-    const next = { ...changed, workspace: savedWorkspaceFolder(changed.workspace, workspaceRoot) }
+    const next = { ...changed, workspace: savedWorkspaceFolder(changed.workspace, ownFolder) }
     setDraft(next)
     try {
       onSave(next)
@@ -99,8 +101,8 @@ export function LocalSettings({
   const folderField = (
     <Input
       id="settings-workspace-folder"
-      placeholder={workspaceRoot ?? '/home/you/projects'}
-      value={displayWorkspaceFolder(draft.workspace, workspaceRoot)}
+      placeholder={ownFolder ?? '/home/you/projects'}
+      value={displayWorkspaceFolder(draft.workspace, ownFolder)}
       spellCheck={false}
       onChange={event => setDraft(value => ({ ...value, workspace: event.target.value }))}
       onBlur={() => { if (draft.workspace !== profile.workspace) commit(draft) }}
@@ -159,7 +161,7 @@ export function LocalSettings({
           htmlFor="settings-workspace-folder"
           description={<>
             {environment === 'local' ? 'Where new chats start.' : 'Where new chats start on that machine. Kept on this device.'}
-            {!workspaceRoot && ' “.” is the folder Nubols started in.'}
+            {!ownFolder && ' “.” is the folder Nubols started in.'}
             {currentFolder && <> This chat uses <code className="break-all">{currentFolder}</code>.</>}
           </>}
         >

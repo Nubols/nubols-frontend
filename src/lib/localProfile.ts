@@ -1,3 +1,4 @@
+import { getRuntimeHostServices } from '../runtime/hostServices'
 import type { ReasoningEffort } from './api'
 
 export interface LocalProfile {
@@ -13,6 +14,13 @@ export const EMPTY_PROFILE: LocalProfile = {
   workspace: '.',
   welcomeComplete: false,
 }
+
+/** The folder new chats start in while none is chosen ("."), if the app has one for this computer. */
+export const defaultFolder = (environment: 'local' | 'remote') => environment === 'local' ? getRuntimeHostServices().defaultFolder : undefined
+
+/** Where a new chat starts. */
+export const startFolder = (profile: LocalProfile, environment: 'local' | 'remote') =>
+  profile.workspace === '.' ? defaultFolder(environment) ?? '.' : profile.workspace
 
 export function readLocalProfile(
   storage: Pick<Storage, 'getItem'>,
