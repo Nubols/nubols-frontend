@@ -51,6 +51,19 @@ async function run() {
     assert(tops.every((top, index) => !index || top <= tops[index - 1] + 1), 'in one direction')
     assert(new Set(tops.map(Math.round)).size > 4, `little by little: ${new Set(tops).size} steps`)
   }
+  // A command longer than the panel starts at its title, and scrolls to its end.
+  show({ ...pending, prompt: `Allow tool: Bash\n\nRun command: ${'echo a command longer than one line of the panel, so that it needs all of its width to be read '.repeat(30)}` }); await pause()
+  const callout = document.querySelector<HTMLElement>('.callout')!
+  let scroller = callout.parentElement!
+  while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!
+  const panel = scroller.parentElement!.getBoundingClientRect()
+  assert(scroller.scrollHeight > scroller.clientHeight + 100, 'a long command scrolls')
+  assert(callout.querySelector('p')!.getBoundingClientRect().top >= panel.top, 'from its title')
+  scroller.scrollTop = 1e6
+  const answers = [...document.querySelectorAll('button')].find(button => button.textContent === 'Reject')!.getBoundingClientRect()
+  assert(callout.getBoundingClientRect().bottom <= answers.top + 1, 'to its end, above the answers')
+  assert(answers.bottom <= panel.bottom, 'which stay in the panel')
+  assert(callout.offsetWidth > panel.width - 40, `over its whole width: ${callout.offsetWidth} of ${panel.width}`)
 }
 const results = document.getElementById('results')!
 run().then(() => { results.textContent = 'PASS' }, error => { results.textContent = `FAIL ${error}` })

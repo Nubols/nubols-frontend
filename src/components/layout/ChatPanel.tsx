@@ -444,17 +444,21 @@ export function ConfirmBanner({
 }) {
   const { prompt, options } = pending
   // The answers sit beside the question, at the bottom right, so a short
-  // prompt doesn't leave a row of empty space; narrow screens stack them.
+  // prompt doesn't leave a row of empty space. One with longer lines takes the
+  // whole width, with the answers under it (flex-wrap); narrow screens always
+  // stack them.
   // --py above and --px elsewhere: the title's capitals, the icon and the
   // buttons are all --px from the panel's edges.
   return (
     // The left padding is inside the scroll area: the icon's negative margin
     // would otherwise reach past its edge and be clipped.
-    <div className={cn('flex flex-col gap-x-[var(--px)] gap-y-[var(--py)] pb-[var(--px)] pr-[var(--px)] pt-[var(--py)] sm:flex-row sm:items-end', panelMaxHeight)}>
-      <PanelScroll className="min-h-0 min-w-0 flex-1">
+    <div className={cn('flex flex-col gap-x-[var(--px)] gap-y-[var(--py)] pb-[var(--px)] pr-[var(--px)] pt-[var(--py)] sm:flex-row sm:flex-wrap sm:items-end', panelMaxHeight)}>
+      {/* Wrapping rows don't shrink to the panel, so the text has its own limit: the panel's, less
+          the padding and the answers' row. Without it a long command ran past the top, out of reach. */}
+      <PanelScroll className="min-h-0 min-w-0 flex-1 sm:max-h-[calc(min(21em,40vh)-2*var(--py)-var(--px)-2.25em)] sm:flex-auto">
         <ApprovalCallout prompt={prompt} purpose={purpose} className="pl-[var(--px)]" />
       </PanelScroll>
-      {note ? <p role="status" className="shrink-0 text-[0.92em] text-[var(--color-text-secondary)] max-sm:pl-[var(--px)]">{note}</p> : <div className="flex shrink-0 items-center justify-end gap-[0.25em] max-sm:pl-[var(--px)]">
+      {note ? <p role="status" className="shrink-0 text-[0.92em] text-[var(--color-text-secondary)] max-sm:pl-[var(--px)]">{note}</p> : <div className="ml-auto flex shrink-0 items-center justify-end gap-[0.25em] max-sm:pl-[var(--px)]">
         <button type="button" onClick={() => onRespond(0)}
           className={cn(approvalButton, 'bg-[var(--color-status-success-surface-emphasis)] text-[var(--color-status-success-strong)] hover:bg-[var(--color-status-success-surface-strong)]')}>
           <span className="lead-icon" aria-hidden><Check /></span>Approve
