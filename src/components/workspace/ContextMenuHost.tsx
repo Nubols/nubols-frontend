@@ -4,7 +4,7 @@ import { Button } from '../ui/button'
 import { fieldControlVariants } from '../ui/form-variants'
 import { HoverMenu, type HoverMenuItem } from '../ui/hover-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '../ui/popover'
-import { downloadWorkspaceFile, fetchWorkspaceFiles, renameWorkspaceEntry } from '#nubols/lib/api'
+import { pathOnComputer, downloadWorkspaceFile, fetchWorkspaceFiles, renameWorkspaceEntry } from '#nubols/lib/api'
 import { registerContextMenu } from '#nubols/lib/contextMenu'
 import { openExternalUrl } from '#nubols/lib/externalLink'
 import { announceWorkspaceRename, copyImage, isImagePath, readWorkspaceImage, saveToComputer } from '#nubols/lib/workspaceFiles'
@@ -246,7 +246,7 @@ function entryItems(entry: WorkspaceEntry, missing: boolean, { root, chatFolder,
     ...(path && !directory && isImagePath(path) ? [{ label: 'Copy image', icon: <ImageIcon size={14} />, onSelect: () => { void readWorkspaceImage(path).then(copyImage).catch(fail) } }] : []),
     ...(path ? [{ label: 'Rename', icon: <Pencil size={14} />, separated: true, onSelect: rename }] : []),
     ...(path && !entry.listed ? [{ label: 'Show in Files', icon: <FolderOpen size={14} />, onSelect: () => onShowFile(path, directory) }] : []),
-    ...(reveal ? [{ label: `Show in ${host.fileManagerName ?? 'file manager'}`, icon: <FolderSearch size={14} />, onSelect: () => { void reveal(fullPath).catch(fail) } }]
+    ...(reveal ? [{ label: `Show in ${host.fileManagerName ?? 'file manager'}`, icon: <FolderSearch size={14} />, onSelect: () => { void reveal(pathOnComputer(fullPath)).catch(fail) } }]
       // Without a local file manager, the file is on another computer.
       : path && !directory ? [{ label: 'Download', icon: <Download size={14} />, onSelect: () => { void downloadWorkspaceFile(path).then(blob => saveToComputer(blob, name)).catch(fail) } }] : []),
   ]

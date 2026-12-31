@@ -49,7 +49,7 @@ import { fetchChat, forkChat } from '#nubols/lib/api'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { persistRemembered } from '#nubols/lib/remembered'
 import { preloadProviders } from '#nubols/lib/providerStatus'
-import { configureRuntimeTransport, fetchAgents, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo, type TerminalItem } from '#nubols/lib/api'
+import { configureRuntimeTransport, setRuntimeSide, fetchAgents, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo, type TerminalItem } from '#nubols/lib/api'
 import type { AgentTerminalRequest } from '#nubols/lib/agentTerminal'
 import { terminalLabel } from '#nubols/lib/runningTerminals'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
@@ -59,6 +59,9 @@ import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runti
 import { FileLinkContext, WorkspacePathContext } from '#nubols/lib/fileLinks'
 import { settleViewport } from '#nubols/lib/iosViewport'
 import { workspaceFileLink } from '#nubols/lib/workspacePath'
+import { wslFolder, wslPlace } from '#nubols/lib/wslFolder'
+import { useRuntimeHost } from '#nubols/hooks/useRuntimePlace'
+import { useWslSetup } from '#nubols/hooks/useWslSetup'
 
 const WorkspaceWorkbench = lazy(() => import('#nubols/components/workspace/Workbench')
   .then(module => ({ default: module.WorkspaceWorkbench })))
@@ -260,7 +263,7 @@ export default function WorkspaceApp({
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   // Switching runtime mounts this workspace again with a chat already open.
   const [first] = useState(() => initialChat ? recallSettings(activeTransport, initialChat) : undefined)
-  const [selectedAgent, setSelectedAgent] = useState<string | null>(first?.agent ?? null)
+  const [chosenAgent, setSelectedAgent] = useState<string | null>(first?.agent ?? null)
   const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>(first?.securityMode ?? 'default')
   const [securityModeOverride, setSecurityModeOverride] = useState<ExplicitSecurityMode | null>(first?.securityModeOverride ?? null)
   const [sessionInfo, setSessionInfo]     = useState<SessionInfo | null>(first?.session ?? null)
@@ -271,7 +274,7 @@ export default function WorkspaceApp({
   const [sessionReasoningEffort, setReasoningEffort] = useState<ReasoningEffort>(first?.reasoningEffort ?? profile.defaultEffort ?? 'medium')
   const [reasoningEffortOverride, setReasoningEffortOverride] = useState<ReasoningEffort | null>(first ? first.reasoningEffortOverride : profile.defaultEffort)
   const [sessionModel, setModel]                   = useState(first?.model ?? profile.defaultModel)
-  const [modelOverride, setModelOverride]   = useState<string | null>(first ? first.modelOverride : profile.defaultModel || null)
+  const [chosenModel, setModelOverride]   = useState<string | null>(first ? first.modelOverride : profile.defaultModel || null)
   // What this machine answered before: going back to it starts there.
   const [known] = useState(() => ({
     catalog: recall(activeTransport, MODELS_KEY, isModelCatalog),
@@ -280,13 +283,22 @@ export default function WorkspaceApp({
   }))
   // Until the runtime answers, show the models and default this host saw last.
   const [cachedCatalog] = useState(() => readModelCatalogCache(preferences))
-  const [models, setModels]                 = useState<ModelInfo[]>(() => known.catalog ? configuredModels(known.catalog) : cachedCatalog.models)
+  const [ownModels, setModels]                 = useState<ModelInfo[]>(() => known.catalog ? configuredModels(known.catalog) : cachedCatalog.models)
   const [catalogDefaultModel, setCatalogDefaultModel] = useState(known.catalog?.default_model ?? cachedCatalog.defaultModel)
   const [catalogLoaded, setCatalogLoaded]   = useState(Boolean(known.catalog))
   const [savedAgents, setAgents]          = useState<AgentInfo[]>(known.agents ?? [])
   // A Default agent without a model of its own runs with the catalog's.
-  const agents = useMemo(() => savedAgents.map(agent => agent.name === 'Default' && !agent.model
-    ? { ...agent, model: catalogDefaultModel || undefined } : agent), [savedAgents, catalogDefaultModel])
+  // On Windows a session in a WSL folder uses the agents and models set up there.
+  const openChat = activeChat ? chats.find(chat => chat.name === activeChat) : undefined
+  const side = activeChat ? sessionInfo?.wsl ?? openChat?.wsl : wslFolder(pendingCwd)?.distro
+  useLayoutEffect(() => { setRuntimeSide(side) }, [side, activeTransport])
+  const sideSetup = useWslSetup(activeTransport, side)
+  const models = sideSetup?.models ?? ownModels
+  const agents = useMemo(() => (sideSetup?.agents ?? savedAgents).map(agent => agent.name === 'Default' && !agent.model
+    ? { ...agent, model: (sideSetup ? sideSetup.defaultModel : catalogDefaultModel) || undefined } : agent), [sideSetup, savedAgents, catalogDefaultModel])
+  // A new session keeps only the choices that exist there.
+  const modelOverride = !activeChat && sideSetup && chosenModel && !sideSetup.models.some(item => item.slug === chosenModel) ? null : chosenModel
+  const selectedAgent = !activeChat && sideSetup && chosenAgent && !sideSetup.agents.some(item => item.name === chosenAgent) ? null : chosenAgent
   const [agentsLoaded, setAgentsLoaded]   = useState(Boolean(known.agents))
   // The runtime's subagents setting (off by default); null until loaded.
   const [subagents, setSubagents] = useState<boolean | null>(known.defaults ? known.defaults.subagents ?? false : null)
@@ -454,8 +466,8 @@ export default function WorkspaceApp({
   // The default comes from the catalog itself, so it does not depend on
   // whether /agents or /models answered first.
   useEffect(() => {
-    if (catalogLoaded && models.length) saveModelCatalogCache(preferences, { models, defaultModel: catalogDefaultModel })
-  }, [catalogLoaded, models, catalogDefaultModel, preferences])
+    if (catalogLoaded && ownModels.length) saveModelCatalogCache(preferences, { models: ownModels, defaultModel: catalogDefaultModel })
+  }, [catalogLoaded, ownModels, catalogDefaultModel, preferences])
   const securityMode = !activeChat && securityModeOverride === null
     ? inheritedSecurityMode(agents, selectedAgent) : sessionSecurityMode
 
@@ -1004,7 +1016,11 @@ export default function WorkspaceApp({
   const selectWorkbenchTab = useCallback((view: WorkbenchView | null) => {
     setActiveWorkbenchView(view)
   }, [])
+  const host = useRuntimeHost(activeTransport, connection === 'online')
   const composerRuntime = useMemo(() => runtimeDirectory && {
+    // An open session stays where it runs, also in a Windows folder.
+    placeOf: (folder: string) => side && activeChat ? wslPlace(side) : wslFolder(folder) && host.place ? wslPlace(wslFolder(folder)!.distro) : host.place,
+    distributions: host.distributions,
     label: runtimeDirectory.label,
     icon: runtimeDirectory.icon,
     options: [
@@ -1013,7 +1029,7 @@ export default function WorkspaceApp({
     ],
     // Once a session exists it stays on its runtime.
     onSelect: !activeChat ? runtimeDirectory.select : undefined,
-  }, [runtimeDirectory, activeChat])
+  }, [runtimeDirectory, activeChat, host, side])
   const sidebarOverShader = selectedExternalView
     ? selectedExternalView.background === 'shader'
     : activeView !== 'search' && (activeView !== 'sessions' || activeChat === null)
@@ -1190,6 +1206,7 @@ export default function WorkspaceApp({
                   {/* The tool's code loads in a moment; the tool then shows its own skeleton. */}
                   <Suspense fallback={<div role="status" aria-label="Loading workspace tool" className="flex-1" />}>
                     <WorkspaceWorkbench
+                      key={side ?? ''}
                       view={view}
                       active={workbenchOpen && activeWorkbenchView === view}
                       chatName={activeChat ?? ''}

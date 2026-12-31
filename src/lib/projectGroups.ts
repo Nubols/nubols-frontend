@@ -1,4 +1,5 @@
 import type { ChatSession } from './api'
+import { wslFolder } from './wslFolder'
 
 /** The user's saved sidebar order: session names and project keys, first to last. */
 export interface SidebarOrder {
@@ -12,6 +13,9 @@ export interface ProjectGroup {
   path: string
   chats: ChatSession[]
 }
+
+/** Its sessions run in WSL, on a computer whose others run on Windows. */
+export const groupInWsl = (group: ProjectGroup) => Boolean(wslFolder(group.path)) || (group.chats.length > 0 && group.chats.every(chat => chat.wsl))
 
 function normalizePath(path?: string): string {
   return (path ?? '').replace(/\\/g, '/').replace(/\/+$/, '')

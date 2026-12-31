@@ -6,7 +6,7 @@ import { AgentCatalogContext } from '#nubols/hooks/agentCatalog'
 import { formatName } from './formatName'
 import { RunSpinner } from '../ui/run-spinner'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
-import { chatFamilies, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
+import { chatFamilies, groupInWsl, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
 import { hold, layoutRect } from '#nubols/lib/dragHold'
 import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, type DropResult } from '#nubols/components/layout/sidebarDnd'
 import { arrayMove } from '@dnd-kit/sortable'
@@ -520,6 +520,7 @@ const SessionTree = memo(function SessionTree({ runtimeId, chats, chatsLoading, 
                           : <FolderOpen size={ICON_SIZE} className="text-white/45" />}
                       </span>
                       <span className="truncate">{group.label}</span>
+                      {groupInWsl(group) && <span className="ml-1.5 shrink-0 text-ui-sm font-normal text-[var(--color-text-disabled)]">WSL</span>}
                     </Button>
                 </RowSideTooltip>
 

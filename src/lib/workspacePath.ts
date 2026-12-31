@@ -1,3 +1,5 @@
+import { shownFolder } from './wslFolder'
+
 export const DEFAULT_WORKSPACE_ROOT = '/home/nubols/workspace'
 
 export function projectDirectoryLabel(cwd: string, workspaceRoot?: string): string {
@@ -28,20 +30,24 @@ export interface ResolvedWorkspaceDirectory {
   relativePath: string
 }
 
+/** Also C:\\ and \\\\server, for a runtime on Windows. */
+const isAbsolutePath = (path: string) => /^([\\/]|[a-z]:([\\/]|$))/i.test(path)
+
+/** As its own system names it: /home/me also for a folder in WSL, C:/Users/me on Windows. */
 function normalizeAbsolutePath(path: string): string {
   const parts: string[] = []
-  for (const part of path.replace(/\\/g, '/').split('/')) {
+  for (const part of shownFolder(path).replace(/\\/g, '/').split('/')) {
     if (!part || part === '.') continue
     if (part === '..') parts.pop()
     else parts.push(part)
   }
-  return `/${parts.join('/')}`
+  return /^[a-z]:$/i.test(parts[0] ?? '') ? parts.join('/') : `/${parts.join('/')}`
 }
 
 export function resolveWorkspaceDirectory(path: string, workspaceRoot: string): ResolvedWorkspaceDirectory {
   const root = normalizeAbsolutePath(workspaceRoot || DEFAULT_WORKSPACE_ROOT)
   const requested = path.trim() || root
-  const absolutePath = normalizeAbsolutePath(requested.startsWith('/') ? requested : `${root}/${requested}`)
+  const absolutePath = normalizeAbsolutePath(isAbsolutePath(requested) ? requested : `${root}/${requested}`)
   const prefix = root === '/' ? '/' : `${root}/`
   if (absolutePath !== root && !absolutePath.startsWith(prefix)) {
     throw new Error(`Choose a directory inside ${root}`)
@@ -74,14 +80,14 @@ export function workspaceFileLink(href: string, cwd: string | undefined, workspa
   // Drop a line or column suffix first, so "README.md:3" is not read as a scheme.
   target = target.replace(/(:\d+){1,2}$/, '')
   if (/^file:/i.test(target)) target = target.replace(/^file:(\/\/)?/i, '')
-  else if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return null
+  else if (/^[a-z][a-z0-9+.-]+:/i.test(target)) return null
   try { target = decodeURIComponent(target) } catch { /* keep it as written */ }
   target = target.replace(/[?#].*$/, '')
   if (!target || target.endsWith('/')) return null
   const root = normalizeAbsolutePath(workspaceRoot || DEFAULT_WORKSPACE_ROOT)
   const folder = initialWorkspaceDirectory(cwd, root).absolutePath
   try {
-    const file = resolveWorkspaceDirectory(target.startsWith('/') ? target : `${folder}/${target}`, root)
+    const file = resolveWorkspaceDirectory(isAbsolutePath(target) ? target : `${folder}/${target}`, root)
     return file.relativePath === '.' ? null : file.relativePath
   } catch {
     return null

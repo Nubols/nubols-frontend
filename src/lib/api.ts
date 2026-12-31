@@ -1,3 +1,4 @@
+import { pathInWsl, windowsPath } from './wslFolder'
 import type { SidebarOrder } from './projectGroups'
 import { batchText } from './batchText'
 import {
@@ -16,9 +17,29 @@ let commandsRequest: Promise<RuntimeCommand[]> | null = null
  * a time, so container addresses and credentials never enter the UI contract.
  */
 export function configureRuntimeTransport(nextTransport: RuntimeTransport): void {
+  // Set again at every render: only another runtime forgets the side.
+  if (transport !== nextTransport) wslSide = undefined
   transport = nextTransport
   commandsRequest = null
 }
+
+// On Windows a session in a WSL folder runs in that distribution. Requests that
+// name a chat find it by themselves; these name no chat.
+let wslSide: string | undefined
+const ON_SIDE = /^\/(commands|changes|workspace|files)(?=[/?]|$)/
+
+/** The distribution the open session, or the folder chosen for a new one, is in. */
+export function setRuntimeSide(distro: string | undefined): void {
+  if (wslSide === distro) return
+  wslSide = distro
+  commandsRequest = null
+}
+const onSide = (path: string, distro: string | undefined) => distro ? `${path}${path.includes('?') ? '&' : '?'}wsl=${encodeURIComponent(distro)}` : path
+
+/** A path of the open session as this computer's own programs open it. */
+export const pathOnComputer = (path: string) => wslSide && /^\/(?!\/)/.test(path) ? windowsPath(path, wslSide) : path
+/** A file chosen on this computer as the open session opens it. */
+export const pathInSession = (path: string) => wslSide ? pathInWsl(path, wslSide) : path
 
 /** The runtime these requests go to. */
 export function runtimeTransport(): RuntimeTransport {
@@ -26,7 +47,7 @@ export function runtimeTransport(): RuntimeTransport {
 }
 
 function runtimeRequest(path: string, init?: RequestInit): Promise<Response> {
-  return transport.request(path, init)
+  return transport.request(ON_SIDE.test(path) ? onSide(path, wslSide) : path, init)
 }
 
 /** The JSON body of a successful response; failures throw with the runtime's error. */
@@ -47,7 +68,7 @@ export async function uploadAttachment(file: File, cwd = '.', signal?: AbortSign
     })
     if (!response.ok) throw new Error(`Attachment upload failed (${response.status}): ${await response.text()}`)
     const result = await response.json()
-    if (typeof result.path !== 'string' || !result.path.startsWith('/') || /[\r\n]/.test(result.path)) throw new Error('Invalid attachment path')
+    if (typeof result.path !== 'string' || !/^(\/|[a-z]:[\\/])/i.test(result.path) || /[\r\n]/.test(result.path)) throw new Error('Invalid attachment path')
     return result.path
   }, signal)
 }
@@ -367,10 +388,13 @@ export type RunStatusEvent =
   | { type: 'run_status'; action: 'started' | 'updated' | 'finished'; run: RunInfo }
   | { type: 'chat_title'; chat: string; display_name: string }
   | { type: 'chat_renamed'; previous: string; chat: string }
+  | { type: 'chats_changed' }
   | { type: 'chat_unread'; chat: string; unread: boolean }
 
 export interface ChatSession {
   name: string
+  /** The WSL distribution it runs in, on a Windows computer. */
+  wsl?: string
   display_name?: string
   agent?: string
   description?: string
@@ -398,6 +422,7 @@ export interface ChatSession {
 
 export interface SessionInfo {
   chat: string
+  wsl?: string
   agent?: string | null
   description?: string
   model: string
@@ -423,8 +448,8 @@ export type SecurityMode = 'default' | 'sandbox' | 'full'
 export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 export type ReasoningEffortChoice = ReasoningEffort | 'default'
 
-export async function fetchAgents(owner: RuntimeTransport = transport): Promise<AgentInfo[]> {
-  const data = await successJson(await owner.request('/agents'))
+export async function fetchAgents(owner: RuntimeTransport = transport, distro?: string): Promise<AgentInfo[]> {
+  const data = await successJson(await owner.request(onSide('/agents', distro)))
   const agents = Array.isArray(data.agents) ? data.agents as AgentInfo[] : []
   const defaultAgent = data.default as AgentInfo | undefined
   return defaultAgent ? [{ ...defaultAgent, name: 'Default' }, ...agents] : agents
@@ -667,8 +692,8 @@ export async function fetchPlanLimits(owner: RuntimeTransport = transport): Prom
   }
 }
 
-export async function fetchModels(owner: RuntimeTransport = transport): Promise<ModelCatalog> {
-  const res = await owner.request('/models')
+export async function fetchModels(owner: RuntimeTransport = transport, distro?: string): Promise<ModelCatalog> {
+  const res = await owner.request(onSide('/models', distro))
   if (!res.ok) throw new Error(`Failed to fetch models (${res.status})`)
   return res.json() as Promise<ModelCatalog>
 }

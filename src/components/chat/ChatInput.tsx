@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useKeyboardHeight } from '#nubols/hooks/useKeyboardHeight'
 import { usePhone } from '#nubols/hooks/usePhone'
 import { ArrowUp, Square, Paperclip, ChevronDown, Folder, LoaderCircle, Maximize2, Pause, SquareTerminal, SquareSlash, MessageSquare, Send, Pencil, Server } from 'lucide-react'
-import { uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
+import { pathInSession, uploadAttachment, deleteAttachment, fetchCommands, type QueueItem, type RuntimeCommand, type TerminalItem } from '#nubols/lib/api'
 import { isCommandMessage, matchingCommands, slashCommandToken } from '#nubols/lib/commandPalette'
 import { ImageStrip, StripItem } from '#nubols/components/chat/ImageStrip'
 import { cn } from '#nubols/lib/utils'
@@ -23,6 +23,7 @@ import { hookIcon } from '../../lib/hookPresentation'
 import { runningTerminalsSummary, runningTime, terminalLabel } from '../../lib/runningTerminals'
 import { editImageTokens, imageSpans } from '../../lib/imageInput'
 import { displayWorkspaceFolder, projectDirectoryLabel as projectLabel } from '../../lib/workspacePath'
+import { shownFolder, typedFolder, wslFolder } from '../../lib/wslFolder'
 import { FormMessage } from '#nubols/components/ui/form'
 import { SecurityModeSelect } from '#nubols/components/ui/security-mode-select'
 import { type AgentInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
@@ -185,6 +186,10 @@ export interface ComposerRuntime {
   icon?: ReactNode
   options?: { id: string; label: string; icon?: ReactNode; active: boolean }[]
   onSelect?: (id: string) => void
+  /** Where a session in this folder runs, on a Windows computer: "Windows", "Ubuntu (WSL)". */
+  placeOf?: (folder: string) => string | undefined
+  /** The WSL distributions whose folders it can use too, the default one first. */
+  distributions?: string[]
 }
 
 /** Kept as it is while a reply is written: only its own props redraw it. */
@@ -249,8 +254,12 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
   const [agentOpen, setAgentOpen] = useState(false)
   const [agentDetailsOpen, setAgentDetailsOpen] = useState(false)
   const [projectOpen, setProjectOpen] = useState(false)
-  const shownCwd = displayWorkspaceFolder(cwd, workspaceRoot)
+  const shownCwd = shownFolder(displayWorkspaceFolder(cwd, workspaceRoot))
   const [projectPath, setProjectPath] = useState(shownCwd)
+  // A Linux path belongs to the distribution in use, or to the default one.
+  const chosenFolder = typedFolder(projectPath, wslFolder(cwd)?.distro ?? runtime?.distributions?.[0])
+  const place = runtime?.placeOf?.(chosenFolder)
+  const machineLabel = runtime && (place ? `${runtime.label} · ${place}` : runtime.label)
   const [projectError, setProjectError] = useState('')
   const [projectPicking, setProjectPicking] = useState(false)
   const [commands, setCommands] = useState<RuntimeCommand[]>([])
@@ -555,7 +564,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
       if (files.length + picked.length > 10 || files.reduce((sum, file) => sum + file.size, 0) + picked.reduce((sum, entry) => sum + entry.file.size, 0) > 25 * 1024 * 1024) throw new Error('Maximum 10 files and 25 MiB total.')
       for (const { file, path } of picked) {
         localFiles.current.add(file)
-        uploadedPaths.current.set(file, path)
+        uploadedPaths.current.set(file, pathInSession(path))
       }
       setFiles(current => [...current, ...picked.map(entry => entry.file)])
       labelImages(picked.map(entry => entry.file).filter(isImageFile), false).insert()
@@ -813,7 +822,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
                       onSubmit={event => {
                         event.preventDefault()
                         setProjectError('')
-                        void onSwitchCwd(projectPath)
+                        void onSwitchCwd(chosenFolder)
                           .then(() => setProjectOpen(false))
                           .catch(error => setProjectError(error instanceof Error ? error.message : String(error)))
                       }}
@@ -821,14 +830,14 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
                     >
                       <div>
                         <p className="mobile-menu-label text-ui-sm font-semibold text-white/90">Session workspace</p>
-                        <p className="mobile-menu-description mt-1 text-ui-xs leading-relaxed text-white/45">Choose a folder or enter a path. Bash and file tools start here.</p>
+                        <p className="mobile-menu-description mt-1 text-ui-xs leading-relaxed text-white/45">{runtime?.distributions?.length ? 'The session runs where its folder is: on Windows or in WSL.' : 'Choose a folder or enter a path. Bash and file tools start here.'}</p>
                       </div>
                       {runtime && (runtime.onSelect && (runtime.options?.length ?? 0) > 1
                         ? <ContextSelect value={runtime.options!.find(option => option.active)?.id ?? ''} ariaLabel="Machine" side="bottom" surface="overlay" contentWidth="w-(--radix-popover-trigger-width)"
-                            options={runtime.options!.map(option => ({ value: option.id, label: option.label, icon: option.icon ?? <Server size={13} /> }))}
+                            options={runtime.options!.map(option => ({ value: option.id, label: option.active ? machineLabel ?? option.label : option.label, icon: option.icon ?? <Server size={13} /> }))}
                             onChange={id => { if (!runtime.options!.find(option => option.id === id)?.active) runtime.onSelect?.(id) }} />
-                        : <div aria-label={`Machine: ${runtime.label}`} className="ui-border-control flex h-(--control-height-sm) items-center gap-2 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-sm text-white/60 select-none">
-                            <span aria-hidden="true" className="shrink-0 text-white/40 [&>svg]:size-[15px]">{runtime.icon ?? <Server />}</span><span className="truncate">{runtime.label}</span>
+                        : <div aria-label={`Machine: ${machineLabel}`} className="ui-border-control flex h-(--control-height-sm) items-center gap-2 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-sm text-white/60 select-none">
+                            <span aria-hidden="true" className="shrink-0 text-white/40 [&>svg]:size-[15px]">{runtime.icon ?? <Server />}</span><span className="truncate">{machineLabel}</span>
                           </div>)}
                       <div className="flex gap-1.5">
                         <input
@@ -847,7 +856,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
                               void pickProjectDirectory()
                                 .then(async path => {
                                   if (!path) return
-                                  setProjectPath(path)
+                                  setProjectPath(shownFolder(path))
                                   await onSwitchCwd(path)
                                   setProjectOpen(false)
                                 })
