@@ -1013,8 +1013,8 @@ export async function stopTerminal(chatName: string, name: string): Promise<void
 }
 
 /** Sends a message while the chat is busy: it waits in the chat's queue. */
-export async function enqueueMessage(chatName: string, message: string): Promise<string> {
-  const data = await successJson(await runtimeRequest(`/chat/${encodeURIComponent(chatName)}/queue`, {
+export async function enqueueMessage(chatName: string, message: string, owner: RuntimeTransport = transport): Promise<string> {
+  const data = await successJson(await owner.request(`/chat/${encodeURIComponent(chatName)}/queue`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message }),
@@ -1142,6 +1142,22 @@ export function streamMessage(
     onError: error => { live.stop(); onError(error) },
   })
   return () => { live.stop(); subscription.cancel() }
+}
+
+/**
+ * Sends a chat's first message without showing the chat: done once the runtime
+ * has taken it. The turn goes on there.
+ */
+export function startChat(owner: RuntimeTransport, chatName: string, message: string,
+  options: { agent?: string; security_mode?: SecurityMode; reasoning_effort?: ReasoningEffort; model?: string }): Promise<void> {
+  return new Promise((resolve, reject) => {
+    owner.stream<SSEEvent>(`/chat/${encodeURIComponent(chatName)}`, {
+      init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, ...options }) },
+      onEvent: event => event.type === 'error' ? reject(new Error(event.message)) : resolve(),
+      onDone: resolve,
+      onError: reject,
+    })
+  })
 }
 
 // Reconnect to a turn that is still streaming on the server.

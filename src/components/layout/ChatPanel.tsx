@@ -13,8 +13,7 @@ import { usePhone } from '#nubols/hooks/usePhone'
 import { ChatInput } from '#nubols/components/chat/ChatInput'
 import { RunningTerminalsContext } from '#nubols/lib/runningTerminalsContext'
 import { PromptRail } from '#nubols/components/chat/PromptRail'
-import { ConnectionNotice } from '#nubols/components/chat/ConnectionNotice'
-import type { Connection } from '#nubols/hooks/useConnection'
+import { ConnectionNotice, type ConnectionState } from '#nubols/components/chat/ConnectionNotice'
 import { FOLLOW_BOTTOM_EVENT, ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
@@ -33,7 +32,7 @@ interface Props {
   older?: OlderMessages
   loading: boolean
   /** Shown over the composer while it is not 'online'. */
-  connection?: Connection
+  connection?: ConnectionState
   /** The chat's agent, model and security are not known yet. */
   settingsPending?: boolean
   streaming: boolean
@@ -48,6 +47,7 @@ interface Props {
   /** A turn is running (the user's or one the runtime started): new messages queue. */
   busy?: boolean
   queue?: QueueItem[]
+  queueNote?: string
   onSteerQueued?: (id: string) => Promise<void>
   onTakeBackQueued?: (id: string) => Promise<string>
   /** The chat's running terminals, shown above the composer. */
@@ -81,7 +81,7 @@ interface Props {
 
 const NO_TERMINALS: TerminalItem[] = []
 
-export function ChatPanel({ runtime, chatName, messages, rows = messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, approvalNote, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
+export function ChatPanel({ runtime, chatName, messages, rows = messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], queueNote, onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, approvalNote, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
   // chat synchronously so it cannot flash inside the empty-session layout.
   const visibleMessages = chatName ? messages : []
@@ -144,7 +144,8 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
   /** Over the box on a PC. On a phone the box is at the bottom, as in a chat, and this in the middle of the room above it. */
   const emptyTitle = (
     <AnimatePresence initial={initialEntrance}>
-      {showEmptyState && (!phone || composerHeight > 0) && (
+      {/* On a PC, messages that wait take its place over the box. */}
+      {showEmptyState && (phone ? composerHeight > 0 : !queue.length) && (
         <motion.div
           className={phone
               ? 'new-session-room pointer-events-none absolute inset-x-0 top-[calc(var(--page-top)+var(--page-button))] z-0 flex items-center justify-center px-6'
@@ -304,6 +305,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
             streaming={visibleStreaming}
             busy={busy}
             queue={queue}
+            queueNote={queueNote}
             onSteerQueued={onSteerQueued}
             onTakeBackQueued={onTakeBackQueued}
             terminals={terminals}

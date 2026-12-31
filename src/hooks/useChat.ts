@@ -4,7 +4,7 @@ import { onAppResume } from '#nubols/runtime/appResume'
 import { REPLAY_WINDOW_MS } from '#nubols/lib/streamReveal'
 import { noteOutline } from '#nubols/lib/chatOutline'
 import { tailCut } from '#nubols/lib/chatWindow'
-import { fetchChatPage, openChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, removeQueuedMessage, steerQueuedMessage, type ChatPage, type CommandOutputItem, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
+import { fetchChatPage, openChatPage, streamMessage, streamHookEvents, respondInput, reconnectStream, cancelChat, cancelRun, fetchQueue, fetchTerminals, stopTerminal, enqueueMessage, runtimeTransport, removeQueuedMessage, steerQueuedMessage, type ChatPage, type CommandOutputItem, type QueueItem, type TerminalItem, type ReasoningEffort, type RunInfo, type SecurityMode, type Message, type SSEEvent, type ToolDisplay } from '#nubols/lib/api'
 
 // ── Content block types ───────────────────────────────────────────────────────
 
@@ -546,6 +546,10 @@ function keptChatsOf(cacheKey?: string): KeptChats {
   return kept
 }
 
+/** A message on its way to the runtime, and those typed after it, which wait until it was taken. */
+interface Sending { chat: string; taken: Promise<void>; sent: Promise<void>; later: QueueItem[] }
+const LOCAL_QUEUE_ID = 'local-'
+
 export function useChat(chatName: string | null, activeRun: RunInfo | null = null,
   onCommandResult?: (name: string, command: string) => void, cacheKey?: string) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -564,6 +568,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const terminals = terminalState.chat === chatName ? terminalState.items : NO_TERMINALS
   const backgroundBusy = Boolean(chatName) && (busyChat === chatName || Boolean(activeRun && activeRun.chat === chatName))
   const abortRef        = useRef<(() => void) | null>(null)
+  const sendingRef      = useRef<Sending | null>(null)
   const chatNameRef     = useRef<string | null>(chatName)
   const hookMsgRef      = useRef<string | null>(null)
   const hookEventRef    = useRef<string | null>(null)
@@ -761,7 +766,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const steeredRef = useRef(new Set<string>())
   const withoutSteered = useCallback((items: QueueItem[]) => {
     for (const id of steeredRef.current) if (!items.some(item => item.id === id)) steeredRef.current.delete(id)
-    return items.filter(item => !steeredRef.current.has(item.id))
+    const later = sendingRef.current?.chat === chatNameRef.current ? sendingRef.current?.later ?? [] : []
+    return [...items.filter(item => !steeredRef.current.has(item.id)), ...later]
   }, [])
   const [resumeCount, setResumeCount] = useState(0)
   useEffect(() => onAppResume(() => {
@@ -1104,7 +1110,20 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     // While a turn runs, a new message waits in the chat's queue with hooks,
     // in arrival order, and shows above the composer until its turn.
     if ((streaming || backgroundBusy) && replaceLastUser === undefined) {
-      await enqueueMessage(name, text)
+      const first = sendingRef.current
+      if (first?.chat !== name) { await enqueueMessage(name, text); return }
+      // The message before it is still on its way, as while WSL opens. This one
+      // waits here, or it could arrive first.
+      const local: QueueItem = { id: `${LOCAL_QUEUE_ID}${uid()}`, kind: 'message', label: text, content: text, steer: false }
+      const runtime = runtimeTransport()
+      first.later.push(local)
+      setQueueState(prev => ({ chat: name, items: [...(prev.chat === name ? prev.items : []), local] }))
+      await first.taken
+      if (!first.later.includes(local)) return // taken back
+      // One after the other, in the order they were typed.
+      const sent = first.sent.catch(() => {}).then(async () => { await enqueueMessage(name, text, runtime) })
+      first.sent = sent
+      await sent.finally(() => setQueueState(prev => ({ ...prev, items: prev.items.filter(item => item.id !== local.id) })))
       return
     }
     if (replaceLastUser !== undefined) {
@@ -1153,11 +1172,19 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     setStreaming(true)
     setStreamOwner(name)
     activeAssistantIdRef.current = assistantId
+    let settle = () => {}
+    const sending: Sending = { chat: name, taken: new Promise(resolve => { settle = resolve }), sent: Promise.resolve(), later: [] }
+    sendingRef.current = sending
+    const isTaken = () => {
+      if (sendingRef.current === sending) sendingRef.current = null
+      settle()
+    }
 
-    abortRef.current = streamMessage(
+    const detach = streamMessage(
       name,
       text,
       (event: SSEEvent) => {
+        isTaken()
         if (activeAssistantIdRef.current !== assistantId) return
         if (chatNameRef.current !== name) return  // switched away — drop stale event
         if (event.type === 'user_accepted') {
@@ -1203,6 +1230,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         setMessages(prev => applyLiveContent(prev, assistantId, event))
       },
       () => {
+        isTaken()
         if (chatNameRef.current !== name) return  // switched away — don't touch state
         if (activeAssistantIdRef.current !== assistantId) return
         setStreamOwner(null)
@@ -1221,6 +1249,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
         } else void refreshSaved().catch(() => {})
       },
       (error: Error) => {
+        isTaken()
         if (chatNameRef.current !== name) return  // switched away — don't touch state
         if (activeAssistantIdRef.current !== assistantId) return
         setStreamOwner(null)
@@ -1247,6 +1276,8 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
       replaceLastUser,
       editIdentity,
     )
+    // Those that wait behind it still have to follow it when the user leaves.
+    abortRef.current = () => { if (sending.later.length) void sending.taken.then(detach); else detach() }
     return confirmation
   }, [chatName, streaming, backgroundBusy, handleUserInput, setStreamOwner, applyLatestPage])
 
@@ -1254,6 +1285,7 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
   const steerQueued = useCallback(async (id: string) => {
     const name = chatNameRef.current
     if (!name) return
+    if (id.startsWith(LOCAL_QUEUE_ID)) return // not at the runtime yet
     steeredRef.current.add(id)
     const item = queue.find(entry => entry.id === id && entry.kind === 'message')
     const pendingId = uid()
@@ -1278,6 +1310,14 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     const name = chatNameRef.current
     const item = queue.find(entry => entry.id === id && entry.kind === 'message')
     if (!name || !item) return ''
+    if (id.startsWith(LOCAL_QUEUE_ID)) {
+      const later = sendingRef.current?.later
+      const index = later?.findIndex(entry => entry.id === id) ?? -1
+      if (!later || index < 0) return ''
+      later.splice(index, 1)
+      setQueueState(prev => ({ ...prev, items: prev.items.filter(entry => entry.id !== id) }))
+      return item.content
+    }
     await removeQueuedMessage(name, id)
     return item.content
   }, [queue])
@@ -1304,8 +1344,14 @@ export function useChat(chatName: string | null, activeRun: RunInfo | null = nul
     }
     pendingEditRef.current?.()
     pendingEditRef.current = null
-    void cancelChat(name).catch(() => {})
-    abortRef.current?.()
+    // One still on its way is stopped once it is there.
+    const detach = abortRef.current
+    const onItsWay = sendingRef.current?.chat === name ? sendingRef.current : null
+    if (onItsWay) void onItsWay.taken.then(() => { detach?.(); return cancelChat(name) }).catch(() => {})
+    else {
+      void cancelChat(name).catch(() => {})
+      detach?.()
+    }
     abortRef.current = null
     setStreamOwner(null)
     setPendingInput(null)

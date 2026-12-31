@@ -49,7 +49,7 @@ import { fetchChat, forkChat } from '#nubols/lib/api'
 import { useRemembered } from '#nubols/hooks/useRemembered'
 import { persistRemembered } from '#nubols/lib/remembered'
 import { preloadProviders } from '#nubols/lib/providerStatus'
-import { configureRuntimeTransport, setRuntimeSide, fetchAgents, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo, type TerminalItem } from '#nubols/lib/api'
+import { configureRuntimeTransport, setRuntimeSide, startChat, enqueueMessage, fetchAgents, fetchRuntimeDefaults, fetchWorkspaceRoot, saveRuntimeDefaults, fetchMcps, fetchModels, fetchSession, setSessionAgent, setSessionCwd, setSessionModel, setSessionReasoningEffort, setSessionSecurityMode, type AgentInfo, type McpInfo, type ModelInfo, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo, type TerminalItem } from '#nubols/lib/api'
 import type { AgentTerminalRequest } from '#nubols/lib/agentTerminal'
 import { terminalLabel } from '#nubols/lib/runningTerminals'
 import type { ReviewChangeSelectionRequest } from '#nubols/lib/turnWorkspaceChanges'
@@ -60,6 +60,7 @@ import { FileLinkContext, WorkspacePathContext } from '#nubols/lib/fileLinks'
 import { settleViewport } from '#nubols/lib/iosViewport'
 import { workspaceFileLink } from '#nubols/lib/workspacePath'
 import { runsIn, wslPlace } from '#nubols/lib/wslFolder'
+import { useWaitingStarts } from '#nubols/hooks/useWaitingStarts'
 import { useRuntimeHost } from '#nubols/hooks/useRuntimePlace'
 import { useWslSetup } from '#nubols/hooks/useWslSetup'
 
@@ -293,7 +294,7 @@ export default function WorkspaceApp({
   const openChat = activeChat ? chats.find(chat => chat.name === activeChat) : undefined
   const side = activeChat ? sessionInfo?.wsl ?? openChat?.wsl : runsIn(pendingCwd, host)
   useLayoutEffect(() => { setRuntimeSide(side) }, [side, activeTransport])
-  const sideSetup = useWslSetup(activeTransport, side)
+  const { setup: sideSetup, opening: openingSide } = useWslSetup(activeTransport, side)
   const models = sideSetup?.models ?? ownModels
   const agents = useMemo(() => savedAgents.map(agent => agent.name === 'Default' && !agent.model
     ? { ...agent, model: (sideSetup ? sideSetup.defaultModel : catalogDefaultModel) || undefined } : agent), [sideSetup, savedAgents, catalogDefaultModel])
@@ -897,9 +898,46 @@ export default function WorkspaceApp({
 
   // ── Send ──────────────────────────────────────────────────────────────────────
 
+  const { waiting: waitingMessages, wait: waitToStart, takeBack: takeBackWaiting } = useWaitingStarts()
+  // The folder of the new chat on screen; nothing while another chat is.
+  const newFolder = useRef<string | null>(null)
+  useLayoutEffect(() => { newFolder.current = activeChat ? null : pendingCwd })
+  /** Sends the first messages of a new chat in WSL once WSL is open, wherever the user is by then. */
+  const startInWsl = useCallback((text: string, distro: string) => {
+    const name = generateChatName()
+    let session: SessionInfo | undefined
+    return waitToStart(pendingCwd, text, async () => {
+      if (pendingCwd === '.') await fetchModels(activeTransport, distro)
+      else session = await setSessionCwd(name, pendingCwd, activeTransport)
+    }, async texts => {
+      const here = () => owner.current === activeTransport && newFolder.current === pendingCwd
+      const open = () => {
+        newChatRef.current = name
+        setSessionInfo(session ?? null)
+        setActiveChat(name)
+        setSettingsChat(name)
+      }
+      const place = session && { cwd: session.cwd, workspace_root: session.workspace_root, cwd_updated_at_ms: session.cwd_updated_at_ms }
+      if (texts.length === 1 && here()) {
+        add(name, selectedAgent ?? undefined, place)
+        open()
+        return send(texts[0], name, selectedAgent ?? undefined, securityModeOverride ?? undefined,
+          reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
+      }
+      await startChat(activeTransport, name, texts[0], {
+        agent: selectedAgent ?? undefined, security_mode: securityModeOverride ?? undefined,
+        reasoning_effort: reasoningEffortOverride ?? undefined, model: modelOverride ?? undefined,
+      })
+      add(name, selectedAgent ?? undefined, place)
+      if (here()) open()
+      for (const next of texts.slice(1)) await enqueueMessage(name, next, activeTransport)
+    })
+  }, [activeTransport, add, modelOverride, pendingCwd, reasoningEffortOverride, securityModeOverride, selectedAgent, send, waitToStart])
+
   const handleSend = useCallback(async (text: string) => {
     if (owner.current !== activeTransport) return
     if (!activeChat) {
+      if (side) return startInWsl(text, side)
       const name = generateChatName()
       let initialSession: SessionInfo | undefined
       if (pendingCwd !== '.') {
@@ -919,7 +957,7 @@ export default function WorkspaceApp({
         reasoningEffortOverride ?? undefined, modelOverride ?? undefined)
     }
     return send(text)
-  }, [activeChat, add, send, selectedAgent, securityModeOverride, reasoningEffortOverride, modelOverride, pendingCwd, activeTransport])
+  }, [activeChat, add, send, selectedAgent, securityModeOverride, reasoningEffortOverride, modelOverride, pendingCwd, activeTransport, side, startInWsl])
 
   /** A message from the Agents page starts a chat with Configurer and opens it. */
   const handleConfigurerSend = useCallback((text: string) => {
@@ -1147,13 +1185,14 @@ export default function WorkspaceApp({
               rows={messageRows}
               older={olderMessages}
               loading={loading}
-              connection={connection === 'online' && !synced ? 'connecting' : connection}
+              connection={connection !== 'online' ? connection : openingSide || (!activeChat && waitingMessages.length > 0) ? 'opening-wsl' : synced ? 'online' : 'connecting'}
               settingsPending={Boolean(activeChat) && settingsChat !== activeChat}
               streaming={streaming}
               busy={busy}
-              queue={queue}
-              onSteerQueued={steerQueued}
-              onTakeBackQueued={takeBackQueued}
+              queue={activeChat ? queue : waitingMessages}
+              queueNote={activeChat ? undefined : 'sent when WSL is ready'}
+              onSteerQueued={activeChat ? steerQueued : undefined}
+              onTakeBackQueued={activeChat ? takeBackQueued : takeBackWaiting}
               terminals={terminals}
               onOpenTerminal={terminalItem ? openAgentTerminal : undefined}
               onStopTerminal={stopTerminal}

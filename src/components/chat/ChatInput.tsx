@@ -77,6 +77,8 @@ interface Props {
   busy?: boolean
   /** What waits to run next: the user's messages and hooks, in order. */
   queue?: QueueItem[]
+  /** When those are sent, if not after the reply. */
+  queueNote?: string
   onSteerQueued?: (id: string) => Promise<void>
   onTakeBackQueued?: (id: string) => Promise<string>
   /** The chat's running terminals (background commands, REPLs). */
@@ -125,8 +127,10 @@ function RunningTerminals({ items, onStop, onOpen }: { items: TerminalItem[]; on
 }
 
 /** The chat's queue above the composer, like the TUI's: your messages and hooks, in run order. */
-function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
+function QueueList({ items, note, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
   items: QueueItem[]
+  /** When they are sent. */
+  note: string
   onSteer?: (id: string) => void
   onTakeBack?: (id: string) => void
   /** A slash command typed during a reply; the composer sends it when the reply ends. */
@@ -135,7 +139,7 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
 }) {
   return (
     <div className="flex flex-col" aria-label="Queued">
-      <PanelHeading>Queued · runs after the current reply</PanelHeading>
+      <PanelHeading>Queued · {note}</PanelHeading>
       {heldCommand && (
         <PanelRow icon={<SquareSlash />}
           actions={<PanelIconButton label="Edit" onClick={() => onCancelHeld?.()}><Pencil /></PanelIconButton>}>
@@ -151,7 +155,7 @@ function QueueList({ items, onSteer, onTakeBack, heldCommand, onCancelHeld }: {
           meta={item.steer ? 'Next' : undefined}
           actions={item.steer ? undefined : (
             <>
-              <PanelIconButton label="Steer: send it into the current reply now" onClick={() => onSteer?.(item.id)}><Send /></PanelIconButton>
+              {onSteer && <PanelIconButton label="Steer: send it into the current reply now" onClick={() => onSteer(item.id)}><Send /></PanelIconButton>}
               <PanelIconButton label="Edit" onClick={() => onTakeBack?.(item.id)}><Pencil /></PanelIconButton>
             </>
           )}>
@@ -195,7 +199,7 @@ export interface ComposerRuntime {
 }
 
 /** Kept as it is while a reply is written: only its own props redraw it. */
-export const ChatInput = memo(function ChatInput({ runtime, overShader = false, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, onCommandListHeightChange, busy = streaming, queue = [], onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
+export const ChatInput = memo(function ChatInput({ runtime, overShader = false, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, onCommandListHeightChange, busy = streaming, queue = [], queueNote = 'runs after the current reply', onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
@@ -317,6 +321,8 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
     if (agentOpen) requestAnimationFrame(() => activeAgentRef.current?.focus())
   }, [agentOpen])
 
+  /** For text that did not come from typing. */
+  const fitSoon = useCallback(() => requestAnimationFrame(() => { if (textareaRef.current) fitTextarea(textareaRef.current, 240) }), [])
   const [heldCommand, setHeldCommand] = useState<string | null>(null)
   const submit = useCallback(() => {
     const text = value.trim()
@@ -343,13 +349,15 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
       await onSend(paths.length ? `${text}\n\nAttached files:\n${paths.join('\n')}` : text)
       for (const file of attachments ?? []) { uploadedPaths.current.delete(file); localFiles.current.delete(file); clipboardFiles.current.delete(file) }
     })().catch(error => {
-      setValue(text)
+      // What was typed since stays, after it.
+      setValue(typed => typed ? `${text}\n\n${typed}` : text)
+      fitSoon()
       if (attachments) setFiles(attachments)
       pastedImages.current = imageLabels
       nextImage.current = Math.max(1, ...[...imageLabels.values()].map(label => Number(label.match(/\d+/)?.[0]) + 1))
       setSendError(error instanceof Error ? error.message : String(error))
     })
-  }, [value, busy, uploading, files, onSend])
+  }, [value, busy, uploading, files, onSend, fitSoon])
 
   useEffect(() => {
     if (busy || !heldCommand) return
@@ -616,6 +624,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
     void onTakeBackQueued?.(id).then(text => {
       if (!text) return
       setValue(previous => previous ? `${previous}\n${text}` : text)
+      fitSoon()
       requestAnimationFrame(() => textareaRef.current?.focus())
     }).catch(() => {})
   }
@@ -656,7 +665,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
                         <PanelScroll className={panelMaxHeight}>
                           <div className="flex flex-col gap-[0.6em] pb-[0.45em] pt-[0.6em]">
                             {terminals.length > 0 && <RunningTerminals items={terminals} onStop={onStopTerminal} onOpen={onOpenTerminal} />}
-                            {(queue.length > 0 || heldCommand) && <QueueList items={queue} onSteer={id => void onSteerQueued?.(id).catch(() => {})} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
+                            {(queue.length > 0 || heldCommand) && <QueueList items={queue} note={queueNote} onSteer={onSteerQueued && (id => void onSteerQueued(id).catch(() => {}))} onTakeBack={takeBack} heldCommand={heldCommand} onCancelHeld={cancelHeld} />}
                           </div>
                         </PanelScroll>
                       </TooltipProvider>
