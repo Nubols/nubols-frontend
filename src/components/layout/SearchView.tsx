@@ -11,6 +11,7 @@ import { runtimeTransport, searchChats, type ChatSearchPage, type ChatSearchResu
 import { askMachines, firstResults, listNames, mergeResults } from '#nubols/lib/askMachines'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import { useKeyboardHeight } from '#nubols/hooks/useKeyboardHeight'
+import { KEYBOARD_GLIDE_MS, useKeyboardGlide } from '#nubols/hooks/useKeyboardGlide'
 import { usePhone } from '#nubols/hooks/usePhone'
 import { useOffline } from '#nubols/hooks/useConnection'
 import { useListedMachines } from '#nubols/hooks/useListedMachines'
@@ -56,6 +57,8 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const [retry, setRetry] = useState(0)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
+  /** Rows there is room for now. The results of a new size come a moment later. */
+  const [fits, setFits] = useState(5)
   const inputRef = useRef<HTMLInputElement>(null)
   const phone = usePhone()
   // The browser must not scroll to it.
@@ -72,18 +75,28 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
     if (!screen || !list) return
     setAbove(typing ? Math.max(0, Math.round(list.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop - (parseFloat(getComputedStyle(screen).scrollPaddingTop) || 0)) - 4) : 0)
   }, [typing])
-  useLayoutEffect(() => { if (above) screenRef.current?.scrollTo({ top: above }) }, [above, keyboard])
+  useKeyboardGlide(phone, screenRef, listRef, keyboard, above)
   const reducedMotion = useReducedMotion()
 
   useEffect(() => {
     const element = listRef.current
     if (!element) return
-    const resize = () => setPageSize(Math.min(100, Math.max(1, Math.floor(element.clientHeight / 72))))
+    let timer = 0, size = 0
+    const resize = () => {
+      const next = Math.min(100, Math.max(1, Math.floor(element.clientHeight / 72)))
+      if (next === size) return
+      window.clearTimeout(timer)
+      setFits(next)
+      // Those that no longer fit fade before they are gone.
+      if (phone && next < size) timer = window.setTimeout(() => setPageSize(next), KEYBOARD_GLIDE_MS)
+      else setPageSize(next)
+      size = next
+    }
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
+    return () => { window.clearTimeout(timer); observer.disconnect() }
+  }, [phone])
 
   useEffect(() => {
     const refresh = () => setRetry(current => current + 1)
@@ -141,7 +154,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
   const results = data?.chats ?? []
   // Of what the results are for, not of what is being typed.
   const pattern = useMemo(() => searchPattern(answered), [answered])
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize))
+  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / fits))
   const currentPage = Math.min(page, pages)
   // The first page, before any result arrived, shows as a skeleton.
   const firstLoad = busy && !data && !lastError
@@ -187,7 +200,7 @@ export function SearchView({ onSelectChat, onNewChat, revision = '', machines: l
           <motion.div className="flex h-full flex-col" key={currentPage} initial={reducedMotion ? false : { opacity: 0, y: 5 }}
             // While typing, the results stay as they are until the next ones are here.
             animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
-            {visible.map(chat => <article key={`${chat.machine ?? ''}/${chat.name}`} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name, chat.machine) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name, chat.machine) } }} className="group relative flex h-[72px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-4 max-sm:rounded-none max-sm:px-0 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
+            {visible.map((chat, index) => <article data-search-result data-beyond={index >= fits || undefined} inert={index >= fits} key={`${chat.machine ?? ''}/${chat.name}`} role="button" tabIndex={busy ? -1 : 0} aria-disabled={busy} onClick={() => { if (!busy) onSelectChat(chat.name, chat.machine) }} onKeyDown={event => { if (!busy && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onSelectChat(chat.name, chat.machine) } }} className="group relative flex h-[72px] w-full min-w-0 shrink-0 cursor-pointer items-center gap-3 rounded-xl px-4 max-sm:rounded-none max-sm:px-0 text-left transition-none after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[var(--color-border-subtle)] last:after:hidden hover:bg-[var(--color-surface-hover)] hover:after:opacity-0 [&:has(+article:hover)]:after:opacity-0 sm:gap-4 sm:px-5">
               <MessageSquare size={18} className="shrink-0 max-sm:hidden text-[var(--color-text-disabled)]" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium"><Marked text={displayChatTitle(chat.display_name || chat.name)} pattern={pattern} /></div>

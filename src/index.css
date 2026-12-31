@@ -2056,6 +2056,16 @@ html[data-theme='light'] .settings-sheet {
   opacity: 1;
   transition-delay: 120ms; /* one word at a time */
 }
+/* The keyboard takes the room of the last results, and gives it back. */
+@media (width < 640px) {
+  [data-search-result] {
+    transition: opacity 180ms ease-out;
+    @starting-style { opacity: 0; }
+  }
+}
+[data-search-result][data-beyond] {
+  opacity: 0;
+}
 [data-page-layout][data-searching] [data-sidebar-search] {
   visibility: hidden;
 }

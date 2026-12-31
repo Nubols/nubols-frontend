@@ -5,7 +5,8 @@ import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/componen
 import type { SwipedDrawer } from '#nubols/lib/drawerSwipe'
 
 const FADE_MS = 300
-const EASE = 'cubic-bezier(0.22,1,0.36,1)'
+/** Even from start to end, so that the field is seen to grow and shrink. */
+const EASE = 'cubic-bezier(0.4,0,0.2,1)'
 
 /**
  * Search on a phone: a screen that appears over the open sidebar, around its
