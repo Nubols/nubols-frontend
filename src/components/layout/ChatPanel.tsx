@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { MessageList, type OlderMessages } from '#nubols/components/chat/MessageList'
@@ -19,6 +19,7 @@ import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import { ShieldAlert, Check, X, ShieldCheck, CircleHelp } from 'lucide-react'
 import { PanelCallout, PanelRow, PanelScroll, panelMaxHeight } from '#nubols/components/chat/ComposerPanel'
+import { commandDescription, commandText } from '#nubols/lib/toolPresentation'
 import { cn } from '#nubols/lib/utils'
 
 interface Props {
@@ -92,11 +93,17 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
   const permissionTool = visiblePendingInput
     ? visibleMessages.flatMap(message => message.blocks).reverse().find(block => block.type === 'tool_call' && block.result === undefined)
     : null
+  // What the agent says the command is for: from the call that has this very command, as several can wait.
+  const approvalPurpose = visiblePendingInput ? visibleMessages.flatMap(message => message.blocks).reduce((purpose, block) => {
+    if (block.type !== 'tool_call' || block.result !== undefined) return purpose
+    const command = commandText(block.args)
+    return command && visiblePendingInput.prompt.trimEnd().endsWith(`: ${command}`) ? commandDescription(block.name, block.args) : purpose
+  }, '') : ''
   const priorityPanel = useMemo(() => visiblePendingInput
     ? visiblePendingInput.options.length === 2 || visiblePendingInput.options[1] === 'Yes, and auto-accept for this turn'
-      ? <ConfirmBanner pending={visiblePendingInput} note={approvalNote} onRespond={onRespond} />
-      : <OptionPicker pending={visiblePendingInput} onRespond={onRespond} />
-    : undefined, [visiblePendingInput, approvalNote, onRespond])
+      ? <ConfirmBanner pending={visiblePendingInput} purpose={approvalPurpose} note={approvalNote} onRespond={onRespond} />
+      : <OptionPicker pending={visiblePendingInput} purpose={approvalPurpose} onRespond={onRespond} />
+    : undefined, [visiblePendingInput, approvalPurpose, approvalNote, onRespond])
   const isEmpty = visibleMessages.length === 0 && !visibleLoading
   const showEmptyState = isEmpty && !compactEmpty
   const reduceMotion = useReducedMotion()
@@ -109,13 +116,23 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
   /** The panel now above the composer: the command list covers the others. */
   const drawerHeight = commandListHeight || approvalHeight
   // The room kept under the chat for the panel above the composer (queue,
-  // terminals, approvals). While a turn runs it only grows: a queued message
-  // leaving the panel turns into a chat row of about the same height, so
-  // shrinking the room as well moved the chat down while that row and the
-  // stream moved it up. It shrinks once, smoothly, when the turn is over.
+  // terminals, approvals). It closes with the panel, but for a queued message
+  // that leaves it: that turns into a chat row of about the same height, and
+  // giving the room back as well moved the chat down while that row and the
+  // stream moved it up. That room is kept while a turn runs, and what the chat
+  // adds goes into it, so nothing moves until it is used up.
   const [heldPanelHeight, setHeldPanelHeight] = useState(0)
   // Queued messages count too: between two of them the turn is briefly not busy.
-  const holdPanel = busy || queue.length > 0
+  const turnRuns = busy || queue.length > 0
+  const [queueLeft, setQueueLeft] = useState(false)
+  const [queueLength, setQueueLength] = useState(queue.length)
+  if (queueLength !== queue.length) {
+    setQueueLength(queue.length)
+    if (queue.length < queueLength) setQueueLeft(true)
+  }
+  // An answered approval leaves nothing in its place.
+  if (queueLeft && (!turnRuns || visiblePendingInput)) setQueueLeft(false)
+  const holdPanel = queueLeft && turnRuns
   const panelReserve = holdPanel ? Math.max(heldPanelHeight, approvalHeight) : approvalHeight
   // Only giving room back is animated: new room is there at once, so a chat at
   // its end can move up with the panel instead of ending up behind it.
@@ -139,6 +156,35 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
     observer.observe(composer)
     return () => observer.disconnect()
   }, [])
+
+  const rowsRef = useRef<HTMLDivElement>(null)
+  /** The rows' height as last drawn. */
+  const rowsHeight = useRef(0)
+  useEffect(() => {
+    if (!rowsRef.current || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(entries => { rowsHeight.current = (entries[0].target as HTMLElement).offsetHeight })
+    observer.observe(rowsRef.current)
+    return () => observer.disconnect()
+  }, [visibleLoading])
+  // What this render adds goes into the kept room before anything is drawn: a
+  // frame later the chat would go up and back.
+  useLayoutEffect(() => {
+    if (!holdPanel || !heldPanelHeight || !rowsRef.current) return
+    const added = rowsRef.current.offsetHeight - rowsHeight.current
+    rowsHeight.current += added
+    if (added > 0) setHeldPanelHeight(held => Math.max(0, held - added))
+  }, [rows, holdPanel, heldPanelHeight])
+  // New room is there at once, and a chat at its end already scrolled up for it
+  // (MessageList). It is shown sliding up from where it was, with the panel.
+  const lastReserve = useRef(panelReserve)
+  useLayoutEffect(() => {
+    const grown = panelReserve - lastReserve.current
+    lastReserve.current = panelReserve
+    const viewport = viewportRef.current
+    if (grown <= 0 || reduceMotion || !viewport || viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 2) return
+    rowsRef.current?.animate?.([{ transform: `translateY(${Math.min(grown, viewport.scrollTop)}px)` }, { transform: 'none' }],
+      { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', composite: 'add' })
+  }, [panelReserve, reduceMotion])
 
   const overlapComposer = !showEmptyState && !compactEmpty
   /** Over the box on a PC. On a phone the box is at the bottom, as in a chat, and this in the middle of the room above it. */
@@ -213,7 +259,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
                 </Skeleton>
               )}
               {!visibleLoading && (
-                <div className="relative z-10">
+                <div ref={rowsRef} className="relative z-10">
                   <ToolPermissionContext.Provider value={permissionTool?.type === 'tool_call' ? permissionTool : null}>
                     <RunningTerminalsContext.Provider value={terminals ?? NO_TERMINALS}>
                       <MessageList key={chatName ?? ''} messages={visibleRows} older={chatName ? older : undefined} bottomInset={composerHeight + panelReserve} working={busy} chatName={chatName ?? undefined} cwd={cwd} onFork={onFork} onEdit={onEdit} onOpenReviewChange={onOpenReviewChange} />
@@ -363,13 +409,13 @@ function splitPrompt(prompt: string): { heading: string | null; body: string } {
 // The panel's parts (ComposerPanel): a callout for the question, rows for the
 // options, `control` buttons, all sized from the panel's type.
 
-function ApprovalCallout({ prompt, className }: { prompt: string; className?: string }) {
+function ApprovalCallout({ prompt, purpose, className }: { prompt: string; purpose?: string; className?: string }) {
   const { heading, body } = splitPrompt(prompt)
   // A question starts beside the title; what follows its first line goes below.
-  const [question, ...details] = heading ? [''] : body.trim().split('\n')
+  const [question, ...details] = heading ? [purpose ?? ''] : body.trim().split('\n')
   return (
     <PanelCallout className={className}
-      title={heading ?? <>Needs your answer<span className="ml-[0.75em] font-normal text-[var(--color-text-secondary)]">{question}</span></>}
+      title={<>{heading ?? 'Needs your answer'}{question && <span className="ml-[0.75em] font-normal text-[var(--color-text-secondary)]">{question}</span>}</>}
       // The shield tapers to a point, so centred it reads high; 0.08em (1px
       // at 13px) down lines its top up with the capitals'.
       icon={heading ? <ShieldAlert className="translate-y-[0.08em]" /> : <CircleHelp />}>
@@ -385,10 +431,13 @@ const approvalButton = 'control flex items-baseline whitespace-nowrap text-[0.92
 
 export function ConfirmBanner({
   pending,
+  purpose,
   note,
   onRespond,
 }: {
   pending: PendingInput
+  /** What the command is for, beside the title. */
+  purpose?: string
   /** Shown instead of the answers when they are given on another device. */
   note?: string
   onRespond: (choice: number) => void
@@ -403,7 +452,7 @@ export function ConfirmBanner({
     // would otherwise reach past its edge and be clipped.
     <div className={cn('flex flex-col gap-x-[var(--px)] gap-y-[var(--py)] pb-[var(--px)] pr-[var(--px)] pt-[var(--py)] sm:flex-row sm:items-end', panelMaxHeight)}>
       <PanelScroll className="min-h-0 min-w-0 flex-1">
-        <ApprovalCallout prompt={prompt} className="pl-[var(--px)]" />
+        <ApprovalCallout prompt={prompt} purpose={purpose} className="pl-[var(--px)]" />
       </PanelScroll>
       {note ? <p role="status" className="shrink-0 text-[0.92em] text-[var(--color-text-secondary)] max-sm:pl-[var(--px)]">{note}</p> : <div className="flex shrink-0 items-center justify-end gap-[0.25em] max-sm:pl-[var(--px)]">
         <button type="button" onClick={() => onRespond(0)}
@@ -429,16 +478,18 @@ export function ConfirmBanner({
 
 function OptionPicker({
   pending,
+  purpose,
   onRespond,
 }: {
   pending: PendingInput
+  purpose?: string
   onRespond: (choice: number) => void
 }) {
   const { prompt, options } = pending
   return (
     <PanelScroll className={panelMaxHeight}>
       <div className="pb-[calc(var(--py)/2)] pt-[var(--py)]">
-        <ApprovalCallout prompt={prompt} className="px-[var(--px)] pb-[calc(var(--py)/2)]" />
+        <ApprovalCallout prompt={prompt} purpose={purpose} className="px-[var(--px)] pb-[calc(var(--py)/2)]" />
         {options.map((label, i) => (
           <PanelRow key={i} marker={i + 1} onClick={() => onRespond(i)}>
             <span className="min-w-0 flex-1 truncate">{label}</span>
