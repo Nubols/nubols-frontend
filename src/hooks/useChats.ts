@@ -46,16 +46,22 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
   const [failed, setFailed] = useState(false)
   const [order, setOrder] = useState<SidebarOrder>(() => cached?.order ?? { chats: [], projects: [] })
   const deletedChats = useRef(new Set<string>())
+  const heard = useRef({ count: 0, runs: new Map<string, { at: number; run: ChatSession['run'] }>() })
   const { connection, status, connected, disconnected } = useConnection(cacheKey)
 
   const refresh = useCallback(async () => {
+    const asked = heard.current.count
     try {
       const list = await fetchChats(owner, AbortSignal.timeout(GIVE_UP_MS))
       setChats(previous => {
         const previousByName = new Map(previous.map(chat => [chat.name, chat]))
         return keepUnchanged(previous, list
           .filter(chat => !deletedChats.current.has(chat.name))
-          .map(chat => {
+          .map(listed => {
+            // Heard since the list was asked for: the list may be older, and
+            // would take away the question a session is waiting on.
+            const since = heard.current.runs.get(listed.name)
+            const chat = since && since.at > asked ? { ...listed, run: since.run } : listed
             const current = previousByName.get(chat.name)
             // A refresh can have started before a streamed title event was
             // persisted. Keep an optimistic "New chat" label or a streamed
@@ -142,6 +148,11 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
         return
       }
 
+      if (event.type === 'chats_changed') {
+        void refresh()
+        return
+      }
+
       if (event.type === 'chat_title') {
         setChats(prev => prev.map(chat =>
           chat.name === event.chat
@@ -169,6 +180,7 @@ export function useChats(owner?: RuntimeTransport, cacheKey?: string) {
       if (event.type !== 'run_status' || !event.run) return
 
       const { action, run } = event
+      heard.current.runs.set(run.chat, { at: ++heard.current.count, run: action === 'finished' ? null : run })
       setChats(prev => prev.map(chat =>
         chat.name === run.chat
           ? { ...chat, run: action === 'finished' ? null : run }
