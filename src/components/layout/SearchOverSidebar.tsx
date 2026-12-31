@@ -85,7 +85,8 @@ export function SearchOverSidebar({ swipeRef, onClosed, onLeave, children }: {
     <div ref={ground} aria-hidden="true" className="absolute inset-0 bg-[var(--color-surface-page)]" />
     <IconButton ref={button} data-search-back label="Back to the sidebar" variant="ghost" onClick={() => close('to sidebar')} className={`${mobileSidebarToggleButtonClassName} absolute left-4 top-(--page-top) z-30 !bg-[var(--color-surface-raised)]`}><ChevronLeft size={24} className="-ml-0.5" /></IconButton>
     {children(() => close('to page'))}
-    {/* With the keyboard the results start right below the clock; the line over them hides behind this. */}
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top,0px)] bg-[linear-gradient(var(--color-surface-page)_85%,transparent)]" />
+    {/* With the keyboard the results start right below the clock; the line over them hides behind this.
+        It comes and goes with them: over the sidebar it would be a dark strip. */}
+    <div aria-hidden="true" className="opacity-(--search-content) pointer-events-none absolute inset-x-0 top-0 z-20 h-[env(safe-area-inset-top,0px)] bg-[linear-gradient(var(--color-surface-page)_85%,transparent)]" />
   </div>
 }

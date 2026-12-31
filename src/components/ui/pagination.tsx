@@ -28,6 +28,8 @@ export function Pagination({ id, label, page, pages, onPage, className }: {
             {number === page && <motion.span
               aria-hidden="true"
               layoutId="selected-page-underline"
+              // It slides to another number, not after the pager when that moves (a keyboard).
+              layoutDependency={page}
               className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-[var(--color-text-primary)]"
               transition={{ duration: reducedMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
             />}
