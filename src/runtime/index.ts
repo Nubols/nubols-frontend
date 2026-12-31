@@ -33,6 +33,8 @@ export { CapabilityCountChip, MetadataChip } from '#nubols/components/ui/metadat
 export type { CapabilityCountChipProps, MetadataChipProps } from '#nubols/components/ui/metadata-chip'
 export { ContentContainer, PageHeader } from '#nubols/components/ui/layout'
 export { PageClose } from '#nubols/components/ui/page-close'
+export { PhonePage } from '#nubols/components/ui/phone-page'
+export { usePhone } from '#nubols/hooks/usePhone'
 export { ScrollArea } from '#nubols/components/ui/scroll-area'
 export type { ScrollAreaProps } from '#nubols/components/ui/scroll-area'
 export { ModelCompanyIcon, ModelSourceIcon } from '#nubols/components/ui/model-icon'

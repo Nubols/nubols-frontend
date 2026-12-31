@@ -1,9 +1,11 @@
-import { useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { BarChart3, BookOpen } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ContentContainer, PageHeader } from './components'
 import { WorkspaceCard } from '../components/ui/workspace-card'
 import { Badge } from '../components/ui/badge'
+import { PhonePage } from '../components/ui/phone-page'
+import { usePhone } from '../hooks/usePhone'
 import { UsageDashboard } from './UsageDashboard'
 import { DashboardMachinesContext, UsageRequestContext } from './dashboardRequest'
 import { allMachinesDataSource } from './allMachines'
@@ -36,7 +38,12 @@ export function PersonalDashboard({ active = true, dataSource, description = 'Yo
   }
   const [error, setError] = useState('')
   const reducedMotion = useReducedMotion()
-  useEffect(() => { onBackgroundChange?.(view === 'overview') }, [onBackgroundChange, view])
+  const phone = usePhone()
+  const overviewRef = useRef<HTMLDivElement>(null)
+  // On a phone, Usage is a page that covers the overview, also when it was opened from elsewhere.
+  const instead = view === 'usage' && !phone
+  const close = () => setView('overview')
+  useEffect(() => { onBackgroundChange?.(!instead) }, [onBackgroundChange, instead])
   const cards = [
     { id: 'usage', title: 'Usage', description: 'Tokens, model activity, and estimated costs.', icon: <BarChart3 size={15} />, onSelect: () => setView('usage') },
     { id: 'documentation', title: 'Documentation', description: 'Open product, runtime, API, and administration documentation.', icon: <BookOpen size={15} />, onSelect: () => {
@@ -45,9 +52,9 @@ export function PersonalDashboard({ active = true, dataSource, description = 'Yo
     } },
     ...additionalCards,
   ]
-  return <div data-workspace-surface={view === 'overview' ? 'shader' : 'page'} className={`relative h-full min-w-0 flex-1 overflow-hidden ${view === 'overview' ? 'bg-transparent' : 'bg-[var(--color-surface-page)]'}`} style={{ '--caption-scroll-inset': 'var(--desktop-titlebar-height,0px)' } as CSSProperties}>
-    <div className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
-      {view === 'usage' ? <MachinesUsage dataSource={dataSource} onClose={() => setView('overview')} /> : <ContentContainer asChild gutter="workspace" spacing="page" width="workspace">
+  return <div data-workspace-surface={instead ? 'page' : 'shader'} className={`relative h-full min-w-0 flex-1 overflow-hidden ${instead ? 'bg-[var(--color-surface-page)]' : 'bg-transparent'}`} style={{ '--caption-scroll-inset': 'var(--desktop-titlebar-height,0px)' } as CSSProperties}>
+    <div ref={overviewRef} className="caption-scroll-viewport h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
+      {instead ? <MachinesUsage dataSource={dataSource} onClose={close} /> : <ContentContainer asChild gutter="workspace" spacing="page" width="workspace">
         <motion.main
           key={active ? 'active' : 'inactive'}
           initial={reducedMotion ? false : { opacity: 0, y: 6, filter: 'blur(2px)' }}
@@ -62,13 +69,14 @@ export function PersonalDashboard({ active = true, dataSource, description = 'Yo
         </motion.main>
       </ContentContainer>}
     </div>
+    {phone && <PhonePage open={view === 'usage'} title="Usage" backLabel="Back to Dashboard" under={overviewRef} unsaved={false} onBack={close}><MachinesUsage inPage dataSource={dataSource} /></PhonePage>}
   </div>
 }
 
 const NONE: SettingsMachine[] = []
 
 /** The usage of all the machines the workspace lists, or of one of them. */
-function MachinesUsage({ dataSource, onClose }: { dataSource: UsageDataSource; onClose: () => void }) {
+function MachinesUsage({ dataSource, onClose, inPage }: { dataSource: UsageDataSource; onClose?: () => void; inPage?: boolean }) {
   const context = useContext(DashboardMachinesContext)
   const listed = context?.machines ?? NONE
   const current = context?.current
@@ -83,10 +91,10 @@ function MachinesUsage({ dataSource, onClose }: { dataSource: UsageDataSource; o
   })), [machines, offline, current, dataSource])
   const all = useMemo(() => sources.length > 1 ? allMachinesDataSource(sources) : null, [sources])
   const machineOf = useCallback((id: string) => machines.find(machine => machine.id === id), [machines])
-  if (!all) return <UsageDashboard dataSource={dataSource} onClose={onClose} />
+  if (!all) return <UsageDashboard dataSource={dataSource} onClose={onClose} inPage={inPage} />
   const machine = listed.find(item => item.id === chosen) ?? null
   const plans = machines.find(item => item.id === plansChosen) ?? machines.find(item => item.id === current) ?? machines[0]
-  return <UsageDashboard dataSource={sources.find(item => item.id === machine?.id)?.source ?? all} onClose={onClose}
+  return <UsageDashboard dataSource={sources.find(item => item.id === machine?.id)?.source ?? all} onClose={onClose} inPage={inPage}
     transport={machine?.transport} machineOf={machineOf}
     plansOf={{ id: plans.id, label: plans.label, transport: plans.transport, shown: plans.id === machine?.id,
       dataSource: sources.find(item => item.id === plans.id)!.source,

@@ -43,6 +43,8 @@ export interface UsageDashboardProps {
   comparisonLabel?: string
   comparisonDescription?: string
   onClose?: () => void
+  /** The page it is in has its title and its way back. */
+  inPage?: boolean
   /** Beside the title, to choose a machine. */
   machineMenu?: ReactNode
   /** Whose plan limits are asked; the machine in use by default. */
@@ -258,7 +260,7 @@ function ApiSection({ personal, several }: { personal: PersonalUsageResponse; se
   )
 }
 
-export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDescription = 'Usage across this group.', onClose, machineMenu, transport = runtimeTransport(), machineOf, plansOf }: UsageDashboardProps) {
+export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDescription = 'Usage across this group.', onClose, inPage = false, machineMenu, transport = runtimeTransport(), machineOf, plansOf }: UsageDashboardProps) {
   const cacheKey = dataSource.cacheKey
   const [rangeDays, setRangeDays] = useState<UsageRange>(30)
   const [metric, setMetric] = useState<UsageMetric>('tokens')
@@ -312,6 +314,82 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
     return () => controller.abort()
   }, [loadUsage])
 
+  const controls = <>
+    <Tabs value={String(rangeDays)} onValueChange={value => setRangeDays(Number(value) as UsageRange)}>
+      <TabsList aria-label="Usage period" variant="panel" size="compact">
+        {[7, 30, 90].map(days => (
+          <TabsTrigger key={days} value={String(days)} className="min-w-16 px-3">
+            {days} days
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+    <Button
+      variant="primary"
+      onClick={() => {
+        setRefreshTurns(turns => turns + 1)
+        setIsRefreshing(true)
+        void loadUsage()
+      }}
+      disabled={isRefreshing}
+    >
+      <RefreshCw
+        size={13}
+        style={{
+          transform: `rotate(${refreshTurns * 360}deg)`,
+          transition: 'transform 450ms cubic-bezier(0.4, 0, 0.2, 1)',
+        }}
+      />
+      Refresh
+    </Button>
+  </>
+  const content = <>
+    {usage.status === 'loading' && (
+      <Skeleton label="Loading usage">
+        <UsageOverview
+          personal={placeholderUsage(rangeDays)}
+          transport={transport}
+          organization={null}
+          comparisonLabel={comparisonLabel}
+          comparisonDescription={comparisonDescription}
+          metric={metric}
+          onMetricChange={setMetric}
+          breakdownMode={breakdownMode}
+          onBreakdownModeChange={setBreakdownMode}
+        />
+      </Skeleton>
+    )}
+    {usage.status === 'error' && (
+      <DashboardError message={usage.message} onRetry={() => void loadUsage()} />
+    )}
+    {usage.status === 'ready' && (
+      <motion.div
+        key={`${cacheKey}:${rangeDays}:${usageRevision}`}
+        initial={reduceMotion ? false : { opacity: 0.72, filter: 'blur(2px)' }}
+        animate={{ opacity: 1, filter: 'blur(0px)' }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <UsageOverview
+          personal={usage.personal}
+          organization={usage.organization}
+          machines={usage.machines}
+          machineOf={machineOf}
+          plansOf={plansOf}
+          transport={transport}
+          comparisonLabel={comparisonLabel}
+          comparisonDescription={comparisonDescription}
+          metric={metric}
+          onMetricChange={setMetric}
+          breakdownMode={breakdownMode}
+          onBreakdownModeChange={setBreakdownMode}
+        />
+      </motion.div>
+    )}
+  </>
+  if (inPage) return <>
+    <div className="mb-6 flex flex-wrap items-center justify-center gap-3">{machineMenu}{controls}</div>
+    {content}
+  </>
   return (
     <ContentContainer asChild gutter="workspace" spacing="page" width="workspace">
       <main>
@@ -319,81 +397,12 @@ export function UsageDashboard({ dataSource, comparisonLabel = '', comparisonDes
           title="Usage"
           aside={machineMenu}
           description="Track model activity across your sessions."
-          action={(
-            <div className="flex max-w-full flex-wrap items-center gap-3">
-              <Tabs value={String(rangeDays)} onValueChange={value => setRangeDays(Number(value) as UsageRange)}>
-                <TabsList aria-label="Usage period" variant="panel" size="compact">
-                  {[7, 30, 90].map(days => (
-                    <TabsTrigger key={days} value={String(days)} className="min-w-16 px-3">
-                      {days} days
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setRefreshTurns(turns => turns + 1)
-                  setIsRefreshing(true)
-                  void loadUsage()
-                }}
-                disabled={isRefreshing}
-              >
-                <RefreshCw
-                  size={13}
-                  style={{
-                    transform: `rotate(${refreshTurns * 360}deg)`,
-                    transition: 'transform 450ms cubic-bezier(0.4, 0, 0.2, 1)',
-                  }}
-                />
-                Refresh
-              </Button>
-              {onClose && <PageClose label="Back to Dashboard" onClick={onClose} />}
-            </div>
-          )}
+          action={<div className="flex max-w-full flex-wrap items-center gap-3">
+            {controls}
+            {onClose && <PageClose label="Back to Dashboard" onClick={onClose} />}
+          </div>}
         />
-
-        {usage.status === 'loading' && (
-          <Skeleton label="Loading usage">
-            <UsageOverview
-              personal={placeholderUsage(rangeDays)}
-              transport={transport}
-              organization={null}
-              comparisonLabel={comparisonLabel}
-              comparisonDescription={comparisonDescription}
-              metric={metric}
-              onMetricChange={setMetric}
-              breakdownMode={breakdownMode}
-              onBreakdownModeChange={setBreakdownMode}
-            />
-          </Skeleton>
-        )}
-        {usage.status === 'error' && (
-          <DashboardError message={usage.message} onRetry={() => void loadUsage()} />
-        )}
-        {usage.status === 'ready' && (
-          <motion.div
-            key={`${cacheKey}:${rangeDays}:${usageRevision}`}
-            initial={reduceMotion ? false : { opacity: 0.72, filter: 'blur(2px)' }}
-            animate={{ opacity: 1, filter: 'blur(0px)' }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <UsageOverview
-              personal={usage.personal}
-              organization={usage.organization}
-              machines={usage.machines}
-              machineOf={machineOf}
-              plansOf={plansOf}
-              transport={transport}
-              comparisonLabel={comparisonLabel}
-              comparisonDescription={comparisonDescription}
-              metric={metric}
-              onMetricChange={setMetric}
-              breakdownMode={breakdownMode}
-              onBreakdownModeChange={setBreakdownMode}
-            />
-          </motion.div>
-        )}
+        {content}
       </main>
     </ContentContainer>
   )
