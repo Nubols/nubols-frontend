@@ -1404,9 +1404,8 @@ const SessionItem = memo(function SessionItem({
   const [confirmOpen, setConfirmOpen] = useState(initialConfirmOpen)
   const [renaming, setRenaming] = useState(false)
   const agentName = chat.agent?.toLowerCase() === 'default' ? '' : (chat.agent ?? '')
-  // The catalog is the open session's; one in WSL has agents of its own.
   const known = useContext(AgentCatalogContext).find(item => item.name === agentName)
-  const agent = known && !chat.wsl ? known : { name: agentName, icon: chat.agent_icon ?? known?.icon, color: chat.agent_color ?? known?.color }
+  const agent = known ?? { name: agentName, icon: chat.agent_icon, color: chat.agent_color }
   const isSubagent = chat.kind === 'subagent'
   const pinned = (chat.pinned_at_ms ?? 0) > 0
   const displayName = isGeneratedChatName(chat.name)

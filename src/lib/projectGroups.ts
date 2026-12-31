@@ -1,7 +1,7 @@
 import type { RuntimeHost } from '#nubols/hooks/useRuntimePlace'
 import type { ChatSession } from './api'
 import { folderName } from './workspacePath'
-import { pathInWsl, shownFolder, windowsPath, wslFolder, wslPlace } from './wslFolder'
+import { pathInWsl, runsIn, shownFolder, windowsPath, wslFolder, wslPlace } from './wslFolder'
 
 /** The user's saved sidebar order: session names and project keys, first to last. */
 export interface SidebarOrder {
@@ -16,18 +16,13 @@ export interface ProjectGroup {
   chats: ChatSession[]
 }
 
-/** The runtime's own folder; with ":Ubuntu", the home folder there. */
+/** The runtime's own folder. */
 const WORKSPACE_KEY = '__workspace__'
-const workspaceKey = (distro?: string) => distro ? `${WORKSPACE_KEY}:${distro}` : WORKSPACE_KEY
 
-/**
- * Where a folder's sessions run, on a Windows computer; nothing on others.
- * Its runtime runs in one of them, and one on Windows may also use WSL.
- */
-export function groupPlace(group: Pick<ProjectGroup, 'key' | 'path' | 'chats'>, { place, distributions }: RuntimeHost): string | undefined {
-  if (place !== 'Windows' || !distributions.length || group.key === WORKSPACE_KEY) return place
-  const distro = wslFolder(group.path)?.distro ?? (group.chats.every(chat => chat.wsl) ? group.chats[0]?.wsl : undefined)
-  return distro ? wslPlace(distro) : place
+/** Where a folder's sessions run, on a Windows computer; nothing on others. */
+export function groupPlace(group: Pick<ProjectGroup, 'path'>, host: RuntimeHost): string | undefined {
+  const distro = runsIn(group.path, host)
+  return host.place === 'Windows' && distro ? wslPlace(distro) : host.place
 }
 
 /** A folder's full path as its own system writes it. */
@@ -57,8 +52,7 @@ export function projectGroups(chats: ChatSession[], order: SidebarOrder = { chat
     const cwd = normalizePath(projectOwner.cwd)
     const root = normalizePath(projectOwner.workspace_root)
     const isWorkspace = !cwd || !root || cwd === root
-    // WSL has a home folder of its own.
-    const key = isWorkspace ? workspaceKey(projectOwner.wsl) : cwd
+    const key = isWorkspace ? WORKSPACE_KEY : cwd
     let group = groups.get(key)
     if (!group) {
       group = {
@@ -125,7 +119,7 @@ export type KeptFolder = Pick<ProjectGroup, 'key' | 'label' | 'path'>
 export function keptFolderOn(folder: KeptFolder, { place, distributions }: RuntimeHost): KeptFolder | undefined {
   if (!place) return folder
   const distro = place === 'Windows' ? undefined : place.replace(/ \(WSL\)$/, '')
-  if (folder.key.startsWith(`${WORKSPACE_KEY}:`)) return distro ? undefined : distributions.includes(folder.key.slice(WORKSPACE_KEY.length + 1)) ? folder : undefined
+  if (folder.key.startsWith(`${WORKSPACE_KEY}:`)) return undefined // kept by an earlier version
   const linux = /^\/(?!\/)/.test(folder.path)
   if (folder.key === WORKSPACE_KEY) return linux === Boolean(distro) ? folder : undefined
   if (!distro && linux && !distributions.length) return undefined

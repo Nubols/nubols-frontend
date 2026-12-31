@@ -190,6 +190,8 @@ export interface ComposerRuntime {
   placeOf?: (folder: string) => string | undefined
   /** The WSL distributions whose folders it can use too, the default one first. */
   distributions?: string[]
+  /** The folder decides which of them, or Windows. */
+  byFolder?: boolean
 }
 
 /** Kept as it is while a reply is written: only its own props redraw it. */
@@ -830,7 +832,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
                     >
                       <div>
                         <p className="mobile-menu-label text-ui-sm font-semibold text-white/90">Session workspace</p>
-                        <p className="mobile-menu-description mt-1 text-ui-xs leading-relaxed text-white/45">{runtime?.distributions?.length ? 'The session runs where its folder is: on Windows or in WSL.' : 'Choose a folder or enter a path. Bash and file tools start here.'}</p>
+                        <p className="mobile-menu-description mt-1 text-ui-xs leading-relaxed text-white/45">{runtime?.distributions?.length && runtime.byFolder ? 'The session runs where its folder is: on Windows or in WSL.' : 'Choose a folder or enter a path. Bash and file tools start here.'}</p>
                       </div>
                       {runtime && (runtime.onSelect && (runtime.options?.length ?? 0) > 1
                         ? <ContextSelect value={runtime.options!.find(option => option.active)?.id ?? ''} ariaLabel="Machine" side="bottom" surface="overlay" contentWidth="w-(--radix-popover-trigger-width)"

@@ -13,13 +13,20 @@ export function runtimePlace(capabilities: unknown): string | undefined {
   return typeof host?.wsl === 'string' && host.wsl ? wslPlace(host.wsl) : undefined
 }
 
-/** The WSL distributions whose folders this runtime can also use, the default one first. */
+/** The WSL distributions whose folders this runtime can also use, the chosen one first. */
 export function runtimeDistributions(capabilities: unknown): string[] {
   const names = (capabilities as { host?: { distributions?: unknown } } | null)?.host?.distributions
   return Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string' && name !== '') : NONE
 }
 
-export interface RuntimeHost { place?: string; distributions: string[] }
+/** Which sessions go to WSL: those in its folders, none, or all. */
+export type RuntimeMode = 'folder' | 'windows' | 'wsl'
+export function runtimeMode(capabilities: unknown): RuntimeMode {
+  const mode = (capabilities as { host?: { mode?: unknown } } | null)?.host?.mode
+  return mode === 'windows' || mode === 'wsl' ? mode : 'folder'
+}
+
+export interface RuntimeHost { place?: string; distributions: string[]; mode?: RuntimeMode }
 const NONE: string[] = []
 const UNKNOWN: RuntimeHost = { distributions: NONE }
 
@@ -33,7 +40,7 @@ export function useRuntimeHost(transport: RuntimeTransport | undefined, reachabl
     if (!transport || !reachable || known.has(transport)) return
     let active = true
     void fetchRuntimeCapabilities(transport).then(capabilities => {
-      known.set(transport, { place: runtimePlace(capabilities), distributions: runtimeDistributions(capabilities) })
+      known.set(transport, { place: runtimePlace(capabilities), distributions: runtimeDistributions(capabilities), mode: runtimeMode(capabilities) })
       if (active) setRead(value => value + 1)
     }).catch(() => { /* asked again when it is reached again */ })
     return () => { active = false }

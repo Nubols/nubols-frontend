@@ -59,7 +59,7 @@ import { createHttpRuntimeTransport, type RuntimeTransport } from '#nubols/runti
 import { FileLinkContext, WorkspacePathContext } from '#nubols/lib/fileLinks'
 import { settleViewport } from '#nubols/lib/iosViewport'
 import { workspaceFileLink } from '#nubols/lib/workspacePath'
-import { wslFolder, wslPlace } from '#nubols/lib/wslFolder'
+import { runsIn, wslPlace } from '#nubols/lib/wslFolder'
 import { useRuntimeHost } from '#nubols/hooks/useRuntimePlace'
 import { useWslSetup } from '#nubols/hooks/useWslSetup'
 
@@ -263,7 +263,7 @@ export default function WorkspaceApp({
   const [activeChat, setActiveChat]       = useState<string | null>(initialChat)
   // Switching runtime mounts this workspace again with a chat already open.
   const [first] = useState(() => initialChat ? recallSettings(activeTransport, initialChat) : undefined)
-  const [chosenAgent, setSelectedAgent] = useState<string | null>(first?.agent ?? null)
+  const [selectedAgent, setSelectedAgent] = useState<string | null>(first?.agent ?? null)
   const [sessionSecurityMode, setSecurityMode]   = useState<SecurityMode>(first?.securityMode ?? 'default')
   const [securityModeOverride, setSecurityModeOverride] = useState<ExplicitSecurityMode | null>(first?.securityModeOverride ?? null)
   const [sessionInfo, setSessionInfo]     = useState<SessionInfo | null>(first?.session ?? null)
@@ -288,18 +288,17 @@ export default function WorkspaceApp({
   const [catalogLoaded, setCatalogLoaded]   = useState(Boolean(known.catalog))
   const [savedAgents, setAgents]          = useState<AgentInfo[]>(known.agents ?? [])
   // A Default agent without a model of its own runs with the catalog's.
-  // On Windows a session in a WSL folder uses the agents and models set up there.
+  // On Windows a session can run in WSL, with the models usable there.
   const host = useRuntimeHost(activeTransport, connection === 'online')
   const openChat = activeChat ? chats.find(chat => chat.name === activeChat) : undefined
-  const side = activeChat ? sessionInfo?.wsl ?? openChat?.wsl : host.distributions.length ? wslFolder(pendingCwd)?.distro : undefined
+  const side = activeChat ? sessionInfo?.wsl ?? openChat?.wsl : runsIn(pendingCwd, host)
   useLayoutEffect(() => { setRuntimeSide(side) }, [side, activeTransport])
   const sideSetup = useWslSetup(activeTransport, side)
   const models = sideSetup?.models ?? ownModels
-  const agents = useMemo(() => (sideSetup?.agents ?? savedAgents).map(agent => agent.name === 'Default' && !agent.model
+  const agents = useMemo(() => savedAgents.map(agent => agent.name === 'Default' && !agent.model
     ? { ...agent, model: (sideSetup ? sideSetup.defaultModel : catalogDefaultModel) || undefined } : agent), [sideSetup, savedAgents, catalogDefaultModel])
   // A new session keeps only the choices that exist there.
   const modelOverride = !activeChat && sideSetup && chosenModel && !sideSetup.models.some(item => item.slug === chosenModel) ? null : chosenModel
-  const selectedAgent = !activeChat && sideSetup && chosenAgent && !sideSetup.agents.some(item => item.name === chosenAgent) ? null : chosenAgent
   const [agentsLoaded, setAgentsLoaded]   = useState(Boolean(known.agents))
   // The runtime's subagents setting (off by default); null until loaded.
   const [subagents, setSubagents] = useState<boolean | null>(known.defaults ? known.defaults.subagents ?? false : null)
@@ -1018,9 +1017,9 @@ export default function WorkspaceApp({
     setActiveWorkbenchView(view)
   }, [])
   const composerRuntime = useMemo(() => runtimeDirectory && {
-    // An open session stays where it runs, also in a Windows folder.
-    placeOf: (folder: string) => activeChat ? side ? wslPlace(side) : host.place : wslFolder(folder) && host.distributions.length ? wslPlace(wslFolder(folder)!.distro) : host.place,
+    placeOf: (folder: string) => runsIn(folder, host) ? wslPlace(runsIn(folder, host)!) : host.place,
     distributions: host.distributions,
+    byFolder: host.mode === 'folder',
     label: runtimeDirectory.label,
     icon: runtimeDirectory.icon,
     options: [

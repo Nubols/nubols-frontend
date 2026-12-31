@@ -18,6 +18,12 @@ export function pathInWsl(path: string, distro: string): string {
   return drive ? `/mnt/${drive[1].toLowerCase()}/${drive[2].replace(/\\/g, '/')}` : path
 }
 
+/** The distribution a session in this folder runs in; nothing when it runs on Windows itself. */
+export function runsIn(folder: string | undefined, { distributions, mode }: { distributions: string[]; mode?: string }): string | undefined {
+  if (!distributions.length || mode === 'windows') return undefined
+  return wslFolder(folder)?.distro ?? (mode === 'wsl' ? distributions[0] : undefined)
+}
+
 export const wslPlace = (distro: string) => `${distro} (WSL)`
 
 /** A folder as people write it: a Linux path when it is in WSL. */
