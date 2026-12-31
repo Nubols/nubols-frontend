@@ -363,7 +363,7 @@ export function AgentsView({
       </div>}
       </div>
     </div>
-    {inPanel && <DocumentAside onSlot={setSlot} />}
+    {!phone && !narrow && <DocumentAside open={inPanel} onSlot={setSlot} />}
     </DocumentAsideContext.Provider>
     </TooltipProvider>
   )
@@ -503,7 +503,7 @@ function AgentBuilder({
     <DocumentEditor>
       <DocumentLayout aside={<div className="contents" inert={readOnly}>{settings}</div>}>
         <DocumentIdentity inert={readOnly}
-          icon={currentRuntime && <AgentIconPicker agent={draft} onChange={change => 'icon' in change ? onUpdate('icon', change.icon) : onUpdate('color', change.color)} className="size-10 [&>svg]:size-[18px]" />}
+          icon={currentRuntime && <AgentIconPicker agent={draft} onChange={change => 'icon' in change ? onUpdate('icon', change.icon) : onUpdate('color', change.color)} className="size-10 [&>svg]:size-[18px] sm:[&>svg]:size-6" />}
           name={editingName ? formatName(editingName) : draft.name}
           description={draft.description}
           nameDisabled={Boolean(editingName)}

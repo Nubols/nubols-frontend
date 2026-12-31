@@ -26,7 +26,7 @@ function clampWidth(value: number) {
  * or a capability being edited. Dragging its edge resizes it; the width is the
  * same for all of them, and kept.
  */
-export function SidePanel({ panelRef: outerRef, id, label, open, mobile = false, drawer = false, overShader = false, enter = false, children }: {
+export function SidePanel({ panelRef: outerRef, id, label, open, mobile = false, drawer = false, overShader = false, children }: {
   panelRef?: RefObject<HTMLDivElement | null>
   id: string
   label: string
@@ -36,8 +36,6 @@ export function SidePanel({ panelRef: outerRef, id, label, open, mobile = false,
   /** A swipe moves it. */
   drawer?: boolean
   overShader?: boolean
-  /** Comes with its page: it slides in once, and the page has its place from the start. */
-  enter?: boolean
   children: ReactNode
 }) {
   const [width, setWidth] = useState(() => {
@@ -126,7 +124,7 @@ export function SidePanel({ panelRef: outerRef, id, label, open, mobile = false,
       ref={panelRef}
       data-workbench-panel
       className={cn(
-        'relative h-full flex-shrink-0', enter && 'side-panel-enter',
+        'relative h-full flex-shrink-0',
         mobile ? 'fixed inset-y-0 right-0 z-50' : 'relative z-[1]',
       )}
       style={{

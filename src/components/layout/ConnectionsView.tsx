@@ -431,7 +431,7 @@ export function ConnectionsView({ mcps, onRefresh, chatFolders, runtimeFolder, o
       {feedback && <p className="mt-5 text-ui-sm text-[var(--color-status-danger)]">{feedback}</p>}
     </PhonePage>}
   </div>
-  {inPanel && <DocumentAside onSlot={setSlot} />}
+  {!phone && !narrow && <DocumentAside open={inPanel} onSlot={setSlot} />}
   </DocumentAsideContext.Provider>
 }
 

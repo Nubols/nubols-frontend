@@ -1,4 +1,4 @@
-import { useContext, forwardRef, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { useContext, useEffect, useState, forwardRef, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { DocumentAsideContext } from '#nubols/hooks/documentAside'
 import { SidePanel } from './side-panel'
@@ -57,7 +57,8 @@ export function DocumentIdentity({
         onChange={event => onDescriptionChange(event.target.value)}
         placeholder={descriptionPlaceholder}
         rows={1}
-        className="mt-4 block min-h-[3.5rem] w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-base leading-7 text-[var(--color-text-secondary)] outline-none [field-sizing:content] placeholder:text-[var(--color-text-disabled)]"
+        // On a PC the empty space around the text is part of it, to click on.
+        className="mt-4 block min-h-[3.5rem] w-full sm:-mx-1.5 sm:-mb-12 sm:mt-1 sm:min-h-[7.25rem] sm:w-[calc(100%+0.75rem)] sm:px-1.5 sm:pb-12 sm:pt-3 resize-none overflow-hidden border-0 bg-transparent p-0 text-base leading-7 text-[var(--color-text-secondary)] outline-none [field-sizing:content] placeholder:text-[var(--color-text-disabled)]"
       />}
     </div>
   )
@@ -159,10 +160,20 @@ export const DocumentInlineInput = forwardRef<HTMLInputElement, InputHTMLAttribu
  * Two columns when the editor is wide enough: the document (identity and body) on the left,
  * its settings in a panel on the right. Narrow screens stack them.
  */
-/** The settings of what a page edits, in a panel at its right, as a chat's tools. */
-export function DocumentAside({ onSlot }: { onSlot: (slot: HTMLElement | null) => void }) {
+/**
+ * The settings of what a page edits, in a panel at its right, as a chat's tools.
+ * It stays on the page while closed: opening, it makes room little by little, so
+ * the message box moves aside instead of jumping to its new width.
+ */
+export function DocumentAside({ open, onSlot }: { open: boolean; onSlot: (slot: HTMLElement | null) => void }) {
+  // A page that starts with it open slides it in too.
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShown(open))
+    return () => cancelAnimationFrame(frame)
+  }, [open])
   return (
-    <SidePanel id="document-settings" label="Settings" open enter>
+    <SidePanel id="document-settings" label="Settings" open={shown}>
       <ScrollArea className="h-full" viewportClassName="overscroll-contain [&>div]:!block" scrollbarClassName="!top-[var(--desktop-titlebar-height,0px)]">
         <aside ref={onSlot} aria-label="Settings" className="document-aside px-4 pb-8 pt-[calc(var(--desktop-titlebar-height,0px)+1.5rem)]" />
       </ScrollArea>
