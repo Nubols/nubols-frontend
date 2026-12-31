@@ -66,7 +66,7 @@ export function MachineMenu({ machines, value, onChange, of = 'Settings', all }:
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <button type="button" aria-label={`${of} of ${value?.label ?? 'all machines'}. Choose a machine`} aria-haspopup="listbox" aria-expanded={open}
-        className="-my-2 flex h-(--control-height-sm) min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] px-2 text-ui-md font-medium text-[var(--color-status-info)] outline-none transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
+        className="-my-2 flex h-(--control-height-sm) min-w-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] px-2 text-ui-md font-medium text-[var(--color-status-info)] outline-none transition-colors hover:bg-[var(--color-control-glass-hover)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
         <span aria-hidden="true" className="shrink-0 [&>svg]:size-[15px]">{value?.icon ?? <Server />}</span>
         <span className="truncate">{value?.label ?? 'All machines'}</span>
         <ChevronDown size={13} aria-hidden="true" className={cn('shrink-0 transition-transform duration-[var(--motion-duration-fast)]', open && 'rotate-180')} />
