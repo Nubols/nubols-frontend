@@ -19,6 +19,7 @@ import { Loader2, Copy, Check, ChevronDown, ChevronRight, ThumbsUp, ThumbsDown, 
 import { Children, createElement, isValidElement, memo, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { TOOL_ENTRANCE } from '#nubols/lib/toolMotion'
+import { steadyMarkdown } from '#nubols/lib/steadyMarkdown'
 import { CHUNK_SPREAD_MS, continueFadeTimeline, createFadeTimeline, rehypeWordFade, startWordFade, WORD_FADE_MS, type FadeTimeline } from '#nubols/lib/streamReveal'
 import ReactMarkdown from 'react-markdown'
 import { Button } from '#nubols/components/ui/button'
@@ -604,7 +605,8 @@ const mdComponents: React.ComponentProps<typeof ReactMarkdown>['components'] = {
   p: ({ children, node }) => {
     const content = node?.children.filter(child => child.type !== 'text' || child.value.trim())
     const isTitle = content?.length === 1 && content[0].type === 'element' && content[0].tagName === 'strong'
-    return <p className={cn('break-words [overflow-wrap:anywhere] last:mb-0', isTitle ? 'mt-4 mb-1.5 first:mt-0' : 'mb-3')}>{children}</p>
+    return <p className={cn('break-words [overflow-wrap:anywhere] last:mb-0', // Its top margin is a paragraph's: until its line ends, "**Total:** 3" looks like a title too.
+      isTitle ? 'mt-3 mb-1.5 first:mt-0' : 'mb-3')}>{children}</p>
   },
   strong: ({ children }) => <strong className="font-semibold text-white/95">{children}</strong>,
   em:     ({ children }) => <em className="italic text-white/80">{children}</em>,
@@ -663,7 +665,7 @@ function TextBlock({ content, streaming, replayUntil = 0 }: { content: string; s
   const reduceMotion = useReducedMotion()
   // Text that streamed stays in pieces until it unmounts, so its end does not rebuild it.
   const [streamed] = useState(streaming)
-  const markdown = normalizeMathDelimiters(content)
+  const markdown = normalizeMathDelimiters(streaming ? steadyMarkdown(content) : content)
   const containerRef = useRef<HTMLDivElement>(null)
   // Before paint: start the fade of each word span that is new (or was recreated).
   useLayoutEffect(() => {

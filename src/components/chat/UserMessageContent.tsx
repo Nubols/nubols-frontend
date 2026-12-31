@@ -54,7 +54,7 @@ export function UserMessageContent({ chat, content, steered }: { chat?: string; 
     {images.length > 0 && <div className="flex max-w-full flex-wrap justify-end gap-2">
       {images.map((image, index) => <ImagePreview key={index} src={image.url} label={image.label} className="size-20 rounded-xl border border-[var(--color-border-default)]" />)}
     </div>}
-    <div className="min-w-0 max-w-full type-scope text-surface rounded-xl bg-white/[0.08] [--pad:0.25] text-ui-lg leading-7 text-white/90">
+    <div className="min-w-0 max-w-full type-scope text-surface rounded-xl bg-white/[0.08] [--pad:0.25] px-[calc(var(--px)-0.125em)] text-ui-lg leading-7 text-white/90">
       {/* Not cn(): it would drop text-surface-copy as another text color. */}
       <div ref={textRef} data-command={command || undefined} className={`text-surface-copy max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${command ? 'text-[var(--color-data-series-1)]' : ''}`}>{parsed.text}</div>
       {!images.length && !pendingImages && parsed.names.length > 0 && <div className="flex flex-wrap gap-1.5 pb-2 pt-2">{parsed.names.map((name, index) => <span key={index} className="max-w-56 truncate rounded bg-[var(--color-surface-recessed)] px-2 py-1 text-xs text-[var(--color-text-muted)]">{name}</span>)}</div>}

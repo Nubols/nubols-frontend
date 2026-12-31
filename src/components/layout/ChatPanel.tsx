@@ -15,7 +15,7 @@ import { RunningTerminalsContext } from '#nubols/lib/runningTerminalsContext'
 import { PromptRail } from '#nubols/components/chat/PromptRail'
 import { ConnectionNotice } from '#nubols/components/chat/ConnectionNotice'
 import type { Connection } from '#nubols/hooks/useConnection'
-import { ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
+import { FOLLOW_BOTTOM_EVENT, ScrollToBottomButton } from '#nubols/components/chat/ScrollToBottomButton'
 import { type ChatMessage, type PendingInput } from '#nubols/hooks/useChat'
 import { type AgentInfo, type ModelInfo, type QueueItem, type TerminalItem, type ReasoningEffort, type ReasoningEffortChoice, type SecurityMode, type SessionInfo } from '#nubols/lib/api'
 import { ShieldAlert, Check, X, ShieldCheck, CircleHelp } from 'lucide-react'
@@ -295,7 +295,11 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
             overShader={!chatName}
             onPriorityPanelHeightChange={setApprovalHeight}
             onCommandListHeightChange={setCommandListHeight}
-            onSend={onSend}
+            onSend={(text, files) => {
+              // As the arrow over the box does: from here on the chat follows its end.
+              viewportRef.current?.dispatchEvent(new CustomEvent(FOLLOW_BOTTOM_EVENT))
+              return onSend(text, files)
+            }}
             onAbort={onAbort}
             streaming={visibleStreaming}
             busy={busy}

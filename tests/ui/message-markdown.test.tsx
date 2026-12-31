@@ -140,7 +140,7 @@ describe('assistant Markdown', () => {
     const markup = renderToStaticMarkup(<MessageBubble message={assistantMessage(
       'Introduction.\n\n**1. Check the workspace**\n\nRead the files with **care**.',
     )} />)
-    expect(markup).toContain('mt-4 mb-1.5 first:mt-0')
+    expect(markup).toContain('mt-3 mb-1.5 first:mt-0')
     expect(markup.match(/class="break-words \[overflow-wrap:anywhere\] last:mb-0 mb-3"/g)?.length).toBe(2)
   })
 

@@ -760,7 +760,11 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
 
           {/* Bottom toolbar */}
           <TooltipProvider delayDuration={0} disableHoverableContent>
-          <div className="flex min-w-0 items-center gap-1 px-2.5 pb-2.5 pt-1 sm:gap-2 sm:px-3 sm:pb-3">
+          <div
+            // Touching one of these would close a phone's keyboard first, and the box drops from under the finger before the tap counts. It closes after.
+            onMouseDown={event => { if (phone && writing && event.target instanceof Element && event.target.closest('button')) event.preventDefault() }}
+            onClick={event => { if (phone && event.target instanceof Element && event.target.closest('button')) textareaRef.current?.blur() }}
+            className="flex min-w-0 items-center gap-1 px-2.5 pb-2.5 pt-1 sm:gap-2 sm:px-3 sm:pb-3">
 
             <div className="flex w-0 min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain scrollbar-none [&>*]:shrink-0">
 

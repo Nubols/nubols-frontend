@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { FileDiff, Folder, List, PanelLeft, Terminal } from 'lucide-react'
+import { useKeyboardHeight } from '#nubols/hooks/useKeyboardHeight'
 import { cn } from '#nubols/lib/utils'
 import { IconButton, mobileSidebarToggleButtonClassName } from '#nubols/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '#nubols/components/ui/tooltip'
@@ -76,6 +77,8 @@ export function WorkbenchMenu({
   const { phone, rightRef } = useContext(SidebarDrawerContext)
   const change = useStable(onOpenChange)
   const drawer = phone && !hideToggle
+  // What is typed in a tool, such as the terminal's last line, stays above a phone's keyboard.
+  const keyboard = useKeyboardHeight(drawer && open, panelRef)
   const opened = useRef(open), at = useRef(0)
   /** Not through React: it follows a finger. It moves as a whole; a width would lay it all out again at each step. */
   const place = useCallback((shown: number, motion: boolean | number) => {
@@ -192,7 +195,7 @@ export function WorkbenchMenu({
           {hideToggle && <div aria-hidden="true" className="pointer-events-none h-(--strip) shrink-0 grow basis-[calc(var(--desktop-window-controls-width,0px)+0.5rem)]" />}
           </div>
         </div>
-        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div style={{ marginBottom: keyboard || undefined }} className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
           <div className={cn('absolute inset-0', activeView === null && 'invisible pointer-events-none')}>
             {children}
           </div>

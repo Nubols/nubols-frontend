@@ -22,10 +22,10 @@ export const selecting = () => {
   return document.getSelection()?.isCollapsed === false
 }
 
-/** Something under the finger that moves sideways itself: a wide table, a slider, a terminal, the cursor of a text being written. */
+/** Something under the finger that moves sideways itself: a wide table, a slider, the cursor of a text being written. */
 function movesItself(target: EventTarget | null, root: HTMLElement, direction: 1 | -1): boolean {
   if (!(target instanceof Element)) return true
-  if (target.closest('[data-no-swipe], [role="slider"], input[type="range"], .xterm')) return true
+  if (target.closest('[data-no-swipe], [role="slider"], input[type="range"]')) return true
   if (document.activeElement !== document.body && document.activeElement?.contains(target) && document.activeElement.matches('input, textarea, [contenteditable="true"]')) return true
   for (let element: Element | null = target; element && element !== root; element = element.parentElement) {
     const style = getComputedStyle(element)
@@ -34,6 +34,12 @@ function movesItself(target: EventTarget | null, root: HTMLElement, direction: 1
     if (more > 1 && /auto|scroll/.test(style.overflowX) && (direction === 1 ? element.scrollLeft > 0 : element.scrollLeft < more - 1)) return true
   }
   return false
+}
+
+/** A file with long lines is read back and forth: at its end, one swipe more does nothing. */
+const inWideFile = (target: EventTarget | null) => {
+  const file = target instanceof Element && target.closest('.cm-scroller')
+  return file && file.scrollWidth - file.clientWidth > 1
 }
 
 /**
@@ -70,7 +76,7 @@ export function drawerSwipe(root: HTMLElement, left: () => SwipedDrawer | null, 
       const { time, target } = from
       from = null
       if (Math.abs(x) < Math.abs(y) * 1.5 || !event.cancelable || movesItself(target, root, direction)) return
-      const found = event.timeStamp - time > HELD || selecting() ? null : drawerFor(direction)
+      const found = event.timeStamp - time > HELD || selecting() || inWideFile(target) ? null : drawerFor(direction)
       if (!found) {
         // Nothing moves sideways here: the browser would go back a page.
         event.preventDefault()
