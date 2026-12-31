@@ -36,12 +36,15 @@ import { Button, IconButton, desktopSidebarExpandButtonClassName } from '#nubols
 import { openContextMenu } from '#nubols/lib/contextMenu'
 import { ScrollArea } from '#nubols/components/ui/scroll-area'
 import type { Connection } from '#nubols/hooks/useConnection'
+import type { RuntimeTransport } from '#nubols/runtime/transport'
 import { type ChatSession } from '#nubols/lib/api'
 import { type RuntimeIdentityMenuItem, type RuntimeNavigationItem } from '#nubols/components/workspace/WorkspaceApp'
 
 interface Props {
   directory?: RuntimeDirectory
   /** Whether the current runtime answers, shown beside its name. */
+  /** The current runtime's. */
+  transport?: RuntimeTransport
   connection?: Connection
   chats: ChatSession[]
   /** The sessions are still loading: the list shows as a skeleton. */
@@ -625,7 +628,7 @@ function PeerSessions({ peer, tree, onOpen, onNewInProject }: {
   // Open by default, as the current runtime is: a runtime keeps its fold when
   // it becomes current or stops being so.
   const [open, setOpen] = useStoredState(`nubols.sidebar.runtime.${peer.id}.open`, true)
-  return <RuntimeSection label={peer.label} connection={data.status} unread={data.loading} open={open} onToggle={() => setOpen(value => !value)}>
+  return <RuntimeSection label={peer.label} transport={peer.transport} connection={data.status} unread={data.loading} open={open} onToggle={() => setOpen(value => !value)}>
     <SessionTree {...tree} runtimeId={peer.id} chats={data.chats} chatsLoading={data.loading} activeChat={null}
       onSelect={openChat} onNewInProject={newInProject} onDelete={data.remove} onDeleteProject={data.removeMany} onToggleHooks={data.toggleHooks}
       onRename={data.rename} onPin={data.pin} order={data.order} onReorder={data.reorder} onMove={data.move} />
@@ -647,7 +650,7 @@ let sidebarEntered = false
 const sidebarScroll = new Map<string, number>()
 
 /** Kept as it is while a reply is written: its props only change with the chats or the view. */
-export const Sidebar = memo(function Sidebar({ directory, connection = 'online', chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
+export const Sidebar = memo(function Sidebar({ directory, transport, connection = 'online', chats, chatsLoading = false, activeChat, onSelect, onNew, onNewInProject, onDelete, onDeleteProject, onToggleHooks, onRename, onPin, order, onReorder, onMove, activeView, onAgents, onConnections, onSearch, onSettings, brandLabel, identityLabel, identityInitial, identityMenuItems = [], onBrandSelect, externalNavigation, initialDeleteChat = null, overShader }: Props) {
   // On a phone it is a drawer, which `SidebarLayout` opens and closes.
   // In a narrow window it opens over the page, whatever was chosen in a wide one.
   const { phone, narrow: over, open: drawerOpen, setOpen: setDrawerOpen } = useContext(SidebarDrawerContext)
@@ -1000,7 +1003,7 @@ export const Sidebar = memo(function Sidebar({ directory, connection = 'online',
               ? <PeerSessions key={runtime.id} peer={runtime.peer} tree={treeShared}
                   onOpen={chat => directory!.open(runtime.id, chat)}
                   onNewInProject={directory!.startIn && (path => directory!.startIn!(runtime.id, path))} />
-              : <RuntimeSection key={runtime.id} label={directory?.label ?? 'Local'} connection={connection} unread={chatsLoading} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
+              : <RuntimeSection key={runtime.id} label={directory?.label ?? 'Local'} transport={transport} connection={connection} unread={chatsLoading} open={runtimeOpen} onToggle={() => setRuntimeOpen(value => !value)}>
                   <SessionTree {...treeShared} {...tree} runtimeId={directory?.id} chats={chats} chatsLoading={chatsLoading}
                     activeChat={activeChat} order={order} initialDeleteChat={initialDeleteChat} />
                 </RuntimeSection>)}

@@ -430,9 +430,13 @@ export async function fetchAgents(owner: RuntimeTransport = transport): Promise<
   return defaultAgent ? [{ ...defaultAgent, name: 'Default' }, ...agents] : agents
 }
 
+export async function fetchRuntimeCapabilities(owner: RuntimeTransport = transport): Promise<unknown> {
+  return successJson(await owner.request('/runtime/capabilities'))
+}
+
 /** The folder the runtime works in, when it reports one (managed workspaces do). */
 export async function fetchWorkspaceRoot(owner: RuntimeTransport = transport): Promise<string | undefined> {
-  const data = await successJson(await owner.request('/runtime/capabilities')) as
+  const data = await fetchRuntimeCapabilities(owner) as
     { runtime_metadata?: { paths?: { workspace?: unknown } }; workspace_root?: unknown }
   // The host's metadata (Cloud) first; a desktop runtime reports its own folder.
   const root = data.runtime_metadata?.paths?.workspace ?? data.workspace_root

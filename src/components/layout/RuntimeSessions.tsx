@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { StatusDot } from '#nubols/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '#nubols/components/ui/tooltip'
 import type { Connection } from '#nubols/hooks/useConnection'
+import { useRuntimePlace } from '#nubols/hooks/useRuntimePlace'
 import type { RuntimeTransport } from '#nubols/runtime/transport'
 
 export interface RuntimePeer {
@@ -47,9 +48,10 @@ export interface RuntimeDirectory {
  * follows only an open one. w-0 min-w-full: a long title
  * must not widen the scroll area, which would cut every row's faded edge.
  */
-export function RuntimeSection({ label, connection, unread, open, onToggle, children }: { label: string; connection: Connection; /** Its sessions were never read. */ unread: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
+export function RuntimeSection({ label, transport, connection, unread, open, onToggle, children }: { label: string; transport?: RuntimeTransport; connection: Connection; /** Its sessions were never read. */ unread: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const place = useRuntimePlace(transport, connection === 'online')
   return <section aria-label={label} className={open ? 'w-0 min-w-full pb-2' : 'w-0 min-w-full'}>
-    <RuntimeHeader label={label} connection={connection} open={open} onToggle={onToggle} />
+    <RuntimeHeader label={label} place={place} connection={connection} open={open} onToggle={onToggle} />
     <Collapse open={open}>{unread && connection === 'offline'
       ? <p className="ml-0.5 pl-[calc((var(--control-height-row)-15px)/2)] pr-3 pb-1 text-ui-sm leading-5 text-[var(--color-text-muted)]">Can’t reach it. Check that it’s on and awake.</p>
       : children}</Collapse>
@@ -90,10 +92,11 @@ export function ConnectionDot({ connection, label = STATUS[connection].label }: 
   </Tooltip>
 }
 
-export function RuntimeHeader({ label, connection, open, onToggle }: { label: string; connection: Connection; open: boolean; onToggle: () => void }) {
+export function RuntimeHeader({ label, place, connection, open, onToggle }: { label: string; /** Where its commands run, when that is not plain. */ place?: string; connection: Connection; open: boolean; onToggle: () => void }) {
   return <button type="button" onClick={onToggle} aria-expanded={open}
     className="group/runtime sidebar-row pl-[calc((var(--control-height-row)-15px)/2)] flex cursor-pointer items-center gap-1 text-left text-ui-md font-medium text-[var(--color-text-disabled)] select-none transition-colors hover:text-[var(--color-text-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--color-status-info)]">
     <span className="truncate">{label}</span>
+    {place && <span className="shrink-0 text-ui-sm font-normal">· {place}</span>}
     <ConnectionDot connection={connection} />
     {open
       ? <ChevronDown size={13} className="shrink-0 opacity-0 group-hover/runtime:opacity-100 group-focus-visible/runtime:opacity-100" />

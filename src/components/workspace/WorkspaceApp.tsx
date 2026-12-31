@@ -1047,6 +1047,7 @@ export default function WorkspaceApp({
         <SidebarLayout desktop={Boolean(onWorkspaceToolsChange)} search={phoneSearch ? searchView : null} onSearchClosed={closePhoneSearch} sidebar={<AgentCatalogContext.Provider value={agents}>
         <Sidebar
           directory={runtimeDirectory}
+          transport={activeTransport}
           connection={runtimeStatus}
           chats={chats}
           chatsLoading={chatsLoading}
