@@ -853,7 +853,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
                           value={projectPath}
                           onChange={event => setProjectPath(event.target.value)}
                           placeholder="path/to/project"
-                          className="ui-border-control h-(--control-height-sm) min-w-0 flex-1 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 font-mono text-ui-xs text-white/75 outline-none placeholder:text-white/25 focus:bg-[var(--color-surface-overlay-field-focus)]"
+                          className="ui-border-control h-(--control-height-sm) min-w-0 flex-1 rounded-lg bg-[var(--color-surface-overlay-field)] px-2.5 text-ui-sm text-white/75 outline-none placeholder:text-white/25 focus:bg-[var(--color-surface-overlay-field-focus)]"
                         />
                         {getRuntimeHostServices().chooseDirectory && (
                           <button
