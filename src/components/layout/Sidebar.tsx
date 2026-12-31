@@ -7,7 +7,7 @@ import { AgentCatalogContext } from '#nubols/hooks/agentCatalog'
 import { formatName } from './formatName'
 import { RunSpinner } from '../ui/run-spinner'
 import { HoverMenu, type HoverMenuItem } from '#nubols/components/ui/hover-menu'
-import { chatFamilies, groupPlace, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
+import { chatFamilies, groupPath, groupPlace, keptFolderOn, isPinned, moveChat, moveProject, previewMove, projectDragId, projectGroups, type ProjectGroup, type SidebarOrder } from '#nubols/lib/projectGroups'
 import { hold, layoutRect } from '#nubols/lib/dragHold'
 import { SidebarDnd, Sortable, SortableList, type DragHandle, type DragItem, type DropResult } from '#nubols/components/layout/sidebarDnd'
 import { arrayMove } from '@dnd-kit/sortable'
@@ -191,7 +191,8 @@ const SessionTree = memo(function SessionTree({ runtimeId, transport, connection
   const setClosedProjects = useCallback((update: (current: Set<string>) => Set<string>) => setClosedList(list => [...update(new Set(list))]), [setClosedList])
   const [confirmProject, setConfirmProject] = useState<string | null>(null)
   const folderPress = useLongPress()
-  const keptFolders = useKeptFolders(runtimeId)
+  const remembered = useKeptFolders(runtimeId)
+  const keptFolders = useMemo(() => remembered.flatMap(folder => keptFolderOn(folder, host) ?? []), [remembered, host])
   const groupedChats = useMemo(
     () => chatsLoading ? projectGroups(PLACEHOLDER_CHATS, order) : projectGroups(chats, order, keptFolders),
     [chats, chatsLoading, order, keptFolders])
@@ -388,7 +389,7 @@ const SessionTree = memo(function SessionTree({ runtimeId, transport, connection
     ...(onNewInProject ? [{ label: 'New session here', icon: <SquarePen size={14} />, onSelect: () => newInFolder(group) }] : []),
     ...(touch && onReorder ? [{ label: 'Reorder', icon: <ArrowUpDown size={14} />, onSelect: onReorderMode }] : []),
     group.chats.length === 0
-      ? { label: 'Remove empty folder', icon: <FolderMinus size={14} />, onSelect: () => forgetFolder(group.key, runtimeId) }
+      ? { label: 'Remove empty folder', icon: <FolderMinus size={14} />, onSelect: () => forgetFolder(group.key, runtimeId, folder => keptFolderOn(folder, host)) }
       : { label: 'Delete sessions', icon: <Trash2 size={14} />, tone: 'danger', separated: true, onSelect: () => setConfirmProject(group.key) },
   ]
 
@@ -507,7 +508,10 @@ const SessionTree = memo(function SessionTree({ runtimeId, transport, connection
                 if (folderPress.held()) event.preventDefault()
                 else openContextMenu(event, folderMenu(group))
               }}>
-                <RowSideTooltip label={group.path}>
+                <RowSideTooltip label={<>
+                    <span className="block break-all">{groupPath(group)}</span>
+                    {groupPlace(group, host) && <span className="block text-[var(--color-text-muted)]">{groupPlace(group, host)}</span>}
+                  </>}>
                     <Button
                       variant="ghost"
                       onClick={() => setClosedProjects(current => {
@@ -525,7 +529,6 @@ const SessionTree = memo(function SessionTree({ runtimeId, transport, connection
                           : <FolderOpen size={ICON_SIZE} className="text-white/45" />}
                       </span>
                       <span className="truncate">{group.label}</span>
-                      {groupPlace(group, host) && <span className="ml-1.5 shrink-0 text-ui-sm font-normal text-[var(--color-text-disabled)]">{groupPlace(group, host)}</span>}
                     </Button>
                 </RowSideTooltip>
 
@@ -559,7 +562,7 @@ const SessionTree = memo(function SessionTree({ runtimeId, transport, connection
                           label={`Remove ${group.label}`}
                           variant="ghost"
                           size="compact"
-                          onClick={event => { event.stopPropagation(); forgetFolder(group.key, runtimeId) }}
+                          onClick={event => { event.stopPropagation(); forgetFolder(group.key, runtimeId, folder => keptFolderOn(folder, host)) }}
                           className="h-5 w-5 p-0 text-white/35"
                         >
                           <FolderMinus size={ICON_SIZE} />

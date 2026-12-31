@@ -48,8 +48,9 @@ export function rememberFolders(shown: KeptFolder[], scope?: string) {
   if (added.length > 0) write([...read(scope), ...added], scope)
 }
 
-export function forgetFolder(key: string, scope?: string) {
-  write(read(scope).filter(folder => folder.key !== key), scope)
+/** `named` gives a kept folder the name the sidebar shows it by. */
+export function forgetFolder(key: string, scope?: string, named: (folder: KeptFolder) => KeptFolder | undefined = folder => folder) {
+  write(read(scope).filter(folder => folder.key !== key && named(folder)?.key !== key), scope)
 }
 
 export function useKeptFolders(scope?: string): KeptFolder[] {

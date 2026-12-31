@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { configureRuntimeTransport, fetchWorkspaceFiles, setRuntimeSide } from '../src/lib/api'
-import { groupPlace } from '../src/lib/projectGroups'
+import { groupPath, groupPlace, keptFolderOn, projectGroups } from '../src/lib/projectGroups'
 import type { ChatSession } from '../src/lib/api'
 import type { RuntimeTransport } from '../src/runtime/transport'
 import { pathInWsl, shownFolder, typedFolder, windowsPath, wslFolder } from '../src/lib/wslFolder'
@@ -56,10 +56,39 @@ test('files of a session in WSL are asked for there, also after the app draws ag
 test('each folder on a Windows computer says where its sessions run', () => {
   const chat = (wsl?: string) => ({ name: 'a', wsl }) as ChatSession
   const windows = { place: 'Windows', distributions: ['Ubuntu'] }
-  expect(groupPlace({ path: 'C:\\work', chats: [chat()] }, windows)).toBe('Windows')
-  expect(groupPlace({ path: 'C:\\work', chats: [chat('Ubuntu')] }, windows)).toBe('WSL')
-  expect(groupPlace({ path: '\\\\wsl.localhost\\Ubuntu\\home\\me', chats: [] }, windows)).toBe('WSL')
-  expect(groupPlace({ path: '\\\\wsl.localhost\\Ubuntu\\home\\me', chats: [chat()] }, { place: 'Windows', distributions: [] })).toBe('Windows')
-  expect(groupPlace({ path: '/mnt/c/work', chats: [chat()] }, { place: 'Ubuntu (WSL)', distributions: [] })).toBe('WSL')
-  expect(groupPlace({ path: '/home/me', chats: [chat()] }, { distributions: [] })).toBeUndefined()
+  expect(groupPlace({ key: 'k', path: 'C:\\work', chats: [chat()] }, windows)).toBe('Windows')
+  expect(groupPlace({ key: 'k', path: 'C:\\work', chats: [chat('Ubuntu')] }, windows)).toBe('Ubuntu (WSL)')
+  expect(groupPlace({ key: 'k', path: '\\\\wsl.localhost\\Ubuntu\\home\\me', chats: [] }, windows)).toBe('Ubuntu (WSL)')
+  expect(groupPlace({ key: 'k', path: '\\\\wsl.localhost\\Ubuntu\\home\\me', chats: [chat()] }, { place: 'Windows', distributions: [] })).toBe('Windows')
+  expect(groupPlace({ key: 'k', path: '/mnt/c/work', chats: [chat()] }, { place: 'Ubuntu (WSL)', distributions: [] })).toBe('Ubuntu (WSL)')
+  expect(groupPlace({ key: 'k', path: '/home/me', chats: [chat()] }, { distributions: [] })).toBeUndefined()
+})
+
+test('a folder kept from the other mode is the same folder', () => {
+  const windows = { place: 'Windows', distributions: ['Ubuntu'] }, wsl = { place: 'Ubuntu (WSL)', distributions: [] }
+  const kept = (path: string) => ({ key: path, label: 'app', path })
+  const there = '//wsl.localhost/Ubuntu/home/me/app'
+  expect(keptFolderOn(kept('/home/me/app'), windows)).toEqual(kept(there))
+  expect(keptFolderOn(kept(there), windows)).toEqual(kept(there))
+  expect(keptFolderOn(kept(there), wsl)).toEqual(kept('/home/me/app'))
+  expect(keptFolderOn(kept('C:/work'), wsl)).toEqual(kept('/mnt/c/work'))
+  expect(keptFolderOn(kept('/mnt/c/work'), windows)).toEqual(kept('C:/work'))
+  expect(keptFolderOn(kept('/home/me/app'), { place: 'Windows', distributions: [] })).toBeUndefined()
+  expect(keptFolderOn(kept('//wsl.localhost/Debian/home/me'), wsl)).toBeUndefined()
+  expect(keptFolderOn(kept('/home/me/app'), { distributions: [] })).toEqual(kept('/home/me/app'))
+  expect(groupPlace({ ...kept(there), chats: [] }, windows)).toBe('Ubuntu (WSL)')
+})
+
+test('sessions in the WSL home folder have a Workspace of their own', () => {
+  const home = '\\\\wsl.localhost\\Ubuntu\\home\\me'
+  const windows = { place: 'Windows', distributions: ['Ubuntu'] }
+  const groups = projectGroups([
+    { name: 'a', cwd: 'C:\\Users\\me', workspace_root: 'C:\\Users\\me' }, { name: 'b', cwd: home, workspace_root: home, wsl: 'Ubuntu' },
+  ] as ChatSession[], undefined, [])
+  expect(groups.map(group => [group.label, groupPlace(group, windows), group.chats.length])).toEqual([['Workspace', 'Windows', 1], ['me', 'Ubuntu (WSL)', 1]])
+  const [, there] = groups
+  expect(groups.map(groupPath)).toEqual(['C:\\Users\\me', '/home/me'])
+  expect(keptFolderOn({ key: '__workspace__', label: 'Workspace', path: '/home/me' }, windows)).toBeUndefined()
+  expect(keptFolderOn(there, windows)).toBe(there)
+  expect(keptFolderOn(there, { place: 'Ubuntu (WSL)', distributions: [] })).toBeUndefined()
 })

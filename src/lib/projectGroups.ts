@@ -1,6 +1,6 @@
 import type { RuntimeHost } from '#nubols/hooks/useRuntimePlace'
 import type { ChatSession } from './api'
-import { wslFolder } from './wslFolder'
+import { pathInWsl, shownFolder, windowsPath, wslFolder, wslPlace } from './wslFolder'
 
 /** The user's saved sidebar order: session names and project keys, first to last. */
 export interface SidebarOrder {
@@ -15,16 +15,23 @@ export interface ProjectGroup {
   chats: ChatSession[]
 }
 
+const WORKSPACE = 'Workspace'
+/** The runtime's own folder; with ":Ubuntu", the home folder there. */
+const WORKSPACE_KEY = '__workspace__'
+const workspaceKey = (distro?: string) => distro ? `${WORKSPACE_KEY}:${distro}` : WORKSPACE_KEY
+
 /**
  * Where a folder's sessions run, on a Windows computer; nothing on others.
  * Its runtime runs in one of them, and one on Windows may also use WSL.
  */
-export function groupPlace(group: Pick<ProjectGroup, 'path' | 'chats'>, { place, distributions }: RuntimeHost): 'Windows' | 'WSL' | undefined {
-  if (!place) return undefined
-  if (place !== 'Windows') return 'WSL'
-  if (!distributions.length) return 'Windows'
-  return wslFolder(group.path) || (group.chats.length > 0 && group.chats.every(chat => chat.wsl)) ? 'WSL' : 'Windows'
+export function groupPlace(group: Pick<ProjectGroup, 'key' | 'path' | 'chats'>, { place, distributions }: RuntimeHost): string | undefined {
+  if (place !== 'Windows' || !distributions.length || group.key === WORKSPACE_KEY) return place
+  const distro = wslFolder(group.path)?.distro ?? (group.chats.every(chat => chat.wsl) ? group.chats[0]?.wsl : undefined)
+  return distro ? wslPlace(distro) : place
 }
+
+/** A folder's full path as its own system writes it. */
+export const groupPath = ({ path }: Pick<ProjectGroup, 'path'>) => /^([a-z]:|\/\/)/i.test(shownFolder(path)) ? path.replace(/\//g, '\\') : shownFolder(path)
 
 function normalizePath(path?: string): string {
   return (path ?? '').replace(/\\/g, '/').replace(/\/+$/, '')
@@ -48,15 +55,16 @@ export function projectGroups(chats: ChatSession[], order: SidebarOrder = { chat
     const cwd = normalizePath(projectOwner.cwd)
     const root = normalizePath(projectOwner.workspace_root)
     const isWorkspace = !cwd || !root || cwd === root
-    const key = isWorkspace ? '__workspace__' : cwd
+    // WSL has a home folder of its own.
+    const key = isWorkspace ? workspaceKey(projectOwner.wsl) : cwd
     let group = groups.get(key)
     if (!group) {
       group = {
         key,
-        label: isWorkspace
+        label: isWorkspace && !projectOwner.wsl
           ? 'Workspace'
-          : (cwd.split('/').filter(Boolean).at(-1) ?? 'Workspace'),
-        path: isWorkspace ? (root || 'Workspace') : cwd,
+          : ((cwd || root).split('/').filter(Boolean).at(-1) ?? 'Workspace'),
+        path: isWorkspace ? (root || WORKSPACE) : cwd,
         chats: [],
       }
       groups.set(key, group)
@@ -106,6 +114,23 @@ function savedOrder(chats: ChatSession[], rank: Map<string, number>): ChatSessio
 
 /** A project folder the sidebar keeps while it has no sessions. */
 export type KeptFolder = Pick<ProjectGroup, 'key' | 'label' | 'path'>
+
+/**
+ * A kept folder as this runtime names it, since a Windows computer can switch
+ * between Windows and WSL: \\wsl.localhost\Ubuntu\home\me and /home/me are
+ * one folder. Nothing for one it cannot open.
+ */
+export function keptFolderOn(folder: KeptFolder, { place, distributions }: RuntimeHost): KeptFolder | undefined {
+  if (!place) return folder
+  const distro = place === 'Windows' ? undefined : place.replace(/ \(WSL\)$/, '')
+  if (folder.key.startsWith(`${WORKSPACE_KEY}:`)) return distro ? undefined : distributions.includes(folder.key.slice(WORKSPACE_KEY.length + 1)) ? folder : undefined
+  const linux = /^\/(?!\/)/.test(folder.path)
+  if (folder.key === WORKSPACE_KEY) return linux === Boolean(distro) ? folder : undefined
+  if (!distro && linux && !distributions.length) return undefined
+  const path = normalizePath(distro ? pathInWsl(folder.path, distro) : linux ? windowsPath(folder.path, distributions[0]) : folder.path)
+  if (distro && !path.startsWith('/')) return undefined
+  return distro && wslFolder(path) ? undefined : path === folder.key ? folder : { ...folder, key: path, path }
+}
 
 /** A project's drag id, apart from session names. */
 export const projectDragId = (key: string) => `project:${key}`
