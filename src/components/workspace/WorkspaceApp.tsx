@@ -1208,6 +1208,7 @@ export default function WorkspaceApp({
               securityMode={securityMode}
               securityModeOverride={securityModeOverride}
               onSwitchSecurityMode={handleSwitchSecurityMode}
+              sandboxProblem={side ? undefined : host.sandboxProblem}
               cwd={pendingCwd}
               workspaceRoot={sessionInfo?.workspace_root ?? activeChatSession?.workspace_root ?? runtimeFolder}
               onSwitchCwd={handleSwitchCwd}

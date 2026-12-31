@@ -57,6 +57,8 @@ interface Props {
   securityMode?: SecurityMode
   securityModeOverride?: Exclude<SecurityMode, 'default'> | null
   onSwitchSecurityMode?: (mode: SecurityMode) => void
+  /** Why Sandbox cannot be chosen where the session runs. */
+  sandboxProblem?: string
   cwd?: string
   workspaceRoot?: string
   onSwitchCwd?: (path: string) => Promise<void>
@@ -199,7 +201,7 @@ export interface ComposerRuntime {
 }
 
 /** Kept as it is while a reply is written: only its own props redraw it. */
-export const ChatInput = memo(function ChatInput({ runtime, overShader = false, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, onCommandListHeightChange, busy = streaming, queue = [], queueNote = 'runs after the current reply', onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
+export const ChatInput = memo(function ChatInput({ runtime, overShader = false, settingsPending = false, onSend, onAbort, streaming, disabled, placeholder, agents, pendingAgent, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, sandboxProblem, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, priorityPanel, onPriorityPanelHeightChange, onCommandListHeightChange, busy = streaming, queue = [], queueNote = 'runs after the current reply', onSteerQueued, onTakeBackQueued, terminals = [], onStopTerminal, onOpenTerminal }: Props) {
   const reduceMotion = useReducedMotion()
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null)
   // Panels that stay above the composer (an approval, the queue) reserve
@@ -908,6 +910,7 @@ export const ChatInput = memo(function ChatInput({ runtime, overShader = false, 
                     selectedMode={effectiveSecurityOverride ?? 'default'}
                     disabled={streaming}
                     onChange={onSwitchSecurityMode}
+                    sandboxProblem={sandboxProblem}
                   />
                 </>
               )}

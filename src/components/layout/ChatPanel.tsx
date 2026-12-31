@@ -60,6 +60,7 @@ interface Props {
   securityMode?: SecurityMode
   securityModeOverride?: Exclude<SecurityMode, 'default'> | null
   onSwitchSecurityMode?: (mode: SecurityMode) => void
+  sandboxProblem?: string
   cwd?: string
   workspaceRoot?: string
   onSwitchCwd?: (path: string) => Promise<void>
@@ -81,7 +82,7 @@ interface Props {
 
 const NO_TERMINALS: TerminalItem[] = []
 
-export function ChatPanel({ runtime, chatName, messages, rows = messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], queueNote, onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, approvalNote, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
+export function ChatPanel({ runtime, chatName, messages, rows = messages, older, loading, connection = 'online', settingsPending = false, streaming, busy = streaming, queue = [], queueNote, onSteerQueued, onTakeBackQueued, terminals, onStopTerminal, onOpenTerminal, pendingInput, approvalNote, session, agents, pendingAgent, onSend, onAbort, onRespond, onSwitchAgent, lockedAgent, securityMode = 'default', securityModeOverride, onSwitchSecurityMode, sandboxProblem, cwd = '.', workspaceRoot, onSwitchCwd, reasoningEffort = 'medium', reasoningEffortOverride = null, inheritedReasoningEffort = 'medium', onSwitchReasoningEffort, models = [], model = '', modelOverride = null, inheritedModel = '', onSwitchModel, compactEmpty = false, inputPlaceholder, initialEntrance = false, onEntranceComplete, onOpenReviewChange, onFork, onEdit }: Props) {
   // Switching to New Session clears useChat state in an effect. Mask the old
   // chat synchronously so it cannot flash inside the empty-session layout.
   const visibleMessages = chatName ? messages : []
@@ -321,6 +322,7 @@ export function ChatPanel({ runtime, chatName, messages, rows = messages, older,
             securityMode={securityMode}
             securityModeOverride={securityModeOverride}
             onSwitchSecurityMode={onSwitchSecurityMode}
+            sandboxProblem={sandboxProblem}
             cwd={cwd}
             workspaceRoot={workspaceRoot}
             onSwitchCwd={onSwitchCwd}

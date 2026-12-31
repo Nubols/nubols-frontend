@@ -26,7 +26,16 @@ export function runtimeMode(capabilities: unknown): RuntimeMode {
   return mode === 'windows' || mode === 'wsl' ? mode : 'folder'
 }
 
-export interface RuntimeHost { place?: string; distributions: string[]; mode?: RuntimeMode }
+/** Why Sandbox cannot be chosen there; nothing when it can. Older runtimes only say the system. */
+export function sandboxProblem(capabilities: unknown): string | undefined {
+  const { host, features } = (capabilities ?? {}) as { host?: { os?: unknown }; features?: { sandbox?: unknown } }
+  if (host?.os === 'windows') return runtimeMode(capabilities) === 'folder' && runtimeDistributions(capabilities).length
+    ? 'Not available on Windows. Choose a folder in WSL to use it.' : 'Not available on Windows.'
+  if (host?.os === 'macos') return 'Not available on macOS.'
+  return features?.sandbox === false ? 'Not available on this system.' : undefined
+}
+
+export interface RuntimeHost { place?: string; distributions: string[]; mode?: RuntimeMode; sandboxProblem?: string }
 const NONE: string[] = []
 const UNKNOWN: RuntimeHost = { distributions: NONE }
 
@@ -40,7 +49,7 @@ export function useRuntimeHost(transport: RuntimeTransport | undefined, reachabl
     if (!transport || !reachable || known.has(transport)) return
     let active = true
     void fetchRuntimeCapabilities(transport).then(capabilities => {
-      known.set(transport, { place: runtimePlace(capabilities), distributions: runtimeDistributions(capabilities), mode: runtimeMode(capabilities) })
+      known.set(transport, { place: runtimePlace(capabilities), distributions: runtimeDistributions(capabilities), mode: runtimeMode(capabilities), sandboxProblem: sandboxProblem(capabilities) })
       if (active) setRead(value => value + 1)
     }).catch(() => { /* asked again when it is reached again */ })
     return () => { active = false }
