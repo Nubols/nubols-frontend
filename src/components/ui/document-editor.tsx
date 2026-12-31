@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, forwardRef, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { Component, useContext, useEffect, useState, forwardRef, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
 import { DocumentAsideContext } from '#nubols/hooks/documentAside'
 import { SidePanel } from './side-panel'
@@ -160,6 +160,47 @@ export const DocumentInlineInput = forwardRef<HTMLInputElement, InputHTMLAttribu
  * Two columns when the editor is wide enough: the document (identity and body) on the left,
  * its settings in a panel on the right. Narrow screens stack them.
  */
+const asideStyle = 'document-aside px-4 pb-8 pt-[calc(var(--desktop-titlebar-height,0px)+1.5rem)] empty:hidden'
+/** A little longer than the panel takes to close. */
+const ASIDE_CLOSE_MS = 320
+
+/**
+ * What the page puts in the panel goes away with what it was editing, before
+ * the panel has closed: a still copy stays in its place until then. A class,
+ * as only a class can look at the page right before React changes it.
+ */
+class AsideContent extends Component<{ open: boolean; onSlot: (slot: HTMLElement | null) => void }> {
+  private live: HTMLElement | null = null
+  private copy: HTMLElement | null = null
+  private timer = 0
+  private setLive = (element: HTMLElement | null) => { this.live = element; this.props.onSlot(element) }
+  private setCopy = (element: HTMLElement | null) => { this.copy = element }
+
+  private viewport = () => this.live?.closest('[data-radix-scroll-area-viewport]')
+
+  getSnapshotBeforeUpdate(before: { open: boolean }): { nodes: Node[]; scrolled: number } | null {
+    if (!before.open || this.props.open || !this.live) return null
+    return { nodes: [...this.live.childNodes].map(node => node.cloneNode(true)), scrolled: this.viewport()?.scrollTop ?? 0 }
+  }
+
+  componentDidUpdate(before: { open: boolean }, _state: unknown, content: { nodes: Node[]; scrolled: number } | null) {
+    if (before.open === this.props.open) return
+    window.clearTimeout(this.timer)
+    this.copy?.replaceChildren(...content?.nodes ?? [])
+    this.viewport()?.scrollTo({ top: content?.scrolled ?? 0 })
+    if (content) this.timer = window.setTimeout(() => this.copy?.replaceChildren(), ASIDE_CLOSE_MS)
+  }
+
+  componentWillUnmount() { window.clearTimeout(this.timer) }
+
+  render() {
+    return <>
+      <aside ref={this.setLive} aria-label="Settings" className={asideStyle} />
+      <div ref={this.setCopy} aria-hidden inert className={asideStyle} />
+    </>
+  }
+}
+
 /**
  * The settings of what a page edits, in a panel at its right, as a chat's tools.
  * It stays on the page while closed: opening, it makes room little by little, so
@@ -175,7 +216,7 @@ export function DocumentAside({ open, onSlot }: { open: boolean; onSlot: (slot: 
   return (
     <SidePanel id="document-settings" label="Settings" open={shown}>
       <ScrollArea className="h-full" viewportClassName="overscroll-contain [&>div]:!block" scrollbarClassName="!top-[var(--desktop-titlebar-height,0px)]">
-        <aside ref={onSlot} aria-label="Settings" className="document-aside px-4 pb-8 pt-[calc(var(--desktop-titlebar-height,0px)+1.5rem)]" />
+        <AsideContent open={open} onSlot={onSlot} />
       </ScrollArea>
     </SidePanel>
   )
