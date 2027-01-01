@@ -1,5 +1,5 @@
 // Serve with `bun run dev`, then open /tests/pageClose.browser.html on a phone-sized window (390 px wide).
-// The X of every page that has one: across from the sidebar's button, also after scrolling. And what an agent of a computer this device may not change still lets you read.
+// The pages that go back by an arrow in the place of the sidebar's button. And what an agent of a computer this device may not change still lets you read.
 import { Cloud, Monitor } from 'lucide-react'
 import { createRoot } from 'react-dom/client'
 import WorkspaceApp from '../src/components/workspace/WorkspaceApp'
@@ -38,28 +38,11 @@ async function page(name: string) {
   const item = await waitFor(() => { button('Open sidebar')?.click(); return button(name, document.querySelector('[data-navigation-sidebar]')!) }, `${name} is in the sidebar`)
   await pause(400); item.click(); await pause(600)
 }
-async function closes(label: string, back: () => unknown) {
-  const close = await waitFor(() => button(label, main()), `${label} is there`)
-  const scroller = main().querySelector<HTMLElement>('.caption-scroll-viewport')!
-  scroller.scrollTop = 0; await pause(500)
-  const place = () => close.getBoundingClientRect(), before = place()
-  const menu = button('Open sidebar')!.getBoundingClientRect()
-  assert(Math.abs(before.top - menu.top) < 1 && Math.abs(before.height - menu.height) < 1 && Math.abs(innerWidth - before.right - menu.left) < 1,
-    `${label}: across from the sidebar's button, not ${JSON.stringify([before, menu])}`)
-  const title = document.createRange(); title.selectNodeContents(main().querySelector('h1')!)
-  const words = title.getBoundingClientRect()
-  assert(words.left > menu.right && words.right < before.left && Math.abs(words.top + words.height / 2 - before.top - before.height / 2) < 3, `${label}: level with the title, clear of it`)
-  ;(scroller.firstElementChild as HTMLElement).style.minHeight = '200vh'
-  scroller.scrollTop = 300; await pause(150)
-  assert(scroller.scrollTop > 0, `${label}: the page scrolls`)
-  assert(place().top === before.top && close.contains(document.elementFromPoint(before.left + 20, before.top + 20)), `${label}: stays while it scrolls`)
-  close.click(); await waitFor(back, `${label}: closes`)
-}
-/** An agent or a capability has the arrow in the menu's place instead. */
+/** An arrow in the menu's place, and no X. */
 async function goesBack(label: string, back: () => unknown) {
   const arrow = await waitFor(() => button(label), `${label} is there`)
   await waitFor(() => !document.querySelector('[data-page-menu]')!.matches(':not([inert])'), `${label}: in place of the menu`); await pause(500)
-  assert(!main().querySelector('[aria-label^="Close agent"], [aria-label^="Close capability"]'), `${label}: without an X`)
+  assert(!main().querySelector('[aria-label^="Close agent"], [aria-label^="Close capability"], [aria-label^="Close usage" i]'), `${label}: without an X`)
   arrow.click(); await waitFor(back, `${label}: goes back`); await pause(500)
   assert(button('Open sidebar') && getComputedStyle(document.querySelector('[data-page-menu]')!).opacity === '1', `${label}: the menu is back`)
 }
@@ -85,7 +68,7 @@ async function run() {
   button('New MCP', main())!.click()
   await goesBack('Back to capabilities', () => !button('Back to capabilities'))
   await page('Dashboard'); button('Usage', main())!.click()
-  await closes('Back to Dashboard', () => button('Usage', main()))
-  document.querySelector('#results')!.textContent = 'PASS: an agent and a capability go back by an arrow; the X stays across from the menu elsewhere; instructions can be read'
+  await goesBack('Back to Dashboard', () => !button('Back to Dashboard'))
+  document.querySelector('#results')!.textContent = 'PASS: an agent, a capability and Usage go back by an arrow; instructions can be read'
 }
 run().catch(error => { document.querySelector('#results')!.textContent = `FAIL: ${error.message}` })

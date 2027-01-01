@@ -72,7 +72,7 @@ const inOrder = (list: number[]) => list.every((value, i) => i === 0 || value ==
 const gap = () => Math.round(view().scrollHeight - view().clientHeight - view().scrollTop)
 const ticks = () => [...document.querySelectorAll<HTMLElement>('[data-prompt-tick]')]
 const tick = (n: number) => document.querySelector<HTMLElement>(`[aria-label="Go to: Q${n};"]`)!
-const label = (side: string) => Number(document.querySelector(`[aria-label$=" ${side} prompts"]`)?.textContent?.slice(1) ?? 0)
+const label = (side: string) => Number(document.querySelector(`[aria-label*=" ${side} prompts"]`)?.textContent?.slice(1) ?? 0)
 const width = (element: HTMLElement) => element.firstElementChild!.getBoundingClientRect().width
 const topRow = () => rows().find(row => row.getBoundingClientRect().bottom > 40)!
 let most = 0
@@ -113,7 +113,7 @@ async function run() {
   const box = ticks()[0].parentElement!.getBoundingClientRect()
   const shownTicks = ticks().filter(item => { const at = item.getBoundingClientRect(); const middle = (at.top + at.bottom) / 2; return middle >= box.top && middle <= box.bottom })
   assert(shownTicks.length + edge === TURNS, `the number is right (${shownTicks.length} + ${edge})`)
-  document.querySelector<HTMLElement>('[aria-label$=" earlier prompts"]')!.click()
+  document.querySelector<HTMLElement>('[aria-label*=" earlier prompts"]')!.click()
   await wait(700)
   assert(label('earlier') < edge && label('later') > 0, `the number goes further up (${label('earlier')}, ${label('later')})`)
 
