@@ -1089,7 +1089,7 @@ export function ProviderSettings({
         loginCommand="agy acp --login"
         helpUrl="https://antigravity.google/docs/getting-started"
         Setup={providerHostServices?.antigravitySetup ?? getRuntimeHostServices().antigravitySetup}
-        allowInstall={false}
+        allowInstall={environment === 'local'}
         cliEnvironment={cliEnvironment}
         appearance={appearance}
         onChanged={onProviderConnected}
