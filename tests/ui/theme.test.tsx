@@ -23,6 +23,8 @@ describe('color mode', () => {
     configureRuntimeHostServices({})
     expect(markup).toContain('aria-label="Zoom"')
     expect(markup).toContain('110%')
+    expect(markup.indexOf('aria-label="Zoom"')).toBeGreaterThan(markup.indexOf('aria-label="Surface borders"'))
+    expect(markup.indexOf('aria-label="Zoom"')).toBeLessThan(markup.indexOf('>Theme<'))
   })
 
   test('the shared picker selects each supported mode', () => {

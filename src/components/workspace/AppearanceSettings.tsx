@@ -27,6 +27,15 @@ export function AppearanceSettings() {
         <SettingsRow label="Surface borders" description="A thin outline around controls and panels.">
           <Switch aria-label="Surface borders" checked={bordersEnabled} onCheckedChange={setBordersEnabled} />
         </SettingsRow>
+        {zoom && (
+          <SettingsRow label="Zoom" description="Makes everything in the app larger or smaller.">
+            <div className="w-full sm:w-28">
+              <ContextSelect ariaLabel="Zoom" side="bottom" contentWidth="w-28" value={String(percent)}
+                options={ZOOM_LEVELS.map(level => ({ value: String(level), label: `${level}%` }))}
+                onChange={value => { setPercent(Number(value)); void zoom.set(Number(value) / 100) }} />
+            </div>
+          </SettingsRow>
+        )}
         <div className="space-y-4 py-3.5">
           <div>
             <h3 className="text-ui-md text-[var(--color-text-primary)]">Theme</h3>
@@ -41,15 +50,6 @@ export function AppearanceSettings() {
           </div>
           <CodeThemePicker />
         </div>
-        {zoom && (
-          <SettingsRow label="Zoom" description="Makes everything in the app larger or smaller.">
-            <div className="w-full sm:w-28">
-              <ContextSelect ariaLabel="Zoom" side="bottom" contentWidth="w-28" value={String(percent)}
-                options={ZOOM_LEVELS.map(level => ({ value: String(level), label: `${level}%` }))}
-                onChange={value => { setPercent(Number(value)); void zoom.set(Number(value) / 100) }} />
-            </div>
-          </SettingsRow>
-        )}
       </SettingsSection>
     </SettingsPage>
   )
