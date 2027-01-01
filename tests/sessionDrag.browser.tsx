@@ -16,7 +16,7 @@ const chat = (name: string, folder: string, parent?: string) => ({ name, display
 const start = [chat('a1', 'alpha'), chat('a2', 'alpha'), chat('sub', 'alpha', 'a2'), chat('a3', 'alpha'), chat('b1', 'beta'), chat('b2', 'beta')]
 let saves = 0
 const moves: string[] = []
-function Page() {
+export function Page() {
   const [order, setOrder] = useState<SidebarOrder>()
   const [chats, setChats] = useState(start)
   return <TooltipProvider><div className="flex h-[900px] w-full bg-[var(--color-surface-page)]">

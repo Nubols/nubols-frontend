@@ -15,7 +15,7 @@ const mac = location.search.includes('mac')
 const mock = createMockRuntimeTransport()
 const usage = runtimeUsageDataSource(mock, 'local')
 
-function Window() {
+export function Window() {
   const [tools, setTools] = useState<{ open: boolean; toggle: () => void } | null>(null)
   return <div className="contents" style={windowChromeStyle(mac ? 'controls-left' : 'controls-right', { extraRightControls: tools ? 1 : 0 })}>
     <header data-runtime-window-chrome className="pointer-events-none fixed inset-x-0 top-0 z-[130] flex h-9 items-center justify-end text-[var(--color-text-primary)]">

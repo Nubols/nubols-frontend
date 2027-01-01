@@ -11,7 +11,7 @@ import { runtimeUsageDataSource } from '../src/dashboard/runtimeUsage'
 import { createMockRuntimeTransport } from '../src/runtime/mockRuntime'
 import '../src/index.css'
 
-function Machines() {
+export function Machines() {
   const [chosen, setChosen] = useState('cloud')
   return <MachinesSettings selected={chosen} onSelect={setChosen} machines={[{ id: 'cloud', label: 'Nubols Cloud', icon: <Cloud />, runtime: 'cloud', note: 'This machine' }, { id: 'pc', label: 'Home PC', icon: <Monitor />, runtime: null }]}>
     <p>Details of {chosen}.</p>

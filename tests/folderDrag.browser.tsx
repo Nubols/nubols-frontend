@@ -17,7 +17,7 @@ localStorage.clear()
 const chat = (name: string, folder: string) => ({ name, display_name: name, cwd: `/p/${folder}`, workspace_root: '/p' }) as unknown as ChatSession
 const chats = [chat('g1', 'game'), chat('g2', 'game'), chat('n1', 'nubols'), chat('n2', 'nubols'), chat('n3', 'nubols'), chat('c1', 'project-c'), chat('s1', 'src'), chat('s2', 'src')]
 let saves = 0
-function Page() {
+export function Page() {
   const [order, setOrder] = useState<SidebarOrder>()
   return <TooltipProvider><div className="flex h-[900px] w-full bg-[var(--color-surface-page)]">
     {/* Another machine with folders of the same names, above: a drag must measure its own. */}
