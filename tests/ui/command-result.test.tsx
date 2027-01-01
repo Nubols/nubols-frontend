@@ -128,7 +128,8 @@ test('command and compaction stream events update one utility result', () => {
 })
 
 test('usage snapshots render measured tokens and honest unknown/subscription costs', () => {
-  const daily = [{ date: '2026-10-08', requests: 3, tokens: 600, input: 500, output: 100, cached: 200,
+  // The label leaves out the year only while it is the current one.
+  const daily = [{ date: `${new Date().getFullYear()}-10-08`, requests: 3, tokens: 600, input: 500, output: 100, cached: 200,
     priced_requests: 0, unknown_pricing_requests: 1, subscription_requests: 2,
     missing_usage_requests: 1, estimated_api_cost: 0 }]
   const markup = renderToStaticMarkup(<MessageBubble message={{
